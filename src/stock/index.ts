@@ -143,6 +143,25 @@ export async function vlmScore(hit: StockHit, sentence: string, format: Format, 
   } catch { return null; }
 }
 
+/** Seconds into a prepared clip that get checked: what a beat shows, and the later segment a repeat of the clip plays (FullBleedScene: 5 s on). */
+export const CLIP_TIMES = [0.5, 2.5, 5.5];
+const luma = (png: string) => spawnSync('ffmpeg', ['-loglevel', 'error', '-i', png, '-vf', 'scale=1:1,format=gray', '-f', 'rawvideo', '-']).stdout?.[0] ?? 255;
+/** Mid-clip check: a clip's preview is its best frame (wr-lightning3 #11 was black at mid-frame, scored 0 by qa:semantic). Scores CLIP_TIMES frames of the prepared
+ *  clip against the sentence; a near-black frame is 0 without asking the model, else the mean counts. null = could not check. */
+export async function clipScore(file: string, sentence: string, format: Format, dir: string): Promise<number | null> {
+  const scores: number[] = [];
+  for (const t of CLIP_TIMES) {
+    const png = path.join(dir, 'vlm', `${path.basename(file, '.mp4')}-t${t}.png`);
+    if (!fs.existsSync(png)) { fs.mkdirSync(path.dirname(png), {recursive: true}); spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', 'scale=-2:640', png]); }
+    if (!fs.existsSync(png)) return null;
+    if (luma(png) < 20) return 0;
+    const v = await vlmScore({thumb: png} as StockHit, sentence, format, dir, async u => new Response(fs.readFileSync(u)));
+    if (v === null) return null;
+    scores.push(v);
+  }
+  return Math.round(scores.reduce((a, v) => a + v, 0) / scores.length * 10) / 10;
+}
+
 /** want: a vision score that ends the search at once (16:9 uses 7: a 5 is dropped there anyway); below it the search goes on and the best checked hit wins at the end. */
 export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; format: Format; env?: Env; fetcher?: Fetcher; cacheDir?: string; topic?: string[]; exclude?: Set<string>; sentence?: string; vlm?: boolean; want?: number; budget?: number; log?: (m: string) => void; /** a real named thing: this exact query, Commons included, no topic gate */ named?: boolean}): Promise<Fetched | null> {
   const f = o.fetcher ?? fetch, env = o.env ?? process.env, dir = o.cacheDir ?? CACHE_DIR, topic = o.topic ?? [];
@@ -179,15 +198,24 @@ export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; for
       }
       for (const hit of cands) {
         const file = await downloadHit(hit, f, dir, o.format);
-        if (file) return {file, hit, ...(sc.has(hit) ? {score: sc.get(hit)} : {})};
+        if (!file) continue;
+        const s = await midClip(hit, file, sc.get(hit));
+        if (s !== undefined && s < want) { if (s >= VLM_MIN && (!best || s > best.score)) best = {hit, score: s}; o.log?.(`  mid-clip ${s}: ${hit.pageUrl}`); continue; }
+        return {file, hit, ...(s !== undefined ? {score: s} : {})};
       }
     }
   }
-  const file = best && await downloadHit(best.hit, f, dir, o.format);
-  return best && file ? {file, hit: best.hit, score: best.score} : null;
+  const file = best && await downloadHit(best.hit, f, dir, o.format), bs = best && file ? await midClip(best.hit, file, best.score) : undefined;
+  return best && file && (bs ?? 0) >= VLM_MIN ? {file, hit: best.hit, score: bs} : null;
+  // a video's score is the lower of its preview and its mid-clip frames (only with the vision check on)
+  async function midClip(hit: StockHit, file: string, s: number | undefined) {
+    if (!o.vlm || !o.sentence || hit.kind !== 'video' || !file.endsWith('.mp4')) return s;
+    const c = await clipScore(file, o.sentence, o.format, dir);
+    return c === null ? s : Math.min(s ?? 10, c);
+  }
 }
 
-export type StockRecord = {scene: number; query: string; file: string; provider: string; pageUrl: string; author: string; license: string; title: string; kind: string; /** vision score 0-10 against the sentence, when checked */ score?: number; /** the score a search already went after (16:9: 7), so a weaker record is not searched again on every run */ wanted?: number};
+export type StockRecord = {scene: number; query: string; file: string; provider: string; pageUrl: string; author: string; license: string; title: string; kind: string; /** vision score 0-10 against the sentence, when checked */ score?: number; /** the score a search already went after (16:9: 7), so a weaker record is not searched again on every run */ wanted?: number; /** a video's score after the mid-clip frame check (clipScore) */ frames?: number};
 /** Credit lines for the video description: one per distinct source that needs or deserves attribution. */
 export function creditLines(items: StockRecord[]): string[] {
   const seen = new Set<string>();
@@ -208,7 +236,8 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
   let title = '', facts: string[] = [];
   try { title = String(JSON.parse(fs.readFileSync(path.join(epDir, 'episode.json'), 'utf8')).title ?? ''); } catch { /* no episode file (tests) */ }
   try { facts = (JSON.parse(fs.readFileSync(path.join(epDir, 'facts.json'), 'utf8')).facts ?? []).map((x: {text?: string}) => String(x.text ?? '')).filter(Boolean); } catch { /* no facts */ }
-  const own = (s: {type?: string}) => s.type === 'talk' || s.type === 'title';
+  // number and data beats search their own shot too: in a footage-led video they otherwise re-crop a clip another beat already showed (wr-lightning3 74,250)
+  const own = (s: {type?: string}) => ['talk', 'title', 'big_number', 'list', 'compare', 'before_after'].includes(s.type ?? '');
   const sq = wide && (o.sceneQueries || !o.env) ? await (o.sceneQueries ?? sceneQueries)(epDir, title, scenes.map(s => (own(s) ? s.narration ?? '' : '')), {log: o.log, facts}) : [];
   const jobs = scenes.map((s, i) => {
     const name = sq[i]?.name?.toLowerCase();
@@ -220,9 +249,14 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
   for (const [i, s] of scenes.entries()) {
     const st = jobs[i];
     if (!st) continue;
-    const prior = prev.find(x => x.scene === i && [st.query, ...st.alts].includes(x.query) && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
+    let prior = prev.find(x => x.scene === i && [st.query, ...st.alts].includes(x.query) && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
     // (a video query's record may hold the photo it fell back to: still the same choice)
-    const keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT && (prior.wanted ?? 0) < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
+    let keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT && (prior.wanted ?? 0) < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
+    // a kept clip from before the mid-clip check is checked once: below a match it is searched again (wr-lightning3 #11 black mid-clip)
+    if (keep && vlm && keep.kind === 'video' && keep.frames === undefined && s.narration && keep.file.endsWith('.mp4')) {
+      const c = await clipScore(path.join(cache, path.basename(keep.file)), s.narration, format, cache);
+      if (c !== null) { o.log?.(`scene ${i + 1}: kept clip mid-frames ${c}`); keep = c < WIDE_WANT ? (prior = undefined) : {...keep, frames: c, score: Math.min(keep.score ?? 10, c)}; }
+    }
     const fetchQ = (query: string, budget: number) => fetchStock({query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, named: query === st.name, ...(wide ? {want: WIDE_WANT, budget} : {})});
     let got0 = keep ? null : await fetchQ(st.query, 'auto' in st ? 8 : 16);
     // shortcut: one batch of 4 checks per further query keeps a 90-beat run near an hour on the 7B judge; raise when the judge is faster
@@ -236,7 +270,7 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
     const mark = wide ? {wanted: WIDE_WANT} : {};
     if (!got && prior) { items.push({...prior, ...mark}); continue; }
     if (!got || ('auto' in st && (got.score ?? 0) < WIDE_WANT)) { o.log?.(`scene ${i + 1}: no licensed match for "${st.query}", procedural visuals stay`); continue; }
-    items.push({scene: i, query: st.query, file: `stock-cache/${path.basename(got.file)}`, provider: got.hit.provider, pageUrl: got.hit.pageUrl, author: got.hit.author, license: got.hit.license, title: got.hit.title, kind: got.hit.kind, ...(typeof got.score === 'number' ? {score: got.score} : {}), ...mark});
+    items.push({scene: i, query: st.query, file: `stock-cache/${path.basename(got.file)}`, provider: got.hit.provider, pageUrl: got.hit.pageUrl, author: got.hit.author, license: got.hit.license, title: got.hit.title, kind: got.hit.kind, ...(typeof got.score === 'number' ? {score: got.score} : {}), ...(vlm && got.hit.kind === 'video' && typeof got.score === 'number' ? {frames: got.score} : {}), ...mark});
   }
   fs.writeFileSync(path.join(epDir, 'stock.json'), JSON.stringify({items, credits: creditLines(items)}, null, 2));
   return items;

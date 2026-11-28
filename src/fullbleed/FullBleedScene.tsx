@@ -147,12 +147,12 @@ const QaMarks: React.FC<{c: keyof typeof QA_MARK_COLORS; w: number; h: number; s
     {(c === 'stage' ? [[0.38, 0.33], [0.62, 0.33], [0.38, 0.62], [0.62, 0.62]] : [[0.18, 0.18], [0.82, 0.18], [0.18, 0.5], [0.82, 0.5]]).map(([fx, fy], i) => <div key={i} style={{position: 'absolute', left: fx * w - w * 0.025, top: fy * h - w * 0.025, width: w * 0.05, height: w * 0.05, background: QA_MARK_COLORS[c]}} />)}
   </div>
 );
-const StockLayer: React.FC<{file: string; p: number; mv: number; w: number; h: number; pal: [string, string, string, string]; grade: string}> = ({file, p, mv, w, h, pal, grade}) => {
+const StockLayer: React.FC<{file: string; p: number; mv: number; w: number; h: number; pal: [string, string, string, string]; grade: string; from?: number}> = ({file, p, mv, w, h, pal, grade, from = 0}) => {
     const video = /\.mp4$/i.test(file), {sc, tx} = stockMove(video, mv, p, w);
   const style: React.CSSProperties = {position: 'absolute', inset: 0, width: w, height: h, objectFit: 'cover', transform: `translateX(${tx}px) scale(${sc})`, filter: grade};
   return (
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: pal[2]}}>
-      {video ? <OffthreadVideo src={staticFile(file)} muted style={style} /> : <Img src={staticFile(file)} style={style} />}
+      {video ? <OffthreadVideo src={staticFile(file)} muted style={style} trimBefore={from ? Math.round(from * 30) : undefined} /> : <Img src={staticFile(file)} style={style} />}
       {qaMarks() && <QaMarks c="stock" w={w} h={h} style={{transform: style.transform}} />}
       <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.18), rgba(0,0,0,0) 35%, rgba(0,0,0,0.3))'}} />
       <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.6))'}} />
@@ -378,7 +378,8 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   const plan = planIn ?? planEpisode([sceneIn], [words], [dur], {wide: !tall})[0];
   const scene0 = plan.noStock ? ({...sceneIn, stockFile: undefined} as Scene) : sceneIn; // weak clip dropped (wideStockDrop / footage-led < 7)
   const recrop = !scene0.stockFile && !!plan.reuse, scene = recrop ? ({...scene0, stockFile: plan.reuse} as Scene) : scene0; // footage-led: the nearest strong clip, re-cropped
-  const rc = recrop ? `scale(1.25) translate(${(index % 2 ? -1 : 1) * w * 0.03}px, ${(index % 3 - 1) * h * 0.02}px)` : ''; // static, and small enough that the QA zoom probes stay in frame
+  // a repeated clip must read as a new shot: a tight crop on another part of a photo, a later segment of a video (static, small enough that the QA zoom probes stay in frame)
+  const rn = recrop ? plan.reuseN ?? 1 : 0, rc = rn ? `scale(${rn % 2 ? -1.35 : 1.3}, ${rn % 2 ? 1.35 : 1.3}) translate(${[1, -1, 0][rn % 3] * w * 0.02}px, ${[-1, 0, 1][(rn + index) % 3] * h * 0.02}px)` : ''; // mirrored on odd repeats
   const drain = plan.shots[0]?.kind.startsWith('drain:') ? plan.shots[0].kind.slice(6).split('|').map(Number) : undefined; // hook counter counts with the jar
   const shots = plan.shots;
   const active = Math.max(0, shots.reduce((a, s, i) => (t >= s.at ? i : a), 0));
@@ -415,12 +416,12 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
       <svg width={0} height={0} style={{position: 'absolute'}}><GradDefs accent={accent} /></svg>
       {qaMarks() && <style>{'html,body{background:#000!important}body *{visibility:hidden!important}.qamk,.qamk *{visibility:visible!important}'}</style>}
-      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) || recrop ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} /></div> : (
+      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) || recrop ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} from={rn * 5} /></div> : (
       <div style={{position: 'absolute', inset: 0, transform: `scale(${1.12 * Math.max(1, subZ)}) translateX(${panX * 0.4 + subX * w * 0.3}px)`, transformOrigin: '50% 60%', filter: `blur(${tall ? 3 : 2}px)`}}>
         {plan.bgLoop ? <LoopBackdrop file={plan.bgLoop} w={w} h={h} pal={pal} grade={grade.filter} fallback={<Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />} /> : <Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />}
         {qaMarks() && <QaMarks c="backdrop" w={w} h={h} />}
       </div>)}
-      {versus && <SplitScreen t={t} w={w} h={h} tall={tall} accent={accent} />}
+      {versus && !scene.stockFile && <SplitScreen t={t} w={w} h={h} tall={tall} accent={accent} />}
       <div style={{position: 'absolute', inset: 0, transform: stage, transformOrigin: '50% 62%'}}>
         {qaMarks() && lay !== 'broll' && <QaMarks c="stage" w={w} h={h} />}{/* b-roll: the stage is empty, its camera moves nothing on screen */}
         {shots.map((s, i) => {
@@ -478,7 +479,8 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
         // tall: the stack sits just above the object it labels (pills by their real wrapped height); ONE short leader from the stack's last pill down to the object
         // ties the data to the thing (reference) - a line per pill crossed the other pills and read as debug pins
         const total = ctxText.reduce((a, r) => a + hOf(cut(r)), 0), objTop = h * 0.62 + (cy - 0.41 * hs - h * 0.62) * sc;
-        let y = tall ? Math.max(h * 0.075, objTop - total - size * 0.4) : h * 0.14;
+        const onFootage = lay === 'broll'; // footage-led video: the cards stand on the shot, no drawn object to point at
+        let y = tall ? (onFootage ? h * 0.16 : Math.max(h * 0.075, objTop - total - size * 0.4)) : h * 0.14;
         const rows = ctxText.map((raw, i) => {
           const txt = cut(raw), wp = calloutWidth(txt, size, maxW), yy = y;
           y += hOf(txt);
@@ -488,7 +490,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
         });
         // 16:9 leader lines: the anchors go to the pills in the order with no crossing lines (fb-wide beat 4 had three crossing)
         const perm = tall ? rows.map((_, i) => i) : uncross(rows.map(r => [r.x + r.wp, r.yy + size * 0.8]), rows.map(r => [r.tx, r.ty]));
-        return rows.map((r, i) => <Callout key={i} text={r.txt} t={t} at={r.at} x={r.x} y={r.yy} tx={rows[perm[i]].tx} ty={rows[perm[i]].ty} size={size} accent={accent} align={tall ? 'down' : 'left'} maxW={maxW} hp={tall && i === rows.length - 1 ? hOf(r.txt) - size * 0.5 : undefined} />);
+        return rows.map((r, i) => <Callout key={i} text={r.txt} t={t} at={r.at} x={r.x} y={r.yy} tx={rows[perm[i]].tx} ty={rows[perm[i]].ty} size={size} accent={accent} align={tall || onFootage ? 'down' : 'left'} maxW={maxW} hp={tall && !onFootage && i === rows.length - 1 ? hOf(r.txt) - size * 0.5 : undefined} />);
       })()}
       {sideTitle && (() => { const kw = kineticWord(scene.narration, scene.emphasis, plan.headline ?? scene.shot?.label).toUpperCase().slice(0, 28), e2 = easeOut((t - 0.15) / 0.35), fs = Math.min(h * 0.13, (w * 0.4) / (Math.max(4, ...kw.split(/\s+/).map(x => x.length)) * 0.62));
         return <div style={{position: 'absolute', left: w * 0.06, width: w * 0.42, top: h * 0.2, fontFamily: DISPLAY, fontSize: fs, lineHeight: 1.02, color: '#fff', textShadow: `0 6px 0 ${accent}, 0 16px 36px rgba(0,0,0,0.5)`, opacity: e2, transform: `translateX(${(1 - e2) * -40}px)`}}>{kw}<div style={{marginTop: fs * 0.25, height: fs * 0.12, width: `${60 * easeOut((t - 0.35) / 0.4)}%`, background: accent, borderRadius: fs * 0.06}} /></div>; })()}

@@ -123,8 +123,9 @@ test('fitText: whole words only, fits the box, hook key is the number or longest
 
 test('punch cadence: at most one punch word per 6.5 s', async () => {
   const {punchSchedule, PUNCH_GAP} = await import('../fx/punch.js');
-  const ph = Array.from({length: 20}, (_, i) => ({start: i * 1.5, end: i * 1.5 + 1.2, words: [{w: 'thousands', start: i * 1.5, end: i * 1.5 + 0.5}]}));
+  const ph = Array.from({length: 20}, (_, i) => ({start: i * 1.5, end: i * 1.5 + 1.2, words: [{w: i % 2 ? 'thousands' : '250', start: i * 1.5, end: i * 1.5 + 0.5}]}));
   const s = [...punchSchedule(ph)].map(i => ph[i].start);
+  assert.ok(s.every(t => ph.find(p => p.start === t)!.words[0].w === '250')); // a word punch ('THOUSANDS') said the caption twice
   assert.ok(s.length >= 3 && s.every((t, k) => !k || t - s[k - 1] >= PUNCH_GAP));
 });
 
@@ -225,6 +226,15 @@ test('footage-led stock rule: a match (>= 7) plays alone, a weaker clip is dropp
   }
   const drawn = planEpisode([mk(4), mk(5), {...mk(5), stockFile: undefined}], ws, [4, 4, 4]); // under a third strong: drawn-led, drawn beats on drawn backdrops
   assert.ok(drawn.every(x => !x.reuse && !x.bgLoop));
+});
+test('footage-led re-crops: a clip once where another exists (repeats get n >= 1), a sentence pointing back gets the shot that named it, data beats stand on footage', () => {
+  const b = (narration: string, f?: string, type = 'talk') => ({type, narration, emphasis: [], emotion: 'neutral', items: ['a', 'b'], ...(f ? {stockFile: f, stockScore: 9} : {})});
+  const sc = [b('This building, 23 hits.', 'a.jpg'), b('Lake Maracaibo is wild.', 'b.jpg'), b('250 bolts daily.', 'c.jpg'), b('297 days a year.'), b('Daily, for months.', 'd.jpg'), b('A list.', undefined, 'list'), b('Remember this building.')];
+  const p = planEpisode(sc, sc.map(s => words(s.narration)), sc.map(() => 3));
+  assert.equal(p[3].reuse, 'a.jpg'); // the least shown clip not on the 2 beats before or the next one
+  assert.equal(p[3].reuseN, 1);
+  assert.equal(p[5].layout, 'broll'); assert.ok(p[5].reuse && p[5].reuse !== 'd.jpg' && p[5].reuse !== 'a.jpg');
+  assert.deepEqual([p[6].reuse, p[6].reuseN], ['a.jpg', 0]);
 });
 test('named things pick a specific picture before topic/money symbols', async () => {
   const {entityHero} = await import('./entities.js');

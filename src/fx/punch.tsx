@@ -77,7 +77,8 @@ export function punchSchedule(phrases: Phrase[]): Set<number> {
   phrases.forEach((p, i) => { if (p.start - last >= PUNCH_GAP && punchWord(p, 0)) { out.add(i); last = p.start; } });
   return out;
 }
-export const punchWord = (p: Phrase, n: number): CaptionWord | undefined => (n % 4 === 0 ? [...p.words].sort((a, b) => (/\d|%|\$/.test(b.w) ? 99 : b.w.length) - (/\d|%|\$/.test(a.w) ? 99 : a.w.length)).find(w => (/\d|%|\$/.test(w.w) || w.w.replace(/\W/g, '').length >= 6) && isKey(w.w) && !NO_PUNCH.test(w.w) && !isBareVerb(w.w)) : undefined);
+// only a real number reveal ('250', '$1,825'): a word punch ('THOUSANDS') above the same word in the caption was a second text layer saying it twice (VISUAL-BAR)
+export const punchWord = (p: Phrase, n: number): CaptionWord | undefined => (n % 4 === 0 ? p.words.find(w => /\d/.test(w.w) && !NO_PUNCH.test(w.w) && !/^(19|20)\d\d\W*$/.test(w.w)) : undefined);
 // framing words ("The takeaway: ...") say nothing about the sentence: never the big punch word
 /** A bare verb or verb form says nothing alone on screen ("CREATES", "KEEPING"): punch words and headlines are nouns, numbers or adjectives. Heuristic, no POS tagger. */
 export const isBareVerb = (w: string) => { const x = w.toLowerCase().replace(/[^a-z]/g, ''); return /^(creates?|makes?|causes?|keeps?|gets?|means?|becomes?|leads?|adds?|takes?|gives?|helps?|lets?|needs?|shows?|turns?|stays?|goes|comes?|happens?|seems?|feels?|tells?|forces?|drives?|pushes?|pulls?|matters?|works?|changes?|stops?|starts?|equals?|triggers?|explains?|says?|imagine|understand|believe|picture|bought|think|know|consider|notice|guess|wonder|realize|realise|might|could|would|should|must|important|sensible|interesting)$/.test(x) || /(ates|izes|ises|ifies|ing|ed)$/.test(x) && x.length > 4; };
@@ -97,12 +98,16 @@ export const PunchCaptions: React.FC<{phrases: Phrase[]; t: number; accent: stri
   phrases.forEach((p, i) => { if (t >= p.start - 0.04 && t <= p.end + 0.3) idx = i; });
   if (idx < 0) return null;
   const phrase = phrases[idx], enter = clamp((t - (phrase.start - 0.04)) / 0.12), tall = h > w;
-  const size = tall ? 70 : 64, sched = React.useMemo(() => punchSchedule(phrases), [phrases]), pw = punch && sched.has(idx) ? punchWord(phrase, 0) : undefined;
+  // one big line in the lower third, inside the Shorts safe zone (above the title/handle, left of the buttons): shrinks to fit instead of wrapping
+  const chars = phrase.words.reduce((a, x) => a + x.w.replace(/[.,;:!?]+$/, '').length, 0), size = Math.min(tall ? 88 : 72, (w * 0.84) / (chars * 0.66 + (phrase.words.length - 1) * 0.62));
+  // the big punch word only on a real number reveal ('250', not 'THOUSANDS'), and the caption then leaves that word out: one text layer says it once
+  const sched = React.useMemo(() => punchSchedule(phrases), [phrases]), pw = punch && sched.has(idx) ? punchWord(phrase, 0) : undefined;
   const stroke = `${size * 0.11}px #000`; // the stroke paints outside the glyph box, so the gap below must cover it plus the active-word scale
   return (
     <>
-      <div style={{position: 'absolute', left: 0, right: 0, top: tall ? h * 0.7 : h * 0.78, display: 'flex', justifyContent: 'center', columnGap: size * 0.62, rowGap: size * 0.1, flexWrap: 'wrap', padding: `0 ${w * 0.08}px`, opacity: Math.min(1, enter * 2), transform: `scale(${0.88 + 0.12 * spring(enter)})`}}>
+      <div style={{position: 'absolute', left: 0, right: 0, top: tall ? h * 0.7 : h * 0.78, display: 'flex', justifyContent: 'center', columnGap: size * 0.62, rowGap: size * 0.1, flexWrap: 'nowrap', whiteSpace: 'nowrap', padding: `0 ${w * 0.08}px`, opacity: Math.min(1, enter * 2), transform: `scale(${0.88 + 0.12 * spring(enter)})`}}>
         {phrase.words.map((x, i) => {
+          if (x === pw && t >= pw.start) return null;
           const active = t >= x.start - 0.02 && t < x.end + 0.1 && isKey(x.w);
           return <span key={i} style={{fontFamily: DISPLAY, fontSize: size, lineHeight: 1.05, textTransform: 'uppercase', color: active ? '#ffe033' : '#fff', WebkitTextStroke: stroke, paintOrder: 'stroke fill', textShadow: '0 5px 0 rgba(0,0,0,0.5)', transform: `scale(${active ? 1.04 : 1})`, display: 'inline-block'}}>{x.w.replace(/[.,;:!?]+$/, '')}</span>;
         })}

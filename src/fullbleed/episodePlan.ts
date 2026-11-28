@@ -7,7 +7,7 @@ import {ACTIONS, GROUPS, SETTINGS, CAMERAS, LAYOUTS, type Layout, type Setting} 
 
 type W = {w: string; start: number; end: number};
 export type PlannedShot = {kind: string; at: number; why?: string; action: string};
-export type ScenePlan = {env: Setting; pal: number; camera: number; zoom: 'wide' | 'close'; layout: Layout; shots: PlannedShot[]; companion?: string; character?: string; bgLoop?: string; /** footage-led video, beat without its own clip: the nearest strong clip, re-cropped */ reuse?: string; matchCut?: boolean; noStock?: boolean; headline?: string; wide?: boolean};
+export type ScenePlan = {env: Setting; pal: number; camera: number; zoom: 'wide' | 'close'; layout: Layout; shots: PlannedShot[]; companion?: string; character?: string; bgLoop?: string; /** footage-led video, beat without its own clip: the nearest strong clip, re-cropped */ reuse?: string; /** times that clip was on screen before: >= 1 draws it with another crop (photo) or segment (video) */ reuseN?: number; matchCut?: boolean; noStock?: boolean; headline?: string; wide?: boolean};
 /** 16:9 stock rule: a clip the vision check scored <= 5 ('loosely related') loses to a large drawn hero; >= 7 plays full-frame with no drawn accent. */
 export const wideStockDrop = (s: {stockFile?: string; stockScore?: number}, wide: boolean) => wide && !!s.stockFile && typeof s.stockScore === 'number' && s.stockScore <= 5;
 
@@ -58,12 +58,22 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
   const strong = (s: {stockFile?: string; stockScore?: number}) => !!s.stockFile && (typeof s.stockScore !== 'number' || s.stockScore >= 7);
   const footage = scenesIn.filter(strong).length >= scenesIn.length / 3;
   const dropped = scenesIn.map((s, i) => wideStockDrop(s, !!o.wide) || (footage && !!s.stockFile && !strong(s)) || (!!drains[i] && !!s.stockFile)), scenes = scenesIn.map((s, i) => (dropped[i] ? {...s, stockFile: undefined} : s));
-  // the nearest strong clip before the beat (else after), but not the one the previous beat just showed when another exists (6, 7, 8 all showed one photo)
-  const shown: (string | undefined)[] = [];
-  const reuseFor = (i: number) => {
-    const before = scenes.slice(0, i).map(x => x.stockFile as string | undefined).filter((x): x is string => !!x).reverse(), after = scenes.slice(i + 1).map(x => x.stockFile as string | undefined).filter((x): x is string => !!x);
-    const all = [...new Set([...before, ...after])];
-    return all.find(f => f !== shown[i - 1]) ?? all[0];
+  // a clip once per video (wr-lightning3 showed the waterspout on beats 5 and 7): a sentence that points back ("remember this building") gets the shot of the
+  // beat that named it; else the least-shown clip, not one the 2 beats before or the next beat show, nearest first; a repeat (n >= 1) is drawn with another crop/segment
+  const shown: (string | undefined)[] = [], uses = new Map<string, number>();
+  scenes.forEach(x => { if (x.stockFile) uses.set(x.stockFile, (uses.get(x.stockFile) ?? 0) + 1); });
+  const reuseFor = (i: number): {file: string; n: number} | undefined => {
+    const noun = /\b(?:this|that|these|those|same)\s+([a-z]{4,})/i.exec(String(scenes[i].narration ?? ''))?.[1].toLowerCase().replace(/s$/, '');
+    const back = noun ? scenes.slice(0, i).findIndex((x, j) => !!shown[j] && new RegExp(`\\b${noun}`, 'i').test(String(x.narration ?? ''))) : -1;
+    if (back >= 0) return {file: shown[back]!, n: 0};
+    const dist = new Map<string, number>();
+    scenes.forEach((x, j) => { if (x.stockFile && j !== i) dist.set(x.stockFile, Math.min(dist.get(x.stockFile) ?? Infinity, Math.abs(j - i) - (j < i ? 0.5 : 0))); });
+    const near = new Set([shown[i - 1], shown[i - 2], scenes[i + 1]?.stockFile]);
+    const all = [...dist.keys()].sort((a, b) => Number(near.has(a)) - Number(near.has(b)) || (uses.get(a) ?? 0) - (uses.get(b) ?? 0) || dist.get(a)! - dist.get(b)!);
+    if (!all[0]) return undefined;
+    const n = uses.get(all[0]) ?? 0;
+    uses.set(all[0], n + 1);
+    return {file: all[0], n};
   };
   const perScene: string[][] = [], out: ScenePlan[] = [];
   // the topic's own groups (what the storyboard's subjects belong to) are tried first when a picture must change: a running video never falls back to coins
@@ -168,10 +178,11 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     if (ent?.headline && layout === 'split') layout = 'kinetic'; // the huge number needs the headline slot
     if (layout === 'grid') layout = WEAK.has(shots[0]?.kind ?? '') ? 'kinetic' : 'hero'; // an explicit shot.layout grid too // six shields for 'the real reason' read as clip art (ep016); a full-size lone symbol was clipped, so the headline carries it
     // drawn icons never stand on footage: no footage loops behind drawn beats (two styles per frame read as a template, VISUAL-BAR)
-    const reuse = footage && !s.stockFile && ['talk', 'title', 'big_number'].includes(s.type) ? reuseFor(i) : undefined;
+    // data beats (list/compare...) keep their cards but stand on footage too, no drawn hero (sc-moon2: a balance scale in a moon video)
+    const ru = footage && !s.stockFile && FOOTAGE_TYPES.has(s.type) ? reuseFor(i) : undefined, reuse = ru?.file;
     if (reuse) layout = 'broll';
     shown[i] = (s.stockFile as string | undefined) ?? reuse;
-    out.push({env, pal: (i + (g.length % 4)) % 4, camera, zoom: i % 2 ? 'close' : 'wide', layout, shots, companion, character: layout === 'broll' ? undefined : character, ...(reuse ? {reuse} : {}), ...(dropped[i] ? {noStock: true} : {}), ...(ent?.headline ? {headline: ent.headline} : {}), ...(o.wide ? {wide: true} : {})});
+    out.push({env, pal: (i + (g.length % 4)) % 4, camera, zoom: i % 2 ? 'close' : 'wide', layout, shots, companion, character: layout === 'broll' ? undefined : character, ...(ru ? {reuse: ru.file, reuseN: ru.n} : {}), ...(dropped[i] ? {noStock: true} : {}), ...(ent?.headline ? {headline: ent.headline} : {}), ...(o.wide ? {wide: true} : {})});
     prevEnv = env; prevLayout = layout; prevCam = camera;
   });
   // palettes: never the same index twice in a row
@@ -180,6 +191,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
   return out;
 }
 const SUBJECT_SET = new Set(Object.keys(OBJECTS));
+const FOOTAGE_TYPES = new Set(['talk', 'title', 'big_number', 'list', 'checklist', 'compare', 'before_after', 'stats', 'timeline']);
 // symbols any sentence could carry: a topic object the sentence names beats them (en-sleep title: a clock for "memory after missing eight hours of sleep" scored 5)
 const CHARTS = new Set(['line_chart', 'bars3d', 'bars_arrow', 'chart', 'pie', 'gauge', 'donut']);
 export const WEAK = new Set(['hole', 'clock', 'calendar', 'hourglass', 'gears', 'bulb', 'people', 'magnifier', 'shield', 'lock', 'scale', 'pie', 'percent', 'arrow_up', 'arrow_down', 'doc', 'clipboard']);

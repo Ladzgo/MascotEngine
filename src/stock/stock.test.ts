@@ -126,3 +126,11 @@ test('16:9 want: a loosely related hit (5) does not end the search, a match (7) 
   assert.deepEqual([(await run(false, undefined, ['savings']))?.score, (await run(false, 7, ['savings']))?.score], [undefined, 5]);
   assert.equal(autoQuery('Imagine a king traveling with a camel train the size of a city.'), 'king traveling camel');
 });
+
+test('mid-clip check: a clip black at mid-frame scores 0 without asking the vision model', async () => {
+  const {clipScore} = await import('./index.js'), {spawnSync} = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clip-')), f = path.join(dir, 'black.mp4');
+  spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=180x320:d=7', '-pix_fmt', 'yuv420p', f]);
+  assert.equal(await clipScore(f, 'lightning over a house', 'short', dir), 0);
+  fs.rmSync(dir, {recursive: true, force: true});
+});
