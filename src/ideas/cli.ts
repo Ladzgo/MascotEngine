@@ -2,14 +2,14 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {
   MODEL, buildSystem, buildUser, episodeTitles, generateIdeas, ideasPath,
-  mergeIdeas, rankIdeas, readIdeas, writeIdeas,
+  mergeIdeas, misconceptionSeeds, rankIdeas, readIdeas, seedFocus, writeIdeas,
 } from './ideas.js';
 import {requireClient} from '../llm/llm.js';
 import {loadChannel} from '../channel/channel.js';
 
 const root = path.resolve(new URL('../../', import.meta.url).pathname);
 const {values} = parseArgs({
-  options: {channel: {type: 'string'}, count: {type: 'string'}, focus: {type: 'string'}, scout: {type: 'boolean'}, dry: {type: 'boolean'}},
+  options: {channel: {type: 'string'}, count: {type: 'string'}, focus: {type: 'string'}, scout: {type: 'boolean'}, dry: {type: 'boolean'}, 'no-seeds': {type: 'boolean'}},
 });
 function die(msg: string): never { console.error(msg); process.exit(1); }
 
@@ -33,6 +33,10 @@ if (values.scout) {
   const {fetchHeadlines, scoutFocus} = await import('../scout/scout.js');
   const sf = scoutFocus(await fetchHeadlines({niche: channel.niche, banned: channel.bannedTopics, lang: channel.language}));
   if (sf) focus = [focus, sf].filter(Boolean).join('\n'); else console.error('Scout: no headlines (offline?), continuing without.');
+}
+if (!values['no-seeds'] && channel.language === 'en') { // default: ideas grounded in Wikipedia's misconception lists (free, sourced, built-in surprise)
+  const sf = seedFocus(await misconceptionSeeds(14, used));
+  if (sf) focus = [focus, sf].filter(Boolean).join('\n'); else console.error('Seeds: Wikipedia unreachable, continuing without.');
 }
 const client = await requireClient(die);
 

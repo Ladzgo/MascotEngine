@@ -15,7 +15,9 @@ const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9.%\s]/g, ' ').repla
 export async function wikiText(title: string, f: Fetcher = fetch): Promise<{title: string; url: string; text: string} | null> {
   const u = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts|info&inprop=url&explaintext=1&redirects=1&format=json&titles=${encodeURIComponent(title)}`;
   try {
-    const r = await f(u, {headers: UA, signal: AbortSignal.timeout(15000)});
+    let r = await f(u, {headers: UA, signal: AbortSignal.timeout(15000)});
+    // Wikimedia answers bursts with 429 (a missing article is a 200 with "missing"): back off and retry twice
+    for (let k = 1; r.status === 429 && k <= 2; k++) { await new Promise(res => setTimeout(res, 1000 * Math.max(Number(r.headers.get('retry-after')) || 0, 2 * k))); r = await f(u, {headers: UA, signal: AbortSignal.timeout(15000)}); }
     if (!r.ok) return null;
     const p = Object.values(((await r.json()) as {query?: {pages?: Record<string, {title?: string; extract?: string; fullurl?: string; missing?: string}>}}).query?.pages ?? {})[0];
     return p && !('missing' in p) && p.extract && p.fullurl ? {title: p.title ?? title, url: p.fullurl, text: p.extract} : null;
@@ -23,10 +25,10 @@ export async function wikiText(title: string, f: Fetcher = fetch): Promise<{titl
 }
 
 /** A fact is kept only when every number it states appears in the source and most of its content words do too. */
-export function grounded(fact: string, source: string): boolean {
+export function grounded(fact: string, source: string, needNumber = true): boolean {
   const src = norm(source), srcNums = new Set(spokenNumbers(source));
   const nums = spokenNumbers(fact);
-  if (!nums.length || !nums.every(n => srcNums.has(n))) return false;
+  if ((needNumber && !nums.length) || !nums.every(n => srcNums.has(n))) return false;
   const words = norm(fact).split(' ').filter(w => w.length >= 5);
   return words.length > 0 && words.filter(w => src.includes(w)).length / words.length >= 0.6;
 }

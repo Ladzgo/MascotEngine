@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Channel} from '../channel/channel.js';
-import {generateIdeas, lintIdeas, mergeIdeas, rankIdeas, readIdeas, writeIdeas, slug, } from './ideas.js';
+import {generateIdeas, lintIdeas, mergeIdeas, misconceptionSeeds, rankIdeas, readIdeas, writeIdeas, slug, } from './ideas.js';
 
 const ch = Channel.parse({id: 'x', name: 'X', niche: 'money', bannedTopics: ['crypto']});
 const idea = (title: string, extra: any = {}) => ({
@@ -81,6 +81,16 @@ test('slug strips accents instead of cutting words; Hungarian titles dedupe', as
   const r = await generateIdeas({client: c, channel: Channel.parse({id: 'h', name: 'H', language: 'hu'}), count: 3, used: []});
   assert.equal(r.ideas.length, 2);
   assert.match(c.calls[0].system, /channel's language/);
+});
+
+test('misconceptionSeeds: list paragraphs of usable length, used topics skipped', async () => {
+  const para = (s: string) => `${s} `.repeat(5).trim();
+  const text = ['== Food ==', para('Bulls are not enraged by the colour red'), 'short line', para('Goldfish memory lasts months not seconds')].join('\n');
+  const fetcher = async (u: string) => { const t = new URL(u).searchParams.get('titles')!; return new Response(JSON.stringify({query: {pages: {'1': {title: t, extract: /history/.test(t) ? text : '', fullurl: 'u'}}}})); };
+  const s = await misconceptionSeeds(5, ['Goldfish memory lasts months not seconds'], {fetcher: fetcher as any});
+  assert.equal(s.length, 1);
+  assert.match(s[0].text, /^Bulls/);
+  assert.match(s[0].wiki, /history/);
 });
 
 test('rankIdeas: judge score, x0.6 when no fact is in the Wikipedia article, x0.3 when the article is missing; best first', async () => {

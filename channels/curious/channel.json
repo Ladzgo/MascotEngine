@@ -1,0 +1,12 @@
+{
+  "id": "curious",
+  "name": "Wait, Really?",
+  "description": "45-second Shorts on surprising, true facts about everyday things, the body, nature, space and history.",
+  "niche": "surprising everyday science, nature, space and history facts",
+  "audience": "Curious scrollers of any age; no background knowledge assumed",
+  "tone": "Punchy, warm, a little wry. One clear mechanism, one striking number, never hype. Every claim true and sourced.",
+  "language": "en",
+  "bannedTopics": [],
+  "postingPerWeek": 2,
+  "createdAt": "2026-11-28T17:02:08.392Z"
+}

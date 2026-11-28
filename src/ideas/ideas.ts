@@ -41,7 +41,7 @@ export function buildSystem(ch: ChannelInfo): string {
   return `You generate video ideas for a YouTube channel.
 ${channelContext(ch)}
 
-What wins on YouTube Shorts / TikTok / Reels: a scroll-stopping idea is a TRUE, counter-intuitive claim about something nearly everyone has seen, used, paid for or wondered about (everyday objects, the body, food, money habits, famous places, nature). The title opens a curiosity gap: the viewer has a wrong or no answer and wants the real one, which the video gives in under 50 seconds with one mechanism and one surprising number. Prefer "Why X does Y" / "the real reason" / "X is not what you think" shapes over lists and how-tos. Avoid niche jargon, insider topics and anything only an expert would care about. Worn-out title phrases are banned: "than you think", "the truth about", "the real cost of", "is lying to you", "hidden". The claim must be literally true as stated (no "grows every day" for a summer-heat effect).
+What wins on YouTube Shorts / TikTok / Reels: a scroll-stopping idea is a TRUE, counter-intuitive claim about something nearly everyone has seen, used, paid for or wondered about (everyday objects, the body, food, money habits, famous places, nature). The title opens a curiosity gap: the viewer has a wrong or no answer and wants the real one, which the video gives in under 50 seconds with one mechanism and one surprising number. Prefer "Why X does Y" / "the real reason" / "X is not what you think" shapes over lists and how-tos. Avoid niche jargon, insider topics and anything only an expert would care about, and stay away from politics, religion, abortion, vaccines/medical advice and tragedies. Worn-out title phrases are banned: "than you think", "the truth about", "the real cost of", "is lying to you", "hidden". The claim must be literally true as stated (no "grows every day" for a summer-heat effect).
 
 Rules: ideas must be specific (one concrete claim, number or situation, not a broad subject), surprising, and non-clickbait (no "you won't believe", no fear-baiting). Each has a clear opinion/angle. No guaranteed-returns or advice claims, never tell viewers what to buy, sell or hold. Every idea needs an angle package: a hook that contains a number or a named person, a target viewer, and 3 surprising facts with sources (or a calc). Every idea must be checkable: list what facts must be verified in needsSources. Write every field (title, angle, hook, whyInteresting) in the channel's language; keep the JSON keys and the format/difficulty values exactly as specified. Do not repeat or lightly reword the titles listed as already used, and do not reuse their core claim in a new wrapper. Vary the formats across the batch; about a third of the titles should contain a concrete number, amount or timeframe; never write generic titles like "Everything you need to know about X".
 
@@ -138,12 +138,27 @@ export async function generateIdeas(o: {
   throw new Error(`Ideas failed validation after retry:\n- ${last.join('\n- ')}`);
 }
 
-const JUDGE_SYSTEM = `You pick topics for YouTube Shorts / TikTok / Reels. Score each idea 0-100 as the share of casual scrollers who would stop and watch to the end:
+export const MISCONCEPTION_LISTS = ['List of common misconceptions about science, technology, and mathematics', 'List of common misconceptions about history', 'List of common misconceptions about arts and culture'];
+/** Seed material for scroll-stopping ideas: n random entries of Wikipedia's misconception lists (a popular belief + the sourced correction:
+ *  broad appeal, surprise and checkability in one), skipping entries that overlap used titles. Empty when offline. */
+export async function misconceptionSeeds(n: number, used: string[], o: {fetcher?: Fetcher; rand?: () => number} = {}): Promise<{wiki: string; text: string}[]> {
+  const rand = o.rand ?? Math.random, all: {wiki: string; text: string}[] = [];
+  for (const t of MISCONCEPTION_LISTS) {
+    const p = await wikiText(t, o.fetcher);
+    for (const para of (p?.text ?? '').split('\n')) if (para.length >= 140 && para.length <= 900 && !/^=|see also|references/i.test(para)) all.push({wiki: p!.title, text: para.trim()});
+  }
+  const fresh = all.filter(s => !used.some(u => similar(u, s.text.slice(0, 120))));
+  for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
+  return fresh.slice(0, n);
+}
+export const seedFocus = (seeds: {wiki: string; text: string}[]) => seeds.length ? `True, sourced material (Wikipedia's lists of common misconceptions). Build most ideas on ONE of these entries when it fits the channel niche: the common belief is the hook, the correction is the payoff; copy facts close to the entry wording and set "wiki" to the list title given in brackets. Never add claims the entry does not make. Titles stay a plain claim or a why-question about the everyday thing ("Bulls don't hate red", "Why your goldfish remembers you"), never "Topic: A or B?".\n${seeds.map((s, i) => `${i + 1}. [${s.wiki}] ${s.text}`).join('\n')}` : '';
+
+const JUDGE_SYSTEM =`You pick topics for YouTube Shorts / TikTok / Reels. Score each idea 0-100 as the share of casual scrollers who would stop and watch to the end:
 curiosity gap (0-30): the title makes the viewer feel they do not know the answer and want it;
 surprise (0-25): the answer contradicts what most people believe, with one striking number;
 broad appeal (0-25): about something nearly everyone has seen, used, paid for or wondered about (not niche, not jargon);
 short fit (0-20): one claim and one mechanism, explainable and showable in under 50 seconds.
-Be harsh: a plain how-to or a list is under 40; only a genuine "wait, really?" scores over 80. A claim that sounds false or exaggerated scores 0.
+Be harsh: a plain how-to or a list is under 40; politics, religion, abortion, vaccines/medical advice, crime victims and tragedies are under 30 (they divide or upset a casual audience); only a genuine "wait, really?" scores over 80. A claim that sounds false or exaggerated scores 0.
 Output ONLY JSON: {"scores": [one integer per idea, in order]}`;
 
 /** Judge + truth check: one judge call (curiosity gap, surprise, broad appeal, Short fit), then each idea's facts are looked up in its Wikipedia article.
@@ -156,9 +171,10 @@ export async function rankIdeas(client: Client, ideas: Idea[], o: {model?: strin
     const raw = (extractJson((await client.messages.create({model: o.model ?? STAGE_MODELS.judge, max_tokens: 400, system: JUDGE_SYSTEM, messages: [{role: 'user', content: list}]})).content.map(c => c.text ?? '').join('')) as {scores?: unknown}).scores;
     if (Array.isArray(raw) && raw.length === ideas.length) js = raw.map(v => Math.max(0, Math.min(100, Number(v) || 0)));
   } catch { /* unjudged: 50 each, the truth check still orders them */ }
-  const pages = await Promise.all(ideas.map(x => (x.wiki ? wikiText(x.wiki, o.fetcher) : Promise.resolve(null))));
+  const pages: Awaited<ReturnType<typeof wikiText>>[] = [];
+  for (const x of ideas) pages.push(x.wiki ? await wikiText(x.wiki, o.fetcher) : null); // one at a time: parallel bursts get 429 from Wikimedia
   return ideas.map((x, n) => {
-    const p = pages[n], checked = p ? (x.facts ?? []).filter(f => grounded(f.fact, p.text)).length : 0;
+    const p = pages[n], checked = p ? (x.facts ?? []).filter(f => grounded(f.fact, p.text, false)).length : 0; // a fact without a figure counts by its wording
     return {...x, judge: js[n], checked, score: Math.round(js[n] * (!p ? 0.3 : checked ? 1 : 0.6))};
   }).sort((a, b) => b.score! - a.score!);
 }
