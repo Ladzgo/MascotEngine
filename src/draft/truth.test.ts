@@ -2,6 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {arithmeticOk, danglingPronoun, ratioOk, truthGates, numbersIn, digits, mergeFragments, offTopicLabel} from './truth.js';
 
+test('sourced numbers: ratio and share claims must come from facts/angle when they exist (wr-bats)', () => {
+  const s = (narration: string) => ({type: 'talk', emotion: 'neutral', emphasis: [], narration});
+  const ep = {title: 'Bats', scenes: [s('Bats are not blind.'), s('Most bats, like 70%, use sound.'), s('29% rely on vision.'), s('They see 30 times better than us.'), s('At 10% of the time, not much.'), s('70% of species echolocate.'), s('End.')]} as any;
+  const out = truthGates(ep, [29, 30, 10, 70], [70]).ep.scenes.map((x: any) => x.narration);
+  assert.deepEqual(out, ['Bats are not blind.', 'Most bats, like 70%, use sound.', '70% of species echolocate.', 'End.']);
+  assert.equal(truthGates(ep, [29, 30, 10, 70]).ep.scenes.length, 7); // nothing sourced: the outline's numbers stand (old behaviour)
+});
+
 test('offTopicLabel: a label naming what the video never says', () => {
   const said = 'Why the Moon Always Shows the Same Side. It takes 27.3 days. Earth gravity locks the Moon. Blood flow matters.';
   assert.ok(offTopicLabel("Mercury's Twist", said));

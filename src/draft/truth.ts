@@ -34,7 +34,7 @@ const PRON = /^\s*(she|he|her|his|him)\b/i, PERSON_WORD = /\b(woman|man|girl|boy
 /** A beat that opens on "She/He/His..." needs a named (or described) person in an earlier beat. */
 export const danglingPronoun = (line: string, earlier: string[]) => PRON.test(line) && !earlier.some(e => namesPerson(e) || PERSON_WORD.test(e));
 
-const RATIO = new RegExp(String.raw`(${NUM}|twice|three times|half)\s*(?:times|x)?\s*(?:as\s+\w+|more|less|faster|slower|bigger|smaller|higher|lower|longer|shorter|stronger|cheaper|brighter|heavier)\b`, 'i');
+const RATIO = new RegExp(String.raw`(${NUM}|twice|three times|half)\s*(?:times|x)?\s*(?:as\s+\w+|more|less|faster|slower|bigger|smaller|higher|lower|longer|shorter|stronger|cheaper|brighter|heavier|better|worse|louder|deeper|older|larger)\b`, 'i');
 /** "1.5 times as fast", "3x more": the factor must be a sourced number (facts.json / outline), else the claim is invented. Returns null when there is no ratio claim. */
 export function ratioOk(line: string, allowed: number[], said: number[] = allowed): boolean | null {
   const m = line.match(RATIO);
@@ -71,15 +71,25 @@ export function offTopicLabel(label: string, said: string): boolean {
   return ws.some(w => /^[A-Z][a-z]/.test(w) && unsaid(w)) && ws.filter(unsaid).length * 2 > ws.length;
 }
 
-/** Drop middle beats that fail a gate (hook and last line stay); returns the reasons for the log. Off-topic big-number labels are cleared. */
-export function truthGates(ep: Episode, allowed: number[]): {ep: Episode; dropped: string[]} {
+const SHARE = /\b(\d+(?:\.\d+)?)\s?(?:%|percent)\s+(?:of\b|(?:[a-z]+\s+)?(?:use|uses|rely|relies|are|is|have|has|can|do|does|see|sees|say|said)\b)/i;
+/** "29% rely on vision", "10% of the time": a share-of-the-world claim must be a sourced number. Returns null when there is none. */
+export function shareOk(line: string, sourced: number[]): boolean | null {
+  const m = line.match(SHARE);
+  return m ? sourced.some(n => near(n, Number(m[1]))) : null;
+}
+
+/** Drop middle beats that fail a gate (hook and last line stay); returns the reasons for the log. Off-topic big-number labels are cleared.
+ *  sourced = numbers from Wikipedia facts and the supplied angle only: when given, ratio and share claims must use them (the outline's own
+ *  numbers are model-written: wr-bats said "They see 30 times better than us" and "29% rely on vision" from an outline that invented both). */
+export function truthGates(ep: Episode, allowed: number[], sourced: number[] = []): {ep: Episode; dropped: string[]} {
+  const ratioBase = sourced.length ? sourced : allowed;
   const all = `${ep.title} ${ep.scenes.map(s => s.narration).join(' ')}`;
   ep = {...ep, scenes: ep.scenes.map(s => (s.type === 'big_number' && offTopicLabel(s.label, all) ? {...s, label: ''} : s)) as Episode['scenes']};
   const sc = ep.scenes, dropped: string[] = [], keep: Sc[] = [], said = sc.flatMap(s => numbersIn(digits(s.narration).replace(RATIO, '')));
   sc.forEach((s, i) => {
     const line = digits(s.narration), next = digits(sc[i + 1]?.narration ?? '');
     const mid = i > 0 && i < sc.length - 1;
-    const why = !mid ? '' : arithmeticOk(line, next) === false ? 'arithmetic' : danglingPronoun(line, keep.map(k => k.narration)) ? 'pronoun with no person' : ratioOk(line, allowed, said) === false ? 'unsourced ratio' : '';
+    const why = !mid ? '' : arithmeticOk(line, next) === false ? 'arithmetic' : danglingPronoun(line, keep.map(k => k.narration)) ? 'pronoun with no person' : ratioOk(line, ratioBase, said) === false ? 'unsourced ratio' : sourced.length && shareOk(line, sourced) === false ? 'unsourced share' : '';
     if (why) dropped.push(`${why}: "${s.narration}"`); else keep.push(s);
   });
   return {ep: {...ep, scenes: keep as Episode['scenes']}, dropped};

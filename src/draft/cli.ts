@@ -5,7 +5,7 @@ import {loadChannel, channelContext, DEFAULT_CHANNEL_ID} from '../channel/channe
 import {requireClient} from '../llm/llm.js';
 import {splitBeats} from './beats.js';
 import {researchFacts, type Fact} from './facts.js';
-import {closeLoop, concreteGaps, dropFlat, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle, strayLines} from './story.js';
+import {closeLoop, concreteGaps, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle, strayLines} from './story.js';
 import {criticNotes, criticPass, ensurePayoff} from './critic.js';
 import {editPass, fixEpisode} from './editor.js';
 import {isHu} from './lang.js';
@@ -96,19 +96,21 @@ try {
   const improved = storyOn && !values['no-rewrite'] ? await improveStory(client, ep, story0, {model, log, maxWords: values.short ? 14 : 28, facts: [...facts.flatMap(f => f.numbers), ...lastAllowed.filter(n => Number.isInteger(n) || n < 100).slice(0, 40)], factLines: facts.map(f => f.text), ...(values.short ? {est: estSec, maxSec: 6.5} : {})}) : {ep, score: story0.score, history: [story0.score]};
   ep = improved.ep;
   const story = {...story0, score: improved.score, history: improved.history};
-  // last truth pass: middle talk lines a fact-check calls off-topic or false go while the Short stays over 36 s (sd-airplane ended "So airplane mode can actually speed up charging" after saying the opposite)
+  // last truth pass: middle talk lines a fact-check calls off-topic or false go while the Short stays over 28 s (sd-airplane ended "So airplane mode can actually speed up charging" after saying the opposite;
+  // at 36 s wr-bats kept 5 flagged lines, QA allows 15-62 s: truth beats length). The checker sees the sourced facts.
   if (storyOn && values.short) {
-    const narr = ep.scenes.map(s => s.narration), bad = new Set((await strayLines(client, `${ep.title}\n${narr[0]}`, narr)).filter(i => i > 0 && i < narr.length - 1 && ep.scenes[i].type === 'talk'));
+    const src = [values.angle, ...facts.map(f => f.text)].filter(Boolean).join(' ').slice(0, 1500);
+    const narr = ep.scenes.map(s => s.narration), bad = new Set((await strayLines(client, `${ep.title}\n${narr[0]}${src ? `\nSourced facts: ${src}` : ''}`, narr)).filter(i => i > 0 && i < narr.length - 1 && ep.scenes[i].type === 'talk'));
     const kept = ep.scenes.filter((_, i) => !bad.has(i));
-    if (bad.size && kept.reduce((a, s) => a + estSec(s) + SCENE_PAD, 0) >= 36) { log(`truth: ${bad.size} off-topic/false lines dropped (${[...bad].map(i => `"${narr[i]}"`).join(', ').slice(0, 200)})`); ep = {...ep, scenes: kept as typeof ep.scenes}; }
-    else if (bad.size) log(`truth: ${bad.size} flagged lines kept (dropping them would cut the Short under 36 s)`);
+    if (bad.size && kept.reduce((a, s) => a + estSec(s) + SCENE_PAD, 0) >= 28) { log(`truth: ${bad.size} off-topic/false lines dropped (${[...bad].map(i => `"${narr[i]}"`).join(', ').slice(0, 200)})`); ep = {...ep, scenes: kept as typeof ep.scenes}; }
+    else if (bad.size) log(`truth: ${bad.size} flagged lines kept (dropping them would cut the Short under 28 s)`);
   }
   // story rewrites may run long; Shorts re-tighten and re-split before the storyboard sees the final text
   if (values.short && improved.history.length > 1) ep = splitBeats(await tightenLong(client, ep, {model, est: estSec, maxSec: 4.4, log}), {max: 11, clauses: true});
   const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
   ep = {...ep, scenes: ep.scenes.map(s => ({...s, narration: numeralize(s.narration)})).filter((s, i, a) => i === 0 || norm(s.narration) !== norm(a[i - 1].narration)) as typeof ep.scenes}; // a line said twice in a row (sd-banana hook twice) goes // story/tighten rewrites run after autoFix and can spell amounts out again (ep011-v3 "one thousand eight hundred twenty five dollars")
   if (values.short) { const m = mergeFragments(ep, estSec); if (m.merged) { log(`fragments: ${m.merged} continuation beats joined`); ep = m.ep; } } // before the gates: "365 times 25." + "Equals 9125 days." is checkable only as one line
-  const gated = truthGates(ep,[...facts.flatMap(f => f.numbers), ...lastAllowed]); // deterministic: wrong/unsaid arithmetic, dangling She/He, unsourced "N times as fast" (sc-moon2)
+  const gated = truthGates(ep, [...facts.flatMap(f => f.numbers), ...lastAllowed], [...facts.flatMap(f => f.numbers), ...extraNumbers(values.angle ?? '')]); // deterministic: wrong/unsaid arithmetic, dangling She/He, unsourced "N times as fast" (sc-moon2)
   if (gated.dropped.length) { log(`truth gates: ${gated.dropped.length} beats dropped (${gated.dropped.join('; ').slice(0, 300)})`); ep = gated.ep; }
   if (values.short) ep = splitBeats(ep, {max: 11, clauses: true, est: estSec, maxSec: 4.4}); // last word: a beat over 4.4 s spoken splits at a sentence end even under 11 words (sc-honey compare beat read 5.0 s, QA max 5 s)
   if (!values['no-storyboard']) ep = await storyboard(client, ep, {model, log: m => console.log(`DRAFT_NOTE ${m}`)});

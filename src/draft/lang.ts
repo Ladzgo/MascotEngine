@@ -38,7 +38,7 @@ export const HU_NUMBERISH = /\d|(?<![\p{L}])(százalék|dollár|forint|euró|eze
 export const HU_PAYOFF = /(?<![\p{L}])(szóval|tehát|végül|összefoglalva|ne feledd|jegyezd meg|érdemes|emlékezz|tanuls\p{L}*|lényeg\p{L}*|legközelebb|kezd(?:d|j)\p{L}*|próbál(?:d|j)\p{L}*|ellenőrizd|nézd meg|nézz\p{L}*|számolj\p{L}*|hasonlítsd|kérdezd|olvasd|ne \p{L}+j)(?![\p{L}])/iu;
 
 export const CLOSERS = {
-  en: 'So next time, run the numbers on your own case first.', // fallback only: closeLoop writes a line that loops to the hook
+  en: 'So next time, remember the real reason.', // fallback only: closeLoop writes a line that loops to the hook; topic-neutral ("run the numbers" closed a tickling Short)
   hu: 'A tanulság: nézd meg magad a számokat, mielőtt döntesz.',
 };
 

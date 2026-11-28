@@ -72,10 +72,14 @@ export function deviceRetention(root = new URL('../../', import.meta.url).pathna
   } catch { return {}; }
 }
 /** One device not used in the last N episodes; the topic picks among the rest deterministically (same topic, same device). Devices whose measured retention is more than 5 points under the median sit out. */
+const MONEY_DEVICES = ['simulation', 'banks_trick', 'before_after'];
+const MONEY_TOPIC = /[$€£%]|\b(money|price|cost|pay|paid|loan|debt|sav(e|ing)|invest|interest|budget|fee|tax|salary|wage|bill|card|bank|mortgage|rent|inflation|subscription|insurance|stock|fund|cash|dollar|spend)/i;
 export function pickDevice(topic: string, recent: string[], force?: string, retention: Record<string, number> = deviceRetention()): Device {
   const f = deviceById(force); if (f) return f;
-  const free = DEVICES.filter(d => !recent.includes(d.id));
-  let pool = free.length ? free : DEVICES.filter(d => d.id !== recent[0]);
+  // money-shaped devices only for money topics: "Bats are not blind" as a 10-year simulation opened "If you did bat eyes for 10 years" (wr-bats)
+  const fits = MONEY_TOPIC.test(topic) ? DEVICES : DEVICES.filter(d => !MONEY_DEVICES.includes(d.id));
+  const free = fits.filter(d => !recent.includes(d.id));
+  let pool = free.length ? free : fits.filter(d => d.id !== recent[0]);
   const known = Object.values(retention).sort((a, b) => a - b);
   if (known.length >= 2) { const med = known[Math.floor(known.length / 2)], kept = pool.filter(d => !(d.id in retention) || retention[d.id] >= med - 5); if (kept.length) pool = kept; }
   return pool[hash(topic) % pool.length];
@@ -209,7 +213,7 @@ export function concrete(t: string): boolean {
 /** Indexes of lines that belong to another topic or state something false: the story judge scored a retell with "Mia bets $10 on red" in a banana Short at 95 (sd-banana). Fails open. */
 export async function strayLines(client: Client, topic: string, lines: string[], model?: string): Promise<number[]> {
   try {
-    const j = extractJson(text(await client.messages.create({model: model ?? STAGE_MODELS.check, max_tokens: 300, system: 'You fact-check a short video script. List the numbers of the lines that belong to a different topic than the video, or state something false or physically impossible. Questions and figures of speech ("felt like a zombie") are fine. Output ONLY JSON: {"bad": [line numbers]}', messages: [{role: 'user', content: `Video: ${topic}\n${lines.map((l, i) => `${i + 1}. ${l}`).join('\n')}`}]}))) as {bad?: unknown};
+    const j = extractJson(text(await client.messages.create({model: model ?? STAGE_MODELS.check, max_tokens: 300, system: 'You fact-check a short video script. List the numbers of the lines that belong to a different topic than the video, or state something false or physically impossible, or (when sourced facts are given) state a number, share or comparison those facts do not support. Questions and figures of speech ("felt like a zombie") are fine. Output ONLY JSON: {"bad": [line numbers]}', messages: [{role: 'user', content: `Video: ${topic}\n${lines.map((l, i) => `${i + 1}. ${l}`).join('\n')}`}]}))) as {bad?: unknown};
     return (Array.isArray(j.bad) ? j.bad : []).map(x => Number(x) - 1).filter(i => Number.isInteger(i) && i >= 0 && i < lines.length);
   } catch { return []; }
 }

@@ -13,6 +13,7 @@ test('pickDevice avoids recent devices and is deterministic per topic', () => {
   const d = pickDevice('credit cards', recent);
   assert.ok(!recent.includes(d.id)); assert.equal(pickDevice('credit cards', recent).id, d.id);
   assert.equal(pickDevice('x', [], 'simulation').id, 'simulation');
+  for (const t of ['Bats are not blind', 'Why onions make you cry', 'Bulls and red capes']) assert.ok(!['simulation', 'banks_trick', 'before_after'].includes(pickDevice(t, []).id), t);
   assert.equal(new Set(DEVICES.map(x => x.id)).size, DEVICES.length);
 });
 test('extraNumbers reads numbers from fields and text', () => {
