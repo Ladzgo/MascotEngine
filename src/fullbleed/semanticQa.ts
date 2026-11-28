@@ -13,6 +13,7 @@ import {renderStill, selectComposition} from '@remotion/renderer';
 import {Episode, parseDecisions} from '../schema.js';
 import {loadCharacterAssets, withArt, withStock} from '../pipeline/render.js';
 import {chromiumTuning} from '../pipeline/renderOpts.js';
+import {resolveVlm, VLM_MODELS} from '../stock/index.js';
 
 /** Scores of re-chosen beats, rendered from the changed episode with the current timings/decisions (a dropped stock clip stays off). */
 async function rescore(raw: unknown, beats: number[]): Promise<Map<number, number>> {
@@ -41,7 +42,7 @@ const ep = loadEpisode(id), dir = episodeDir(ep.id), b = `${dir}build/`;
 const file = arg('file') ?? [`${b}${ep.id}-final.mp4`, `${b}${ep.id}-preview.mp4`].filter(f => fs.existsSync(f)).sort((x, y) => fs.statSync(y).mtimeMs - fs.statSync(x).mtimeMs)[0]; // the newest render: a stale final hid every preview change
 if (!file) { console.error(`no rendered video in ${b}`); process.exit(2); }
 const dec = JSON.parse(fs.readFileSync(`${b}decisions.json`, 'utf8'));
-const model = arg('model') ?? process.env.VLM_MODEL ?? 'qwen2.5vl:7b', host = (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+const model = arg('model') ?? await resolveVlm() ?? VLM_MODELS[0], host = (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 // the model host is shared (agent B falls back to a local text model): start only when no other model is loaded, else every call times out (max 10 min)
 async function waitForFreeOllama(maxMs = 600000): Promise<boolean> {
   for (const t0 = Date.now(); Date.now() - t0 < maxMs; await new Promise(r => setTimeout(r, 10000))) {

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {contentWords} from '../fullbleed/assetPick.js';
+import {sceneQueries} from './sceneQueries.js';
 import {openverse, pexels, pixabay, setApiCacheDir, wikimedia, type Fetcher, type Query, type StockHit} from './providers.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -103,19 +104,26 @@ export async function chooseStock(epDir: string, scene: number, stock: {query: s
   return rec;
 }
 /** Best licensed match for one query. Provider order: Pexels, Pixabay (when keyed), then Openverse, Wikimedia Commons. Downloads once into assets/stock-cache/<sha1>.<ext>. */
-const VLM_HOST = () => (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, ''), VLM_MODEL = () => process.env.VLM_MODEL ?? 'qwen2.5vl:7b';
+// qwen3-vl grades (the 7B answered 5 to nearly every drawn hero and footage alike) at the same speed (~10 s per new image on an M1 Pro); the 7B is the fallback
+export const VLM_MODELS = ['qwen3-vl:8b-instruct', 'qwen2.5vl:7b'];
+let vlmModel = process.env.VLM_MODEL;
+const VLM_HOST = () => (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, ''), VLM_MODEL = () => vlmModel ?? VLM_MODELS[1];
 export const VLM_MIN = 5, VLM_BUDGET = 10; // below 5 ("unrelated") a candidate is not used: the drawn subject is better than off-topic footage; at most 10 checks per beat, then the drawn subject stays
 let vlmUp: boolean | undefined;
-/** Is the local vision model there? Asked once per process. */
-export async function vlmAvailable(): Promise<boolean> {
-  if (vlmUp === undefined) try { const r = await fetch(`${VLM_HOST()}/api/tags`, {signal: AbortSignal.timeout(3000)}); vlmUp = r.ok && JSON.stringify(await r.json()).includes(VLM_MODEL().split(':')[0]); } catch { vlmUp = false; }
-  return vlmUp;
+/** The vision model to use: VLM_MODEL, else the first pulled of VLM_MODELS; undefined = none pulled. Asked once per process. */
+export async function resolveVlm(): Promise<string | undefined> {
+  if (vlmUp === undefined) try {
+    const r = await fetch(`${VLM_HOST()}/api/tags`, {signal: AbortSignal.timeout(3000)}), names = r.ok ? ((await r.json()) as {models?: {name: string}[]}).models?.map(m => m.name) ?? [] : [];
+    vlmModel ??= VLM_MODELS.find(m => names.includes(m)); vlmUp = !!vlmModel && names.includes(vlmModel);
+  } catch { vlmUp = false; }
+  return vlmUp ? vlmModel : undefined;
 }
+export const vlmAvailable = async () => !!(await resolveVlm());
 /** Vision check of one candidate: its preview image, cropped to what the frame will show (centre 9:16 of a landscape clip in a Short), scored 0-10 against the
  *  sentence by the local model (same question as qa:semantic). Cached per (image, sentence) in <cache>/vlm/. null = could not check. */
 export async function vlmScore(hit: StockHit, sentence: string, format: Format, dir: string, f: Fetcher = fetch): Promise<number | null> {
   if (!hit.thumb) return null;
-  const key = crypto.createHash('sha1').update(`${hit.thumb}|${sentence}|${format}`).digest('hex').slice(0, 20), cf = path.join(dir, 'vlm', `${key}.json`);
+  const key = crypto.createHash('sha1').update(`${hit.thumb}|${sentence}|${format}${VLM_MODEL() === 'qwen2.5vl:7b' ? '' : `|${VLM_MODEL()}`}`).digest('hex').slice(0, 20), cf = path.join(dir, 'vlm', `${key}.json`);
   try { return JSON.parse(fs.readFileSync(cf, 'utf8')).score; } catch { /* not cached */ }
   try {
     const r = await f(hit.thumb, {signal: AbortSignal.timeout(30000)}); if (!r.ok) return null;
@@ -126,7 +134,7 @@ export async function vlmScore(hit: StockHit, sentence: string, format: Format, 
     if (c.status !== 0) return null;
     const prompt = `This picture is b-roll in an explainer video. At this moment the narrator says: "${sentence}"\nDoes the picture illustrate what is said (the objects, people, place or action make sense for those words)? Reply with JSON only: {"score": integer 0-10 (0 = unrelated, 5 = loosely related, 10 = exactly what is described)}`;
     const res = await withOllamaLock('stock-vlm', () => fetch(`${VLM_HOST()}/api/chat`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(240000),
-      body: JSON.stringify({model: VLM_MODEL(), stream: false, keep_alive: '30s', format: 'json', options: {temperature: 0.1}, messages: [{role: 'user', content: prompt, images: [fs.readFileSync(png).toString('base64')]}]})}));
+      body: JSON.stringify({model: VLM_MODEL(), stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: prompt, images: [fs.readFileSync(png).toString('base64')]}]})}));
     fs.rmSync(png, {force: true});
     if (!res.ok) return null;
     const score = Math.max(0, Math.min(10, Number(JSON.parse(((await res.json()) as {message?: {content?: string}}).message?.content ?? '{}').score) || 0));
@@ -187,21 +195,32 @@ export function creditLines(items: StockRecord[]): string[] {
 /** Fetch stock for every scene with `stock`, write episodes/<id>/stock.json and return the records.
  *  Idempotent: a beat whose query is unchanged and whose file still exists keeps its record (so a "Swap image" choice survives re-runs).
  *  A beat without a result is skipped silently (procedural visuals stay). Progress goes to `o.progress(done, total, query)`. */
-export async function stockForEpisode(epDir: string, scenes: {stock?: {query: string; kind: 'photo' | 'video'}; narration?: string; type?: string}[], format: Format, o: {env?: Env; fetcher?: Fetcher; cacheDir?: string; log?: (m: string) => void; progress?: (done: number, total: number, query: string) => void} = {}): Promise<StockRecord[]> {
+export async function stockForEpisode(epDir: string, scenes: {stock?: {query: string; kind: 'photo' | 'video'}; narration?: string; type?: string}[], format: Format, o: {env?: Env; fetcher?: Fetcher; cacheDir?: string; log?: (m: string) => void; progress?: (done: number, total: number, query: string) => void; sceneQueries?: typeof sceneQueries} = {}): Promise<StockRecord[]> {
   const items: StockRecord[] = [], prev = readStock(epDir).items, cache = o.cacheDir ?? CACHE_DIR, topic = topicWords(epDir);
   let done = 0;
   // vision check of candidates: on for real runs (no env passed, model pulled; STOCK_VLM=0 turns it off), opt-in (STOCK_VLM=1) when a caller passes its own env (tests)
   const vlm = (o.env ? o.env.STOCK_VLM === '1' : process.env.STOCK_VLM !== '0') && await vlmAvailable(), wide = format === 'wide' && vlm;
-  // 16:9 with the vision check: a talk beat without a query searches its own sentence; only a match (>= 7) is kept, it plays full-frame (lf-inflation-fb: 59 of 90 beats had no query)
-  const jobs = scenes.map(s => s.stock ?? (wide && s.type === 'talk' && autoQuery(s.narration ?? '') ? {query: autoQuery(s.narration ?? ''), kind: 'video' as const, auto: true} : undefined));
+  // 16:9 with the vision check: a talk beat without a query searches concrete scenes an LLM names for its sentence, then its own words; only a match (>= 7) is kept,
+  // it plays full-frame (lf-inflation-fb: 59 of 90 beats had no query). A storyboard query that finds no match tries the scene queries too.
+  let title = '';
+  try { title = String(JSON.parse(fs.readFileSync(path.join(epDir, 'episode.json'), 'utf8')).title ?? ''); } catch { /* no episode file (tests) */ }
+  const sq = wide && (o.sceneQueries || !o.env) ? await (o.sceneQueries ?? sceneQueries)(epDir, title, scenes.map(s => (s.type === 'talk' ? s.narration ?? '' : '')), {log: o.log}) : [];
+  const jobs = scenes.map((s, i) => {
+    const alts = [...(sq[i] ?? []), ...(wide && s.type === 'talk' ? [autoQuery(s.narration ?? '')] : [])].filter((q, k, a) => q && a.indexOf(q) === k);
+    if (s.stock) return {...s.stock, alts: alts.filter(q => q !== s.stock!.query)};
+    return wide && s.type === 'talk' && alts.length ? {query: alts[0], kind: 'video' as const, auto: true, alts: alts.slice(1)} : undefined;
+  });
   const total = jobs.filter(Boolean).length;
   for (const [i, s] of scenes.entries()) {
     const st = jobs[i];
     if (!st) continue;
-    const prior = prev.find(x => x.scene === i && x.query === st.query && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
+    const prior = prev.find(x => x.scene === i && [st.query, ...st.alts].includes(x.query) && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
     // (a video query's record may hold the photo it fell back to: still the same choice)
     const keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT && (prior.wanted ?? 0) < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
-    const got0 = keep ? null : await fetchStock({query: st.query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, ...(wide ? {want: WIDE_WANT, budget: 16} : {})});
+    const fetchQ = (query: string, budget: number) => fetchStock({query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, ...(wide ? {want: WIDE_WANT, budget} : {})});
+    let got0 = keep ? null : await fetchQ(st.query, 'auto' in st ? 8 : 16);
+    // shortcut: one batch of 4 checks per further query keeps a 90-beat run near an hour on the 7B judge; raise when the judge is faster
+    if (!keep && wide) for (const q of st.alts) { if ((got0?.score ?? 0) >= WIDE_WANT) break; const g = await fetchQ(q, 4); if (g && (g.score ?? 0) > (got0?.score ?? 0)) got0 = g; }
     o.progress?.(++done, total, st.query);
     if (keep) { // a kept record from before the vision check gets its score from the local file (16:9 uses it: >= 7 full-frame, <= 5 drawn hero)
       const lp = path.join(cache, path.basename(keep.file)), v = vlm && typeof keep.score !== 'number' && s.narration ? await vlmScore({thumb: lp} as StockHit, s.narration, format, cache, async u => new Response(fs.readFileSync(u))) : null;
