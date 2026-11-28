@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Channel} from '../channel/channel.js';
-import {generateIdeas, lintIdeas, mergeIdeas, readIdeas, writeIdeas, slug, } from './ideas.js';
+import {generateIdeas, lintIdeas, mergeIdeas, rankIdeas, readIdeas, writeIdeas, slug, } from './ideas.js';
 
 const ch = Channel.parse({id: 'x', name: 'X', niche: 'money', bannedTopics: ['crypto']});
 const idea = (title: string, extra: any = {}) => ({
@@ -81,4 +81,15 @@ test('slug strips accents instead of cutting words; Hungarian titles dedupe', as
   const r = await generateIdeas({client: c, channel: Channel.parse({id: 'h', name: 'H', language: 'hu'}), count: 3, used: []});
   assert.equal(r.ideas.length, 2);
   assert.match(c.calls[0].system, /channel's language/);
+});
+
+test('rankIdeas: judge score, x0.6 when no fact is in the Wikipedia article, x0.3 when the article is missing; best first', async () => {
+  const now = new Date().toISOString();
+  const mkI = (title: string, wiki: string, fact: string) => ({...idea(title), id: slug(title), status: 'new' as const, createdAt: now, needsSources: [], wiki, facts: [{fact}]});
+  const ideas = [mkI('Why the Moon shows one face', 'Tidal locking', 'The Moon rotates once every 27.3 days.'), mkI('Why honey never spoils', 'Honey', 'Honey has a pH of 3.9.'), mkI('Made up thing', 'Nope', 'It is 5 metres long.')];
+  const c = mk([JSON.stringify({scores: [70, 90, 95]})]);
+  const pages: Record<string, string> = {'Tidal locking': 'The Moon rotates once every 27.3 days on its axis.', Honey: 'Honey is sweet.'};
+  const fetcher = async (u: string) => { const t = new URL(u).searchParams.get('titles')!; return new Response(JSON.stringify({query: {pages: pages[t] ? {'1': {title: t, extract: pages[t], fullurl: `https://en.wikipedia.org/wiki/${t}`}} : {'-1': {missing: ''}}}})); };
+  const r = await rankIdeas(c as any, ideas, {fetcher: fetcher as any});
+  assert.deepEqual(r.map(i => [i.title, i.checked, i.score]), [['Why the Moon shows one face', 1, 70], ['Why honey never spoils', 0, 54], ['Made up thing', 0, 29]]);
 });

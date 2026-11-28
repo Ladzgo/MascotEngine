@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {z} from 'zod';
 import {MODEL} from '../draft/draft.js';
-import {NO_PROVIDER, extractJson, type Client} from '../llm/llm.js';
+import {NO_PROVIDER, STAGE_MODELS, extractJson, type Client} from '../llm/llm.js';
+import {grounded, wikiText, type Fetcher} from '../draft/facts.js';
 import {channelContext, channelDir, type Channel} from '../channel/channel.js';
 
 export {MODEL};
@@ -20,6 +21,10 @@ export const Idea = z.object({
   device: z.string().max(24).optional(),
   viewer: z.string().max(200).optional(),
   facts: z.array(z.object({fact: z.string().min(3).max(300), source: z.string().max(200).optional(), calc: z.string().max(120).optional()})).max(5).optional(),
+  /** English Wikipedia article that backs the facts (checked by rankIdeas). */
+  wiki: z.string().max(120).optional(),
+  /** rankIdeas: judge score 0-100 (curiosity gap, surprise, broad appeal, Short fit), facts found in the wiki article, final rank. */
+  judge: z.number().optional(), checked: z.number().int().optional(), score: z.number().optional(),
   status: z.enum(['new', 'drafted', 'dismissed']).default('new'),
   episodeId: z.string().optional(), createdAt: z.string(),
 });
@@ -36,10 +41,12 @@ export function buildSystem(ch: ChannelInfo): string {
   return `You generate video ideas for a YouTube channel.
 ${channelContext(ch)}
 
+What wins on YouTube Shorts / TikTok / Reels: a scroll-stopping idea is a TRUE, counter-intuitive claim about something nearly everyone has seen, used, paid for or wondered about (everyday objects, the body, food, money habits, famous places, nature). The title opens a curiosity gap: the viewer has a wrong or no answer and wants the real one, which the video gives in under 50 seconds with one mechanism and one surprising number. Prefer "Why X does Y" / "the real reason" / "X is not what you think" shapes over lists and how-tos. Avoid niche jargon, insider topics and anything only an expert would care about. Worn-out title phrases are banned: "than you think", "the truth about", "the real cost of", "is lying to you", "hidden". The claim must be literally true as stated (no "grows every day" for a summer-heat effect).
+
 Rules: ideas must be specific (one concrete claim, number or situation, not a broad subject), surprising, and non-clickbait (no "you won't believe", no fear-baiting). Each has a clear opinion/angle. No guaranteed-returns or advice claims, never tell viewers what to buy, sell or hold. Every idea needs an angle package: a hook that contains a number or a named person, a target viewer, and 3 surprising facts with sources (or a calc). Every idea must be checkable: list what facts must be verified in needsSources. Write every field (title, angle, hook, whyInteresting) in the channel's language; keep the JSON keys and the format/difficulty values exactly as specified. Do not repeat or lightly reword the titles listed as already used, and do not reuse their core claim in a new wrapper. Vary the formats across the batch; about a third of the titles should contain a concrete number, amount or timeframe; never write generic titles like "Everything you need to know about X".
 
 Output ONLY one JSON object (no prose, no code fences):
-{"ideas": [{"title": string, "angle": string (the opinion/take), "hook": string (first spoken sentence, 15 words max), "whyInteresting": string (1-2 lines: curiosity gap, stakes, timeliness), "format": "explainer"|"myth_vs_fact"|"story"|"how_to"|"comparison", "difficulty": 1|2|3 (production effort), "needsSources": [string], "device": "anecdote"|"myth_reality"|"simulation"|"mistake_reveal"|"countdown"|"banks_trick"|"before_after"|"question_chain" (the story shape that fits this idea best; vary it across the batch), "viewer": string (one line: who this is for and what they are doing right now), "facts": [exactly 3 surprising, checkable facts: {"fact": string with a concrete number, "source": "named official source or outlet", "calc": "simple arithmetic that produces the number, when derived"}]}]}`;
+{"ideas": [{"title": string, "angle": string (the opinion/take), "hook": string (first spoken sentence, 15 words max), "whyInteresting": string (1-2 lines: curiosity gap, stakes, timeliness), "format": "explainer"|"myth_vs_fact"|"story"|"how_to"|"comparison", "difficulty": 1|2|3 (production effort), "needsSources": [string], "device": "anecdote"|"myth_reality"|"simulation"|"mistake_reveal"|"countdown"|"banks_trick"|"before_after"|"question_chain" (the story shape that fits this idea best; vary it across the batch), "viewer": string (one line: who this is for and what they are doing right now), "facts": [exactly 3 surprising, checkable facts: {"fact": string with a concrete number, "source": "named official source or outlet", "calc": "simple arithmetic that produces the number, when derived"}], "wiki": string (the exact title of the English Wikipedia article that states these facts; facts are checked against it)}]}`;
 }
 
 export function buildUser(count: number, used: string[], focus?: string): string {
@@ -53,11 +60,11 @@ function similar(a: string, b: string): boolean {
   const x = new Set(norm(a)), y = new Set(norm(b));
   if (!x.size || !y.size) return false;
   let inter = 0; x.forEach(w => { if (y.has(w)) inter++; });
-  return inter / (x.size + y.size - inter) >= 0.6 || (inter >= 3 && inter / Math.min(x.size, y.size) >= 0.8); // second clause: a short title contained in a longer one
+  return inter / (x.size + y.size - inter) >= 0.6 || (inter >= 3 && inter / Math.min(x.size, y.size) >= 0.75); // second clause: a short title mostly contained in a longer one ('Eiffel Tower Grows in Summer' / '... Grows by Inches Each Day')
 }
 
 const VAGUE = /^(everything|all about|the truth about|introduction to|a guide to|guide to|understanding|the basics of|money tips|things you)\b/i;
-const CLICKBAIT = /\b(shocking|won'?t believe|secret|nobody tells|they don'?t want|insane|destroy|exposed)\b/i;
+const CLICKBAIT = /\b(shocking|won'?t believe|secret|nobody tells|they don'?t want|insane|destroy|exposed|than you think|is lying to you)\b/i;
 
 /** Specificity score: numbers and a real claim up, vague/clickbait titles down. < 0 is dropped as too vague. */
 export function specificity(i: Pick<Idea, 'title' | 'needsSources'>): number {
@@ -96,7 +103,7 @@ function parse(text: string, now: string): {ideas?: Idea[]; errors: string[]} {
     if (res.success) ideas.push(res.data);
     else errors.push(...res.error.issues.map(i => `ideas.${n}.${i.path.join('.')}: ${i.message}`));
   });
-  return errors.length ? {errors} : {ideas, errors};
+  return ideas.length ? {ideas, errors} : {errors}; // one malformed idea (a made-up format) no longer sinks the batch
 }
 
 export async function generateIdeas(o: {
@@ -129,6 +136,31 @@ export async function generateIdeas(o: {
     });
   }
   throw new Error(`Ideas failed validation after retry:\n- ${last.join('\n- ')}`);
+}
+
+const JUDGE_SYSTEM = `You pick topics for YouTube Shorts / TikTok / Reels. Score each idea 0-100 as the share of casual scrollers who would stop and watch to the end:
+curiosity gap (0-30): the title makes the viewer feel they do not know the answer and want it;
+surprise (0-25): the answer contradicts what most people believe, with one striking number;
+broad appeal (0-25): about something nearly everyone has seen, used, paid for or wondered about (not niche, not jargon);
+short fit (0-20): one claim and one mechanism, explainable and showable in under 50 seconds.
+Be harsh: a plain how-to or a list is under 40; only a genuine "wait, really?" scores over 80. A claim that sounds false or exaggerated scores 0.
+Output ONLY JSON: {"scores": [one integer per idea, in order]}`;
+
+/** Judge + truth check: one judge call (curiosity gap, surprise, broad appeal, Short fit), then each idea's facts are looked up in its Wikipedia article.
+ *  score = judge, x0.6 when no fact is found in the article (unverifiable), x0.3 when the article does not exist. Sorted best first. */
+export async function rankIdeas(client: Client, ideas: Idea[], o: {model?: string; fetcher?: Fetcher} = {}): Promise<Idea[]> {
+  if (!ideas.length) return ideas;
+  let js: number[] = ideas.map(() => 50);
+  try {
+    const list = ideas.map((x, n) => `${n + 1}. ${x.title} | hook: ${x.hook} | facts: ${(x.facts ?? []).map(f => f.fact).join(' / ')}`).join('\n');
+    const raw = (extractJson((await client.messages.create({model: o.model ?? STAGE_MODELS.judge, max_tokens: 400, system: JUDGE_SYSTEM, messages: [{role: 'user', content: list}]})).content.map(c => c.text ?? '').join('')) as {scores?: unknown}).scores;
+    if (Array.isArray(raw) && raw.length === ideas.length) js = raw.map(v => Math.max(0, Math.min(100, Number(v) || 0)));
+  } catch { /* unjudged: 50 each, the truth check still orders them */ }
+  const pages = await Promise.all(ideas.map(x => (x.wiki ? wikiText(x.wiki, o.fetcher) : Promise.resolve(null))));
+  return ideas.map((x, n) => {
+    const p = pages[n], checked = p ? (x.facts ?? []).filter(f => grounded(f.fact, p.text)).length : 0;
+    return {...x, judge: js[n], checked, score: Math.round(js[n] * (!p ? 0.3 : checked ? 1 : 0.6))};
+  }).sort((a, b) => b.score! - a.score!);
 }
 
 export function ideasPath(id: string) { return path.join(channelDir(id), 'ideas.json'); }

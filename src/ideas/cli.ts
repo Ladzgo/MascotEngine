@@ -2,7 +2,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {
   MODEL, buildSystem, buildUser, episodeTitles, generateIdeas, ideasPath,
-  mergeIdeas, readIdeas, writeIdeas,
+  mergeIdeas, rankIdeas, readIdeas, writeIdeas,
 } from './ideas.js';
 import {requireClient} from '../llm/llm.js';
 import {loadChannel} from '../channel/channel.js';
@@ -37,10 +37,14 @@ if (values.scout) {
 const client = await requireClient(die);
 
 try {
-  const {ideas, dropped} = await generateIdeas({
-    client, channel, count, focus, used, model: process.env.DRAFT_MODEL ?? MODEL,
+  // over-generate, then keep the best by the judge + Wikipedia check
+  const gen = await generateIdeas({
+    client, channel, count: Math.min(30, Math.ceil(count * 1.5)), focus, used, model: process.env.DRAFT_MODEL ?? MODEL,
   });
-  for (const d of dropped) console.error(`Dropped: ${d}`);
+  for (const d of gen.dropped) console.error(`Dropped: ${d}`);
+  const ranked = await rankIdeas(client, gen.ideas);
+  for (const i of ranked) console.error(`${String(i.score).padStart(3)} (judge ${i.judge}, ${i.checked}/${i.facts?.length ?? 0} facts on Wikipedia "${i.wiki ?? '-'}") ${i.title}`);
+  const ideas = ranked.slice(0, count);
   const now = new Date().toISOString();
   writeIdeas(file, mergeIdeas(existing, ideas, now));
   console.log(`IDEAS_OK ${file}`);
