@@ -1,13 +1,13 @@
 import {planShots, objectFor, candidatesFor, DISCOURSE} from './shots';
 import {OBJECTS} from './objects';
-import {objectAsset, characterAsset, loopAsset, loopCats} from './assetPick';
+import {objectAsset, characterAsset} from './assetPick';
 import {byId} from '../assets/catalog';
 import {drainOf, entityHero} from './entities';
 import {ACTIONS, GROUPS, SETTINGS, CAMERAS, LAYOUTS, type Layout, type Setting} from './catalog';
 
 type W = {w: string; start: number; end: number};
 export type PlannedShot = {kind: string; at: number; why?: string; action: string};
-export type ScenePlan = {env: Setting; pal: number; camera: number; zoom: 'wide' | 'close'; layout: Layout; shots: PlannedShot[]; companion?: string; character?: string; bgLoop?: string; matchCut?: boolean; noStock?: boolean; headline?: string; wide?: boolean};
+export type ScenePlan = {env: Setting; pal: number; camera: number; zoom: 'wide' | 'close'; layout: Layout; shots: PlannedShot[]; companion?: string; character?: string; bgLoop?: string; /** footage-led video, beat without its own clip: the nearest strong clip, re-cropped */ reuse?: string; matchCut?: boolean; noStock?: boolean; headline?: string; wide?: boolean};
 /** 16:9 stock rule: a clip the vision check scored <= 5 ('loosely related') loses to a large drawn hero; >= 7 plays full-frame with no drawn accent. */
 export const wideStockDrop = (s: {stockFile?: string; stockScore?: number}, wide: boolean) => wide && !!s.stockFile && typeof s.stockScore === 'number' && s.stockScore <= 5;
 
@@ -53,7 +53,12 @@ const validSetting = (s: unknown): s is Setting => (SETTINGS as readonly string[
 export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o: {wide?: boolean} = {}): ScenePlan[] {
   // the 16:9 hook title states its claim as a draining counter + jar (gap 3: arrow and title text over a savings-account photo scored 2)
   const drains = scenesIn.map((s, i) => (o.wide && i === 0 && s.type === 'title' ? drainOf(s.narration ?? '') : undefined));
-  const dropped = scenesIn.map((s, i) => wideStockDrop(s, !!o.wide) || (!!drains[i] && !!s.stockFile)), scenes = scenesIn.map((s, i) => (dropped[i] ? {...s, stockFile: undefined} : s));
+  // one style per video (docs/VISUAL-BAR.md): footage-led when a third of the beats have a matching clip (vision score >= 7, or unchecked); then a weak clip
+  // is dropped and every talk/title/number beat without footage re-crops the nearest strong shot instead of a drawn icon
+  const strong = (s: {stockFile?: string; stockScore?: number}) => !!s.stockFile && (typeof s.stockScore !== 'number' || s.stockScore >= 7);
+  const footage = scenesIn.filter(strong).length >= scenesIn.length / 3;
+  const dropped = scenesIn.map((s, i) => wideStockDrop(s, !!o.wide) || (footage && !!s.stockFile && !strong(s)) || (!!drains[i] && !!s.stockFile)), scenes = scenesIn.map((s, i) => (dropped[i] ? {...s, stockFile: undefined} : s));
+  const reuseFor = (i: number) => { for (let k = i - 1; k >= 0; k--) if (scenes[k].stockFile) return scenes[k].stockFile as string; return scenes.slice(i + 1).find(x => x.stockFile)?.stockFile as string | undefined; };
   const perScene: string[][] = [], out: ScenePlan[] = [];
   // the topic's own groups (what the storyboard's subjects belong to) are tried first when a picture must change: a running video never falls back to coins
   const money = isMoneyTopic(scenes.map(s => String(s.narration ?? ''))), space = /\b(moons?|orbit\w*|planets?|lunar)\b/i.test(scenes.map(s => s.narration ?? '').join(' '));
@@ -62,11 +67,6 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
   const envHist: Setting[] = []; // backdrops of drawn beats only (stock beats show footage)
   const usedAssets = new Set<string>();
   let prevEnv: Setting | undefined, prevLayout: Layout | undefined, prevCam = -1, talkN = 0;
-  // real-footage loops behind drawn beats: the sentence's world, else the episode's most named one on every other drawn beat; never the same look within 3 beats
-  const catCount = new Map<string, number>();
-  for (const sc of scenes) for (const c of loopCats(sc.narration ?? '')) catCount.set(c, (catCount.get(c) ?? 0) + 1);
-  const topCat = [...catCount].sort((a, b) => b[1] - a[1])[0]?.[0], looks: string[] = [], usedLoops = new Set<string>();
-  let prevLoop = false;
   scenes.forEach((s, i) => {
     const sh = s.shot ?? {}, words = wordsPer[i] ?? [], dur = durs[i] ?? 4;
     const said = String(s.narration ?? '').split(/\s+/).filter(w => !DISCOURSE.test(w.toLowerCase().replace(/[^a-z]/g, ''))).flatMap(candidatesFor); // 'remember this building' never says 'brain'
@@ -111,6 +111,15 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     // in a sky-body video 'spins' means the Moon/Earth turning: the orbit diagram beats a filler or a weak symbol (sc-moon2: skyline + plane)
     if (space && !s.stockFile && /\b(spin\w*|rotat\w*)\b/i.test(s.narration ?? '') && (WEAK.has(shots[0].kind) || /fallback|variety|mid-scene/.test(shots[0].why ?? '') || (!shots[0].kind.startsWith('asset:') && !said.includes(shots[0].kind))) && !perScene.at(-1)?.includes('orbit')) shots[0] = {...shots[0], kind: 'orbit', why: `${shots[0].why} -> orbit (spin, space topic)`};
     if (space && !/\b(sleep\w*|bed\w*|asleep|nap\w*)\b/i.test(s.narration ?? '')) shots.forEach(x => { if (x.kind === 'bed') { x.kind = 'moon'; x.why = `${x.why} -> moon (night, space topic)`; } }); // 'every night' in a Moon video is the Moon, not a bed
+    // a chart only where the line compares or trends >= 2 numbers ('other tall buildings' drew bars, VISUAL-BAR): else the concept/object the sentence names, else no chart
+    if (!['chart', 'big_number'].includes(s.type) && (String(s.narration ?? '').match(/\d[\d,.]*/g) ?? []).length < 2) {
+      for (const x of shots) if (CHARTS.has(x.kind)) {
+        const c = conceptHero(s.narration ?? '', new Set([...lastSix(), ...shots.map(y => y.kind), ...[...usedAssets].map(a => `asset:${a}`)]), money), a = c ? undefined : objectAsset(s.narration ?? '', usedAssets);
+        const k = c?.kind ?? (a ? `asset:${a.id}` : undefined);
+        if (k) { if (k.startsWith('asset:')) usedAssets.add(k.slice(6)); x.kind = k; x.why = `${x.why} -> ${k} (no chart without 2 numbers)`; }
+      }
+      if (shots.length > 1) shots.splice(0, shots.length, ...shots.filter((x, k) => k === 0 || !CHARTS.has(x.kind)));
+    }
     // a named thing (country, '$100 buys $50', a king, 833,997%) is the hero before any topic/money symbol (16:9 gap 2: Venezuela showed coins and a laptop)
     const ent = !s.stockFile && ['talk', 'big_number'].includes(s.type) ? entityHero(s.narration ?? '') : undefined;
     if (ent && !perScene.at(-1)?.includes(ent.kind)) { shots[0] = {...shots[0], kind: ent.kind, why: `entity: ${ent.why}`}; if (ent.kind.startsWith('asset:')) usedAssets.add(ent.kind.slice(6)); }
@@ -135,11 +144,12 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     const companion = GROUPS[g]?.find(k => OBJECTS[k] && !METAPHOR.has(k) && (!LITERAL.has(k) && !(money && THEMED.has(k)) || said.includes(k)) && (money || !MONEY_ONLY.has(k)) &&!shots.some(x => x.kind === k) && !lastSix().includes(k));
     if (typeof sh.layout === 'string' && (LAYOUTS as readonly string[]).includes(sh.layout)) layout = sh.layout as Layout;
     else if (s.type === 'chart') layout = 'dataviz';
-    else if (s.stockFile) layout = shots[0]?.why?.startsWith('shot.') ? 'pip' : 'broll'; // footage + the named object as an accent reads as "exactly this" (semantic QA: bare snow footage for "zero degrees" scored 5)
+    else if (s.stockFile) layout = 'broll'; // footage carries the beat alone: an icon pasted on a photo is two styles in one frame (VISUAL-BAR)
     else if (dropped[i]) layout = 'hero';
     else if (s.type !== 'talk') layout = 'hero';
     else {
-      const order: Layout[] = ['hero', 'kinetic', 'split', 'hero', 'kinetic', 'split']; // no grid: one picture six times read as clip art (fbw-ep014: six phones)
+      // no grid: one picture six times read as clip art (fbw-ep014: six phones); no headline layout in the rotation: one text layer, the headline is for the hook and number reveals (VISUAL-BAR)
+      const order: Layout[] = ['hero', 'split'];
       layout = order[talkN % order.length]; talkN++;
       if (layout === 'split' && !companion) layout = 'hero';
       if (layout === prevLayout) layout = layout === 'hero' ? 'kinetic' : 'hero';
@@ -150,11 +160,10 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     if (shots.length === 1 && dur >= 4 && companion && !s.stockFile && s.type === 'talk' && !['split', 'grid', 'dataviz'].includes(layout)) shots.push({kind: companion, at: Math.min(dur - 1.5, Math.max(shots[0].at + 1.5, dur / 2)), why: 'companion (change rate)', action: 'pop_in'});
     if (ent?.headline && layout === 'split') layout = 'kinetic'; // the huge number needs the headline slot
     if (layout === 'grid') layout = WEAK.has(shots[0]?.kind ?? '') ? 'kinetic' : 'hero'; // an explicit shot.layout grid too // six shields for 'the real reason' read as clip art (ep016); a full-size lone symbol was clipped, so the headline carries it
-    const own = loopCats(s.narration ?? ''), loop = !s.stockFile && layout !== 'dataviz' && s.type !== 'chart' && (own.length || !prevLoop) ? loopAsset([...own, ...(topCat ? [topCat] : [])], new Set(looks.slice(-2).filter(l => l.startsWith('loop:')).map(l => l.slice(5))), usedLoops) : undefined;
-    if (loop) usedLoops.add(loop.file);
-    if (!s.stockFile) prevLoop = !!loop;
-    looks.push(s.stockFile ? `stock:${s.stockFile}` : loop ? `loop:${loop.cat}` : env);
-    out.push({env, pal: (i + (g.length % 4)) % 4, camera, zoom: i % 2 ? 'close' : 'wide', layout, shots, companion, character, bgLoop: loop?.file, ...(dropped[i] ? {noStock: true} : {}), ...(ent?.headline ? {headline: ent.headline} : {}), ...(o.wide ? {wide: true} : {})});
+    // drawn icons never stand on footage: no footage loops behind drawn beats (two styles per frame read as a template, VISUAL-BAR)
+    const reuse = footage && !s.stockFile && ['talk', 'title', 'big_number'].includes(s.type) ? reuseFor(i) : undefined;
+    if (reuse) layout = 'broll';
+    out.push({env, pal: (i + (g.length % 4)) % 4, camera, zoom: i % 2 ? 'close' : 'wide', layout, shots, companion, character: layout === 'broll' ? undefined : character, ...(reuse ? {reuse} : {}), ...(dropped[i] ? {noStock: true} : {}), ...(ent?.headline ? {headline: ent.headline} : {}), ...(o.wide ? {wide: true} : {})});
     prevEnv = env; prevLayout = layout; prevCam = camera;
   });
   // palettes: never the same index twice in a row
@@ -164,6 +173,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
 }
 const SUBJECT_SET = new Set(Object.keys(OBJECTS));
 // symbols any sentence could carry: a topic object the sentence names beats them (en-sleep title: a clock for "memory after missing eight hours of sleep" scored 5)
+const CHARTS = new Set(['line_chart', 'bars3d', 'bars_arrow', 'chart', 'pie', 'gauge', 'donut']);
 export const WEAK = new Set(['hole', 'clock', 'calendar', 'hourglass', 'gears', 'bulb', 'people', 'magnifier', 'shield', 'lock', 'scale', 'pie', 'percent', 'arrow_up', 'arrow_down', 'doc', 'clipboard']);
 // literal things (food, sky bodies): a storyboard pick only stands when the sentence names it (sc-moon2: a burger for "as it orbits", a sun for the Moon)
 const LITERAL = new Set([...GROUPS.food, ...GROUPS.space]);

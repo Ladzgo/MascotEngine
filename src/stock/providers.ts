@@ -97,6 +97,6 @@ export async function wikimedia(f: Fetcher, a: Query): Promise<StockHit[]> {
   return Object.values<any>(d.query?.pages ?? {}).flatMap(p => {
     const ii = p.imageinfo?.[0], m = ii?.extmetadata ?? {}, lic = strip(m.LicenseShortName?.value);
     if (!ii || !OK_LICENSE.test(lic) || /-sa\b|-nc|-nd/i.test(lic)) return [];
-    return [{id: `wikimedia-${p.pageid}`, provider: 'wikimedia', kind: 'photo', url: ii.thumburl ?? ii.url, width: ii.thumbwidth ?? ii.width, height: ii.thumbheight ?? ii.height, pageUrl: ii.descriptionurl, author: strip(m.Artist?.value) || 'unknown', license: lic, title: strip(p.title).replace(/^File:/, ''), tags: strip(m.ImageDescription?.value)} as StockHit];
+    return [{id: `wikimedia-${p.pageid}`, provider: 'wikimedia', kind: 'photo', thumb: ii.thumburl ?? ii.url, url: ii.thumburl ?? ii.url, width: ii.thumbwidth ?? ii.width, height: ii.thumbheight ?? ii.height, pageUrl: ii.descriptionurl, author: strip(m.Artist?.value) || 'unknown', license: lic, title: strip(p.title).replace(/^File:/, ''), tags: strip(m.ImageDescription?.value)} as StockHit];
   });
 }

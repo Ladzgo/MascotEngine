@@ -144,14 +144,14 @@ export async function vlmScore(hit: StockHit, sentence: string, format: Format, 
 }
 
 /** want: a vision score that ends the search at once (16:9 uses 7: a 5 is dropped there anyway); below it the search goes on and the best checked hit wins at the end. */
-export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; format: Format; env?: Env; fetcher?: Fetcher; cacheDir?: string; topic?: string[]; exclude?: Set<string>; sentence?: string; vlm?: boolean; want?: number; budget?: number; log?: (m: string) => void}): Promise<Fetched | null> {
+export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; format: Format; env?: Env; fetcher?: Fetcher; cacheDir?: string; topic?: string[]; exclude?: Set<string>; sentence?: string; vlm?: boolean; want?: number; budget?: number; log?: (m: string) => void; /** a real named thing: this exact query, Commons included, no topic gate */ named?: boolean}): Promise<Fetched | null> {
   const f = o.fetcher ?? fetch, env = o.env ?? process.env, dir = o.cacheDir ?? CACHE_DIR, topic = o.topic ?? [];
   setApiCacheDir(path.join(dir, 'api'));
   const a: Query = {query: o.query, kind: o.kind, orientation: o.format === 'short' ? 'portrait' : 'landscape'};
   // later tries narrow toward the topic: "person taking nap couch" -> "woman nap couch" -> "sleep nap couch" -> "sleep couch" (Pixabay ANDs words;
   // its people photos are tagged woman/man, not person; helper verbs like "taking"/"using" only shrink the result)
   const who = o.query.length % 2 ? 'woman' : 'man', core = o.query.split(' ').filter(w => w && !VAGUE.has(w) && !topic.includes(w) && !/^(taking|using|doing|having|getting|making|holding)$/.test(w));
-  const qs = topic[0] ? [o.query, ...(/\b(person|people|someone)\b/.test(o.query) ? [`${who} ${core.join(' ')}`] : []), `${topic[0]} ${core.slice(0, 2).join(' ')}`, `${topic[0]} ${core.at(-1) ?? ''}`, `${topic[0]} ${who}`, topic[0]] : [o.query];
+  const qs = o.named ? [o.query] : topic[0] ? [o.query, ...(/\b(person|people|someone)\b/.test(o.query) ? [`${who} ${core.join(' ')}`] : []), `${topic[0]} ${core.slice(0, 2).join(' ')}`, `${topic[0]} ${core.at(-1) ?? ''}`, `${topic[0]} ${who}`, topic[0]] : [o.query];
   // the last two are plain topic b-roll ("sleep"): semantic QA scores an on-topic picture far above a drawn shield on an abstract sentence
   const tries = [...new Set(qs.map(x => x.trim()))].map(query => ({...a, query})).flatMap(x => (o.kind === 'video' ? [x, {...x, kind: 'photo' as const}] : [x])); // a video query falls back to a photo
   const keyed = PROVIDERS.some(p => p.needsKey && env[p.needsKey]);
@@ -160,12 +160,12 @@ export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; for
   search: for (const kinds of tries) {
     for (const p of PROVIDERS) {
       if (p.needsKey && !env[p.needsKey]) continue;
-      if (topic.length && keyed && !p.needsKey) continue; // with a Pixabay key the keyless archives only add paintings and plaques (en-sleep)
+      if (topic.length && keyed && !p.needsKey && !o.named) continue; // with a Pixabay key the keyless archives only add paintings and plaques (en-sleep); a real named thing (Lake Maracaibo) lives on Commons
       const t = () => p.search(f, kinds, env);
       let hits: StockHit[] = [];
       try { hits = await t(); } catch { continue; } // a provider being down is never an error
       // the sentence's own query skips the title-topic gate when only a vision match (want > 5) is kept: 'flat tire car' in a savings video never carries 'savings'
-      const free = want > VLM_MIN && o.vlm && o.sentence && kinds.query === o.query.trim();
+      const free = o.named || (want > VLM_MIN && o.vlm && o.sentence && kinds.query === o.query.trim());
       let cands = rank(hits, kinds, o.format, free ? [] : topic).filter(h => !o.exclude?.has(h.pageUrl)).slice(0, o.vlm && o.sentence ? 4 : 3); // one picture once per video
       const sc = new Map<StockHit, number>();
       if (o.vlm && o.sentence && cands.length) { // the vision model re-orders the top candidates by how well their frame shows the sentence and drops weak ones
@@ -199,16 +199,20 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
   const items: StockRecord[] = [], prev = readStock(epDir).items, cache = o.cacheDir ?? CACHE_DIR, topic = topicWords(epDir);
   let done = 0;
   // vision check of candidates: on for real runs (no env passed, model pulled; STOCK_VLM=0 turns it off), opt-in (STOCK_VLM=1) when a caller passes its own env (tests)
-  const vlm = (o.env ? o.env.STOCK_VLM === '1' : process.env.STOCK_VLM !== '0') && await vlmAvailable(), wide = format === 'wide' && vlm;
-  // 16:9 with the vision check: a talk beat without a query searches concrete scenes an LLM names for its sentence, then its own words; only a match (>= 7) is kept,
-  // it plays full-frame (lf-inflation-fb: 59 of 90 beats had no query). A storyboard query that finds no match tries the scene queries too.
-  let title = '';
+  // with the vision check (both formats, docs/VISUAL-BAR.md): only a match (>= 7) is kept, it plays full-frame; a beat without one re-crops the previous strong shot.
+  // Tried in order: the real named thing the sentence is about (Commons included: Lake Maracaibo, not a landscape emoji), the storyboard query, concrete scenes an
+  // LLM names for the sentence, the sentence's own words (lf-inflation-fb: 59 of 90 beats had no query).
+  const vlm = (o.env ? o.env.STOCK_VLM === '1' : process.env.STOCK_VLM !== '0') && await vlmAvailable(), wide = vlm;
+  let title = '', facts: string[] = [];
   try { title = String(JSON.parse(fs.readFileSync(path.join(epDir, 'episode.json'), 'utf8')).title ?? ''); } catch { /* no episode file (tests) */ }
-  const sq = wide && (o.sceneQueries || !o.env) ? await (o.sceneQueries ?? sceneQueries)(epDir, title, scenes.map(s => (s.type === 'talk' ? s.narration ?? '' : '')), {log: o.log}) : [];
+  try { facts = (JSON.parse(fs.readFileSync(path.join(epDir, 'facts.json'), 'utf8')).facts ?? []).map((x: {text?: string}) => String(x.text ?? '')).filter(Boolean); } catch { /* no facts */ }
+  const own = (s: {type?: string}) => s.type === 'talk' || s.type === 'title';
+  const sq = wide && (o.sceneQueries || !o.env) ? await (o.sceneQueries ?? sceneQueries)(epDir, title, scenes.map(s => (own(s) ? s.narration ?? '' : '')), {log: o.log, facts}) : [];
   const jobs = scenes.map((s, i) => {
-    const alts = [...(sq[i] ?? []), ...(wide && s.type === 'talk' ? [autoQuery(s.narration ?? '')] : [])].filter((q, k, a) => q && a.indexOf(q) === k);
-    if (s.stock) return {...s.stock, alts: alts.filter(q => q !== s.stock!.query)};
-    return wide && s.type === 'talk' && alts.length ? {query: alts[0], kind: 'video' as const, auto: true, alts: alts.slice(1)} : undefined;
+    const name = sq[i]?.name?.toLowerCase();
+    const alts = [...(name ? [name] : []), ...(s.stock ? [s.stock.query] : []), ...(sq[i]?.queries ?? []), ...(wide && own(s) ? [autoQuery(s.narration ?? '')] : [])].filter((q, k, a) => q && a.indexOf(q) === k);
+    if (s.stock) return {...s.stock, query: alts[0], alts: alts.slice(1), name};
+    return wide && own(s) && alts.length ? {query: alts[0], kind: 'video' as const, auto: true, alts: alts.slice(1), name} : undefined;
   });
   const total = jobs.filter(Boolean).length;
   for (const [i, s] of scenes.entries()) {
@@ -217,7 +221,7 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
     const prior = prev.find(x => x.scene === i && [st.query, ...st.alts].includes(x.query) && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
     // (a video query's record may hold the photo it fell back to: still the same choice)
     const keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT && (prior.wanted ?? 0) < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
-    const fetchQ = (query: string, budget: number) => fetchStock({query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, ...(wide ? {want: WIDE_WANT, budget} : {})});
+    const fetchQ = (query: string, budget: number) => fetchStock({query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, named: query === st.name, ...(wide ? {want: WIDE_WANT, budget} : {})});
     let got0 = keep ? null : await fetchQ(st.query, 'auto' in st ? 8 : 16);
     // shortcut: one batch of 4 checks per further query keeps a 90-beat run near an hour on the 7B judge; raise when the judge is faster
     if (!keep && wide) for (const q of st.alts) { if ((got0?.score ?? 0) >= WIDE_WANT) break; const g = await fetchQ(q, 4); if (g && (g.score ?? 0) > (got0?.score ?? 0)) got0 = g; }

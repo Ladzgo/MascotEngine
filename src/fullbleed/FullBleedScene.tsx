@@ -376,7 +376,9 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   const f = frame + preroll, t = f / fps, dur = Math.max(1, dec.durSec), p = clamp(t / dur);
   const tall = h > w;
   const plan = planIn ?? planEpisode([sceneIn], [words], [dur], {wide: !tall})[0];
-  const scene = plan.noStock ? ({...sceneIn, stockFile: undefined} as Scene) : sceneIn; // 16:9 weak clip -> drawn hero (wideStockDrop)
+  const scene0 = plan.noStock ? ({...sceneIn, stockFile: undefined} as Scene) : sceneIn; // weak clip dropped (wideStockDrop / footage-led < 7)
+  const recrop = !scene0.stockFile && !!plan.reuse, scene = recrop ? ({...scene0, stockFile: plan.reuse} as Scene) : scene0; // footage-led: the nearest strong clip, re-cropped
+  const rc = recrop ? `scale(1.4) translate(${(index % 2 ? -1 : 1) * w * 0.06}px, ${(index % 3 - 1) * h * 0.04}px)` : '';
   const drain = plan.shots[0]?.kind.startsWith('drain:') ? plan.shots[0].kind.slice(6).split('|').map(Number) : undefined; // hook counter counts with the jar
   const shots = plan.shots;
   const active = Math.max(0, shots.reduce((a, s, i) => (t >= s.at ? i : a), 0));
@@ -413,7 +415,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
       <svg width={0} height={0} style={{position: 'absolute'}}><GradDefs accent={accent} /></svg>
       {qaMarks() && <style>{'html,body{background:#000!important}body *{visibility:hidden!important}.qamk,.qamk *{visibility:visible!important}'}</style>}
-      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: /\.mp4$/i.test(scene.stockFile) ? undefined : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} /></div> : (
+      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} /></div> : (
       <div style={{position: 'absolute', inset: 0, transform: `scale(${1.12 * Math.max(1, subZ)}) translateX(${panX * 0.4 + subX * w * 0.3}px)`, transformOrigin: '50% 60%', filter: `blur(${tall ? 3 : 2}px)`}}>
         {plan.bgLoop ? <LoopBackdrop file={plan.bgLoop} w={w} h={h} pal={pal} grade={grade.filter} fallback={<Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />} /> : <Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />}
         {qaMarks() && <QaMarks c="backdrop" w={w} h={h} />}

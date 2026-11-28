@@ -75,7 +75,7 @@ test('variety engine: no subject within 6 beats, no setting/camera/layout twice 
     const prior = plan.slice(Math.max(0, i - 6), i).flatMap(q => q.shots.map(x => x.kind));
     p.shots.forEach(sh => { if (i !== 3) assert.ok(!prior.includes(sh.kind), `${sh.kind} repeats within 6 beats at ${i}`); });
   });
-  assert.ok(new Set(plan.map(p => p.layout)).size >= 3);
+  assert.ok(new Set(plan.map(p => p.layout)).size >= 2);
   // backdrops: none repeats within 8 drawn beats (ep011 showed the city three times)
   plan.forEach((p, i) => { if (i !== 3) assert.ok(!plan.slice(Math.max(0, i - 7), i).some((q, k) => q.env === p.env && Math.max(0, i - 7) + k !== 3), `env ${p.env} repeats within 8 at ${i}`); });
 });
@@ -215,12 +215,16 @@ test('homographs never pick a literal picture: prices rose (no flower), camel tr
   assert.equal(objectAsset('prices on average rose perhaps sixfold'), undefined);
   assert.ok(!'a king with a camel train'.split(' ').flatMap(candidatesFor).includes('dumbbell'));
 });
-test('16:9 stock rule: score >= 7 full-frame alone, <= 5 a drawn hero, Shorts unchanged', () => {
-  const mk = (score: number) => ({type: 'talk', narration: 'Savings in a bank are safe.', emphasis: [], emotion: 'neutral', stockFile: 'a.mp4', stockScore: score, shot: {subject: 'bank'}});
+test('footage-led stock rule: a match (>= 7) plays alone, a weaker clip is dropped and the beat re-crops the nearest strong shot; never an icon on footage', () => {
+  const mk = (score: number) => ({type: 'talk', narration: 'Savings in a bank are safe.', emphasis: [], emotion: 'neutral', stockFile: `s${score}.mp4`, stockScore: score, shot: {subject: 'bank'}});
   const sc3 = [mk(8), mk(4), mk(6)], ws = sc3.map(s => words(s.narration));
-  const wide = planEpisode(sc3, ws, [4, 4, 4], {wide: true}), tall = planEpisode(sc3, ws, [4, 4, 4]);
-  assert.deepEqual(wide.map(p => [p.layout, !!p.noStock]), [['broll', false], ['hero', true], ['pip', false]]);
-  assert.deepEqual(tall.map(p => p.layout), ['pip', 'pip', 'pip']);
+  for (const o of [{wide: true}, {}]) {
+    const p = planEpisode(sc3, ws, [4, 4, 4], o);
+    assert.deepEqual(p.map(x => [x.layout, !!x.noStock, x.reuse]), [['broll', false, undefined], ['broll', true, 's8.mp4'], ['broll', true, 's8.mp4']]);
+    assert.ok(p.every(x => !x.character && !x.bgLoop));
+  }
+  const drawn = planEpisode([mk(4), mk(5), {...mk(5), stockFile: undefined}], ws, [4, 4, 4]); // under a third strong: drawn-led, drawn beats on drawn backdrops
+  assert.ok(drawn.every(x => !x.reuse && !x.bgLoop));
 });
 test('named things pick a specific picture before topic/money symbols', async () => {
   const {entityHero} = await import('./entities.js');
