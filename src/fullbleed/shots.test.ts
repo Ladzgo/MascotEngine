@@ -20,6 +20,12 @@ test('explicit visuals use the keyword time; unknown kinds fall back; skip avoid
   assert.equal(objectFor('nonsense'), 'coin_stacks');
   assert.notEqual(planShots(sc('hello there'), words('hello there'), 3, {skip: 'percent'})[0].kind, 'percent');
 });
+test('a storyboard picture named only by a discourse word gives way to the named thing; a shown word adds no second object', () => {
+  const n = "So remember, it's not the Moon, it's the spin.";
+  assert.deepEqual(planShots(sc(n, {visuals: [{kind: 'brain'}]}), words(n), 3.5).map(x => x.kind), ['moon']);
+  const m = 'Remember to think about your brain.';
+  assert.equal(planShots(sc(m, {visuals: [{kind: 'brain'}]}), words(m), 3)[0].kind, 'brain');
+});
 test('punch captions: at most four words, punch word only on every 4th number-ish phrase', () => {
   const ph = buildPunchPhrases([words('Over sixty months that is about three thousand eight hundred dollars in interest.')]);
   assert.ok(ph.every(p => p.words.length <= 4));

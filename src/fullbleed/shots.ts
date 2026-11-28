@@ -44,6 +44,7 @@ const RULES: [string, RegExp][] = [
 const POOL = ['coin_stacks', 'bars_arrow', 'skyline', 'cash', 'pie', 'receipts', 'wallet', 'calendar']; // neutral, on-topic fillers only (no people/clock/bulb unless the text is about them)
 const GENERIC = new Set(['people', 'clock', 'hourglass', 'calendar', 'bulb', 'gears', 'pin', 'handshake', 'magnifier', 'scale', 'shield', 'lock']);
 const DET = new Set(['the', 'a', 'an', 'your', 'their', 'this', 'that', 'its', 'every', 'each', 'any', 'of', 'on', 'in', 'at', 'for', 'with']);
+const DISCOURSE = /^(remember\w*|imagine|think\w*|picture|consider|know|believe\w*|recall)$/;
 const DEBT = /\b(debts?|owe[sd]?|owing|loans?|borrow\w*)\b/i; // red 'you owe' styling only when the beat is about owing
 const cleanWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9%$]/g, '');
 /** Objects a single spoken word points at, most specific first. */
@@ -69,11 +70,15 @@ export function planShots(scene: {narration: string; emphasis: string[]; emotion
   if (scene.visuals?.length) {
     const n = scene.visuals.length;
     shots = scene.visuals.map((v, i) => ({kind: objectFor(v.kind), at: i === 0 ? 0 : timeOf(v.at, (durSec * i) / n), why: `visuals[]=`}));
+    // a storyboard picture that only a discourse word names ("So remember, it's not the Moon" -> brain, sc-moon2 #12) gives way to the thing the sentence names
+    const said = words.filter(w => !DISCOURSE.test(clean(w.w))), named = (k: string) => said.some(w => candidatesFor(w.w).includes(k));
+    const thing = said.map(w => candidatesFor(w.w).find(x => !GENERIC.has(x))).find(Boolean);
+    if (thing && !named(shots[0].kind) && words.some(w => DISCOURSE.test(clean(w.w)) && candidatesFor(w.w).includes(shots[0].kind))) shots[0] = {...shots[0], kind: thing, why: 'named thing over a discourse word'};
     // one storyboard picture on a long beat: the next object the voice names takes over (a 7.9 s beat held one cash pile, ep011-v3)
     for (const w of words) {
       const last = shots[shots.length - 1];
       if (shots.length >= Math.ceil(durSec / 2.6) || shots.length >= MAX_SHOTS) break;
-      const k = candidatesFor(w.w).find(x => !GENERIC.has(x) && x !== 'debt_counter' && !shots.some(s => s.kind === x));
+      const c = candidatesFor(w.w), k = shots.some(s => s.kind === c[0]) ? undefined : c.find(x => !GENERIC.has(x) && x !== 'debt_counter' && !shots.some(s => s.kind === x)); // a word already on screen never adds its loose second object (Moon -> rocket)
       if (k && w.start - last.at >= MIN_GAP && durSec - w.start >= 1.0) shots.push({kind: k, at: w.start, why: `word "${w.w.replace(/[^\w$%]/g, '')}"`});
     }
   } else {
