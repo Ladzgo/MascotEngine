@@ -153,12 +153,14 @@ export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; for
   const who = o.query.length % 2 ? 'woman' : 'man', core = o.query.split(' ').filter(w => w && !VAGUE.has(w) && !topic.includes(w) && !/^(taking|using|doing|having|getting|making|holding)$/.test(w));
   const qs = o.named ? [o.query] : topic[0] ? [o.query, ...(/\b(person|people|someone)\b/.test(o.query) ? [`${who} ${core.join(' ')}`] : []), `${topic[0]} ${core.slice(0, 2).join(' ')}`, `${topic[0]} ${core.at(-1) ?? ''}`, `${topic[0]} ${who}`, topic[0]] : [o.query];
   // the last two are plain topic b-roll ("sleep"): semantic QA scores an on-topic picture far above a drawn shield on an abstract sentence
-  const tries = [...new Set(qs.map(x => x.trim()))].map(query => ({...a, query})).flatMap(x => (o.kind === 'video' ? [x, {...x, kind: 'photo' as const}] : [x])); // a video query falls back to a photo
+  // a video query falls back to a photo; a real named thing tries photos first (Commons has the real Lake Maracaibo, Pixabay a 'lake' with fireworks)
+  const tries = [...new Set(qs.map(x => x.trim()))].map(query => ({...a, query})).flatMap(x => (o.named ? [{...x, kind: 'photo' as const}, {...x, kind: 'video' as const}] : o.kind === 'video' ? [x, {...x, kind: 'photo' as const}] : [x]));
+  const providers = o.named ? [...PROVIDERS].sort((x, y) => Number(y.name === 'wikimedia') - Number(x.name === 'wikimedia')) : PROVIDERS;
   const keyed = PROVIDERS.some(p => p.needsKey && env[p.needsKey]);
   let checked = 0, best: {hit: StockHit; score: number} | undefined;
   const want = o.want ?? VLM_MIN, budget = o.budget ?? VLM_BUDGET;
   search: for (const kinds of tries) {
-    for (const p of PROVIDERS) {
+    for (const p of providers) {
       if (p.needsKey && !env[p.needsKey]) continue;
       if (topic.length && keyed && !p.needsKey && !o.named) continue; // with a Pixabay key the keyless archives only add paintings and plaques (en-sleep); a real named thing (Lake Maracaibo) lives on Commons
       const t = () => p.search(f, kinds, env);

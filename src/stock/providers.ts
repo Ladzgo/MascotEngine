@@ -90,13 +90,14 @@ export async function openverse(f: Fetcher, a: Query): Promise<StockHit[]> {
   return (d.results ?? []).map((p: any): StockHit => ({id: `openverse-${p.id}`, provider: 'openverse', kind: 'photo', url: p.url, width: p.width ?? 0, height: p.height ?? 0, pageUrl: p.foreign_landing_url ?? p.url, author: p.creator ?? 'unknown', license: p.license === 'cc0' ? 'CC0' : p.license === 'pdm' ? 'Public Domain Mark' : `CC BY${p.license_version ? ' ' + p.license_version : ''}`, title: strip(p.title), tags: (p.tags ?? []).map((t: any) => t.name).join(' ')}));
 }
 
-const OK_LICENSE = /^(cc0|public domain|pd\b|cc[- ]by[- ]?\d)/i; // CC BY-SA/NC/ND are not used: attribution only, no share-alike surprises
+// CC BY-SA allowed with attribution (docs/VISUAL-BAR.md: real named subjects like Catatumbo lightning exist on Commons only as BY-SA); NC/ND never
+const OK_LICENSE = /^(cc0|public domain|pd\b|cc[- ]by([- ]sa)?[- ]?\d)/i;
 export async function wikimedia(f: Fetcher, a: Query): Promise<StockHit[]> {
   if (a.kind === 'video') return [];
-  const d = await j(f, `https://commons.wikimedia.org/w/api.php?${q({action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: `filetype:bitmap ${a.query}`, gsrnamespace: 6, gsrlimit: 15, prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: a.orientation === 'portrait' ? 1200 : 1920})}`);
+  const d = await j(f, `https://commons.wikimedia.org/w/api.php?${q({action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: `filetype:bitmap ${a.query}`, gsrnamespace: 6, gsrlimit: 15, prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: a.orientation === 'portrait' ? 2600 : 1920})}`); // portrait: most Commons photos are landscape, a 9:16 crop needs >= 1280 px of height
   return Object.values<any>(d.query?.pages ?? {}).flatMap(p => {
     const ii = p.imageinfo?.[0], m = ii?.extmetadata ?? {}, lic = strip(m.LicenseShortName?.value);
-    if (!ii || !OK_LICENSE.test(lic) || /-sa\b|-nc|-nd/i.test(lic)) return [];
+    if (!ii || !OK_LICENSE.test(lic) || /-nc|-nd/i.test(lic)) return [];
     return [{id: `wikimedia-${p.pageid}`, provider: 'wikimedia', kind: 'photo', thumb: ii.thumburl ?? ii.url, url: ii.thumburl ?? ii.url, width: ii.thumbwidth ?? ii.width, height: ii.thumbheight ?? ii.height, pageUrl: ii.descriptionurl, author: strip(m.Artist?.value) || 'unknown', license: lic, title: strip(p.title).replace(/^File:/, ''), tags: strip(m.ImageDescription?.value)} as StockHit];
   });
 }

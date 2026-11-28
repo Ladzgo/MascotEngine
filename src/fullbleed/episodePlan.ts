@@ -58,7 +58,13 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
   const strong = (s: {stockFile?: string; stockScore?: number}) => !!s.stockFile && (typeof s.stockScore !== 'number' || s.stockScore >= 7);
   const footage = scenesIn.filter(strong).length >= scenesIn.length / 3;
   const dropped = scenesIn.map((s, i) => wideStockDrop(s, !!o.wide) || (footage && !!s.stockFile && !strong(s)) || (!!drains[i] && !!s.stockFile)), scenes = scenesIn.map((s, i) => (dropped[i] ? {...s, stockFile: undefined} : s));
-  const reuseFor = (i: number) => { for (let k = i - 1; k >= 0; k--) if (scenes[k].stockFile) return scenes[k].stockFile as string; return scenes.slice(i + 1).find(x => x.stockFile)?.stockFile as string | undefined; };
+  // the nearest strong clip before the beat (else after), but not the one the previous beat just showed when another exists (6, 7, 8 all showed one photo)
+  const shown: (string | undefined)[] = [];
+  const reuseFor = (i: number) => {
+    const before = scenes.slice(0, i).map(x => x.stockFile as string | undefined).filter((x): x is string => !!x).reverse(), after = scenes.slice(i + 1).map(x => x.stockFile as string | undefined).filter((x): x is string => !!x);
+    const all = [...new Set([...before, ...after])];
+    return all.find(f => f !== shown[i - 1]) ?? all[0];
+  };
   const perScene: string[][] = [], out: ScenePlan[] = [];
   // the topic's own groups (what the storyboard's subjects belong to) are tried first when a picture must change: a running video never falls back to coins
   const money = isMoneyTopic(scenes.map(s => String(s.narration ?? ''))), space = /\b(moons?|orbit\w*|planets?|lunar)\b/i.test(scenes.map(s => s.narration ?? '').join(' '));
@@ -142,7 +148,8 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     let layout: Layout;
     // another theme's literal picture only when the sentence names it (lf-inflation-fb: a bed beside a brain for 'doing okay with your savings', shorts + gas pump for 'buying power')
     const companion = GROUPS[g]?.find(k => OBJECTS[k] && !METAPHOR.has(k) && (!LITERAL.has(k) && !(money && THEMED.has(k)) || said.includes(k)) && (money || !MONEY_ONLY.has(k)) &&!shots.some(x => x.kind === k) && !lastSix().includes(k));
-    if (typeof sh.layout === 'string' && (LAYOUTS as readonly string[]).includes(sh.layout)) layout = sh.layout as Layout;
+    if (s.stockFile) layout = 'broll'; // footage carries the beat alone, whatever the storyboard asked: an icon or headline on a photo is two layers (VISUAL-BAR)
+    else if (typeof sh.layout === 'string' && (LAYOUTS as readonly string[]).includes(sh.layout)) layout = sh.layout === 'kinetic' && i > 0 && s.type !== 'big_number' ? 'hero' : sh.layout as Layout;
     else if (s.type === 'chart') layout = 'dataviz';
     else if (s.stockFile) layout = 'broll'; // footage carries the beat alone: an icon pasted on a photo is two styles in one frame (VISUAL-BAR)
     else if (dropped[i]) layout = 'hero';
@@ -163,6 +170,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     // drawn icons never stand on footage: no footage loops behind drawn beats (two styles per frame read as a template, VISUAL-BAR)
     const reuse = footage && !s.stockFile && ['talk', 'title', 'big_number'].includes(s.type) ? reuseFor(i) : undefined;
     if (reuse) layout = 'broll';
+    shown[i] = (s.stockFile as string | undefined) ?? reuse;
     out.push({env, pal: (i + (g.length % 4)) % 4, camera, zoom: i % 2 ? 'close' : 'wide', layout, shots, companion, character: layout === 'broll' ? undefined : character, ...(reuse ? {reuse} : {}), ...(dropped[i] ? {noStock: true} : {}), ...(ent?.headline ? {headline: ent.headline} : {}), ...(o.wide ? {wide: true} : {})});
     prevEnv = env; prevLayout = layout; prevCam = camera;
   });
