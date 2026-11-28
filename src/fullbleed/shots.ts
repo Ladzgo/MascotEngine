@@ -44,7 +44,7 @@ const RULES: [string, RegExp][] = [
 const POOL = ['coin_stacks', 'bars_arrow', 'skyline', 'cash', 'pie', 'receipts', 'wallet', 'calendar']; // neutral, on-topic fillers only (no people/clock/bulb unless the text is about them)
 const GENERIC = new Set(['people', 'clock', 'hourglass', 'calendar', 'bulb', 'gears', 'pin', 'handshake', 'magnifier', 'scale', 'shield', 'lock']);
 const DET = new Set(['the', 'a', 'an', 'your', 'their', 'this', 'that', 'its', 'every', 'each', 'any', 'of', 'on', 'in', 'at', 'for', 'with']);
-const DISCOURSE = /^(remember\w*|imagine|think\w*|picture|consider|know|believe\w*|recall)$/;
+export const DISCOURSE = /^(remember\w*|imagine|think\w*|picture|consider|know|believe\w*|recall)$/;
 const DEBT = /\b(debts?|owe[sd]?|owing|loans?|borrow\w*)\b/i; // red 'you owe' styling only when the beat is about owing
 const cleanWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9%$]/g, '');
 /** Objects a single spoken word points at, most specific first. */
@@ -90,7 +90,7 @@ export function planShots(scene: {narration: string; emphasis: string[]; emotion
     let best: {k: string; score: number; w: string} | undefined;
     words.forEach((w, i) => {
       const k = candidatesFor(w.w).filter(allowed).find(x => x !== o.skip && (!GENERIC.has(x) || true));
-      if (!k) return;
+      if (!k || DISCOURSE.test(clean(w.w))) return; // 'remember this building' is the building, not a brain (wr-lightning3)
       const prev = cleanWord(words[i - 1]?.w ?? ''), sc = (DET.has(prev) ? 2 : 0) + (GENERIC.has(k) ? -1.5 : 1) + (/^[A-Z]/.test(w.w) ? 0.3 : 0) - i * 0.02;
       if (!best || sc > best.score) best = {k, score: sc, w: w.w};
     });
@@ -99,7 +99,7 @@ export function planShots(scene: {narration: string; emphasis: string[]; emotion
     const heroWhy = own ? `visual.kind=${scene.visual.kind}` : bestHit ? `noun "${bestHit.w.replace(/[^\w$%]/g, '')}" (score ${bestHit.score.toFixed(1)})` : 'fallback pool (no keyword)';
     shots = [{kind: hero, at: 0, why: heroWhy}]; seen.add(hero);
     for (const w of words) {
-      const obj = free(candidatesFor(w.w).filter(allowed).filter(k => !GENERIC.has(k) || candidatesFor(w.w)[0] === k), shots[shots.length - 1].kind), last = shots[shots.length - 1];
+      const obj = DISCOURSE.test(clean(w.w)) ? undefined : free(candidatesFor(w.w).filter(allowed).filter(k => !GENERIC.has(k) || candidatesFor(w.w)[0] === k), shots[shots.length - 1].kind), last = shots[shots.length - 1];
       if (!obj || obj === last.kind || w.start - last.at < MIN_GAP || durSec - w.start < 1.0) continue;
       shots.push({kind: obj, at: w.start, why: `word "${w.w.replace(/[^\w$%]/g, '')}"`}); seen.add(obj);
       if (shots.length >= MAX_SHOTS) break;

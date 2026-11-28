@@ -259,3 +259,14 @@ test('16:9 hook title states its drop as a draining jar (stock dropped), Shorts 
   assert.equal(p.shots.map(x => x.kind).join(), 'drain:10000|7000'); assert.ok(p.noStock);
   assert.ok(!planEpisode([t], [words(n)], [3])[0].shots[0].kind.startsWith('drain'));
 });
+test('non-money video: no money pictures from one cost sentence; a named place is its landscape with the name as headline; lightning gets lightning', async () => {
+  const {isMoneyTopic, MONEY_ONLY} = await import('./episodePlan.js'), {entityHero} = await import('./entities.js');
+  const ns = ['This building, 23 hits.', 'Each lightning strike costs thousands in damage.', 'Compared to 500 other tall buildings.', 'But Lake Maracaibo is wild.', '250 bolts daily,', 'Daily, for months on end.', 'But there is a catch.', 'Next time you hear a lightning myth, remember this building.'];
+  assert.equal(isMoneyTopic(ns), false); assert.equal(isMoneyTopic(['Save $5 a day.', 'Your bank pays 1% interest.', 'That is it.']), true);
+  assert.deepEqual(entityHero('But Lake Maracaibo is wild.'), {kind: 'asset:fluent-national-park', why: 'place "Lake Maracaibo"', headline: 'Lake Maracaibo'});
+  assert.equal(entityHero('But that is wild.'), undefined);
+  const plans = planEpisode(ns.map((n, i) => ({type: i === 0 ? 'title' : 'talk', narration: n, emphasis: [], emotion: 'neutral', shot: {subject: ['wallet', 'price_up', 'scale', 'house', 'subscriptions', 'clock', 'shield', 'brain'][i]}})), ns.map(words), ns.map(() => 3.5));
+  const all = plans.flatMap(p => p.shots.map(s => s.kind));
+  assert.ok(!all.some(k => MONEY_ONLY.has(k)), all.join());
+  assert.ok(plans[4].shots.some(s => /lightning|voltage/.test(s.kind)), plans[4].shots.map(s => s.kind).join());
+});

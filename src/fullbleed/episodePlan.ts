@@ -1,4 +1,4 @@
-import {planShots, objectFor, candidatesFor} from './shots';
+import {planShots, objectFor, candidatesFor, DISCOURSE} from './shots';
 import {OBJECTS} from './objects';
 import {objectAsset, characterAsset, loopAsset, loopCats} from './assetPick';
 import {byId} from '../assets/catalog';
@@ -30,6 +30,8 @@ export const MONEY_ONLY = new Set(['coin_stacks', 'cash', 'wallet', 'piggy', 'ja
 // overdue bills / DUE stamps mean owing: a sentence about spending or a yearly total is not a bill (ep011: "You could spend $1,825 a year" over a DUE stack scored 5)
 const BILLS = new Set(['bills', 'person_bills', 'receipts', 'debt_counter']), BILL_TEXT = /\b(bills?|due|overdue|owe[sd]?|owing|debts?|loans?|invoices?|receipts?|statements?|minimum)\b/i;
 export const MONEY_TOPIC = /\$|\b(money|dollars?|cents?|debts?|loans?|invest\w*|sav(e|es|ed|ing|ings)|budget\w*|spend\w*|prices?|costs?|banks?|credit|tax(es)?|income|pay(s|ing|ment\w*)?|paid|cash|mortgage|rent|salary|wealth|retire\w*|stocks?|funds?|interest|cheap|expensive|afford\w*)\b/i;
+/** A money video names money in at least a quarter of its sentences (min 2): one 'costs thousands in damage' made a lightning Short draw wallets and price tags (wr-lightning3). */
+export const isMoneyTopic = (narrations: string[]) => narrations.filter(n => MONEY_TOPIC.test(n)).length >= Math.max(2, narrations.length / 4);
 /** A sky-body video files moon/globe/sun under 'space' (not sleep/travel: a moon repeat became a bed, a globe's companion a plane). */
 const groupIn = (kind: string, space: boolean) => (space && GROUPS.space.includes(kind) ? 'space' : groupOf(kind));
 function fresh(kind: string, recent: string[], also: string[] = [], text = '', home: string[] = [], money = true, space = false): string {
@@ -54,7 +56,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
   const dropped = scenesIn.map((s, i) => wideStockDrop(s, !!o.wide) || (!!drains[i] && !!s.stockFile)), scenes = scenesIn.map((s, i) => (dropped[i] ? {...s, stockFile: undefined} : s));
   const perScene: string[][] = [], out: ScenePlan[] = [];
   // the topic's own groups (what the storyboard's subjects belong to) are tried first when a picture must change: a running video never falls back to coins
-  const money = MONEY_TOPIC.test(scenes.map(s => s.narration ?? '').join(' ')), space = /\b(moons?|orbit\w*|planets?|lunar)\b/i.test(scenes.map(s => s.narration ?? '').join(' '));
+  const money = isMoneyTopic(scenes.map(s => String(s.narration ?? ''))), space = /\b(moons?|orbit\w*|planets?|lunar)\b/i.test(scenes.map(s => s.narration ?? '').join(' '));
   const home = [...new Set(scenes.map(s => s.shot?.subject).filter((x): x is string => typeof x === 'string').map(groupOf))];
   const lastSix = () => perScene.slice(-8).flat(); // variety window = the last 8 beats (scenes), not 8 shots
   const envHist: Setting[] = []; // backdrops of drawn beats only (stock beats show footage)
@@ -67,7 +69,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
   let prevLoop = false;
   scenes.forEach((s, i) => {
     const sh = s.shot ?? {}, words = wordsPer[i] ?? [], dur = durs[i] ?? 4;
-    const said = String(s.narration ?? '').split(/\s+/).flatMap(candidatesFor);
+    const said = String(s.narration ?? '').split(/\s+/).filter(w => !DISCOURSE.test(w.toLowerCase().replace(/[^a-z]/g, ''))).flatMap(candidatesFor); // 'remember this building' never says 'brain'
     const billOk = BILL_TEXT.test(s.narration ?? ''), visuals = s.visuals?.filter((v: {kind: string}) => (money || !MONEY_ONLY.has(objectFor(v.kind))) && (billOk || !BILLS.has(objectFor(v.kind))) && (!LITERAL.has(objectFor(v.kind)) || said.includes(objectFor(v.kind))));
     const raw = planShots({...s, visuals: visuals?.length ? visuals : undefined}, words, dur, {seed: i, skip: perScene.at(-1)?.at(-1)});
     // a topic word said in the sentence ("battery", "sleep", "coffee") beats a storyboard subject the sentence never names (after-tech: pie for "sluggish chemistry")
@@ -90,14 +92,15 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     // an action/condition the sentence names ("charge", "freezing", "heat", "save") is a concrete picture: it beats a device symbol, a variety pick or a repeat (ep015: a laptop for "Don't charge in cold")
     if (!s.stockFile && !['big_number', 'chart', 'title'].includes(s.type)) shots.forEach((x, k) => {
       if (!(DEVICE.has(x.kind) || WEAK.has(x.kind) || /variety|fallback|mid-scene/.test(x.why ?? '') || perScene.at(-1)?.includes(x.kind))) return;
-      const c = conceptHero(s.narration ?? '', new Set([...(perScene.at(-1) ?? []), ...shots.map(y => y.kind), ...[...usedAssets].map(a => `asset:${a}`)]), money);
+      const c = conceptHero(s.narration ?? '', new Set([...lastSix(), ...shots.map(y => y.kind), ...[...usedAssets].map(a => `asset:${a}`)]), money);
       if (c) { shots[k] = {...x, kind: c.kind, why: `${x.why} -> concept "${c.word}"`}; if (c.kind.startsWith('asset:')) usedAssets.add(c.kind.slice(6)); }
     });
     // a symbol any sentence could carry (shield, lock, magnifier...) loses the hero spot to a library object the sentence names (reference gap 2: a shield grid for 'the real reason')
     if (!s.stockFile && !['big_number', 'chart', 'title'].includes(s.type) && WEAK.has(shots[0]?.kind ?? '')) { const a = objectAsset(s.narration ?? '', usedAssets); if (a) { usedAssets.add(a.id); shots[0] = {...shots[0], kind: `asset:${a.id}`, why: `${shots[0].why} -> asset "${a.word}" (weak symbol)`}; } }
     // library assets (Fluent 3D, src/assets): a fallback/variety picture becomes the object the sentence names; a long one-picture beat gets it as its second shot
     if (!s.stockFile && !['big_number', 'chart', 'title'].includes(s.type)) {
-      for (const x of shots) if (/fallback|variety|mid-scene/.test(x.why ?? '')) { const a = objectAsset(s.narration ?? '', usedAssets); if (a) { usedAssets.add(a.id); x.why = `${x.why} -> asset "${a.word}"`; x.kind = `asset:${a.id}`; } }
+      // a concept picture stays ('bolts' -> lightning, not a nut and bolt)
+      for (const x of shots) if (/fallback|variety|mid-scene/.test(x.why ?? '') && !/concept/.test(x.why ?? '')) { const a = objectAsset(s.narration ?? '', usedAssets); if (a) { usedAssets.add(a.id); x.why = `${x.why} -> asset "${a.word}"`; x.kind = `asset:${a.id}`; } }
       const last = shots[shots.length - 1];
       if (shots.length < Math.ceil(dur / 2.6) && dur - last.at > 2.6) {
         const a = objectAsset(s.narration ?? '', usedAssets), w = a && words.find(x => x.w.toLowerCase().replace(/[^a-z]/g, '').startsWith(a.word));
@@ -161,7 +164,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
 }
 const SUBJECT_SET = new Set(Object.keys(OBJECTS));
 // symbols any sentence could carry: a topic object the sentence names beats them (en-sleep title: a clock for "memory after missing eight hours of sleep" scored 5)
-const WEAK = new Set(['hole', 'clock', 'calendar', 'hourglass', 'gears', 'bulb', 'people', 'magnifier', 'shield', 'lock', 'scale', 'pie', 'percent', 'arrow_up', 'arrow_down', 'doc', 'clipboard']);
+export const WEAK = new Set(['hole', 'clock', 'calendar', 'hourglass', 'gears', 'bulb', 'people', 'magnifier', 'shield', 'lock', 'scale', 'pie', 'percent', 'arrow_up', 'arrow_down', 'doc', 'clipboard']);
 // literal things (food, sky bodies): a storyboard pick only stands when the sentence names it (sc-moon2: a burger for "as it orbits", a sun for the Moon)
 const LITERAL = new Set([...GROUPS.food, ...GROUPS.space]);
 const THEMED = new Set(['food', 'space', 'sport', 'health', 'travel', 'tech', 'sleep', 'science'].flatMap(g => GROUPS[g]));
@@ -207,6 +210,10 @@ const CONCEPTS: [RegExp, string[]][] = [
   [/^(disasters?|crack\w*|broken|break\w*|fail\w*|danger\w*|risk\w*)$/, ['asset:fluent-warning']],
   [/^(lose|loses|losing|lost|wast(e|es|ed|ing))$/, ['asset:fluent-money-with-wings']],
   [/^(run|runs|running|walk\w*|steps?)$/, ['shoe', 'person_walking']],
+  [/^(lightning|thunder\w*|storms?|stormy|bolts?|strikes?|struck)$/, ['asset:fluent-cloud-with-lightning', 'asset:fluent-high-voltage', 'asset:fluent-cloud-with-lightning-and-rain']],
+  [/^(buildings?|skyscrapers?|towers?|tall)$/, ['asset:fluent-office-building', 'asset:fluent-cityscape', 'skyline']],
+  [/^(lakes?|rivers?|seas?|oceans?|waters?|bay|gulf)$/, ['asset:fluent-national-park', 'asset:fluent-water-wave']],
+  [/^(mountains?|peaks?|hills?)$/, ['asset:fluent-mountain', 'mountain']],
 ];
 const DEVICE = new Set(['phone', 'laptop', 'chip', 'gears', 'asset:fluent-mobile-phone', 'asset:fluent-laptop']);
 export function conceptHero(text: string, avoid: Set<string>, money = true): {kind: string; word: string} | undefined {

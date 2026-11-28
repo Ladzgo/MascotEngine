@@ -4,7 +4,7 @@ import {extractJson, type Client} from '../llm/llm.js';
 import type {Episode} from '../schema.js';
 import {FB_FOR, FB_KINDS} from '../fullbleed/objects.js';
 import {candidatesFor} from '../fullbleed/shots.js';
-import {GROUPS} from '../fullbleed/catalog.js';
+import {MONEY_ONLY, WEAK, isMoneyTopic} from '../fullbleed/episodePlan.js';
 import {spokenNumbers} from './lint.js';
 
 export const ACTIONS = ['drops', 'grows', 'shrinks', 'swipes', 'splits', 'counts', 'crosses', 'stacks', 'spins', 'pops', 'fills', 'drains', 'slides', 'flips'] as const;
@@ -25,8 +25,6 @@ const atWord = (w: unknown, narration: string): string | undefined => { const t 
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01 * Math.max(Math.abs(a), Math.abs(b), 1e-9);
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const subjectOf = (k: unknown): string | null => { const s = String(k ?? '').toLowerCase().replace(/\s+/g, '_'); return FB_KINDS.includes(s) ? s : FB_FOR[s] ?? null; };
-// literal theme pictures (food, sky bodies, gym, travel...) are never a random filler: sc-moon2 drew groceries for "Same as its orbit"
-const THEMED = new Set(['food', 'space', 'sport', 'health', 'travel', 'tech', 'sleep', 'science'].flatMap(g => GROUPS[g] ?? []));
 const hint: Record<string, (typeof ACTIONS)[number]> = {big_number: 'counts', list: 'stacks', compare: 'splits', before_after: 'flips', timeline: 'slides', chart: 'grows', checklist: 'pops', title: 'drops'};
 
 /** Numbers a shot may show: any number spoken anywhere in the script (the facts). */
@@ -50,14 +48,16 @@ export function checkShots(ep: Pick<Episode, 'scenes'>): string[] {
 
 /** Fill gaps and fix violations deterministically. Never invents a number. */
 export function repairShots(ep: Episode, raw: Record<number, Partial<Shot> & {stock?: unknown}> = {}): Episode {
-  const facts = scriptFacts(ep), out: Shot[] = [];
+  const facts = scriptFacts(ep), out: Shot[] = [], money = isMoneyTopic(ep.scenes.map(s => s.narration));
   const recent = () => out.slice(-(SUBJECT_GAP - 1)).map(s => s.subject);
   ep.scenes.forEach((s, i) => {
     const r = raw[i] ?? s.shot ?? {}, words = s.narration.split(/\s+/);
     let subject = subjectOf(r.subject);
-    const avoid = recent();
+    if (subject && !money && MONEY_ONLY.has(subject)) subject = null; // a lightning Short drew a wallet for '23 hits' (wr-lightning3)
+    const avoid = [...recent(), ...(money ? [] : MONEY_ONLY)];
     if (!subject || avoid.includes(subject)) {
-      const cands = [...words.flatMap(w => candidatesFor(w)), ...FB_KINDS.filter(k => !/^person_/.test(k) && !THEMED.has(k))].filter(k => !avoid.includes(k));
+      // no word names an object: a weak symbol, which the renderer swaps for a concept/library picture the sentence names (a random kind drew a scale for '500 tall buildings')
+      const cands = [...words.flatMap(w => candidatesFor(w)), ...[...WEAK].filter(k => FB_KINDS.includes(k))].filter(k => !avoid.includes(k));
       const first = words.flatMap(w => candidatesFor(w)).find(k => !avoid.includes(k));
       subject = first ?? cands[hash(s.narration) % Math.max(1, cands.length)] ?? 'coin_stacks';
     }
@@ -125,17 +125,19 @@ subject = ONE concrete thing named or implied by the sentence, exactly one of: $
 action = what happens to it, one of: ${ACTIONS.join(', ')}.
 mood one of: ${MOODS.join(', ')}. camera one of: ${CAMERAS.join(', ')}.
 stock: about half of the beats should have one (always English, even if the script is not). It is a REAL camera shot of the situation in that sentence: a person doing something, a place, an object in use (e.g. "tired woman rubbing eyes at desk", "runner on forest trail", "hands counting banknotes"). Never charts, arrows, numbers, symbols or icons (those are drawn); null for such beats.
-Rules: never reuse a subject within 5 beats; use at least 4 different actions across the video; the picture must make sense for what is said right then; a number may only be one that is spoken in that beat.`;
+Rules: money objects (coins, cash, wallet, bank, price tags, cards, bills) only when the sentence is about money; a named place gets its landscape or a map; never reuse a subject within 5 beats; use at least 4 different actions across the video; the picture must make sense for what is said right then; a number may only be one that is spoken in that beat.`;
 
 export async function storyboard(client: Client, ep: Episode, o: {model?: string; log?: (m: string) => void} = {}): Promise<Episode> {
   const raw: Record<number, Partial<Shot> & {stock?: unknown}> = {};
   for (let from = 0; from < ep.scenes.length; from += 8) {
     const batch = ep.scenes.slice(from, from + 8).map((s, k) => `${from + k + 1}. [${s.type}] ${s.narration}`).join('\n');
-    try {
+    // one retry: a local model behind a busy shared Ollama times out once (wr-lightning3); the keyword fallback stays the last resort
+    for (let attempt = 1; attempt <= 2; attempt++) try {
       const r = await client.messages.create({model: o.model ?? 'claude-sonnet-5-5', max_tokens: 1800, system: sys, messages: [{role: 'user', content: `Video topic: ${ep.title}\nA stock query shows what THAT sentence means. When the sentence is about the topic itself, show the topic (coffee video: "barista pouring coffee"); when it is about an idea (investing, saving, growth, risk, sleep science), show the idea ("stock market screen", "coins in savings jar", "seedling growing"), not the topic. Never a generic office, street or building.\n\nBeats:\n${batch}\n\nSubjects already used just before: ${Object.values(raw).slice(-4).map(x => x.subject).join(', ') || 'none'}`}]});
       const j = extractJson(r.content.filter(c => c.type === 'text').map(c => (c as {text?: string}).text ?? '').join('')) as {shots?: (Partial<Shot> & {i?: number; stock?: unknown})[]};
       for (const x of j.shots ?? []) if (typeof x.i === 'number' && x.i >= 1 && x.i <= ep.scenes.length) raw[x.i - 1] = x;
-    } catch (e) { o.log?.(`storyboard batch ${from / 8 + 1} failed (${(e as Error).message.slice(0, 60)}); using keyword shots`); }
+      break;
+    } catch (e) { o.log?.(`storyboard batch ${from / 8 + 1} failed (${(e as Error).message.slice(0, 60)}); ${attempt < 2 ? 'retrying' : 'using keyword shots'}`); }
   }
   const fixed = repairShots(ep, raw), errs = checkShots(fixed);
   if (errs.length) o.log?.(`storyboard notes: ${errs.slice(0, 3).join('; ')}`);

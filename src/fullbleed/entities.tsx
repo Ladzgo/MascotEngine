@@ -35,6 +35,7 @@ const PERSON: [RegExp, string][] = [
   [/^(students?)$/, 'fluent-student'], [/^(scientists?)$/, 'fluent-scientist'], [/^(cooks?|chefs?|bakers?)$/, 'fluent-cook'], [/^(soldiers?|guards?)$/, 'fluent-guard'], [/^(judges?)$/, 'fluent-judge'],
   [/^(astronauts?)$/, 'fluent-astronaut'], [/^(pilots?)$/, 'fluent-pilot'],
 ];
+const LAND: [RegExp, string][] = [[/^(Lake|River|Bay|Gulf|Sea|Ocean|Falls)$/, 'fluent-national-park'], [/^(Mount|Mt|Mountains?|Peak|Volcano)$/, 'fluent-snow-capped-mountain'], [/^(Desert)$/, 'fluent-desert'], [/^(Island|Islands)$/, 'fluent-desert-island']];
 const words = (t: string) => t.replace(/[’']s\b/g, '').replace(/[^A-Za-zü ]/g, ' ').split(/\s+/).filter(Boolean);
 
 /** Dollar amounts in spoken order ("$10,000", "100 dollars"), as written on a tag. */
@@ -50,6 +51,12 @@ export function entityHero(text: string): Entity | undefined {
   const headline = pct ? `${pct}%` : undefined;
   // a country is a proper noun: 'turkey' the bird and 'us' the pronoun stay lower case
   for (const w of ws) for (const [re, c] of COUNTRY) if (/^[A-Z]/.test(w) && re.test(w.toLowerCase())) return {kind: `flag:${c}`, why: `country "${w}"`, headline};
+  // a named place ('Lake Maracaibo', 'Mount Everest', 'Sahara Desert') is its landscape with the name as headline, never a stock-photo swan or a house
+  const landOf = (x: string) => LAND.find(([re]) => re.test(x))?.[1], name = (x?: string) => !!x && /^[A-Z][a-z]/.test(x) && !landOf(x) && !/^(But|And|The|So|This|That|In|On|At|Our|Your|Its|It|Then|Now|Even)$/.test(x);
+  for (let k = 0; k + 1 < ws.length; k++) {
+    const pair = landOf(ws[k]) && name(ws[k + 1]) ? [ws[k], ws[k + 1]] : landOf(ws[k + 1]) && name(ws[k]) ? [ws[k], ws[k + 1]] : undefined, id = pair && (landOf(pair[0]) ?? landOf(pair[1]));
+    if (pair && id && byId(id)) return {kind: `asset:${id}`, why: `place "${pair.join(' ')}"`, headline: headline ?? pair.join(' ')};
+  }
   for (const w of ws) for (const [re, id] of [...CONTINENT, ...PERSON]) if (re.test(w.toLowerCase()) && byId(id)) return {kind: `asset:${id}`, why: `named "${w}"`, headline};
   if (pct) return {kind: 'arrow_up', why: `percent ${pct}% > 100`, headline};
   return undefined;
