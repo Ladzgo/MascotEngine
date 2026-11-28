@@ -5,7 +5,8 @@ import {loadChannel, channelContext, DEFAULT_CHANNEL_ID} from '../channel/channe
 import {requireClient} from '../llm/llm.js';
 import {splitBeats} from './beats.js';
 import {researchFacts, type Fact} from './facts.js';
-import {closeLoop, concreteGaps, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle, strayLines} from './story.js';
+import {closeLoop, concreteGaps, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle} from './story.js';
+import {truthJudge} from './truthJudge.js';
 import {criticNotes, criticPass, ensurePayoff} from './critic.js';
 import {editPass, fixEpisode} from './editor.js';
 import {isHu} from './lang.js';
@@ -45,11 +46,13 @@ const client = await requireClient(die);
 if (/^hu/i.test(lang) && !/gemma3|14b|27b|32b|70b/i.test(process.env.DRAFT_MODEL ?? process.env.OLLAMA_MODEL ?? '')) console.log('DRAFT_WARN Hungarian from small local models (7B and below) is often ungrammatical. For real use set OLLAMA_MODEL to gemma3:12b or larger (ollama pull gemma3:12b), or a hosted model.');
 try {
   const model = process.env.DRAFT_MODEL ?? MODEL, log = (m: string) => console.log(`DRAFT_NOTE ${m}`);
-  const legacy = () => draftEpisode({client, topic, id, angle: values.angle, voice, channel: channelId, channelContext: ctx, lang, model});
+  // the Studio appends an idea's "Fact: ..." lines: the ideas model wrote them ("bacteria in up to 50% of healthy individuals [National Institutes of Health]"), nobody fetched them, so they never seed or source a script
+  const userAngle = (values.angle ?? '').split('\n').filter(l => !/^\s*Fact:/i.test(l)).join('\n').trim();
+  const legacy = () => draftEpisode({client, topic, id, angle: userAngle || undefined, voice, channel: channelId, channelContext: ctx, lang, model});
   // outline first, then one call per section (progress lines feed the Studio); the one-shot storyboard prompt is the fallback
   // free fact research (Wikipedia) first: the outline and the story rewrites may use these sourced numbers
   const facts: Fact[] = !values.legacy && !values['no-facts'] ? await researchFacts(client, topic, {model, log}) : [];
-  const angle = [values.angle, facts.length ? `Sourced facts (use their exact numbers where they fit the topic's point; never bend the story to fit one in, and never mix their units with the viewer's own numbers — sc-coffee said "your $5 coffee saves 876,000 cups"):${facts.map(f => f.text).join(' ')}` : '', values.short && (values.angle || facts.length) ? 'Numbers: use ONLY the numbers in this material (and simple arithmetic on them); invent no other number, count, share or statistic.' : ''].filter(Boolean).join('\n') || undefined;
+  const angle = [userAngle, facts.length ?`Sourced facts (use their exact numbers where they fit the topic's point; never bend the story to fit one in, and never mix their units with the viewer's own numbers):${facts.map(f => f.text).join(' ')}` : '', values.short && (userAngle || facts.length) ? 'Numbers: use ONLY the numbers in this material (and simple arithmetic on them); invent no other number, count, share or statistic.' : ''].filter(Boolean).join('\n') || undefined;
   const ep0 = values.legacy && !values.short ? await legacy() : await draftByOutline({client, topic, id, angle, voice, channel: channelId, channelContext: ctx, lang, model, log, short: values.short, device: values.device, epsRoot: path.join(root, 'episodes'), progress: (d, n, label) => console.log(`DRAFT_PROGRESS ${d}/${n} ${label}`)}).catch(e => { log(`outline draft failed (${(e as Error).message.replace(/\s*\n- /g, ' | ').slice(0, 300)}); using the one-shot prompt`); return legacy(); });
   log(`first draft: ${ep0.scenes.length} beats, ${ep0.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0)} words`);
   // the one-shot fallback knows nothing about Shorts: a --short draft is a 9:16 full-bleed episode whichever path wrote it (ep014 came out 16:9)
@@ -96,21 +99,20 @@ try {
   const improved = storyOn && !values['no-rewrite'] ? await improveStory(client, ep, story0, {model, log, maxWords: values.short ? 14 : 28, facts: [...facts.flatMap(f => f.numbers), ...lastAllowed.filter(n => Number.isInteger(n) || n < 100).slice(0, 40)], factLines: facts.map(f => f.text), ...(values.short ? {est: estSec, maxSec: 6.5} : {})}) : {ep, score: story0.score, history: [story0.score]};
   ep = improved.ep;
   const story = {...story0, score: improved.score, history: improved.history};
-  // last truth pass: middle talk lines a fact-check calls off-topic or false go while the Short stays over 28 s (sd-airplane ended "So airplane mode can actually speed up charging" after saying the opposite;
-  // at 36 s wr-bats kept 5 flagged lines, QA allows 15-62 s: truth beats length). The checker sees the sourced facts.
-  if (storyOn && values.short) {
-    const src = [values.angle, ...facts.map(f => f.text)].filter(Boolean).join(' ').slice(0, 1500);
-    const narr = ep.scenes.map(s => s.narration), bad = new Set((await strayLines(client, `${ep.title}\n${narr[0]}${src ? `\nSourced facts: ${src}` : ''}`, narr)).filter(i => i > 0 && i < narr.length - 1 && ep.scenes[i].type === 'talk'));
-    const kept = ep.scenes.filter((_, i) => !bad.has(i));
-    if (bad.size && kept.reduce((a, s) => a + estSec(s) + SCENE_PAD, 0) >= 28) { log(`truth: ${bad.size} off-topic/false lines dropped (${[...bad].map(i => `"${narr[i]}"`).join(', ').slice(0, 200)})`); ep = {...ep, scenes: kept as typeof ep.scenes}; }
-    else if (bad.size) log(`truth: ${bad.size} flagged lines kept (dropping them would cut the Short under 28 s)`);
-  }
   // story rewrites may run long; Shorts re-tighten and re-split before the storyboard sees the final text
   if (values.short && improved.history.length > 1) ep = splitBeats(await tightenLong(client, ep, {model, est: estSec, maxSec: 4.4, log}), {max: 11, clauses: true});
   const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
   ep = {...ep, scenes: ep.scenes.map(s => ({...s, narration: numeralize(s.narration)})).filter((s, i, a) => i === 0 || norm(s.narration) !== norm(a[i - 1].narration)) as typeof ep.scenes}; // a line said twice in a row (sd-banana hook twice) goes // story/tighten rewrites run after autoFix and can spell amounts out again (ep011-v3 "one thousand eight hundred twenty five dollars")
   if (values.short) { const m = mergeFragments(ep, estSec); if (m.merged) { log(`fragments: ${m.merged} continuation beats joined`); ep = m.ep; } } // before the gates: "365 times 25." + "Equals 9125 days." is checkable only as one line
-  const gated = truthGates(ep, [...facts.flatMap(f => f.numbers), ...lastAllowed], [...facts.flatMap(f => f.numbers), ...extraNumbers(values.angle ?? '')]); // deterministic: wrong/unsaid arithmetic, dangling She/He, unsourced "N times as fast" (sc-moon2)
+  // truth judge (replaces the old 20b stray-line drop): every line must be backed by facts.json, the user's own angle or common knowledge;
+  // unsupported lines are rewritten from the facts or dropped, whatever the length (wr-lightning3: "costs thousands in damage", "500 other buildings", a real-sounding Anna)
+  if (storyOn) for (let round = 0; round < 2; round++) {
+    const r = await truthJudge(client, ep, [...facts.map(f => f.text), ...(userAngle ? [userAngle] : [])], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)], {topic, model, log});
+    ep = r.ep;
+    if (!r.kept.length) break; // an unsupported hook/closer gets one more rewrite round
+    if (round) for (const k of r.kept) console.log(`DRAFT_WARN unsupported line kept (hook/closer): ${k}`);
+  }
+  const gated = truthGates(ep, [...facts.flatMap(f => f.numbers), ...lastAllowed], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)]); // deterministic: wrong/unsaid arithmetic, dangling She/He, unsourced "N times as fast" (sc-moon2)
   if (gated.dropped.length) { log(`truth gates: ${gated.dropped.length} beats dropped (${gated.dropped.join('; ').slice(0, 300)})`); ep = gated.ep; }
   if (values.short) ep = splitBeats(ep, {max: 11, clauses: true, est: estSec, maxSec: 4.4}); // last word: a beat over 4.4 s spoken splits at a sentence end even under 11 words (sc-honey compare beat read 5.0 s, QA max 5 s)
   if (!values['no-storyboard']) ep = await storyboard(client, ep, {model, log: m => console.log(`DRAFT_NOTE ${m}`)});
@@ -123,7 +125,7 @@ try {
   if (ep2 !== ep1b) console.log(`DRAFT_NOTE hook sharpened: ${ep.scenes[0].narration}`);
   const flags = sourceFlags(ep);
   const file = writeDraft(path.join(root, 'episodes'), {...ep, sources: flags.vetted, ...(lastHookPick?.overlay ? {hookOverlay: lastHookPick.overlay} : {})}); // 5-7 word on-screen line for muted viewers (renderer: beat 1)
-  if (facts.length) fs.writeFileSync(path.join(path.dirname(file), 'facts.json'), JSON.stringify({topic, facts}, null, 2));
+  fs.writeFileSync(path.join(path.dirname(file), 'facts.json'), JSON.stringify({topic, ...(userAngle ? {angle: userAngle} : {}), facts}, null, 2)); // also with no facts: the truth measure needs the topic
   fs.writeFileSync(path.join(path.dirname(file), 'script-score.json'), JSON.stringify({...sc, hook: lastHookPick, story, title: titled, concreteGaps: concreteGaps(ep.scenes.map(s => s.narration))}, null, 2));
   if (Object.keys(flags.notes).length) fs.writeFileSync(path.join(path.dirname(file), 'notes.json'), JSON.stringify({notes: flags.notes}, null, 2));
   for (const n of Object.values(flags.notes).flat()) console.log(`DRAFT_WARN ${n}`);
