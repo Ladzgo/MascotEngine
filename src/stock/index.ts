@@ -156,7 +156,9 @@ export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; for
       const t = () => p.search(f, kinds, env);
       let hits: StockHit[] = [];
       try { hits = await t(); } catch { continue; } // a provider being down is never an error
-      let cands = rank(hits, kinds, o.format, topic).filter(h => !o.exclude?.has(h.pageUrl)).slice(0, o.vlm && o.sentence ? 4 : 3); // one picture once per video
+      // the sentence's own query skips the title-topic gate when only a vision match (want > 5) is kept: 'flat tire car' in a savings video never carries 'savings'
+      const free = want > VLM_MIN && o.vlm && o.sentence && kinds.query === o.query.trim();
+      let cands = rank(hits, kinds, o.format, free ? [] : topic).filter(h => !o.exclude?.has(h.pageUrl)).slice(0, o.vlm && o.sentence ? 4 : 3); // one picture once per video
       const sc = new Map<StockHit, number>();
       if (o.vlm && o.sentence && cands.length) { // the vision model re-orders the top candidates by how well their frame shows the sentence and drops weak ones
         if (checked >= budget) break search;
