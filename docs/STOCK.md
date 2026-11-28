@@ -111,3 +111,31 @@ Next levers: more storyboard stock queries written as concrete scenes (the LLM s
 for both the stock check and qa:semantic (the 7B one is coarse: 0/5/7), and people (Open Peeps/Fluent persons) acting the sentence on drawn beats.
 Match cut verified: lf-inflation-fb 72.6 s, hourglass ("over 150 years") hard-cuts to a thermometer ("Inflation is a long-term reality") in the same
 column and height, backdrop changes (episodes/lf-inflation-fb frames, scripts/qa/stills.ts). The squat jar/cup left the 'tall' class (jar -> thermometer read as a plain cut).
+
+## Cuts, judge model, scene queries (2026-11-28, second session)
+**Cuts** (src/fullbleed/cuts.ts): a hard cut on the first spoken word is the main cut (the previous beat keeps playing until then, its footage not
+restarted); a camera move only on hook -> body (whip), a new chapter (push-through) or a reveal (big_number/chart/compare: tilt, >= 4 beats after the
+last move); never the same move twice in a row; match cuts stay hard cuts. sc-moon2: 2 moves on 11 boundaries; fbw-ep014: 1 on 15 (it has no chapter or reveal).
+SFX: the director still puts a whoosh on every non-'cut' director transition (agent B: should follow fbCuts).
+
+**Judge**: qwen3-vl:8b-instruct (Ollama, free, 6.2 GB) replaces qwen2.5vl:7b for the stock check and qa:semantic when pulled (`ollama pull qwen3-vl:8b-instruct`;
+the plain `qwen3-vl:8b` tag thinks for 140-1700 tokens per frame even with think:false, don't use it). Same speed (~10 s per new image, M1 Pro).
+| fbw-ep014, same render | median | mean | per beat |
+|---|---|---|---|
+| qwen2.5vl:7b | 5 | 5.3 | 5 on 14 of 16 beats (no signal) |
+| qwen3-vl:8b-instruct run 1 / run 2 | 8.5 / 8 | 7.8 / 7.8 | 2 of 16 beats moved, by <= 2 (judge noise ~0.1 mean) |
+It describes frames correctly ("bees swarming near wooden surface" for honey-in-the-fridge = 5, "ice cubes burning in flames" for "cold drains faster
+than heat" = 5) but is generous to drawn icons with an on-screen number ("balance scale" for "27.3 times 3600" = 10). Read its medians as "the picture
+fits", not as "a viewer would call it exactly right".
+
+**Scene queries** (src/stock/sceneQueries.ts): 16:9 talk beats first search 2 concrete scenes an LLM names for the sentence ("woman empty wallet winter",
+"phone in freezer"; free provider chain, cached in build/scene-queries.json), then the sentence's own words; a storyboard query without a match tries them too.
+| episode (qwen3-vl judge) | stock >= 7 | semantic median (mean) | by type |
+|---|---|---|---|
+| fbw-ep014 before (old stock, new judge) | 3 of 16 | 8.5 (7.8) | - |
+| fbw-ep014 after | 8 of 16 | 8 (7.5) | stock(talk) 8 beats median 6 (6.5); drawn talk 6 median 9 (8.2); title 9; big_number 10 |
+| sc-moon2 (9:16, shots fix: no brain for "So remember, it's not the Moon") | 5 of 12 | 9 (9.0) | weakest #12 7 |
+| wr-lightning3 (9:16, re-storyboarded) | 6 of 12 | 9 (7.9) | weakest: "Lake Maracaibo" landscape icon 3 |
+Footage the thumbnail check scores 7 often lands as a 5-6 frame (a coffee mug for "phone on table warm"): the check sees the preview, the judge a mid-clip frame.
+Next levers: check a mid-clip frame instead of the preview, want 8 with this judge, and a fairer Ollama lock (agent B's text jobs held it ~85% of the time:
+~1 vision check per minute instead of 6).
