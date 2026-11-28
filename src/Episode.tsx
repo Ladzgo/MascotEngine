@@ -13,6 +13,7 @@ import {ChapterTag, SourceCard} from './fx/overlays';
 import {Camera, Living, ProgressBar, Vignette} from './fx/life';
 import {FullBleedScene, topBusy} from './fullbleed/FullBleedScene';
 import {planEpisode} from './fullbleed/episodePlan';
+import {fbCuts} from './fullbleed/cuts';
 import {PunchCaptions, buildPunchPhrases} from './fx/punch';
 import {DISPLAY, INK, SANS, loadFonts, easeOut, spring, clamp} from './theme';
 
@@ -44,8 +45,6 @@ export function chunkBase(L: {froms: number[]; ends: number[]}, g: number): numb
 }
 
 /** Index of the scene whose chunk frame g belongs to. */
-// full-bleed scenes only use camera moves at a boundary (whip, tilt, push-through) or a hard cut; paper effects (tear, ink, flip) belong to the paper look
-const FB_TRANSITION: Record<string, string> = {cut: 'cut', whip: 'cam_pan', slide: 'cam_pan', wipe_ink: 'cam_pan', zoom_through: 'cam_push', circle_reveal: 'cam_push', paper_flip: 'cam_push', light_leak: 'cam_tilt', tear: 'cam_tilt'};
 const sceneAt = (L: {froms: number[]}, g: number) => { let k = 0; L.froms.forEach((f, i) => { if (f <= g) k = i; }); return k; };
 
 export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decisions, assets}) => {
@@ -61,6 +60,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   }), [decisions, timings]);
 
   const fbPlan = useMemo(() => (fullbleed ? planEpisode(episode.scenes, sceneWordsRel, decisions.scenes.map(d => d.durSec), {wide: width > height}) : []), [fullbleed, episode, sceneWordsRel, decisions, width, height]);
+  const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan) : []), [fullbleed, episode, fbPlan]);
   const phrases = useMemo(() => (fullbleed ? buildPunchPhrases : buildPhrases)(
     decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end}))),
   ), [decisions, sceneWordsRel, fullbleed]);
@@ -99,8 +99,8 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
       {!fullbleed && <Paper variant={decisions.background} />}
       {decisions.scenes.map((d, i) => (
         <Sequence key={i} from={L.froms[i]} durationInFrames={Math.max(1, L.ends[i] - L.froms[i])} layout="none">
-          <SceneSeq paper={fullbleed ? <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #1d2b5e, #6a4c93 60%, #241a3d)'}} /> : <Paper variant={decisions.background} />} i={i} T={L.ts[i]} start={L.starts[i]} prevLast={i > 0 ? L.froms[i] - L.starts[i - 1] - 1 : 0}
-            kind={fullbleed ? (fbPlan[i]?.matchCut ? 'cut' : FB_TRANSITION[d.transition] ?? 'cam_push') : d.transition} accent={accent} view={view} />
+          <SceneSeq paper={fullbleed ? <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #1d2b5e, #6a4c93 60%, #241a3d)'}} /> : <Paper variant={decisions.background} />} i={i} T={L.ts[i]} start={L.starts[i]} prevLast={i > 0 ? L.froms[i] - L.starts[i - 1] - 1 : 0} prevLen={i > 0 ? L.froms[i] - L.froms[i - 1] : 0}
+            kind={fullbleed ? fbKinds[i] : d.transition} accent={accent} view={view} />
         </Sequence>
       ))}
       {!fullbleed && <Vignette />}
@@ -115,9 +115,11 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   );
 };
 
-const SceneSeq: React.FC<{paper: React.ReactNode; i: number; T: number; start: number; prevLast: number; kind: string; accent: string; view: (i: number, f: number, preroll?: number) => React.ReactNode}> = ({paper, i, T, prevLast, kind, accent, view}) => {
+const SceneSeq: React.FC<{paper: React.ReactNode; i: number; T: number; start: number; prevLast: number; prevLen: number; kind: string; accent: string; view: (i: number, f: number, preroll?: number) => React.ReactNode}> = ({paper, i, T, prevLast, prevLen, kind, accent, view}) => {
   const f = useCurrentFrame(); // local to this sequence
   const own = f - T;
+  // hard cut on the first spoken word (the overlap midpoint): the previous beat keeps playing until then; the shifted Sequence keeps its footage running, not restarted
+  if (T > 0 && kind === 'cut' && f < T / 2) return <Sequence from={-prevLen} layout="none">{view(i - 1, prevLast + 1 + f)}</Sequence>;
   if (T > 0 && f < T) {
     return <TransitionLayer kind={kind} p={f / T} prev={view(i - 1, prevLast)} cur={view(i, f - T, T)} accent={accent} paper={paper} />;
   }
