@@ -5,6 +5,7 @@ import {FB_FOR, FB_KINDS} from '../fullbleed/objects.js';
 import {HU_SHAPE_EXAMPLE, LANG_RULES, isHu} from './lang.js';
 import {spokenNumbers} from './lint.js';
 import {styleGaps} from './critic.js';
+import {digits, ratioOk, shareOk} from './truth.js';
 import {deviceById, extraNumbers, pickDevice, pickHook, recentDevices, type Device} from './story.js';
 
 type Sc = Episode['scenes'][number];
@@ -238,7 +239,9 @@ export async function draftByOutline(o: {
   if (o.angle) outline.extras = {...(outline.extras && typeof outline.extras === 'object' ? outline.extras : {}), angle: o.angle}; // numbers in the supplied angle/facts are allowed in the narration
   if (device) {
     outline.device = device.id;
-    const okH = (h: string) => unsupportedNumbers(h, allowedNumbers(outline)).length === 0;
+    // a ratio or share in the hook must be a sourced number (angle + Wikipedia facts) when there are any: wr-bats opened on an invented "Bats see 10x better."
+    const sourced = extraNumbers(o.angle ?? '');
+    const okH = (h: string) => unsupportedNumbers(h, allowedNumbers(outline)).length === 0 && (!sourced.length || (ratioOk(digits(h), sourced) !== false && shareOk(digits(h), sourced) !== false));
     outline.hook = await pickHook({client: o.client, topic: o.topic, outlineHook: outline.hook, stakes: outline.stakes, device, lang: o.lang, model: o.model, allowedOk: okH, log: o.log});
   }
   const parts = planParts(outline, o.short, device), allowed = allowedNumbers(outline);
