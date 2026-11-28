@@ -61,7 +61,7 @@ export async function researchFacts(client: Client, topic: string, o: {model?: s
         if (grounded(t, p.text)) out.push({text: t, numbers: spokenNumbers(t), source: p.url, title: p.title});
         else log(`facts: dropped (not in "${p.title}"): ${t.slice(0, 90)}`);
       }
-    } catch { /* next page */ }
+    } catch (e) { log(`facts: "${p.title}" skipped (${(e as Error).message.slice(0, 80)})`); } // a spent quota read as "0 sourced facts" (wr-lightning4)
   }
   const on = onSubject(out, topic);
   if (on.length < out.length) log(`facts: ${out.length - on.length} about another subject dropped`);
