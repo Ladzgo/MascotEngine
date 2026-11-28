@@ -64,8 +64,17 @@ export function mergeFragments(ep: Episode, est: (s: {narration: string}) => num
   return {ep: {...ep, scenes: out as Episode['scenes']}, merged};
 }
 
-/** Drop middle beats that fail a gate (hook and last line stay); returns the reasons for the log. */
+/** A big-number label naming something the video never says ("Mercury's Twist" in a Moon Short, sc-moon2): a capitalised word unsaid and most label words unsaid. */
+export function offTopicLabel(label: string, said: string): boolean {
+  const ws = label.split(/\s+/).map(w => w.replace(/['’]s$/, '').replace(/[^A-Za-z]/g, '')).filter(w => w.length >= 3);
+  const unsaid = (w: string) => !new RegExp(`\\b${w}`, 'i').test(said);
+  return ws.some(w => /^[A-Z][a-z]/.test(w) && unsaid(w)) && ws.filter(unsaid).length * 2 > ws.length;
+}
+
+/** Drop middle beats that fail a gate (hook and last line stay); returns the reasons for the log. Off-topic big-number labels are cleared. */
 export function truthGates(ep: Episode, allowed: number[]): {ep: Episode; dropped: string[]} {
+  const all = `${ep.title} ${ep.scenes.map(s => s.narration).join(' ')}`;
+  ep = {...ep, scenes: ep.scenes.map(s => (s.type === 'big_number' && offTopicLabel(s.label, all) ? {...s, label: ''} : s)) as Episode['scenes']};
   const sc = ep.scenes, dropped: string[] = [], keep: Sc[] = [], said = sc.flatMap(s => numbersIn(digits(s.narration).replace(RATIO, '')));
   sc.forEach((s, i) => {
     const line = digits(s.narration), next = digits(sc[i + 1]?.narration ?? '');

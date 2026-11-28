@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {grounded, researchFacts} from './facts.js';
+import {grounded, onSubject, researchFacts} from './facts.js';
+
+test('onSubject: a named-subject topic drops facts about other bodies (sc-moon2 Mercury)', () => {
+  const f = (text: string) => ({text, numbers: [], source: '', title: ''});
+  const facts = [f('The discovery of cliffs suggest that the Moon has shrunk by about 90 meters.'), f('Mercury completes three rotations for every two revolutions around the Sun.'), f('A day lasts 24 hours.')];
+  assert.deepEqual(onSubject(facts, 'Why we always see the same side of the Moon'), [facts[0], facts[2]]);
+  assert.equal(onSubject(facts, 'credit card minimums').length, 3); // no named subject: gate off
+});
 
 const SRC = 'Cabin pressure is kept at about 11.8 psi. The breather hole in the middle pane is roughly 1.5 mm across and equalises pressure between panes.';
 test('grounded: numbers and most content words must be in the source', () => {

@@ -1,6 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {arithmeticOk, danglingPronoun, ratioOk, truthGates, numbersIn, digits, mergeFragments} from './truth.js';
+import {arithmeticOk, danglingPronoun, ratioOk, truthGates, numbersIn, digits, mergeFragments, offTopicLabel} from './truth.js';
+
+test('offTopicLabel: a label naming what the video never says', () => {
+  const said = 'Why the Moon Always Shows the Same Side. It takes 27.3 days. Earth gravity locks the Moon. Blood flow matters.';
+  assert.ok(offTopicLabel("Mercury's Twist", said));
+  assert.ok(!offTopicLabel('rotation period', said)); // lowercase description
+  assert.ok(!offTopicLabel("Earth's Pull", said)); // half said
+  assert.ok(!offTopicLabel('Blood Sugar', said));
+});
 
 test('mergeFragments joins continuation beats while short enough', () => {
   const s = (narration: string) => ({type: 'talk', emotion: 'neutral', emphasis: [], narration});

@@ -31,6 +31,14 @@ export function grounded(fact: string, source: string): boolean {
   return words.length > 0 && words.filter(w => src.includes(w)).length / words.length >= 0.6;
 }
 
+const names = (t: string) => new Set([...t.matchAll(/(?<=[^.!?\s]\s+)([A-Z][a-z]{2,})/g)].map(m => m[1].toLowerCase())); // capitalised words inside a sentence
+/** A named-subject topic (the Moon) keeps only facts about that subject: a fact naming other bodies only (Mercury, the Sun) put "Mercury's Twist" into a Moon Short (sc-moon2). */
+export function onSubject(facts: Fact[], topic: string): Fact[] {
+  const tw = new Set(topic.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+  const subj = new Set(facts.flatMap(f => [...names(f.text)]).filter(w => tw.has(w)));
+  return subj.size ? facts.filter(f => { const n = names(f.text); return !n.size || [...n].some(w => subj.has(w)); }) : facts;
+}
+
 export async function researchFacts(client: Client, topic: string, o: {model?: string; log?: (m: string) => void; fetcher?: Fetcher} = {}): Promise<Fact[]> {
   const log = o.log ?? (() => {});
   let titles: string[] = [];
@@ -53,6 +61,8 @@ export async function researchFacts(client: Client, topic: string, o: {model?: s
       }
     } catch { /* next page */ }
   }
-  log(`facts: ${out.length} sourced facts from ${pages.map(p => p.title).join(', ')}`);
-  return out.slice(0, 6);
+  const on = onSubject(out, topic);
+  if (on.length < out.length) log(`facts: ${out.length - on.length} about another subject dropped`);
+  log(`facts: ${on.length} sourced facts from ${pages.map(p => p.title).join(', ')}`);
+  return on.slice(0, 6);
 }
