@@ -90,7 +90,7 @@ try {
   if (values.short && concreteGaps(ep.scenes.map(s => s.narration)).length) { const d = dropFlat(ep, estSec); if (d.dropped) { log(`concrete: ${d.dropped} flat beats dropped`); ep = d.ep; } }
   ep = fixCta(ep, chanName, fits); // never "Follow Money Myths" on a battery video
   // title and the first story verdict do not depend on each other: run them together
-  const [titled, story0] = storyOn ? await Promise.all([pickTitle(client, ep, {model, log}), judgeStory(client, ep, model)]) : [{title: ep.title, score: 0}, {score: 0}];
+  const [titled, story0] = storyOn ? await Promise.all([pickTitle(client, ep, {model, log}), judgeStory(client, ep)]) : [{title: ep.title, score: 0}, {score: 0}];
   ep = {...ep, title: titled.title};
   // the judge quotes its weakest line: rewrite that line by its note, re-judge, keep only a gain (2 rounds)
   const improved = storyOn && !values['no-rewrite'] ? await improveStory(client, ep, story0, {model, log, maxWords: values.short ? 14 : 28, facts: [...facts.flatMap(f => f.numbers), ...lastAllowed.filter(n => Number.isInteger(n) || n < 100).slice(0, 40)], factLines: facts.map(f => f.text), ...(values.short ? {est: estSec, maxSec: 6.5} : {})}) : {ep, score: story0.score, history: [story0.score]};
@@ -98,7 +98,7 @@ try {
   const story = {...story0, score: improved.score, history: improved.history};
   // last truth pass: middle talk lines a fact-check calls off-topic or false go while the Short stays over 36 s (sd-airplane ended "So airplane mode can actually speed up charging" after saying the opposite)
   if (storyOn && values.short) {
-    const narr = ep.scenes.map(s => s.narration), bad = new Set((await strayLines(client, `${ep.title}\n${narr[0]}`, narr, model)).filter(i => i > 0 && i < narr.length - 1 && ep.scenes[i].type === 'talk'));
+    const narr = ep.scenes.map(s => s.narration), bad = new Set((await strayLines(client, `${ep.title}\n${narr[0]}`, narr)).filter(i => i > 0 && i < narr.length - 1 && ep.scenes[i].type === 'talk'));
     const kept = ep.scenes.filter((_, i) => !bad.has(i));
     if (bad.size && kept.reduce((a, s) => a + estSec(s) + SCENE_PAD, 0) >= 36) { log(`truth: ${bad.size} off-topic/false lines dropped (${[...bad].map(i => `"${narr[i]}"`).join(', ').slice(0, 200)})`); ep = {...ep, scenes: kept as typeof ep.scenes}; }
     else if (bad.size) log(`truth: ${bad.size} flagged lines kept (dropping them would cut the Short under 36 s)`);

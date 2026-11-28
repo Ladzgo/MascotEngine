@@ -147,7 +147,8 @@ export async function pickHook(o: {client: Client; topic: string; outlineHook: s
     tried += cands.length;
     // grammar first ("A cracked window became 10 million loss in seconds." passed the judge at 85), judged in parallel
     if (cands.length) {
-      const [g, s] = await Promise.all([grammarScores(o.client, cands.map(c => c.h), o.model), judgeHooks(o.client, cands.map(c => c.h), o.model)]);
+      // judges/checks run on their own stage model (STAGE_MODELS), never the drafter's: o.model here is the draft model
+      const [g, s] = await Promise.all([grammarScores(o.client, cands.map(c => c.h)), judgeHooks(o.client, cands.map(c => c.h))]);
       const ok = cands.map((c, i) => ({...c, s: s[i], g: g[i]})).filter(c => c.g >= 7 || c.h === o.outlineHook && cands.length === 1);
       if (ok.length < cands.length) o.log?.(`hooks: ${cands.length - ok.length} dropped for grammar`);
       pool.push(...ok.map(({g: _g, ...c}) => c));
@@ -190,7 +191,7 @@ export async function makeOverlay(client: Client, hook: string, own: string | un
   } catch { /* own only */ }
   cands = [...new Set(cands.map(c => c.replace(/[.!]+$/, '')))].filter(overlayOk);
   if (!cands.length) return undefined;
-  const sc = await grammarScores(client, cands, model);
+  const sc = await grammarScores(client, cands);
   const best = cands.map((c, i) => ({c, s: sc[i] || 0})).sort((a, b) => b.s - a.s)[0];
   return best.s >= 7 ? best.c : undefined;
 }
@@ -347,11 +348,11 @@ export async function improveStory(client: Client, ep: Episode, first: {score: n
       // talk lines may hand their number to a neighbour (the person needs a line of setup; sd-roulette retell died on "lost its number"); data beats keep theirs, and no number may vanish
       const said = new Set(lines.flatMap(spokenNumbers)), gone = narr.slice(1, -1).flatMap(spokenNumbers).filter(x => !said.has(x));
       const why = lines.length !== narr.length - 2 ? `${lines.length}/${narr.length - 2} lines` : gone.length > 1 ? `dropped ${gone.slice(0, 3).join(', ')}` : lines.map((l, k) => bad(l, k) && `line ${k + 2}: ${bad(l, k)}`).filter(Boolean).slice(0, 2).join('; ');
-      const stray = why ? [] : (await strayLines(client, `${cur.title}\n${narr[0]}`, lines, o.model)).filter(i => !narr.includes(lines[i])); // only lines the retell wrote
+      const stray = why ? [] : (await strayLines(client, `${cur.title}\n${narr[0]}`, lines)).filter(i => !narr.includes(lines[i])); // only lines the retell wrote
       const ok = !why && !stray.length;
       if (!why && stray.length) o.log?.(`story retell rejected (off-topic or false: ${stray.slice(0, 2).map(i => `"${lines[i]}"`).join(', ')})`);
       else if (ok) {
-        const next = {...cur, scenes: cur.scenes.map((s, i) => i > 0 && i < narr.length - 1 ? {...s, narration: lines[i - 1]} : s) as Episode['scenes']}, nj = await judgeStory(client, next, o.model);
+        const next = {...cur, scenes: cur.scenes.map((s, i) => i > 0 && i < narr.length - 1 ? {...s, narration: lines[i - 1]} : s) as Episode['scenes']}, nj = await judgeStory(client, next);
         history.push(nj.score);
         o.log?.(`story retell: judge ${j.score} -> ${nj.score}`);
         if (nj.score > j.score) { cur = next; j = nj; }
@@ -374,7 +375,7 @@ export async function improveStory(client: Client, ep: Episode, first: {score: n
         scenes[i].narration = line; n++;
       }
       if (!n) break;
-      const next = {...cur, scenes: scenes as Episode['scenes']}, nj = await judgeStory(client, next, o.model);
+      const next = {...cur, scenes: scenes as Episode['scenes']}, nj = await judgeStory(client, next);
       history.push(nj.score);
       o.log?.(`story round ${r + 1}: ${n} lines rewritten, judge ${j.score} -> ${nj.score}`);
       if (nj.score <= j.score) break;
