@@ -216,8 +216,10 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
 }
 
 const WIDE_WANT = 7;
-/** A b-roll query from the sentence itself: its first three content words ("Imagine a king traveling with a camel train" -> "king traveling camel"). */
-export const autoQuery = (t: string) => [...new Set(contentWords(t).filter(w => !/^(imagine|picture|think|remember|maybe|perhaps|means|equals|happened)$/.test(w)))].slice(0, 3).join(' ');
+/** A b-roll query from the sentence itself: its first three content words ("Imagine a king traveling with a camel train" -> "king traveling camel").
+ *  Empty unless two concrete words are left: the vision model rates homographs as matches ('extreme' -> motorbike stunt, 'loss' -> weight loss, 'real terms' -> real estate). */
+const ABSTRACT = /^(imagine|picture|think|thinking|remember|maybe|perhaps|means|equals|happened|extreme\w*|real|terms?|loss(es)?|lose|losing|lost|facts?|histor\w*|half|century|centuries|value|valuable|less|okay|doing|worth|amount|rate|level|point|thing|things|reason|reality|actually|later|average)$/;
+export const autoQuery = (t: string) => { const w = [...new Set(contentWords(t).filter(x => !ABSTRACT.test(x)))]; return w.length >= 2 ? w.slice(0, 3).join(' ') : ''; };
 const TOPIC_STOP = new Set('your this that with what when why how does from into will about tricking really actually truth secret adds year years makes make costs cost every daily quietly'.split(' '));
 /** The episode title's content words ("Sleep & Memory" -> sleep, memory): every stock hit must carry one of them. */
 export function topicWords(epDir: string): string[] {
