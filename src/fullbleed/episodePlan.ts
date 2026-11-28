@@ -59,7 +59,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
   const footage = scenesIn.filter(strong).length >= scenesIn.length / 3;
   const dropped = scenesIn.map((s, i) => wideStockDrop(s, !!o.wide) || (footage && !!s.stockFile && !strong(s)) || (!!drains[i] && !!s.stockFile)), scenes = scenesIn.map((s, i) => (dropped[i] ? {...s, stockFile: undefined} : s));
   // a clip once per video (wr-lightning3 showed the waterspout on beats 5 and 7): a sentence that points back ("remember this building") gets the shot of the
-  // beat that named it; else the least-shown clip, not one the 2 beats before or the next beat show, nearest first; a repeat (n >= 1) is drawn with another crop/segment
+  // beat that named it; else the least-shown clip, not one the 2 beats before or the 2 after show, nearest first; a repeat (n >= 1) is drawn with another crop/segment
   const shown: (string | undefined)[] = [], uses = new Map<string, number>();
   scenes.forEach(x => { if (x.stockFile) uses.set(x.stockFile, (uses.get(x.stockFile) ?? 0) + 1); });
   const reuseFor = (i: number): {file: string; n: number} | undefined => {
@@ -68,7 +68,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     if (back >= 0) return {file: shown[back]!, n: 0};
     const dist = new Map<string, number>();
     scenes.forEach((x, j) => { if (x.stockFile && j !== i) dist.set(x.stockFile, Math.min(dist.get(x.stockFile) ?? Infinity, Math.abs(j - i) - (j < i ? 0.5 : 0))); });
-    const near = new Set([shown[i - 1], shown[i - 2], scenes[i + 1]?.stockFile]);
+    const near = new Set([shown[i - 1], shown[i - 2], scenes[i + 1]?.stockFile, scenes[i + 2]?.stockFile]);
     const all = [...dist.keys()].sort((a, b) => Number(near.has(a)) - Number(near.has(b)) || (uses.get(a) ?? 0) - (uses.get(b) ?? 0) || dist.get(a)! - dist.get(b)!);
     if (!all[0]) return undefined;
     const n = uses.get(all[0]) ?? 0;

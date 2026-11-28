@@ -145,7 +145,8 @@ export async function vlmScore(hit: StockHit, sentence: string, format: Format, 
 
 /** Seconds into a prepared clip that get checked: what a beat shows, and the later segment a repeat of the clip plays (FullBleedScene: 5 s on). */
 export const CLIP_TIMES = [0.5, 2.5, 5.5];
-const luma = (png: string) => spawnSync('ffmpeg', ['-loglevel', 'error', '-i', png, '-vf', 'scale=1:1,format=gray', '-f', 'rawvideo', '-']).stdout?.[0] ?? 255;
+// brightest 32x32 cell: a moon on a black sky stays a picture (a mean-luma test called it black), a faded-out frame does not
+const luma = (png: string) => Math.max(0, ...(spawnSync('ffmpeg', ['-loglevel', 'error', '-i', png, '-vf', 'scale=32:32:flags=area,format=gray', '-f', 'rawvideo', '-']).stdout ?? [255]));
 /** Mid-clip check: a clip's preview is its best frame (wr-lightning3 #11 was black at mid-frame, scored 0 by qa:semantic). Scores CLIP_TIMES frames of the prepared
  *  clip against the sentence; a near-black frame is 0 without asking the model, else the mean counts. null = could not check. */
 export async function clipScore(file: string, sentence: string, format: Format, dir: string): Promise<number | null> {
@@ -154,7 +155,7 @@ export async function clipScore(file: string, sentence: string, format: Format, 
     const png = path.join(dir, 'vlm', `${path.basename(file, '.mp4')}-t${t}.png`);
     if (!fs.existsSync(png)) { fs.mkdirSync(path.dirname(png), {recursive: true}); spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', 'scale=-2:640', png]); }
     if (!fs.existsSync(png)) return null;
-    if (luma(png) < 20) return 0;
+    if (luma(png) < 40) return 0;
     const v = await vlmScore({thumb: png} as StockHit, sentence, format, dir, async u => new Response(fs.readFileSync(u)));
     if (v === null) return null;
     scores.push(v);
@@ -251,13 +252,15 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
     if (!st) continue;
     let prior = prev.find(x => x.scene === i && [st.query, ...st.alts].includes(x.query) && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
     // (a video query's record may hold the photo it fell back to: still the same choice)
+    if (prior && items.some(x => x.pageUrl === prior!.pageUrl)) prior = undefined; // one picture once per video: an earlier beat already holds it
     let keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT && (prior.wanted ?? 0) < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
     // a kept clip from before the mid-clip check is checked once: below a match it is searched again (wr-lightning3 #11 black mid-clip)
     if (keep && vlm && keep.kind === 'video' && keep.frames === undefined && s.narration && keep.file.endsWith('.mp4')) {
       const c = await clipScore(path.join(cache, path.basename(keep.file)), s.narration, format, cache);
       if (c !== null) { o.log?.(`scene ${i + 1}: kept clip mid-frames ${c}`); keep = c < WIDE_WANT ? (prior = undefined) : {...keep, frames: c, score: Math.min(keep.score ?? 10, c)}; }
     }
-    const fetchQ = (query: string, budget: number) => fetchStock({query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, named: query === st.name, ...(wide ? {want: WIDE_WANT, budget} : {})});
+    // excluded: pictures already used, and a later beat's kept record too (sc-moon2: a new search for beat 3 took beat 4's moon photo)
+    const fetchQ = (query: string, budget: number) => fetchStock({query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set([...items, ...prev.filter(x => x.scene > i)].map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, named: query === st.name, ...(wide ? {want: WIDE_WANT, budget} : {})});
     let got0 = keep ? null : await fetchQ(st.query, 'auto' in st ? 8 : 16);
     // shortcut: one batch of 4 checks per further query keeps a 90-beat run near an hour on the 7B judge; raise when the judge is faster
     if (!keep && wide) for (const q of st.alts) { if ((got0?.score ?? 0) >= WIDE_WANT) break; const g = await fetchQ(q, 4); if (g && (g.score ?? 0) > (got0?.score ?? 0)) got0 = g; }
