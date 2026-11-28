@@ -177,7 +177,7 @@ export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; for
   return best && file ? {file, hit: best.hit, score: best.score} : null;
 }
 
-export type StockRecord = {scene: number; query: string; file: string; provider: string; pageUrl: string; author: string; license: string; title: string; kind: string; /** vision score 0-10 against the sentence, when checked */ score?: number};
+export type StockRecord = {scene: number; query: string; file: string; provider: string; pageUrl: string; author: string; license: string; title: string; kind: string; /** vision score 0-10 against the sentence, when checked */ score?: number; /** the score a search already went after (16:9: 7), so a weaker record is not searched again on every run */ wanted?: number};
 /** Credit lines for the video description: one per distinct source that needs or deserves attribution. */
 export function creditLines(items: StockRecord[]): string[] {
   const seen = new Set<string>();
@@ -200,7 +200,7 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
     if (!st) continue;
     const prior = prev.find(x => x.scene === i && x.query === st.query && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
     // (a video query's record may hold the photo it fell back to: still the same choice)
-    const keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
+    const keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT && (prior.wanted ?? 0) < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
     const got0 = keep ? null : await fetchStock({query: st.query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, ...(wide ? {want: WIDE_WANT, budget: 16} : {})});
     o.progress?.(++done, total, st.query);
     if (keep) { // a kept record from before the vision check gets its score from the local file (16:9 uses it: >= 7 full-frame, <= 5 drawn hero)
@@ -208,9 +208,10 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
       items.push(typeof v === 'number' ? {...keep, score: v} : keep); continue;
     }
     const got = got0 && (!prior || (got0.score ?? 0) > (prior.score ?? 0)) ? got0 : null;
-    if (!got && prior) { items.push(prior); continue; }
+    const mark = wide ? {wanted: WIDE_WANT} : {};
+    if (!got && prior) { items.push({...prior, ...mark}); continue; }
     if (!got || ('auto' in st && (got.score ?? 0) < WIDE_WANT)) { o.log?.(`scene ${i + 1}: no licensed match for "${st.query}", procedural visuals stay`); continue; }
-    items.push({scene: i, query: st.query, file: `stock-cache/${path.basename(got.file)}`, provider: got.hit.provider, pageUrl: got.hit.pageUrl, author: got.hit.author, license: got.hit.license, title: got.hit.title, kind: got.hit.kind, ...(typeof got.score === 'number' ? {score: got.score} : {})});
+    items.push({scene: i, query: st.query, file: `stock-cache/${path.basename(got.file)}`, provider: got.hit.provider, pageUrl: got.hit.pageUrl, author: got.hit.author, license: got.hit.license, title: got.hit.title, kind: got.hit.kind, ...(typeof got.score === 'number' ? {score: got.score} : {}), ...mark});
   }
   fs.writeFileSync(path.join(epDir, 'stock.json'), JSON.stringify({items, credits: creditLines(items)}, null, 2));
   return items;

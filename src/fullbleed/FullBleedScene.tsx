@@ -285,7 +285,7 @@ const Notification: React.FC<{app: string; text: string; t: number; w: number; h
 /** Whether the top text zone of a beat is taken by the scene itself (then no punch word over it). */
 export const topBusy = (scene: Scene, plan: ScenePlan | undefined, index: number, hook?: string) => ['big_number', 'title', 'chart', 'compare', 'before_after', 'list', 'checklist', 'stats', 'table', 'timeline'].includes(scene.type)
   || plan?.layout === 'kinetic' || (index === 0 && !!hook) || techBanner(scene, plan)
-  || (!!plan?.wide && plan.layout === 'hero' && scene.type === 'talk' && !scene.stockFile); // the 16:9 side title (lf-inflation-fb: 'GROCERIES' twice, side title + punch word)
+  || (!!plan?.wide && plan.layout === 'hero' && scene.type === 'talk' && (!scene.stockFile || !!plan.noStock)); // the 16:9 side title (lf-inflation-fb: 'GROCERIES' twice, side title + punch word)
 const techBanner = (scene: Scene, plan: ScenePlan | undefined) => scene.type === 'talk' && (plan?.layout === 'hero' || plan?.layout === 'pip') && TECH.test(scene.narration);
 /** What the notification says: a system app a phone really has, and the sentence's first clause as a short line ("So stop charging your phone in the freezing cold." -> "Stop charging your phone in the freezing cold."). */
 export function notice(sentence: string): {app: string; text: string} {
