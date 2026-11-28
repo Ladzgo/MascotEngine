@@ -378,7 +378,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   const plan = planIn ?? planEpisode([sceneIn], [words], [dur], {wide: !tall})[0];
   const scene0 = plan.noStock ? ({...sceneIn, stockFile: undefined} as Scene) : sceneIn; // weak clip dropped (wideStockDrop / footage-led < 7)
   const recrop = !scene0.stockFile && !!plan.reuse, scene = recrop ? ({...scene0, stockFile: plan.reuse} as Scene) : scene0; // footage-led: the nearest strong clip, re-cropped
-  const rc = recrop ? `scale(1.4) translate(${(index % 2 ? -1 : 1) * w * 0.06}px, ${(index % 3 - 1) * h * 0.04}px)` : '';
+  const rc = recrop ? `scale(1.25) translate(${(index % 2 ? -1 : 1) * w * 0.03}px, ${(index % 3 - 1) * h * 0.02}px)` : ''; // static, and small enough that the QA zoom probes stay in frame
   const drain = plan.shots[0]?.kind.startsWith('drain:') ? plan.shots[0].kind.slice(6).split('|').map(Number) : undefined; // hook counter counts with the jar
   const shots = plan.shots;
   const active = Math.max(0, shots.reduce((a, s, i) => (t >= s.at ? i : a), 0));
@@ -415,14 +415,14 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
       <svg width={0} height={0} style={{position: 'absolute'}}><GradDefs accent={accent} /></svg>
       {qaMarks() && <style>{'html,body{background:#000!important}body *{visibility:hidden!important}.qamk,.qamk *{visibility:visible!important}'}</style>}
-      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} /></div> : (
+      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) || recrop ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} /></div> : (
       <div style={{position: 'absolute', inset: 0, transform: `scale(${1.12 * Math.max(1, subZ)}) translateX(${panX * 0.4 + subX * w * 0.3}px)`, transformOrigin: '50% 60%', filter: `blur(${tall ? 3 : 2}px)`}}>
         {plan.bgLoop ? <LoopBackdrop file={plan.bgLoop} w={w} h={h} pal={pal} grade={grade.filter} fallback={<Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />} /> : <Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />}
         {qaMarks() && <QaMarks c="backdrop" w={w} h={h} />}
       </div>)}
       {versus && <SplitScreen t={t} w={w} h={h} tall={tall} accent={accent} />}
       <div style={{position: 'absolute', inset: 0, transform: stage, transformOrigin: '50% 62%'}}>
-        {qaMarks() && <QaMarks c="stage" w={w} h={h} />}
+        {qaMarks() && lay !== 'broll' && <QaMarks c="stage" w={w} h={h} />}{/* b-roll: the stage is empty, its camera moves nothing on screen */}
         {shots.map((s, i) => {
           const Obj = objectOf(s.kind), local = t - s.at + (plan.matchCut && i === 0 ? 1.2 : 0), end = shots[i + 1]?.at ?? 1e9, out = clamp((t - end) / 0.3);
           if (local < 0 || out >= 1 || !Obj) return null;
@@ -464,7 +464,8 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
       </div>
       {lay === 'kinetic' && !showHook && (() => { const top = tall ? h * 0.115 : h * 0.08, {fs, lines} = fitText(kineticWord(scene.narration, scene.emphasis, plan.headline ?? scene.shot?.label).toUpperCase(), w * 0.84, (tall ? heroTop - 30 : h * 0.3) - top, Math.min(w * 0.18, 220), 1), e2 = easeOut((t - 0.1) / 0.3); return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top, textAlign: 'center', fontFamily: DISPLAY, fontSize: fs, lineHeight: 1, color: '#fff', textShadow: `0 8px 0 ${accent}, 0 18px 40px rgba(0,0,0,0.55)`, WebkitTextStroke: '4px rgba(0,0,0,0.3)', opacity: e2, transform: `scale(${0.7 + 0.3 * e2}) rotate(${-2 * e2}deg)`}}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>; })()}
       {showHook && <HookOverlay text={hook!} t={t} w={w} h={h} top={h * 0.115} bottom={heroTop - 30} accent={accent} />}
-      <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', mixBlendMode: 'screen', background: 'linear-gradient(105deg, rgba(255,255,255,0) 40%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0) 60%)', transform: `translateX(${sweepX}px)`, width: w * 0.9}} />
+      {/* the moving glint belongs to the drawn set; on a photo it read as a lens fake and broke the still-photo check (wr-lightning3 beat 7) */}
+      {!scene.stockFile && <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', mixBlendMode: 'screen', background: 'linear-gradient(105deg, rgba(255,255,255,0) 40%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0) 60%)', transform: `translateX(${sweepX}px)`, width: w * 0.9}} />}
       {/* key light from the upper left + falloff to the lower right: one consistent light source reads as a lit 3D set, not flat vectors */}
       {!scene.stockFile && <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', mixBlendMode: 'soft-light', background: 'radial-gradient(ellipse 80% 60% at 22% 18%, rgba(255,244,220,0.85), rgba(255,244,220,0) 60%), linear-gradient(160deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.45))'}} />}
       {scene.type === 'title' && !showHook && <div style={{position: 'absolute', left: w * 0.06, width: w * 0.88, top: tall ? 250 : h * 0.1, textAlign: 'center', fontFamily: DISPLAY, fontSize: Math.min(w * 0.115, 150) * (drain ? 1.25 : 1), lineHeight: 1.04, color: drain && t > DRAIN[1] ? '#ff6b57' : '#fff', textShadow: `0 6px 0 ${accent}, 0 12px 30px rgba(0,0,0,0.5)`, opacity: easeOut((t - 0.1) / 0.35), transform: `translateY(${(1 - easeOut((t - 0.1) / 0.35)) * -40}px)`}}>{drain ? `$${Math.round(drainValue(drain[0], drain[1], t)).toLocaleString('en-US')}` : episodeTitle}</div>}

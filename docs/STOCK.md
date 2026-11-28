@@ -139,3 +139,21 @@ fits", not as "a viewer would call it exactly right".
 Footage the thumbnail check scores 7 often lands as a 5-6 frame (a coffee mug for "phone on table warm"): the check sees the preview, the judge a mid-clip frame.
 Next levers: check a mid-clip frame instead of the preview, want 8 with this judge, and a fairer Ollama lock (agent B's text jobs held it ~85% of the time:
 ~1 vision check per minute instead of 6).
+lf-inflation-fb with scene queries: 71 of 90 beats have a >= 7 clip (before 14); its semantic run is still open.
+
+## Visual bar (docs/VISUAL-BAR.md), 2026-11-28
+- **One style per video**: footage-led when >= 1/3 of beats have a >= 7 clip. Footage plays full-frame alone (no icon, character or headline on it, whatever
+  layout the storyboard asked); a weaker clip is dropped; talk/title/number beats without footage re-crop the nearest strong clip (static 1.25x, never the
+  clip the previous beat showed when another exists). Drawn beats never stand on footage loops. List/compare/chart beats stay drawn (their pills/cards are data).
+- **Real named subject first**: the scene-query LLM also names the real thing (with the episode's facts.json): "Lake Maracaibo", "Catatumbo lightning";
+  searched Commons-first, photos first, no topic gate. Commons CC BY-SA is allowed (attribution in stock.json credits; NC/ND never).
+- **Text**: the headline layout left the talk rotation (hook + number reveals only); the moving glint is off on footage.
+- **Charts** only when the line has >= 2 numbers (else the concept/library object, else dropped).
+- **qa:semantic** asks "does this frame show the thing the sentence is about" and caps clip-art-for-a-word and icons on photos at 4.
+| episode (qwen3-vl, new prompt) | before median (mean) | after median (mean) | weakest after |
+|---|---|---|---|
+| wr-lightning3 | 6.5 (6.2) | 8.5 (7.6) | #11 0: a storm clip is black at mid-frame (the check saw its preview) |
+| sc-moon2 | 7 (6.2) | 8.5 (8.0) | #7 4 ("1.5 times as fast" over a moon photo), #6 5 (drawn list: balance scale) |
+Contact sheets: episodes/<id>/build/stills/sheet.png (after); before/after copies were kept outside the repo.
+Open: the check scores the clip's preview, not a mid-clip frame (#11 above); the building in "This building, 23 hits" is unnamed in facts.json
+(Empire State); data-list beats are still drawn in a footage video.
