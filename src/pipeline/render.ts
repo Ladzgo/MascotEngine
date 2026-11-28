@@ -13,7 +13,7 @@ import {mixAudio} from './audio.js';
 import {chromiumTuning} from './renderOpts.js';
 import {chunkKeys, chunkRanges, codeHash} from './renderCache.js';
 import {frameLayout, ENDCARD_FRAMES} from '../Episode.js';
-import {readStock} from '../stock/index.js';
+import {creditLines, readStock} from '../stock/index.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 
@@ -138,5 +138,8 @@ export async function render(idArg: string, mode: 'preview' | 'final') {
     w: w.w, start: d.startSec + w.start - timings.scenes[i].start + d.speechStart, end: d.startSec + w.end - timings.scenes[i].start + d.speechStart,
   }))));
   fs.writeFileSync(`${dir}build/${ep.id}.srt`, toSrt(phrases));
+  // CC BY / BY-SA footage (Wikimedia Commons) must be credited wherever the video goes: a paste-ready file next to the render (the publish pack adds the same lines to the description)
+  const credits = creditLines(readStock(dir).items);
+  if (credits.length) fs.writeFileSync(`${dir}build/credits.txt`, `Images and footage:\n${credits.map(c => `- ${c}`).join('\n')}\n`);
   console.log(`done: ${out}  (${totalSec.toFixed(1)}s)`);
 }

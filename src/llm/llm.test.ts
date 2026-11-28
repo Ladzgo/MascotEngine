@@ -134,4 +134,12 @@ test('ollama lock: a live holder makes others wait (then time out), a dead or st
   fs.writeFileSync(file, JSON.stringify({pid: 2 ** 22 + 12345, who: 'dead', at: Date.now()}));
   assert.equal(await withOllamaLock('t', async () => withOllamaLock('inner', async () => 7, {file}), {file}), 7);
   assert.ok(!fs.existsSync(file), 'released');
+  // FIFO: an older ticket of a live process goes first even while the lock itself is free; a dead pid's ticket is skipped
+  fs.mkdirSync(`${file}.queue`, {recursive: true});
+  fs.writeFileSync(`${file}.queue/${String(Date.now() - 1000).padStart(15, '0')}-${process.ppid}-0`, 'other');
+  await assert.rejects(withOllamaLock('t', async () => 1, {file, maxWaitMs: 600}), /busy/);
+  fs.rmSync(`${file}.queue`, {recursive: true}); fs.mkdirSync(`${file}.queue`);
+  fs.writeFileSync(`${file}.queue/${String(Date.now() - 1000).padStart(15, '0')}-${2 ** 22 + 12345}-0`, 'dead');
+  assert.equal(await withOllamaLock('t', async () => 3, {file}), 3);
+  fs.rmSync(`${file}.queue`, {recursive: true, force: true});
 });

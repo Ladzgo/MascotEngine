@@ -3,6 +3,7 @@ import {bedBpm, musicOffset, snapCuts} from './beatSnap.js';
 import {episodeDir, loadEpisode, type Scene} from '../schema.js';
 import type {Timings} from '../pipeline/tts.js';
 import {sfxForShot} from './sfxMap.js';
+import {fbCuts} from '../fullbleed/cuts.js';
 import type {EpisodeDecisions, History, HistoryEntry, SceneDecision, SfxCue} from './types.js';
 
 import {ACCENT_HEX as ACCENTS} from '../accents.js';
@@ -197,6 +198,7 @@ function findWord(text: string, words: {w: string; start: number}[]): number | n
 export async function direct(idArg: string, opts: {final: boolean; weights?: Record<string, number>}) {
   const ep = loadEpisode(idArg);
   const pro = ep.look === "fullbleed" || ep.format === "short";
+  const fbKinds = ep.look === 'fullbleed' ? fbCuts(ep.scenes, []) : null;
   const weights = opts.weights ?? retentionWeights();
   const dir = episodeDir(ep.id);
   const timings: Timings = JSON.parse(fs.readFileSync(`${dir}build/timings.json`, 'utf8'));
@@ -382,7 +384,9 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     };
     const sfx: SfxCue[] = [];
     // restrained: a whoosh only on every third cut at most (never back to back), and the beat's own object cue takes its place when it has one
-    const whooshHere = i > 0 && transition !== 'cut' && i - lastWhoosh >= 3;
+    // full-bleed: the renderer cuts by fbCuts, not by this transition; a hard cut there gets no whoosh
+    // shortcut: no matchCut plans here (they need final timings), so a match-cut beat that fbCuts would have moved may still get a whoosh; pass planEpisode's plans if that shows up
+    const whooshHere = i > 0 && (fbKinds ? fbKinds[i] : transition) !== 'cut' && i - lastWhoosh >= 3;
     if (whooshHere) { sfx.push({t: 0, kind: 'whoosh', variant: variant('whoosh')}); lastWhoosh = i; }
     if (s.type === 'list') elements.forEach(t => sfx.push({t, kind: 'pop', variant: variant('pop')}));
     if (['compare', 'before_after', 'timeline', 'table', 'checklist'].includes(s.type)) elements.forEach(t => sfx.push({t, kind: 'pop', variant: variant('pop')}));

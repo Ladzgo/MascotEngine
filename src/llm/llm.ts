@@ -183,7 +183,8 @@ async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages
   const models = forced ? [forced] : [...(stageModel ? [stageModel] : []), ...(await rankOpenAiModels(p, key)), c.def].filter((m, i, a) => a.indexOf(m) === i);
   let res: Response | undefined;
   for (const model of models) {
-    const body = JSON.stringify({model, temperature: 0.6, max_tokens: 4096, ...(json ? {response_format: {type: 'json_object'}} : {}), messages: [{role: 'system', content: system}, ...messages]});
+    // LLM_REASONING_EFFORT=low cuts gpt-oss reasoning tokens, which count against Groq's 200k tokens/day per model
+    const body = JSON.stringify({model, temperature: 0.6, max_tokens: 4096, ...(json ? {response_format: {type: 'json_object'}} : {}), ...(env.LLM_REASONING_EFFORT && /gpt-oss/.test(model) ? {reasoning_effort: env.LLM_REASONING_EFFORT} : {}), messages: [{role: 'system', content: system}, ...messages]});
     // Groq's free tier allows ~8k tokens per MINUTE per model: most 429s clear in seconds (retry-after), only a "per day" one means the quota is spent
     for (let attempt = 0; attempt < 4; attempt++) {
       res = await fetch(c.url, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${key}`}, body, signal: AbortSignal.timeout(120000)});

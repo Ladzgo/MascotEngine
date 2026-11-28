@@ -5,7 +5,7 @@ import {extractJson, type Client} from '../llm/llm.js';
 import {MODEL} from './draft.js';
 import {spokenNumbers} from './lint.js';
 
-export type Fact = {text: string; numbers: number[]; source: string; title: string};
+export type Fact = {text: string; numbers: number[]; source: string; title: string; /** the named thing the fact is about (photo search) */ subject?: string};
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 const UA = {'User-Agent': 'MascotEngine/0.1 (local explainer-video tool)'};
 const text = (r: {content: Array<{type: string; text?: string}>}) => r.content.filter(c => c.type === 'text').map(c => c.text ?? '').join('');
@@ -56,9 +56,12 @@ export async function researchFacts(client: Client, topic: string, o: {model?: s
       // only sentences with a figure go to the model: intros are mostly definitions (0 usable facts on 'Inflation' from the first 8000 characters)
       const numeric = (p.text.match(/[^.!?\n]+[.!?]/g) ?? []).filter(x => /\d/.test(x) && !/^\s*(\^|ISBN|doi)/i.test(x)).join(' ').slice(0, 7000);
       if (!numeric) continue;
-      const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 700, system: 'From the article text, copy up to 3 facts that would surprise a general viewer AND directly support the point of the topic as a viewer would ask it (for "why a daily coffee costs more than you think" a world production figure does not count; a price or a habit cost does). Return an empty list when nothing fits; never stretch. Each fact is ONE sentence close to the article wording and contains at least one number exactly as written in the text. Output ONLY JSON: {"facts": [strings]}', messages: [{role: 'user', content: `Topic: ${topic}\nArticle "${p.title}" (sentences with figures):\n${numeric}`}]}))) as {facts?: unknown};
-      for (const t of (Array.isArray(j.facts) ? j.facts : []).map(x => String(x).trim())) {
-        if (grounded(t, p.text)) out.push({text: t, numbers: spokenNumbers(t), source: p.url, title: p.title});
+      const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 700, system: 'From the article text, copy up to 3 facts that would surprise a general viewer AND directly support the point of the topic as a viewer would ask it (for "why a daily coffee costs more than you think" a world production figure does not count; a price or a habit cost does). Return an empty list when nothing fits; never stretch. Each fact is ONE sentence close to the article wording and contains at least one number exactly as written in the text. "subject" is the specific named thing the fact is about, as you would search for its photo (e.g. "Empire State Building", "Lake Maracaibo"), else the article title. Output ONLY JSON: {"facts": [{"text": string, "subject": string}]}', messages: [{role: 'user', content: `Topic: ${topic}\nArticle "${p.title}" (sentences with figures):\n${numeric}`}]}))) as {facts?: unknown};
+      for (const x of Array.isArray(j.facts) ? j.facts : []) {
+        const t = String(typeof x === 'object' && x ? (x as {text?: unknown}).text ?? '' : x).trim();
+        // the named thing goes to facts.json so the visuals fetch the real Empire State Building, not "tall building" (wr-lightning3 "This building, 23 hits")
+        const subject = String((typeof x === 'object' && x ? (x as {subject?: unknown}).subject : '') || p.title).trim().slice(0, 80);
+        if (grounded(t, p.text)) out.push({text: t, numbers: spokenNumbers(t), source: p.url, title: p.title, subject});
         else log(`facts: dropped (not in "${p.title}"): ${t.slice(0, 90)}`);
       }
     } catch (e) { log(`facts: "${p.title}" skipped (${(e as Error).message.slice(0, 80)})`); } // a spent quota read as "0 sourced facts" (wr-lightning4)
