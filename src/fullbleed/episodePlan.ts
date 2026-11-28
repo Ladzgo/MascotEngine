@@ -7,7 +7,7 @@ import {ACTIONS, GROUPS, SETTINGS, CAMERAS, LAYOUTS, type Layout, type Setting} 
 
 type W = {w: string; start: number; end: number};
 export type PlannedShot = {kind: string; at: number; why?: string; action: string};
-export type ScenePlan = {env: Setting; pal: number; camera: number; zoom: 'wide' | 'close'; layout: Layout; shots: PlannedShot[]; companion?: string; character?: string; bgLoop?: string; matchCut?: boolean; noStock?: boolean; headline?: string};
+export type ScenePlan = {env: Setting; pal: number; camera: number; zoom: 'wide' | 'close'; layout: Layout; shots: PlannedShot[]; companion?: string; character?: string; bgLoop?: string; matchCut?: boolean; noStock?: boolean; headline?: string; wide?: boolean};
 /** 16:9 stock rule: a clip the vision check scored <= 5 ('loosely related') loses to a large drawn hero; >= 7 plays full-frame with no drawn accent. */
 export const wideStockDrop = (s: {stockFile?: string; stockScore?: number}, wide: boolean) => wide && !!s.stockFile && typeof s.stockScore === 'number' && s.stockScore <= 5;
 
@@ -151,7 +151,7 @@ export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o:
     if (loop) usedLoops.add(loop.file);
     if (!s.stockFile) prevLoop = !!loop;
     looks.push(s.stockFile ? `stock:${s.stockFile}` : loop ? `loop:${loop.cat}` : env);
-    out.push({env, pal: (i + (g.length % 4)) % 4, camera, zoom: i % 2 ? 'close' : 'wide', layout, shots, companion, character, bgLoop: loop?.file, ...(dropped[i] ? {noStock: true} : {}), ...(ent?.headline ? {headline: ent.headline} : {})});
+    out.push({env, pal: (i + (g.length % 4)) % 4, camera, zoom: i % 2 ? 'close' : 'wide', layout, shots, companion, character, bgLoop: loop?.file, ...(dropped[i] ? {noStock: true} : {}), ...(ent?.headline ? {headline: ent.headline} : {}), ...(o.wide ? {wide: true} : {})});
     prevEnv = env; prevLayout = layout; prevCam = camera;
   });
   // palettes: never the same index twice in a row

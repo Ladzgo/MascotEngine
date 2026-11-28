@@ -103,14 +103,15 @@ export const Gauge: Obj = ({t, value}) => {
   );
 };
 
-/** Price tag whose number ticks up to the beat's real value (inflation, fees); without one it shows a bare $ (a made-up $10.49 is an invented figure on screen, fbw-ep014). */
-export const PriceUp: Obj = ({t, value}) => {
-  const k = seg(t, 0.3, 2.6), v = typeof value === 'number' ? value * k : undefined, s = pop(t, 0, 0.5);
+/** Rising price tag (inflation, fees): a bare $ under a rising arrow. No number: a made-up $10.49 was an invented figure (fbw-ep014), and the beat's
+ *  number has no unit here ('53 days' became '$53'); the headline carries the real one. */
+export const PriceUp: Obj = ({t}) => {
+  const s = pop(t, 0, 0.5);
   return (
     <g transform={`translate(200 190) rotate(${-8 + Math.sin(t * 2) * 2}) scale(${Math.max(0.01, s)}) translate(-200 -190)`}>
       <Shadow rx={120} />
       <path d="M60 110 H300 L350 190 L300 270 H60 Q40 270 40 250 V130 Q40 110 60 110Z" fill={url('red')} /><circle cx={78} cy={190} r={13} fill="#12142a" />
-      <Txt x={190} y={218} size={78} fill="#fff" stroke="#6a1a0a">{v === undefined ? '$' : `$${Number.isInteger(value) ? Math.round(v) : v.toFixed(2)}`}</Txt>
+      <Txt x={190} y={218} size={78} fill="#fff" stroke="#6a1a0a">$</Txt>
       <polygon points="200,28 240,84 160,84" fill={url('red')} transform={`translate(${130} ${-Math.abs(wave(t, 0.8)) * 10 + 4})`} opacity={seg(t, 0.4, 0.8)} />
     </g>
   );

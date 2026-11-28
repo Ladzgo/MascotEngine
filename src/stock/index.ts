@@ -198,7 +198,8 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
   for (const [i, s] of scenes.entries()) {
     const st = jobs[i];
     if (!st) continue;
-    const prior = prev.find(x => x.scene === i && x.query === st.query && x.kind === st.kind && fs.existsSync(path.join(cache, path.basename(x.file))));
+    const prior = prev.find(x => x.scene === i && x.query === st.query && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
+    // (a video query's record may hold the photo it fell back to: still the same choice)
     const keep = prior && !(wide && typeof prior.score === 'number' && prior.score < WIDE_WANT) ? prior : undefined; // 16:9 drops a 5 anyway: look again for a match
     const got0 = keep ? null : await fetchStock({query: st.query, kind: st.kind, format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: new Set(items.map(x => x.pageUrl)), sentence: s.narration, vlm, log: o.log, ...(wide ? {want: WIDE_WANT, budget: 16} : {})});
     o.progress?.(++done, total, st.query);
