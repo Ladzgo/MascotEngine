@@ -90,3 +90,24 @@ By beat type: talk 52 beats median 5, stock 31 median 5 (mean 5.7), big_number 4
 3. **The hook title beat scores 2**: an arrow and text over a savings account. A long-form cold open needs a picture that states the claim (e.g. a $10,000
    counter draining to $7,000), not the title card.
 Also done this round: 16:9 heroes at 0.98h (0.86h read as small props), headline never a bare verb or hedge word ("IMAGINE", "UNDERSTAND").
+
+## 16:9 stock search for matches (2026-11-28, src/stock/index.ts)
+16:9 drops a clip the vision check calls 5 ("loosely related") and plays a >= 7 full-frame, so in 16:9 (`format: 'wide'`, vision model on):
+- `fetchStock({want: 7, budget: 16})`: a 5 no longer ends the search; the first >= 7 wins, else the best checked hit.
+- a kept record under 7 is looked for again on the next `npm run stock` (old record kept when nothing better comes).
+- a talk beat with no storyboard query searches its own sentence (`autoQuery`: first 3 content words, only when 2 concrete words remain;
+  homographs scored 7-10 otherwise: "extreme" -> motorbike stunt, "50% loss" -> weight loss, "real terms" -> real estate); only a >= 7 is kept.
+- the sentence's own query skips the title-topic gate (only the vision match counts): "flat tire car" never carries "savings".
+| episode | stock >= 7 | semantic median (mean) | by type |
+|---|---|---|---|
+| lf-inflation-fb before (re-render, current code) | 4 of 90 | 5 (5.6) | talk 78 beats median 5; stock 4 median 8 (7.8); big_number 5 |
+| lf-inflation-fb after | 14 of 90 | 5 (5.6) | talk 69 median 5 (5.3); stock 14 median 7 (7.2); big_number 5 (5.5) |
+| fbw-ep014 after | 3 of 16 | 5 (5.3 / 5.7, two runs of the same render) | talk median 5 |
+| sc-moon2 (9:16, re-render) | 5 of 12 | 5 (6.0) | talk 6 (6.3), stock 5-8, big_number 6 |
+Footage that the model calls a match stays a match in the frame (7.2 mean); the drawn beats are the 5s: the 7B judge answers 5 for nearly every
+drawn hero ("loosely related"), 7+ only for a person/hand with money, a jar/piggy/shield or a literal noun. Run-to-run noise on one render is ~0.4 mean.
+The 16:9 median >= 7 is NOT reached: it needs ~45 of 90 beats at >= 7; footage yield is ~15% of searched beats at want 7.
+Next levers: more storyboard stock queries written as concrete scenes (the LLM storyboard, not the sentence words), a bigger/better judge model
+for both the stock check and qa:semantic (the 7B one is coarse: 0/5/7), and people (Open Peeps/Fluent persons) acting the sentence on drawn beats.
+Match cut verified: lf-inflation-fb 72.6 s, hourglass ("over 150 years") hard-cuts to a thermometer ("Inflation is a long-term reality") in the same
+column and height, backdrop changes (episodes/lf-inflation-fb frames, scripts/qa/stills.ts). The squat jar/cup left the 'tall' class (jar -> thermometer read as a plain cut).
