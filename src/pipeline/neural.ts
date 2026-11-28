@@ -19,10 +19,10 @@ const hasPkg = (mod: string) => fs.existsSync(py()) && spawnSync(py(), ['-c', `i
 
 /** Default voices per engine and language; TTS_VOICE (or a per-engine TTS_VOICE_<ENGINE>) overrides. */
 const VOICES: Record<NeuralName, Record<string, string>> = {
-  kokoro: {en: 'af_heart', gb: 'bf_emma'},
+  kokoro: {en: 'am_fenrir', gb: 'bf_emma'}, // male narrator by default: 12-voice bake-off in docs/TTS.md (161 wpm, pitch var 4.36 st through the clause pipeline)
   piper: {en: 'en_US-ryan-high', hu: 'hu_HU-anna-medium'},
   chatterbox: {en: 'chatterbox'},
-  edge: {en: 'en-US-AvaMultilingualNeural', hu: 'hu-HU-NoemiNeural', de: 'de-DE-ConradNeural', es: 'es-ES-ElviraNeural'},
+  edge: {en: 'en-US-AndrewMultilingualNeural', hu: 'hu-HU-NoemiNeural', de: 'de-DE-ConradNeural', es: 'es-ES-ElviraNeural'},
 };
 /** Speed factor per voice so every voice lands near af_heart's pace at the same clause speeds (measured on 3 Short scripts at speed 0.89:
  *  af_heart 148 wpm, am_fenrir 170, am_puck 175, bm_george 145, am_michael 135, bf_emma 164, piper ryan 174; kokoro's rate is not linear in speed, so these are rounded). */

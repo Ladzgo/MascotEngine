@@ -4,9 +4,9 @@ Setup: `npm run setup:voice` (uv + Python 3.12 venv `.venv-tts`, about 700 MB of
 
 | Engine | Where | Languages | Notes |
 |---|---|---|---|
-| `kokoro` | local, Apache-2.0, Kokoro-82M (326 MB + 28 MB voices) | English | Most natural offline English. Default voice `af_heart`; try `am_michael`, `bf_emma` via `TTS_VOICE_KOKORO`. |
+| `kokoro` | local, Apache-2.0, Kokoro-82M (326 MB + 28 MB voices) | English | Most natural offline English. Default voice `am_fenrir` (male, see the bake-off below); `af_heart` (female) or others via `TTS_VOICE_KOKORO`. |
 | `piper` | local, MIT | Hungarian (anna, berta, imre medium), English (ryan high) | Best offline Hungarian. Voice via `TTS_VOICE_PIPER=hu_HU-imre-medium`. |
-| `edge` | online, keyless Microsoft neural voices | en (Ava Multilingual, Brian), hu (Noemi, Tamas), de, es | Sends the script text to Microsoft. Never chosen by `auto` unless `TTS_ONLINE=1`; select it explicitly in Studio > Settings. Voice via `TTS_VOICE_EDGE`. |
+| `edge` | online, keyless Microsoft neural voices | en (Andrew Multilingual default, male; Ava, Brian), hu (Noemi, Tamas), de, es | Sends the script text to Microsoft. Never chosen by `auto` unless `TTS_ONLINE=1`; select it explicitly in Studio > Settings. Voice via `TTS_VOICE_EDGE`. |
 | `chatterbox` | local, MIT (Resemble AI), own torch venv `data/models/chatterbox-venv` + ~6 GB weights in `~/.cache/huggingface` | English | Most expressive in the proxy test; ~4x slower than real time on Apple MPS; outputs carry Resemble's inaudible Perth watermark. Never picked by `auto`; choose it in the Studio or `--engine chatterbox`. |
 | `say` | macOS built-in | many | Robotic. Last fallback. |
 
@@ -16,7 +16,7 @@ Pipeline per scene: numbers, currency, percent, years and abbreviations become w
 
 A/B: `npm run voice-test -- --text "..." --lang en|hu` writes `out/voice-test/<engine>.wav` (loudness-matched to about -14 LUFS), prints duration and LUFS and opens the files.
 
-Recommendation (by design, not yet by ear: audition with voice-test): English channels Kokoro `af_heart`; Hungarian channels Piper `hu_HU-anna-medium` offline, or edge `hu-HU-NoemiNeural` when sending the text to Microsoft is acceptable (it is the most natural Hungarian here).
+Recommendation: English channels Kokoro `am_fenrir` (male narrator, default since 2026-11-28); Hungarian channels Piper `hu_HU-anna-medium` offline, or edge `hu-HU-NoemiNeural` when sending the text to Microsoft is acceptable (it is the most natural Hungarian here).
 
 ## Listening-proxy comparison (2026-11-27)
 Same 3 English Short scripts (ep013, ep015, zzb-o1; 104-123 spoken words each), one pass per voice at speed 0.89, no clause pauses. Measured with `.venv-tts` numpy: wpm, pause share and longest pause (runs under -40 dB of peak, >= 150 ms), pitch variability = F0 standard deviation in semitones (autocorrelation tracker, voiced frames). Higher pitch variability = less monotone; the bar is 150-170 wpm and no pause over 0.4 s.
@@ -34,4 +34,25 @@ Same 3 English Short scripts (ep013, ep015, zzb-o1; 104-123 spoken words each), 
 | kokoro bf_emma | 164 | 15.7% | 0.70 s | 2.16 | flattest: avoid |
 | kokoro af_nicole | 93 | 34.1% | 1.52 s | 3.84 | whisper style: unusable |
 
-Decision: `af_heart` stays the `auto` default (proven in the pipeline, calibrated pace 164 wpm over speech, fast); `am_fenrir` is the recommended male voice (`TTS_VOICE_KOKORO=am_fenrir`, VOICE_RATE 0.94); `chatterbox` is the opt-in expressive engine when render time allows. These are proxies, not a listening test: audition with `npm run voice-test` before switching a channel.
+Decision (2026-11-27, superseded below): `af_heart` stayed the default; `am_fenrir` was the recommended male voice.
+
+## Male narrator bake-off (2026-11-28): `am_fenrir` is the default
+The user wants a male, punchy narrator. Every local male English voice (11 Kokoro + Piper ryan) read the same Short (sc-moon2, 12 beats, 93 spoken words) through the real clause pipeline (`renderSpeech`: clause speeds, pauses, emphasis, `VOICE_RATE`), scenes trimmed and joined with 0.25 s gaps. Measured with `.venv-tts` numpy (pause = under -40 dB for >= 150 ms; F0 by autocorrelation 60-300 Hz; pitch var = F0 std in semitones; range = p5-p95) and a whisper base.en word-match check (all 95-100%: every voice is intelligible, so it does not decide).
+
+| Voice | wpm | pause share | longest pause | median F0 | pitch var (st) | range (st) | note |
+|---|---|---|---|---|---|---|---|
+| **kokoro am_fenrir** | **161** | 13.3% | 0.43 s | 139 Hz | **4.36** | 15.3 | on the pace bar, lively, firm low-mid timbre; Kokoro's best-graded US male: **default** |
+| kokoro am_liam | 151 | 10.2% | 0.38 s | 121 Hz | 4.42 | 15.9 | lively but a lower-quality Kokoro voice (less training data), slightly soft |
+| kokoro am_eric | 157 | 11.7% | 0.47 s | 161 Hz | 4.16 | 15.0 | higher, lighter: reads younger/less punchy |
+| piper en_US-ryan-high | 170 | 10.9% | 0.27 s | 168 Hz | 4.58 | 15.4 | fast, few breaths: run-on feel (2026-11-27 test), fallback engine |
+| kokoro am_adam | 166 | 12.4% | 0.37 s | 125 Hz | 3.42 | 12.0 | flatter |
+| kokoro am_michael | 161 | 15.3% | 0.63 s | 122 Hz | 3.16 | 10.3 | calm, flat, long gaps |
+| kokoro am_puck | 160 | 13.6% | 0.42 s | 119 Hz | 2.75 | 8.6 | flattest on this script |
+| kokoro bm_lewis | 142 | 17.3% | 0.39 s | 99 Hz | 4.38 | 13.4 | deep British, slow |
+| kokoro bm_george | 129 | 13.1% | 0.41 s | 148 Hz | 3.80 | 13.6 | British, slow |
+| kokoro bm_fable | 118 | 7.7% | 0.37 s | 126 Hz | 4.74 | 15.5 | most pitch movement but far too slow |
+| kokoro bm_daniel | 139 | 10.1% | 0.44 s | 130 Hz | 3.24 | 10.8 | |
+| kokoro am_onyx | 143 | 16.0% | 0.84 s | 89 Hz | 2.67 | 9.0 | very deep, flat, slow |
+| kokoro am_echo | 134 | 16.8% | 0.52 s | 109 Hz | 4.24 | 13.9 | slow |
+
+Decision: `am_fenrir` is the `auto` English default (`VOICES.kokoro.en` in src/pipeline/neural.ts; VOICE_RATE 0.94 already calibrated). It is the only voice that is on the 150-170 wpm bar with no pause over 0.45 s AND in the top pitch-variability group, with a firm male timbre. The edge (online, opt-in) English default is now the male `en-US-AndrewMultilingualNeural`. `af_heart` (female) stays available: `TTS_VOICE_KOKORO=af_heart`. Old episodes re-voice on their next run (the voice is part of the audio cache key). Chatterbox's built-in reference voice is not male; it stays opt-in.
