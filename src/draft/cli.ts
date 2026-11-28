@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {loadChannel, channelContext, DEFAULT_CHANNEL_ID} from '../channel/channel.js';
-import {requireClient} from '../llm/llm.js';
+import {requireClient, STAGE_MODELS} from '../llm/llm.js';
 import {splitBeats} from './beats.js';
 import {researchFacts, type Fact} from './facts.js';
 import {closeLoop, concreteGaps, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle} from './story.js';
@@ -51,7 +51,7 @@ try {
   const legacy = () => draftEpisode({client, topic, id, angle: userAngle || undefined, voice, channel: channelId, channelContext: ctx, lang, model});
   // outline first, then one call per section (progress lines feed the Studio); the one-shot storyboard prompt is the fallback
   // free fact research (Wikipedia) first: the outline and the story rewrites may use these sourced numbers
-  const facts: Fact[] = !values.legacy && !values['no-facts'] ? await researchFacts(client, topic, {model, log}) : [];
+  const facts: Fact[] = !values.legacy && !values['no-facts'] ? await researchFacts(client, topic, {model: STAGE_MODELS.facts, log}) : [];
   const angle = [userAngle, facts.length ?`Sourced facts (use their exact numbers where they fit the topic's point; never bend the story to fit one in, and never mix their units with the viewer's own numbers):${facts.map(f => f.text).join(' ')}` : '', values.short && (userAngle || facts.length) ? 'Numbers: use ONLY the numbers in this material (and simple arithmetic on them); invent no other number, count, share or statistic.' : ''].filter(Boolean).join('\n') || undefined;
   const ep0 = values.legacy && !values.short ? await legacy() : await draftByOutline({client, topic, id, angle, voice, channel: channelId, channelContext: ctx, lang, model, log, short: values.short, device: values.device, epsRoot: path.join(root, 'episodes'), progress: (d, n, label) => console.log(`DRAFT_PROGRESS ${d}/${n} ${label}`)}).catch(e => { log(`outline draft failed (${(e as Error).message.replace(/\s*\n- /g, ' | ').slice(0, 300)}); using the one-shot prompt`); return legacy(); });
   log(`first draft: ${ep0.scenes.length} beats, ${ep0.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0)} words`);

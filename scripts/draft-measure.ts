@@ -22,7 +22,10 @@ for (const id of ids) {
   const lines: string[] = ep.scenes.map((s: {narration: string}) => s.narration), client = providerClient();
   const fj: {topic?: string; angle?: string; facts: {text: string; numbers: number[]}[]} = fs.existsSync(`episodes/${id}/facts.json`) ? JSON.parse(fs.readFileSync(`episodes/${id}/facts.json`, 'utf8')) : {facts: []};
   const facts = fj.facts, sourced = [...facts.flatMap(f => f.numbers), ...extraNumbers(fj.angle ?? '')];
-  const [bad, gram, story] = await Promise.all([unsupportedLines(client, fj.topic ?? ep.title, lines, [...facts.map(f => f.text), ...(fj.angle ? [fj.angle] : [])], sourced), grammarScores(client, lines), judgeStory(client, ep)]);
+  // one call at a time: parallel calls tripped Groq's 8k tokens/min and the fail-open checks then read as clean (story 0, grammar 7 = failed call)
+  const bad = await unsupportedLines(client, fj.topic ?? ep.title, lines, [...facts.map(f => f.text), ...(fj.angle ? [fj.angle] : [])], sourced, {log: m => console.log(`  FAIL ${m}`)});
+  const gram = await grammarScores(client, lines), story = await judgeStory(client, ep);
+  if (gram.every(g => g === 7) || !story.score) console.log(`  FAIL grammar or story call failed (grammar ${gram.join(',')}, story ${story.score})`);
   const nums = lines.reduce((a, l) => a + unsourcedNumbers(l, sourced).length, 0);
   console.log(`  TRUTH ${id}: unsupported ${bad.length}/${lines.length} lines, unsourced numbers ${nums}, grammar bad ${gram.filter(g => g < 10).length} (nonsense ${gram.filter(g => g <= 2).length}), story ${story.score}, facts ${facts.length}`);
   for (const b of bad) console.log(`    x ${b.i + 1}. ${lines[b.i]} -- ${b.why}`);

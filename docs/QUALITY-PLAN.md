@@ -46,6 +46,22 @@ Lanes: **A** = visual (src/fullbleed, src/fx, src/visuals, src/stock, outline/st
 19. **B: long-form script** - 6-10 min outline: cold open, promise, 3-5 chapters each with its own mini-hook, mid-roll re-hook, recap + CTA; 140-160 wpm.
 20. **A+B: golden + QA for 16:9** - its own limits in scripts/qa, golden frames, semantic QA.
 
+## Drafter bake-off for truth (B, 2026-11-28)
+Why: the story judge is not a truth signal (95-100 for word salad), and qwen3.8-27b (the default since the story-score bake-off) wrote invented, incoherent non-numeric Shorts. Setup: 4 fresh `curious` ideas (nuclear football, urine not sterile, spices did not mask bad meat, missing-person reports), `npm run draft -- --short --device myth_reality --channel curious`, same pipeline, only DRAFT_MODEL changed (the fact research ran on the drafter too). The 5th topic (embassies) and the fixed-judge LLM pass hit Groq's free **200k tokens/day per model** (all three models spent after 12 drafts + checks). Candidates: only Groq models exist for this setup: llama-3.3-70b is gone from Groq's list, there is no Cerebras/OpenRouter key and the Gemini key is rejected (401).
+
+Counted per script against its facts.json (deterministic `unsourcedNumbers` / `inventedPeople` from src/draft/truthJudge.ts, plus a line-by-line manual read; LLM verdicts only for football, where the judge still worked):
+
+| Drafter | sourced facts found (4 topics) | unsupported claims (manual, 40-46 lines each) | deterministic flags | nonsense lines (manual) | in-pipeline story judge |
+|---|---|---|---|---|---|
+| qwen/qwen3.8-27b | **2** (0 on football and spices: every number there invented: "ten pound box", "one pepper cost more than a sheep") | 12 | 2 (1 number, 1 person) | 2 | 40 / 89 / 20 / 55 |
+| openai/gpt-oss-120b | **15** | **10** | 2 (2 people) | 3 ("Sam measured his kitchen", "0.77 strains per child") | 72 / 30 / 68 / 30 |
+| openai/gpt-oss-20b | 9 | 10 | 4 (2 numbers, 2 people) | **6** ("45-pound military secrets now available") | 54 / 87 / 40 / - |
+
+Football with the fixed gpt-oss-120b truth judge (before the topic rule): unsupported 5/13 (qwen), 7/10 (120b), 11/15 (20b); grammar flags 2 / 2 / 8.
+
+Findings: no drafter is truthful on its own; the biggest truth lever is the **fact research** (qwen found facts for 2 of 4 topics, so it had nothing to be true to), then coherence (20b worst). Every model invented first-name anecdotes because the story judge paid 20 points for "a concrete person". Decision: draft and facts on gpt-oss-120b (`STAGE_MODELS.draft/facts`), judges unchanged; a spent daily quota falls through to qwen automatically. Pipeline changes in the same step: truth judge (src/draft/truthJudge.ts) rewrites or drops every line not backed by facts.json, the user's angle or common knowledge; people only as labelled hypotheticals ("Say you're..."); Studio "Fact:" lines from the ideas model no longer count as sources. Measure any draft: `npx tsx scripts/draft-measure.ts --truth <id>` (one call at a time; FAIL lines mean the quota, not a clean script).
+Open: Groq's 200k/day per model is about 4 Short drafts a day on one model; a free Cerebras key (1M tokens/day, gpt-oss-120b) would lift that; ideas mark every myth_vs_fact idea with the `anecdote` device (src/ideas), which invites invented people; `myth_reality` fits.
+
 ## Working rules
 - One step at a time per lane; each step: implement -> render ep011 + one non-money topic -> contact sheet (scripts/qa/stills.ts) -> numbers -> commit + push.
 - Before/after numbers go into the commit message or docs/STOCK.md; the main agent compares them against "The bar".

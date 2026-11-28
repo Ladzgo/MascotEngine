@@ -260,9 +260,13 @@ export async function fastestOllama(env: NodeJS.ProcessEnv = process.env): Promi
 }
 
 /** Groq model per stage, from the free-model bake-off (3 topics x 3 models, two fixed judges): qwen3.8-27b drafted best (story 60/58/63 vs gpt-oss-20b 35/40/55, gpt-oss-120b 8/30/23) and fastest;
- *  the judges run on gpt-oss-120b (harsh, did not favour its own drafts), quick line checks on gpt-oss-20b. Separate models = separate 8k tokens/min buckets. DRAFT_MODEL / JUDGE_MODEL / CHECK_MODEL override. */
+ *  the judges run on gpt-oss-120b (harsh, did not favour its own drafts), quick line checks on gpt-oss-20b. Separate models = separate 8k tokens/min buckets. DRAFT_MODEL / JUDGE_MODEL / CHECK_MODEL override.
+ *  Truth bake-off 2026-11-28 (docs/QUALITY-PLAN.md "Drafter bake-off"): the story score above rewarded invented people; counted against Wikipedia facts,
+ *  gpt-oss-120b drafts had the fewest unsupported claims and nonsense lines, and as fact researcher it found 15 sourced facts on 4 topics (qwen 2, 20b 9),
+ *  so draft and facts run on gpt-oss-120b; a model whose daily quota is spent falls through to the next ranked one (qwen). FACTS_MODEL overrides. */
 export const STAGE_MODELS = {
-  draft: process.env.DRAFT_MODEL?.includes('/') ? process.env.DRAFT_MODEL : 'qwen/qwen3.8-27b',
+  draft: process.env.DRAFT_MODEL?.includes('/') ? process.env.DRAFT_MODEL : 'openai/gpt-oss-120b',
+  facts: process.env.FACTS_MODEL || 'openai/gpt-oss-120b',
   judge: process.env.JUDGE_MODEL || 'openai/gpt-oss-120b',
   check: process.env.CHECK_MODEL || 'openai/gpt-oss-20b',
 };

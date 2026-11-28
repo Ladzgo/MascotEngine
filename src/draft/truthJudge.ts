@@ -33,7 +33,7 @@ export function inventedPeople(lines: string[], factText: string): Map<number, s
 
 export type Verdict = {i: number; why: string};
 /** Indexes of unsupported lines with the reason: deterministic first, then the judge model. The LLM call fails open (deterministic only). */
-export async function unsupportedLines(client: Client, topic: string, lines: string[], facts: string[], sourced: number[], o: {model?: string} = {}): Promise<Verdict[]> {
+export async function unsupportedLines(client: Client, topic: string, lines: string[], facts: string[], sourced: number[], o: {model?: string; log?: (m: string) => void} = {}): Promise<Verdict[]> {
   const out = new Map<number, string>(), factText = facts.join(' ');
   lines.forEach((l, i) => { const u = unsourcedNumbers(l, sourced); if (u.length) out.set(i, `unsourced number ${u.join(', ')}`); });
   for (const [i, n] of inventedPeople(lines, factText)) if (!out.has(i)) out.set(i, `invented person ${n} not labelled hypothetical`);
@@ -49,7 +49,7 @@ export async function unsupportedLines(client: Client, topic: string, lines: str
       const i = Number((v as {n?: unknown}).n) - 1;
       if (Number.isInteger(i) && i >= 0 && i < lines.length && !out.has(i)) out.set(i, String((v as {why?: unknown}).why ?? 'unsupported').slice(0, 80));
     }
-  } catch { /* deterministic verdicts only */ }
+  } catch (e) { o.log?.(`truth judge call failed, deterministic checks only (${(e as Error).message.slice(0, 120)})`); }
   return [...out].map(([i, why]) => ({i, why})).sort((a, b) => a.i - b.i);
 }
 
@@ -57,7 +57,7 @@ export async function unsupportedLines(client: Client, topic: string, lines: str
  *  never dropped: a failed rewrite there is reported in `kept`. */
 export async function truthJudge(client: Client, ep: Episode, facts: string[], sourced: number[], o: {topic?: string; model?: string; judgeModel?: string; log?: (m: string) => void} = {}): Promise<{ep: Episode; rewritten: number; dropped: string[]; kept: string[]}> {
   const log = o.log ?? (() => {}), lines = ep.scenes.map(s => s.narration), topic = o.topic ?? ep.title;
-  const bad = await unsupportedLines(client, topic, lines, facts, sourced, {model: o.judgeModel});
+  const bad = await unsupportedLines(client, topic, lines, facts, sourced, {model: o.judgeModel, log});
   if (!bad.length) return {ep, rewritten: 0, dropped: [], kept: []};
   log(`truth judge: ${bad.length} unsupported (${bad.map(b => `"${lines[b.i]}" - ${b.why}`).join('; ').slice(0, 400)})`);
   const fixes = new Map<number, string>();
@@ -70,7 +70,7 @@ export async function truthJudge(client: Client, ep: Episode, facts: string[], s
   } catch { /* no rewrites: flagged middle lines drop */ }
   // re-check the rewritten script: a rewrite is kept only when that line now passes
   const next = lines.map((l, i) => fixes.get(i) ?? l);
-  const still = new Set(fixes.size ? (await unsupportedLines(client, topic, next, facts, sourced, {model: o.judgeModel})).map(v => v.i) : []);
+  const still = new Set(fixes.size ? (await unsupportedLines(client, topic, next, facts, sourced, {model: o.judgeModel, log})).map(v => v.i) : []);
   const dropped: string[] = [], kept: string[] = [];
   let rewritten = 0;
   const scenes = ep.scenes.flatMap((s, i) => {
