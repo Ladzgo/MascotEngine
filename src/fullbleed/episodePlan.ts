@@ -182,7 +182,7 @@ export function planStats(plans: ScenePlan[], scenes: {type: string; stockFile?:
 /** Silhouette classes for match cuts: two beats in a row whose heroes share a silhouette cut hard on the shape (an editor's match cut), no camera transition. */
 const SHAPES: Record<string, string[]> = {
   round: ['clock', 'coin_stacks', 'coin_spin', 'gauge', 'pie', 'donut', 'globe', 'sun', 'moon', 'apple', 'stopwatch', 'snowball', 'percent', 'atom', 'medal', 'burger', 'brain'],
-  tall: ['battery', 'thermometer', 'phone', 'flask', 'hourglass', 'pill', 'drop', 'bulb', 'gas_pump', 'rocket', 'ladder', 'jar_fill', 'flame', 'trophy', 'coffee'],
+  tall: ['battery', 'thermometer', 'phone', 'flask', 'hourglass', 'pill', 'drop', 'bulb', 'gas_pump', 'rocket', 'ladder', 'flame', 'trophy'], // not the squat jar or cup: jar -> thermometer read as a plain cut (lf-inflation-fb 128.7 s)
   box: ['laptop', 'doc', 'card', 'card_swipe', 'calendar', 'calculator', 'clipboard', 'tax_form', 'receipts', 'bills', 'paycheck', 'book', 'safe', 'vault', 'atm', 'chip', 'subscriptions'],
 };
 export const shapeOf = (kind: string) => Object.entries(SHAPES).find(([, v]) => v.includes(kind))?.[0];
