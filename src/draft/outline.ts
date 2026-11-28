@@ -237,14 +237,18 @@ export async function draftByOutline(o: {
   if (device) o.log?.(`story device: ${device.name}`);
   const outline = await draftOutline({device, short: o.short, client: o.client, topic: o.topic, angle: o.angle, voice: o.voice, channelContext: o.channelContext, lang: o.lang, model: o.model, log: o.log});
   if (o.angle) outline.extras = {...(outline.extras && typeof outline.extras === 'object' ? outline.extras : {}), angle: o.angle}; // numbers in the supplied angle/facts are allowed in the narration
+  // a Short with a sourced angle (Wikipedia facts / a supplied entry) may only use those numbers and arithmetic on them: the outline's own numbers are
+  // model-written (wr-spacepen: "100 Soviet astronauts", "40 million pencils", "4,000 risks" next to the sourced $1,000,000 and 400 pens at $6)
+  const sourced = extraNumbers(o.angle ?? ''), sourcedOnly = !!o.short && sourced.length > 0;
+  const sourcedAllowed = allowedNumbers({...outline, title: '', hook: '', stakes: '', twist: '', recap: '', cta: '', sections: [], extras: {angle: o.angle}});
   if (device) {
     outline.device = device.id;
-    // a ratio or share in the hook must be a sourced number (angle + Wikipedia facts) when there are any: wr-bats opened on an invented "Bats see 10x better."
-    const sourced = extraNumbers(o.angle ?? '');
-    const okH = (h: string) => unsupportedNumbers(h, allowedNumbers(outline)).length === 0 && (!sourced.length || (ratioOk(digits(h), sourced) !== false && shareOk(digits(h), sourced) !== false));
+    // a ratio or share in the hook must be a sourced number too: wr-bats opened on an invented "Bats see 10x better."
+    const okH = (h: string) => unsupportedNumbers(h, sourcedOnly ? sourcedAllowed : allowedNumbers(outline)).length === 0 && (!sourced.length || (ratioOk(digits(h), sourced) !== false && shareOk(digits(h), sourced) !== false));
     outline.hook = await pickHook({client: o.client, topic: o.topic, outlineHook: outline.hook, stakes: outline.stakes, device, lang: o.lang, model: o.model, allowedOk: okH, log: o.log});
   }
-  const parts = planParts(outline, o.short, device), allowed = allowedNumbers(outline);
+  const parts = planParts(outline, o.short, device), allowed = sourcedOnly ? sourcedAllowed : allowedNumbers(outline);
+  if (sourcedOnly) o.log?.(`numbers: sourced only (${sourced.slice(0, 8).join(', ')})`);
   lastAllowed = allowed;
   const system = beatSystem(o.voice, o.channelContext, o.lang, o.short) + langNote(o.lang);
   const scenes: Sc[] = [];
