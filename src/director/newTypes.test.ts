@@ -25,6 +25,7 @@ test('table / checklist / stats: schema, element timing, no repeated layout or t
   fs.mkdirSync(dir + 'build', {recursive: true});
   fs.writeFileSync(dir + 'episode.json', JSON.stringify(ep));
   const log = console.log; console.log = () => {};
+  process.env.MASCOT_HISTORY = dir + 'no-history.json'; // the real data/history.json skews the frequency penalties
   try {
     writeTimings(dir, await new SilentTTS().synthesize(ep));
     for (const seed of [1, 2, 3, 4]) {
@@ -44,7 +45,7 @@ test('table / checklist / stats: schema, element timing, no repeated layout or t
         if (i > 0) { assert.notEqual(s.layout, d.scenes[i - 1].layout, `layout repeat ${seed}/${i}`); assert.notEqual(s.transition, d.scenes[i - 1].transition, `transition repeat ${seed}/${i}`); }
       });
     }
-  } finally { console.log = log; fs.rmSync(dir, {recursive: true, force: true}); }
+  } finally { console.log = log; delete process.env.MASCOT_HISTORY; fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
 test('table rejects ragged rows and a highlight out of range', () => {

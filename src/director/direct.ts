@@ -153,7 +153,8 @@ function fitTransition(tr: string, s: Scene, prev?: Scene): number {
 // ---------- history ----------
 const HISTORY_PATH = new URL('../../data/history.json', import.meta.url).pathname;
 export function loadHistory(): History {
-  try { return JSON.parse(fs.readFileSync(HISTORY_PATH, 'utf8')); } catch { return {episodes: []}; }
+  // MASCOT_HISTORY: tests run without the real history
+  try { return JSON.parse(fs.readFileSync(process.env.MASCOT_HISTORY ?? HISTORY_PATH, 'utf8')); } catch { return {episodes: []}; }
 }
 const N_RECENT = 5;
 /** Same-channel entries only (missing channel = 'default'), excluding the episode itself. */
@@ -249,7 +250,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
         if (c === 'slow_push') sc *= 2;
       } else if (isHook && c === 'static') sc *= 0.6;
       if (prev && prev.layout === l) sc *= s.layout ? 0.15 : 0.001; // practically never the same layout twice (a single-layout type still falls back to it)
-      if (prev && prev.camera === c && c !== 'static') sc *= s.camera ? 0.5 : 0.02; // the same camera move twice in a row reads as a loop
+      if (prev && prev.camera === c && c !== 'static') sc *= s.camera ? 0.5 : 0; // the same camera move twice in a row reads as a loop
       if (prev && prev.charSide !== 'center' && sideOf(l) === prev.charSide) sc *= 0.5;
       sc *= sceneFreqPenalty(l, 'layout', recent) * sceneFreqPenalty(c, 'camera', recent);
       if (i >= 2) {

@@ -16,8 +16,8 @@ const ROOT = new URL('../../', import.meta.url).pathname;
 export async function renderCaptionVideos(clips: Clip[], dir: string): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>();
   if (!clips.length) return out;
-  const serveUrl = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`});
-  for (const c of clips) {
+  const serveUrl = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`, symlinkPublicDir: true});
+  try { for (const c of clips) {
     const file = path.join(dir, `.${c.id}-captions.mov`);
     try {
       const inputProps = {words: c.words.map(w => ({w: w.w, start: +(w.start - c.start).toFixed(3), end: +(w.end - c.start).toFixed(3)})), durationSec: c.end - c.start};
@@ -28,7 +28,7 @@ export async function renderCaptionVideos(clips: Clip[], dir: string): Promise<M
       console.warn(`captions failed for ${c.id} (${(e as Error).message.slice(0, 120)}); rendering without`);
       out.set(c.id, null);
     }
-  }
+  } } finally { fs.rmSync(serveUrl, {recursive: true, force: true}); }
   return out;
 }
 
@@ -36,12 +36,12 @@ export const cleanupCaptions = (m: Map<string, string | null>) => m.forEach(f =>
 
 /** Transparent full-frame PNG layers (watermark, end card) for the clip's channel; ffmpeg overlays them. */
 export async function renderBrandLayers(b: Branding, dir: string): Promise<{watermark: string | null; cta: string | null}> {
-  const serveUrl = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`});
+  const serveUrl = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`, symlinkPublicDir: true});
   const one = async (layer: 'watermark' | 'cta') => {
     const output = path.join(dir, `.brand-${layer}.png`), inputProps = {b, layer};
     const composition = await selectComposition({serveUrl, id: 'BrandLayer', inputProps});
     await renderStill({composition, serveUrl, output, inputProps, frame: 0, imageFormat: 'png', chromiumOptions: chromiumTuning()});
     return output;
   };
-  return {watermark: b.watermark ? await one('watermark') : null, cta: b.outroSec > 0 ? await one('cta') : null};
+  try { return {watermark: b.watermark ? await one('watermark') : null, cta: b.outroSec > 0 ? await one('cta') : null}; } finally { fs.rmSync(serveUrl, {recursive: true, force: true}); }
 }

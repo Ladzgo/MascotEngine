@@ -38,7 +38,7 @@ test('golden: all three variants stay legible at 150 px for short, long and acce
   const {chromiumTuning} = await import('./renderOpts.js');
   const {thumbSize, MIN_THUMB_SIZE} = await import('../Thumbnail.js');
   const root = new URL('../../', import.meta.url).pathname;
-  const serveUrl = await bundle({entryPoint: `${root}src/index.ts`, publicDir: `${root}assets`});
+  const serveUrl = await bundle({entryPoint: `${root}src/index.ts`, publicDir: `${root}assets`, symlinkPublicDir: true});
   const assets = loadCharacterAssets(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thg-'));
   try {
     for (const text of ['$500 A MONTH', 'COMPOUND INTEREST?', 'VÉSZALAP MIÉRT?']) {
@@ -51,5 +51,5 @@ test('golden: all three variants stay legible at 150 px for short, long and acce
         assert.ok(r.ok && thumbScore(r) >= 0.35, `${text} ${variant} ${JSON.stringify(r)}`);
       }
     }
-  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); fs.rmSync(serveUrl, {recursive: true, force: true}); }
 });

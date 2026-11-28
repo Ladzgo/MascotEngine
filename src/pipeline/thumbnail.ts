@@ -72,10 +72,10 @@ export async function makeThumbnail(id: string, text?: string, variants = 1): Pr
   const texts = text ? [text, text, questionText(text, text)] : thumbTexts(dir, ep.title, 2);
   if (!text) texts[2] = questionText(ep.title, texts[0]);
   const assets = loadCharacterAssets();
-  const serveUrl = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`});
+  const serveUrl = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`, symlinkPublicDir: true});
   fs.mkdirSync(`${dir}build`, {recursive: true});
   const names = ['a', 'b', 'c'] as const, results: {variant: string; file: string; text: string; contrast: number; ink: number; ok: boolean; score: number}[] = [];
-  for (let i = 0; i < Math.min(3, Math.max(1, variants)); i++) {
+  try { for (let i = 0; i < Math.min(3, Math.max(1, variants)); i++) {
     const variant = names[i];
     const props = {text: texts[i] ?? texts[0], accent, pose: variant === 'c' ? 'confused' : pose, assets, variant};
     const comp = await selectComposition({serveUrl, id: 'Thumbnail', inputProps: props});
@@ -86,7 +86,7 @@ export async function makeThumbnail(id: string, text?: string, variants = 1): Pr
     const rd = readability(out, variant);
     results.push({variant, file: out, text: props.text, ...rd, score: +thumbScore(rd).toFixed(3)});
     console.log(`thumbnail ${variant.toUpperCase()} "${props.text}": contrast ${rd.contrast}:1, ink ${(rd.ink * 100).toFixed(0)}% at 150px ${rd.ok ? 'ok' : 'WEAK'} score ${thumbScore(rd).toFixed(2)}`);
-  }
+  } } finally { fs.rmSync(serveUrl, {recursive: true, force: true}); }
   const best = results.reduce((a, b) => (b.score > a.score ? b : a));
   fs.copyFileSync(best.file, `${dir}build/thumbnail.png`);
   fs.writeFileSync(`${dir}build/thumbnail.json`, JSON.stringify({best: best.variant, variants: results.map(({file, ...r}) => ({...r, file: path.basename(file)}))}, null, 2));

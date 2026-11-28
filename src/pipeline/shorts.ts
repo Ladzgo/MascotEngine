@@ -34,8 +34,8 @@ export async function shorts(idArg: string, count = 3) {
   const assets = loadCharacterAssets();
   const branding = loadBranding(ep.channel);
   const outro = branding && branding.outroSec > 0 ? branding.outroSec : 0;
-  const bundled = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`});
-  for (const s of picks) {
+  const bundled = await bundle({entryPoint: `${ROOT}src/index.ts`, publicDir: `${ROOT}assets`, symlinkPublicDir: true});
+  try { for (const s of picks) {
     const idx = [0, s.index];
     const out = `${outDir}${ep.id}-short-s${s.index + 1}-${s.type}.mp4`;
     const silent = `${outDir}.silent-${s.index}.mp4`;
@@ -53,5 +53,5 @@ export async function shorts(idArg: string, count = 3) {
     const rep = checkShort(out, outro);
     for (const p of rep.problems) console.warn(`  check: ${p}`);
     if (rep.ok) console.log(`  check ok (loop diff ${rep.loopDelta.toFixed(1)}, hook coverage ${(rep.coverage.hook * 100).toFixed(0)}%)`);
-  }
+  } } finally { fs.rmSync(bundled, {recursive: true, force: true}); }
 }
