@@ -69,4 +69,14 @@ Refs B: 26 cuts in 34 s. Ours count fewer at scene > 0.12 because a crop of the 
 - **C (3D mechanical explainer)**: Blender (free) driven headless by Python: primitives + bevels, cross-section boolean, keyframed parts, one camera path, Eevee render 1080x1920. Fits topics about how objects work. Biggest new build.
 - **A (3D story with characters)**: Blender + CC0 assets (Quaternius/Kenney characters, Poly Haven HDRIs/textures) or a paid AI-video API (Veo/Kling/Runway). Hardest; character animation is the cost.
 
+## Reference F (user, 2026-11-29): "PhoneBox" tool reveal (Instagram frames.explains, 24k likes)
+52 s, 60 fps, 176 words = 205 wpm, -14.2 LUFS / -1.2 dBTP, 4 hard cuts only (camera glides inside one dark 3D desk world).
+- **Three fixed zones**: caption top (~15-20% height), 3D product stage middle (~25-70%), a 2D cartoon presenter bottom (~70-100%, cropped at the chest) on a dark background. The presenter swaps one of ~10 gesture poses per phrase to match the line (thumbs up on a benefit, finger up on a number, shrug on "the catch", hands on cheeks on a shock, raised hand on "deny", peace sign on lists).
+- **Real evidence on devices**: real UI screenshots (GitHub repo page with the star counter counting 6,810 -> 7,205, the app's dashboard, Play Store search, the .apk file, OS settings "Android version 5") mapped onto a 3D phone/monitor screen; every claim shown as the real screen.
+- **Visual jokes as props**: "bouncer" -> velvet rope + stanchions in front of the phone; "size of a Pop-Tart" -> a Pop-Tart next to it; "dig it out of your drawer" -> a drawer of tangled cables.
+- **Caption**: word-by-word reveal (words appear as spoken, the line builds), sentence case, active word bold white, numbers/names get a thin highlight box; previous words dim grey.
+- **Script shape "tool reveal"**: question hook about an odd sight -> name + social proof (free, GitHub, 7,000 stars) -> feature list with numbers -> a concrete use-case scene -> compatibility list -> "The catch?" -> CTA "Comment <KEYWORD> and I'll send you the link". Casual, joking voice (the profanity is not needed).
+
+What we need (free): presenter character with a pose library + per-phrase pose pick (MascotEngine mascot system); three-zone layout; screenshot capture (Playwright) of the real thing (repo page, site, app) composited onto a 3D/2.5D device with a counter animation; prop jokes from the storyboard; word-reveal caption style; "tool reveal" script shape + comment-keyword CTA.
+
 Sources: faceless.so b-roll guide, reap.video "AI slop in video", overseeros "AI slop vs AI-assisted", easyviral "AI videos that don't feel like slop", Medium "How Johnny Harris mastered visual storytelling", PremiumBeat "replicating Vox motion graphic", bestproductivityresources trending faceless channels (zackdfilms 3D Shorts).
