@@ -210,7 +210,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
         onSet: (k, val) => bulk(s => ({...s, [k]: val}))}} />
   );
   const insp = (view: 'voice' | 'visuals' | 'episode' | 'report') => (
-    <Inspector view={view} cfg={cfg} hasVideo={st.voice} doc={doc} decisions={data.decisions} variety={data.variety} audio={data.audio} onAudio={refreshAudio} sel={sel}
+    <Inspector view={view} cfg={cfg} hasVideo={st.voice} doc={doc} decisions={data.decisions} variety={data.variety} meaning={data.meaning} audio={data.audio} onAudio={refreshAudio} sel={sel}
       onScene={s => upd(sel, s)} onDoc={edit} onMove={move} onRemove={remove} busy={!!blocked} voiceChars={doc.scenes[sel]?.narration.length}
       onRegen={feat.regen === false ? undefined : regen} notes={notes ? notes[String(sel)] ?? [] : undefined} onNotes={setSceneNotes} />
   );

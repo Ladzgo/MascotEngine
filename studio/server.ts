@@ -21,6 +21,7 @@ import {z} from 'zod';
 import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withBlenderStages} from '../src/pipeline/make3d.js';
+import {scriptHash} from '../src/draft/meaning.js';
 import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusBody, NewEpisodeBody, NotesBody, QueueBody, RegenerateBody, SettingsBody, LlmProviderBody, StockKeyBody, ThumbBody, ChannelBody, DraftBody, GenerateBody, IdeasGenerateBody, MakeBody, parseBody, PresetBody, StatusBody} from './schemas.js';
 import {testPixabayKey, setApiCacheDir, type StockHit} from '../src/stock/providers.js';
 import {PROVIDERS, rank, prepVideo, readStock, creditLines, CACHE_DIR, type StockRecord} from '../src/stock/index.js';
@@ -775,7 +776,12 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const id = p[1], d = epDir(id);
       if (!fs.existsSync(d)) return json(res, 404, {error: 'Episode not found.'});
       if (p.length === 2) {
-        if (m === 'GET') return json(res, 200, {episode: Episode.parse(readJson(`${d}episode.json`)), decisions: readJson(`${d}build/decisions.json`), timings: readJson(`${d}build/timings.json`), variety: fs.existsSync(`${d}build/variety.md`) ? fs.readFileSync(`${d}build/variety.md`, 'utf8') : null, summary: episodeSummary(id), audio: Array.from({length: sceneCount(d)}, (_, i) => sceneAudio(d, i + 1)), shorts: fs.existsSync(`${d}build/shorts/`) ? fs.readdirSync(`${d}build/shorts/`).filter(f => f.endsWith('.mp4')) : []});
+        if (m === 'GET') {
+          const episode = Episode.parse(readJson(`${d}episode.json`)), hash = scriptHash(episode.scenes.map(s => s.narration));
+          // meaning-first QA (scripts/qa/meaning.ts): stale = verdict for an older version of the script
+          const verdict = (f: string) => { const v = readJson<{hash?: string}>(f); return v && {...v, stale: v.hash !== hash}; };
+          return json(res, 200, {episode, meaning: {sentence: verdict(`${d}sentence.json`), mute: verdict(`${d}build/mute.json`)}, decisions: readJson(`${d}build/decisions.json`), timings: readJson(`${d}build/timings.json`), variety: fs.existsSync(`${d}build/variety.md`) ? fs.readFileSync(`${d}build/variety.md`, 'utf8') : null, summary: episodeSummary(id), audio: Array.from({length: sceneCount(d)}, (_, i) => sceneAudio(d, i + 1)), shorts: fs.existsSync(`${d}build/shorts/`) ? fs.readdirSync(`${d}build/shorts/`).filter(f => f.endsWith('.mp4')) : []});
+        }
         if (m === 'PUT') {
           const parsed = Episode.safeParse(await body(req));
           if (!parsed.success) return json(res, 422, {error: parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ')});

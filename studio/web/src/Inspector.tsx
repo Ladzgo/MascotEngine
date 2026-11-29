@@ -1,6 +1,6 @@
 import {SwapImage} from './SwapImage';
 import React, {useState} from 'react';
-import type {Decisions, EpisodeDoc, Scene, SceneAudio, Settings} from './api';
+import type {Decisions, EpisodeDoc, Meaning, Scene, SceneAudio, Settings} from './api';
 import {Publish} from './Publish';
 import {api, AUDIO_ACCEPT, arrowNav, CAMERAS, EMOTIONS, LAYOUTS, POSES, TRANSITIONS, nice} from './api';
 import {Left, Mic, Right, Trash} from './icons';
@@ -53,6 +53,20 @@ function Variety({text}: {text: string}) {
   return <div className="variety">{items.length > 0 && <ul>{items.map((t, k) => <li key={k}>{t}</li>)}</ul>}{lines.filter(l => !bullet.test(l)).map((t, k) => <p key={k}>{t}</p>)}</div>;
 }
 
+/** Meaning-first QA: one-sentence takeaway (sentence.json) and mute test (build/mute.json), from `npm run qa:meaning -- <id>`. */
+function MeaningQa({m}: {m?: Meaning}) {
+  const s = m?.sentence, u = m?.mute;
+  const badge = (ok: boolean, stale: boolean) => <strong className={stale ? 'muted' : ok ? 'ok-text' : 'err-text'}>{stale ? 'STALE' : ok ? 'PASS' : 'FAIL'}</strong>;
+  return (
+    <div className="variety" aria-label="Meaning QA">
+      <p><b>One sentence</b> {s ? <>{badge(s.ok, s.stale)} {s.ok ? `“${s.summary}”` : `Rewrite the script: ${s.why}`}</> : <span className="muted">not run</span>}</p>
+      <p><b>Mute test</b> {u ? <>{badge(u.ok, u.stale)} {u.score}/10{u.invisible.length > 0 && ` · lines not visible: ${u.invisible.join(', ')}`}{u.why && ` · ${u.why}`}</> : <span className="muted">not run</span>}</p>
+      {u?.story && <p className="muted">Story from the pictures alone: {u.story}</p>}
+      {(!s || !u || s.stale || u.stale) && <p className="muted">Run: npm run qa:meaning -- {'<id>'}</p>}
+    </div>
+  );
+}
+
 function RegenBtn({kind, n, onRegen, busy, note, paid}: {kind: 'voice' | 'preview'; n: number; onRegen: (k: 'voice' | 'preview', confirm: boolean) => void; busy: boolean; note?: string; paid?: boolean}) {
   const [ask, setAsk] = useState(false);
   const label = kind === 'voice' ? `Regenerate voice for scene ${n}` : `Re-render preview for scene ${n}`;
@@ -64,7 +78,7 @@ function RegenBtn({kind, n, onRegen, busy, note, paid}: {kind: 'voice' | 'previe
   );
 }
 
-export function Inspector({cfg, hasVideo, doc, decisions, variety, audio, onAudio, sel, onScene, onDoc, onMove, onRemove, view, notes, onNotes, onRegen, busy, voiceChars}: {view?: InspView; notes?: string[]; onNotes?: (n: string[]) => void; onRegen?: (k: 'voice' | 'preview', confirm: boolean) => void; busy?: boolean; voiceChars?: number; cfg: Settings | null; hasVideo: boolean; doc: EpisodeDoc; decisions: Decisions | null; variety: string | null; audio: SceneAudio[]; onAudio: () => void; sel: number; onScene: (s: Scene) => void; onDoc: (d: EpisodeDoc) => void; onMove: (dir: -1 | 1) => void; onRemove: () => void}) {
+export function Inspector({cfg, hasVideo, doc, decisions, variety, meaning, audio, onAudio, sel, onScene, onDoc, onMove, onRemove, view, notes, onNotes, onRegen, busy, voiceChars}: {view?: InspView; notes?: string[]; onNotes?: (n: string[]) => void; onRegen?: (k: 'voice' | 'preview', confirm: boolean) => void; busy?: boolean; voiceChars?: number; cfg: Settings | null; hasVideo: boolean; doc: EpisodeDoc; decisions: Decisions | null; variety: string | null; meaning?: Meaning; audio: SceneAudio[]; onAudio: () => void; sel: number; onScene: (s: Scene) => void; onDoc: (d: EpisodeDoc) => void; onMove: (dir: -1 | 1) => void; onRemove: () => void}) {
   const [tab0, setTab] = useState<Tab>('scene');
   const tab: Tab = view === 'episode' ? 'episode' : view === 'report' ? 'report' : view ? 'scene' : tab0;
   const showV = (k: 'voice' | 'visuals') => !view || view === k;
@@ -182,6 +196,7 @@ export function Inspector({cfg, hasVideo, doc, decisions, variety, audio, onAudi
           </>
         )}
         {tab === 'publish' && <Publish epId={doc.id} cfg={cfg} hasVideo={hasVideo} />}
+        {tab === 'report' && <MeaningQa m={meaning} />}
         {tab === 'report' && (
           decisions ? (
             <>
