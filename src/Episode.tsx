@@ -12,7 +12,7 @@ import {SceneView} from './scenes/SceneView';
 import {ChapterTag, SourceCard} from './fx/overlays';
 import {Camera, Living, ProgressBar, Vignette} from './fx/life';
 import {FullBleedScene, topBusy} from './fullbleed/FullBleedScene';
-import {planEpisode} from './fullbleed/episodePlan';
+import {isFootageLed, planEpisode} from './fullbleed/episodePlan';
 import {fbCuts} from './fullbleed/cuts';
 import {PunchCaptions, buildPunchPhrases} from './fx/punch';
 import {DISPLAY, INK, SANS, loadFonts, easeOut, spring, clamp} from './theme';
@@ -61,9 +61,11 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
 
   const fbPlan = useMemo(() => (fullbleed ? planEpisode(episode.scenes, sceneWordsRel, decisions.scenes.map(d => d.durSec), {wide: width > height}) : []), [fullbleed, episode, sceneWordsRel, decisions, width, height]);
   const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan) : []), [fullbleed, episode, fbPlan]);
-  const phrases = useMemo(() => (fullbleed ? buildPunchPhrases : buildPhrases)(
-    decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end}))),
-  ), [decisions, sceneWordsRel, fullbleed]);
+  const phrases = useMemo(() => {
+    const sw = decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end})));
+    // footage-led Short = footage-commentary look: one word per cue (docs/VISUAL-BAR.md reference set 2)
+    return fullbleed ? buildPunchPhrases(sw, height > width && isFootageLed(episode.scenes) ? 1 : 4) : buildPhrases(sw);
+  }, [decisions, sceneWordsRel, fullbleed, episode, width, height]);
 
   // Everything that animates with time uses the frame relative to its chunk (scene), so a chunk looks the same wherever it sits in the video: the render cache survives edits that move later scenes.
   const base = chunkBase(L, g);

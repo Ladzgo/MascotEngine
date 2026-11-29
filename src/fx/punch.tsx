@@ -39,20 +39,22 @@ export function numeralWords(ws: CaptionWord[]): CaptionWord[] {
   }
   return out;
 }
-export function buildPunchPhrases(sceneWords: CaptionWord[][]): Phrase[] {
+/** maxWords 1 = one word per cue, the footage-commentary Short look (docs/VISUAL-BAR.md reference set 2, B and D). */
+export function buildPunchPhrases(sceneWords: CaptionWord[][], maxWords = 4): Phrase[] {
   const out: Phrase[] = [];
   for (const ws0 of sceneWords) {
     const ws = numeralWords(ws0);
     let a = 0;
     ws.forEach((w, k) => {
       if (!/[.!?,;:]$/.test(w.w) && k < ws.length - 1) return;
-      for (const cur of chunkClause(ws.slice(a, k + 1))) out.push({start: cur[0].start, end: cur[cur.length - 1].end, words: cur});
+      for (const cur of chunkClause(ws.slice(a, k + 1), maxWords)) out.push({start: cur[0].start, end: cur[cur.length - 1].end, words: cur});
       a = k + 1;
     });
   }
   return out;
 }
-function chunkClause(c: CaptionWord[]): CaptionWord[][] {
+function chunkClause(c: CaptionWord[], maxWords: number): CaptionWord[][] {
+  if (maxWords === 1) return c.map(w => [w]);
   const low = (k: number) => bare(c[k].w).toLowerCase();
   const glued = (k: number) => NUM.test(bare(c[k].w)) && (UNIT.test(bare(c[k + 1].w)) || NUM.test(bare(c[k + 1].w)));
   const best = [0, ...c.map(() => Infinity)], from = c.map(() => 0).concat(0);
@@ -108,7 +110,7 @@ export const PunchCaptions: React.FC<{phrases: Phrase[]; t: number; accent: stri
       <div style={{position: 'absolute', left: 0, right: 0, top: tall ? h * 0.7 : h * 0.78, display: 'flex', justifyContent: 'center', columnGap: size * 0.62, rowGap: size * 0.1, flexWrap: 'nowrap', whiteSpace: 'nowrap', padding: `0 ${w * 0.08}px`, opacity: Math.min(1, enter * 2), transform: `scale(${0.88 + 0.12 * spring(enter)})`}}>
         {phrase.words.map((x, i) => {
           if (x === pw && t >= pw.start) return null;
-          const active = t >= x.start - 0.02 && t < x.end + 0.1 && isKey(x.w);
+          const active = phrase.words.length > 1 && t >= x.start - 0.02 && t < x.end + 0.1 && isKey(x.w);
           return <span key={i} style={{fontFamily: DISPLAY, fontSize: size, lineHeight: 1.05, textTransform: 'uppercase', color: active ? '#ffe033' : '#fff', WebkitTextStroke: stroke, paintOrder: 'stroke fill', textShadow: '0 5px 0 rgba(0,0,0,0.5)', transform: `scale(${active ? 1.04 : 1})`, display: 'inline-block'}}>{x.w.replace(/[.,;:!?]+$/, '')}</span>;
         })}
       </div>

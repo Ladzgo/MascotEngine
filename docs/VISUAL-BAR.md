@@ -39,6 +39,13 @@ Measured with ffmpeg (scene > 0.12 / 0.3, loudnorm, 1 frame / 2 s contact sheets
 | Audio | -14.0 LUFS, -1.1 dBTP, voice + bed, no silent gaps > 0.3 s | -14.0 LUFS, -0.7 dBTP | -14.2 LUFS, -1.7 dBTP |
 | Picture = sentence | every line shows the exact action (staple gun, butter on porch, sprinklers stop) | every chunk shows the thing said (trench, fish, dye drop) | every line shows the exact part in the exact state |
 
+More from the user (same day):
+- **D: "Norwegian roof keeps homes warm"** (MR.GOODDAY, 3.1M, 24 s, 180 wpm): = B. Reposted creators' clips with "Source: @handle" top-left, ~7 shots of 3-5 s (drone + ground), ONE word per caption (bold condensed white, black outline, ~70%), hook = two questions ("Why do people in Norway grow grass on roofs? Wouldn't that make them too heavy?"), then "Surprisingly, ..." + 2-3 facts + soft closer, end quote text. Overloud (-6 LUFS): do not copy.
+- **E: "Hole in a mountain becomes a nuclear bunker"** (Mildly Elsewhere, 73 s, 192 wpm): = C's script shape ("If you X, you have Y. But ... So you ... You see, ..."), A's look (one 3D world, camera always flying, whip-pan blur between set-ups, sentence captions 2 lines at ~68%). -14 LUFS.
+- A, C, E are 3D-engine renders (one modelled world per video), not AI text-to-video: consistent geometry, scale and lighting across 70 s.
+
+Built: footage-led Shorts now caption ONE word per cue, white only (src/fx/punch.tsx buildPunchPhrases maxWords, Episode.tsx).
+
 ### Targets (QA-checkable)
 - Loudness -14 LUFS +-1, true peak <= -1 dBTP (already in qa). No silence > 0.3 s inside the voice track.
 - wpm 175-225 (Shorts). Footage-commentary (B) 200+, story/explainer (A, C) ~180.

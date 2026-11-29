@@ -50,13 +50,14 @@ const validSetting = (s: unknown): s is Setting => (SETTINGS as readonly string[
  * Plans every scene of an episode at once, so variety rules can look across beats: no subject within the last 6 scenes (or 2 shots), settings, palettes, camera moves
  * and layouts rotate (never the same twice in a row), zoom alternates wide/close. A beat's explicit `shot` (subject, action, setting, camera, layout) wins over inference.
  */
+const strong = (s: {stockFile?: string; stockScore?: number}) => !!s.stockFile && (typeof s.stockScore !== 'number' || s.stockScore >= 7);
+export const isFootageLed = (scenes: {stockFile?: string; stockScore?: number}[]) => scenes.filter(strong).length >= scenes.length / 3;
 export function planEpisode(scenesIn: any[], wordsPer: W[][], durs: number[], o: {wide?: boolean} = {}): ScenePlan[] {
   // the 16:9 hook title states its claim as a draining counter + jar (gap 3: arrow and title text over a savings-account photo scored 2)
   const drains = scenesIn.map((s, i) => (o.wide && i === 0 && s.type === 'title' ? drainOf(s.narration ?? '') : undefined));
   // one style per video (docs/VISUAL-BAR.md): footage-led when a third of the beats have a matching clip (vision score >= 7, or unchecked); then a weak clip
   // is dropped and every talk/title/number beat without footage re-crops the nearest strong shot instead of a drawn icon
-  const strong = (s: {stockFile?: string; stockScore?: number}) => !!s.stockFile && (typeof s.stockScore !== 'number' || s.stockScore >= 7);
-  const footage = scenesIn.filter(strong).length >= scenesIn.length / 3;
+  const footage = isFootageLed(scenesIn);
   const dropped = scenesIn.map((s, i) => wideStockDrop(s, !!o.wide) || (footage && !!s.stockFile && !strong(s)) || (!!drains[i] && !!s.stockFile)), scenes = scenesIn.map((s, i) => (dropped[i] ? {...s, stockFile: undefined} : s));
   // a clip once per video (wr-lightning3 showed the waterspout on beats 5 and 7): a sentence that points back ("remember this building") gets the shot of the
   // beat that named it; else the least-shown clip, not one the 2 beats before or the 2 after show, nearest first; a repeat (n >= 1) is drawn with another crop/segment
