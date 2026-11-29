@@ -24,8 +24,9 @@ style (`fix_chain` = object parts + cutaways, `story_you_see` = characters in a 
 the camera whip-pans when the subject changes.
 
 ## Episode pipeline (src/blender/index.ts)
-1. `episodeBeats(dir)`: beat i = scene i. Times from `build/timings.json`: beat i runs from scene i's start (0 for the first) to scene i+1's start
-   (the last to `total`), so the clips tile the voice track with no gap. Without timings: ~2.9 words/s estimate.
+1. `episodeBeats(dir)`: beat i = scene i. Times from the director timeline `build/decisions.json`: beat i = `[startSec, startSec + durSec]`
+   (they tile; clip i is exactly durSec_i long and starts on the scene's first frame). Fallbacks: `build/timings.json` (beat i runs from scene i's
+   start to scene i+1's start), then a ~2.9 words/s estimate.
 2. `planSpec()`: the local LLM (src/llm `chat`, Ollama under `withOllamaLock`, keep_alive 30 s) answers a small plan: world, 2-6 props from a fixed list,
    and per beat `{focus, shot, action}`. zod-validated, one retry with the error. `compilePlan()` (src/blender/plan.ts) does all geometry: props in a
    row at their own scale, camera distance/angle per shot type, keyframe windows per action, section cut on/off. -> `episodes/<id>/blender/plan.json`, `spec.json`.
@@ -50,10 +51,10 @@ the camera whip-pans when the subject changes.
 3. **src/fullbleed/FullBleedScene.tsx / src/Episode.tsx**: a blender record plays like a stock video (`kind: "video"`, `OffthreadVideo`) but:
    - full-frame, no Ken Burns / zoom / crop / grade / brightness filter (the 3D grade and camera move are in the clip);
    - no `trimBefore` offset (the clip starts exactly at the beat start) and no looping assumptions: the clip is exactly the beat length
-     (from timings.json), 24 fps, so it ends on the next beat's first frame;
+     (durSec from decisions.json), 24 fps, so it ends on the next beat's first frame;
    - no transition between consecutive blender beats (the camera move between set-ups is rendered into the clips; a cross-fade or slide would double it);
    - no drawn hero / data card over it unless the beat type asks (3D videos tell with the picture). Captions stay (the clip has none).
-4. **Pipeline order** (B: src/pipeline): for `style.format === "3d"` run `tsx src/blender/cli.ts <id>` after TTS (needs timings.json) and before render;
+4. **Pipeline order** (B: src/pipeline): for `style.format === "3d"` run `tsx src/blender/cli.ts <id>` after `direct` (needs decisions.json) and before render;
    skip the stock search for those scenes. Re-voicing an episode re-times the kept spec; run the CLI again to re-render.
 
 ## Spec format (scripts/blender/build.py; zod mirror: src/blender/spec.ts)

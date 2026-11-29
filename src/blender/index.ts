@@ -24,10 +24,15 @@ export const blenderBin = (env = process.env) => env.BLENDER_BIN || ['/Applicati
 export type Beat = {start: number; end: number; text: string};
 type Chat = (o: {system: string; messages: {role: 'user'; content: string}[]; json: boolean}) => Promise<string>;
 
-/** Beat timing from build/timings.json (each beat runs to the next one's start, so the clips tile the voice track), else ~2.9 words/s. */
+/** Beat timing: the director timeline build/decisions.json (beat i = [startSec, startSec + durSec], what the video plays), else raw TTS
+ *  build/timings.json (each beat runs to the next one's start, so the clips tile the voice track), else ~2.9 words/s. */
 export function episodeBeats(epDir: string): Beat[] {
   const ep = JSON.parse(fs.readFileSync(path.join(epDir, 'episode.json'), 'utf8')) as {scenes: {narration?: string}[]};
   const lines = ep.scenes.map(s => String(s.narration ?? '').trim());
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(epDir, 'build', 'decisions.json'), 'utf8')) as {scenes: {startSec: number; durSec: number}[]};
+    if (d.scenes.length === lines.length) return lines.map((text, i) => ({text, start: d.scenes[i].startSec, end: d.scenes[i].startSec + d.scenes[i].durSec}));
+  } catch { /* not directed yet */ }
   try {
     const t = JSON.parse(fs.readFileSync(path.join(epDir, 'build', 'timings.json'), 'utf8')) as {total: number; scenes: {start: number; end: number}[]};
     if (t.scenes.length === lines.length) return lines.map((text, i) => ({text, start: i === 0 ? 0 : t.scenes[i].start, end: i < lines.length - 1 ? t.scenes[i + 1].start : Math.max(t.total, t.scenes[i].end)}));

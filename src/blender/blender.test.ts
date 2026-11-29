@@ -62,6 +62,8 @@ test('blender: episode beats tile the voice track; stock.json keeps other scenes
   fs.mkdirSync(path.join(dir, 'build'));
   fs.writeFileSync(path.join(dir, 'build', 'timings.json'), JSON.stringify({total: 5, scenes: [{start: 0.4, end: 2}, {start: 2.3, end: 4.6}]}));
   assert.deepEqual(episodeBeats(dir).map(b => [b.start, b.end]), [[0, 2.3], [2.3, 5]]);
+  fs.writeFileSync(path.join(dir, 'build', 'decisions.json'), JSON.stringify({scenes: [{startSec: 0, durSec: 2.5}, {startSec: 2.5, durSec: 3.1}]}));
+  assert.deepEqual(episodeBeats(dir).map(b => [b.start, b.end]), [[0, 2.5], [2.5, 5.6]]); // the director timeline wins
   fs.writeFileSync(path.join(dir, 'stock.json'), JSON.stringify({items: [{scene: 0, query: 'x', file: 'stock-cache/a.jpg', provider: 'pexels', pageUrl: 'u', author: 'A', license: 'L', title: '', kind: 'photo'}, {scene: 1, query: 'y', file: 'stock-cache/b.jpg', provider: 'pexels', pageUrl: 'v', author: 'B', license: 'L', title: '', kind: 'photo'}]}));
   writeStock(dir, [{scene: 1, query: '3d', file: 'stock-cache/blender-x-02.mp4', provider: 'blender', pageUrl: '', author: 'own 3D render', license: 'own work', title: '', kind: 'video', score: 10}]);
   const st = JSON.parse(fs.readFileSync(path.join(dir, 'stock.json'), 'utf8'));
