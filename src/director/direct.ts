@@ -116,6 +116,8 @@ function paceCamera(cam: string, pace: Pace): number {
 const HOOK_EMOTIONS = ['shocked', 'excited'];
 const OUTRO_TAIL = 0.7;
 const MIN_TAIL = 0.2;
+// Shorts: the next scene's voice follows after ~0.08 s (refs A-F have ~0% pause share; 0.3 s per boundary made ours 19-27%)
+const SHORT_TAIL = 0.06, SHORT_LEAD = 0.02;
 export const itemGap = (speechDur: number, n: number) => Math.max(speechDur * 0.85 / n, 1.1);
 // // unvoiced list/timeline items must stay readable even when the narration is just "Three tips."
 const JCUT = 0.3;
@@ -202,6 +204,8 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
   const weights = opts.weights ?? retentionWeights();
   const dir = episodeDir(ep.id);
   const timings: Timings = JSON.parse(fs.readFileSync(`${dir}build/timings.json`, 'utf8'));
+  // 3D Short: the camera move into each beat from the kept Blender spec (docs/BLENDER.md); none yet = all glide (silent)
+  const moves3d: (string | undefined)[] = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/spec.json`, 'utf8')).beats.map((b: {move?: string}) => b.move); } catch { return []; } })();
   const history = loadHistory();
   const recent = recentForChannel(history, ep.channel, ep.id);
   const rand = rng(hash(`${ep.id}:${ep.seed}`));
@@ -280,7 +284,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
 
     // timing (relative to scene start)
     const speechDur = tm.end - tm.start;
-    const lead = i === 0 ? (pro ? 0.15 : 0.3) : 0.1 - JCUT; // J-cut: narration starts JCUT s before the picture cut (the transition midpoint); the tail below pays it back
+    const lead = i === 0 ? (pro ? 0.15 : 0.3) : (ep.format === 'short' ? SHORT_LEAD : 0.1) - JCUT; // J-cut: narration starts JCUT s before the picture cut (the transition midpoint); the tail below pays it back
     const words = tm.words.map(w => ({w: w.w, start: w.start - tm.start + lead, end: w.end - tm.start + lead}));
     const speechEnd = lead + speechDur;
     let elements: number[] = [];
@@ -333,7 +337,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     else if (s.type === 'chart' || s.type === 'table') tail += 0.2;
     if (i === nScenes - 2 && nScenes > 6) tail += 0.2;
     tail = Math.max(tail, MIN_TAIL);
-    if (pro) tail = MIN_TAIL;
+    if (pro) tail = ep.format === 'short' ? SHORT_TAIL : MIN_TAIL;
     if (i === ep.scenes.length - 1) tail = Math.max(tail, OUTRO_TAIL); // quiet outro: the video never ends on the last syllable
     if (i < ep.scenes.length - 1) tail += JCUT; // next scene's voice starts early, so this scene's picture holds on (L-cut feel)
     // shorts-pro: every element lands while the voice is still speaking, so no scene waits in silence for an animation
@@ -408,6 +412,9 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
       if (w0 >= 0 && t < 0.6) { sfx.splice(w0, 1); lastWhoosh = i - 3; } // the object cue replaces the cut whoosh, which stays available for the next cut
       if (!sfx.some(c => Math.abs(c.t - t) < 0.35)) { sfx.push({t, kind: objKind, variant: variant(objKind)}); lastObjSfx = i; }
     }
+    // 3D Short (refs A/C/E): the picture is one camera, so sound only marks its moves: a whoosh where the camera whip-pans into this beat
+    // (episodes/<id>/blender/spec.json beats[i].move; glide and cut are silent), an impact on a number reveal; no pops/ticks/object cues
+    if (ep.style?.format === '3d') sfx.splice(0, sfx.length, ...(i > 0 && moves3d[i] === 'whip' ? [{t: 0, kind: 'whoosh' as const, variant: variant('whoosh')}] : []), ...(['big_number', 'stats'].includes(s.type) ? [{t: round(elements[1] ?? elements[0] ?? lead), kind: 'thud' as const, variant: variant('thud')}] : []));
 
     decided.push({
       index: i, type: s.type, layout: combo.l, charSide, pose, camera: combo.c, transition,
