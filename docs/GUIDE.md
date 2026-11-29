@@ -38,6 +38,14 @@ Több videó felügyelet nélkül: `npm run batch -- --topics temak.txt --channe
 
 Mindig nézd meg a videót és hallgasd meg a hangot publikálás előtt, a script emberi átolvasása kötelező (a YouTube tömeggyártott tartalom elleni szabályai miatt).
 
+### 3D Short egy paranccsal (`style.format: "3d"`)
+
+`npm run make3d -- <id> [--topic "<téma>"] [--engine kokoro] [--from <lépés>] [--plan]`
+
+Lépések: draft → tts → direct → blender (`src/blender/cli.ts`) → render --final → qa. Folytatható: a lépés kimarad, ha minden kimenete létezik és nem régebbi a bemeneteinél (`[make3d] <lépés>: skip`). Az első hibánál megáll; javítás után ugyanaz a parancs onnan folytatja. `--from blender` = onnantól mindent újra; `--plan` = csak kiírja, mi futna. `--topic` csak akkor kell, ha még nincs `episode.json`.
+Külön: `npm run blender -- <id> [--preview|--plan-only]`, eszközök: `npm run blender:assets`.
+Studio: 3d epizódnál a Make / Generate automatikusan beszúrja a `blender` lépést a render elé és a `qa`-t a final után.
+
 ## 3. Minőségellenőrzés (`npm run qa -- <id>`)
 
 Lásd `docs/QA.md`. Zöld = hangerő (-16..-12,5 LUFS), true peak, szünetek (max 1,5 s), felirat-lefedettség, 5 képkocka rendben. Ha a "render is current" bukik, a videó régebbi a döntéseknél: renderelj újra.

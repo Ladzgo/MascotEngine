@@ -1,6 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isFresh, planRun, steps3d, STEPS} from './make3d.js';
+import {isFresh, planRun, steps3d, STEPS, withBlenderStages} from './make3d.js';
+
+test('withBlenderStages: 3d inserts blender before the first render and qa after final', () => {
+  assert.deepEqual(withBlenderStages(['voice', 'direct', 'preview'], true), ['voice', 'direct', 'blender', 'preview']);
+  assert.deepEqual(withBlenderStages(['voice', 'direct', 'final', 'shorts'], true), ['voice', 'direct', 'blender', 'final', 'qa', 'shorts']);
+  assert.deepEqual(withBlenderStages(['voice', 'direct', 'final'], false), ['voice', 'direct', 'final']);
+  assert.deepEqual(withBlenderStages(['voice'], true), ['voice']);
+});
 
 const times: Record<string, number> = {in1: 100, in2: 200, out1: 300, out2: 150};
 const mt = (p: string) => times[p];

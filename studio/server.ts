@@ -20,6 +20,7 @@ import react from '@vitejs/plugin-react';
 import {z} from 'zod';
 import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
+import {withBlenderStages} from '../src/pipeline/make3d.js';
 import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusBody, NewEpisodeBody, NotesBody, QueueBody, RegenerateBody, SettingsBody, LlmProviderBody, StockKeyBody, ThumbBody, ChannelBody, DraftBody, GenerateBody, IdeasGenerateBody, MakeBody, parseBody, PresetBody, StatusBody} from './schemas.js';
 import {testPixabayKey, setApiCacheDir, type StockHit} from '../src/stock/providers.js';
 import {PROVIDERS, rank, prepVideo, readStock, creditLines, CACHE_DIR, type StockRecord} from '../src/stock/index.js';
@@ -90,7 +91,7 @@ function episodeSummary(id: string) {
 }
 
 // ---------- jobs (one pipeline run at a time) ----------
-type Stage = 'voice' | 'direct' | 'preview' | 'final' | 'shorts';
+type Stage = 'voice' | 'direct' | 'blender' | 'preview' | 'final' | 'qa' | 'shorts';
 type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
@@ -108,8 +109,10 @@ function loadJobs() {
 const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean}) => string[]> = {
   voice: (id, o) => ['tts', id, '--engine', o.engine],
   direct: (id, o) => ['direct', id, ...(o.final ? ['--final'] : [])], // --final records the episode in data/history.json
+  blender: (id, o) => ['blender', id, ...(o.final ? [] : ['--preview'])], // 3d episodes only (src/blender/cli.ts)
   preview: id => ['render', id, '--preview'],
   final: id => ['render', id, '--final'],
+  qa: id => ['qa', id],
   shorts: id => ['shorts', id],
 };
 
@@ -159,8 +162,8 @@ function pump() {
 function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
   const d = epDir(id);
   if (!fs.existsSync(`${d}episode.json`)) throw new HttpError(404, 'Episode not found.');
-  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, preview, final, shorts.');
-  const stages = b.stages as Stage[];
+  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, preview, final, qa, shorts.');
+  const stages = withBlenderStages(b.stages as Stage[], readJson<{style?: {format?: string}}>(`${d}episode.json`)?.style?.format === '3d');
   // rate limit: bounded queue, and no second identical run for the same episode while one is waiting
   const active = [...jobs.values()].filter(j => j.status === 'queued' || j.status === 'running');
   if (active.length >= 20) throw new HttpError(429, 'Too many runs are waiting (20). Wait for some to finish or remove them in the Queue.');
