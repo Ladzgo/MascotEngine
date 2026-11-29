@@ -288,6 +288,25 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
     if (!got || ('auto' in st && (got.score ?? 0) < WIDE_WANT)) { o.log?.(`scene ${i + 1}: no licensed match for "${st.query}", procedural visuals stay`); continue; }
     items.push({scene: i, query: st.query, file: `stock-cache/${path.basename(got.file)}`, provider: got.hit.provider, pageUrl: got.hit.pageUrl, author: got.hit.author, license: got.hit.license, title: got.hit.title, kind: got.hit.kind, ...(typeof got.score === 'number' ? {score: got.score} : {}), ...(vlm && got.hit.kind === 'video' && typeof got.score === 'number' ? {frames: got.score} : {}), ...mark});
   }
+  // footage-led Short (refs B/D cut every 1.3-2.5 s): a long beat with a match gets 1-2 more matching clips (>= 7, not used elsewhere) for its later sub-shots
+  // (FullBleedScene subShots: one per started 2.4 s), so a sub-shot is a new picture, not only a crop of the same one
+  if (format === 'short' && vlm && items.filter(x => (x.score ?? 10) >= WIDE_WANT).length >= scenes.length / 3) {
+    let durs: number[] = [];
+    try { durs = JSON.parse(fs.readFileSync(path.join(epDir, 'build', 'decisions.json'), 'utf8')).scenes.map((d: {durSec: number}) => d.durSec); } catch { /* not directed yet */ }
+    const used = () => new Set(items.flatMap(x => [x, ...(x.extra ?? [])]).map(x => x.pageUrl));
+    for (const it of items) {
+      const s = scenes[it.scene], dur = durs[it.scene] ?? String(s.narration ?? '').split(/\s+/).length / 3.3, need = Math.min(2, Math.ceil(dur / 2.4) - 1);
+      if ((it.score ?? 0) < WIDE_WANT || need < 1) { delete it.extra; continue; }
+      const old = prev.find(x => x.scene === it.scene && x.file === it.file)?.extra?.filter(x => fs.existsSync(path.join(cache, path.basename(x.file)))) ?? [];
+      it.extra = old.slice(0, need);
+      for (const q of [it.query, it.query, ...(jobs[it.scene]?.alts ?? [])]) { // the beat's query twice: the next-best match after the first extra
+        if (it.extra.length >= need) break;
+        const g = await fetchStock({query: q, kind: it.kind === 'video' ? 'video' : 'photo', format, env: o.env, fetcher: o.fetcher, cacheDir: o.cacheDir, topic, exclude: used(), sentence: s.narration, vlm, log: o.log, named: q === jobs[it.scene]?.name, want: WIDE_WANT, budget: 8});
+        if (g && (g.score ?? 0) >= WIDE_WANT) { it.extra.push({file: `stock-cache/${path.basename(g.file)}`, provider: g.hit.provider, pageUrl: g.hit.pageUrl, author: g.hit.author, license: g.hit.license, title: g.hit.title, kind: g.hit.kind, score: g.score}); o.log?.(`scene ${it.scene + 1}: extra clip ${g.score} "${q}"`); }
+      }
+      if (!it.extra.length) delete it.extra;
+    }
+  }
   fs.writeFileSync(path.join(epDir, 'stock.json'), JSON.stringify({items, credits: creditLines(items)}, null, 2));
   return items;
 }

@@ -61,7 +61,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
 
   const fbPlan = useMemo(() => (fullbleed ? planEpisode(episode.scenes, sceneWordsRel, decisions.scenes.map(d => d.durSec), {wide: width > height}) : []), [fullbleed, episode, sceneWordsRel, decisions, width, height]);
   // scene.stockCredit is injected by render.ts from stock.json; keyed by file so a re-cropped beat credits the clip it shows
-  const credits = useMemo(() => Object.fromEntries(episode.scenes.flatMap(s => { const c = (s as {stockCredit?: string}).stockCredit; return s.stockFile && c ? [[s.stockFile, c]] : []; })), [episode]);
+  const credits = useMemo(() => Object.fromEntries(episode.scenes.flatMap(s => { const x = s as {stockCredit?: string; stockExtras?: {file: string; credit?: string}[]}; return [...(s.stockFile && x.stockCredit ? [[s.stockFile, x.stockCredit]] : []), ...(x.stockExtras ?? []).filter(e => e.credit).map(e => [e.file, e.credit])]; })), [episode]);
   const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan) : []), [fullbleed, episode, fbPlan]);
   const phrases = useMemo(() => {
     const sw = decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end})));

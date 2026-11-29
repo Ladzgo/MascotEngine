@@ -401,6 +401,8 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   // Beats with callouts/cards cut only the background (their labels and the object they label are laid out against the frame).
   const nSub = subShots(dur), sub = Math.min(nSub - 1, Math.floor(t / (dur / nSub)));
   const [subZ, subX, subY] = sub === 0 ? [1, 0, 0] : SUB_FRAMES[(sub + index) % SUB_FRAMES.length];
+  // 9:16 footage: a later sub-shot shows another strong clip of the same subject when stock found one (stockExtras), else a crop of the beat's clip
+  const shotFile = tall && sub && !recrop ? (scene as {stockExtras?: {file: string}[]}).stockExtras?.[sub - 1]?.file : undefined, shown = shotFile ?? scene.stockFile;
   const fixedStage = hasCallouts || versus;
   const stage = fixedStage ? `translate(${panX}px, ${tiltY}px) rotate(${rot}deg) scale(${sc})` : `translate(${panX + subX * w}px, ${tiltY + subY * h}px) rotate(${rot}deg) scale(${sc * subZ})`;
   // hero stands on the ground plane (y = 70% of a tall frame, so it ends above the captions at 72-80%; 74% of a wide one, above its captions at 78%+); its feet are at 82.5% of the 400 box
@@ -421,7 +423,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
       <svg width={0} height={0} style={{position: 'absolute'}}><GradDefs accent={accent} /></svg>
       {qaMarks() && <style>{'html,body{background:#000!important}body *{visibility:hidden!important}.qamk,.qamk *{visibility:visible!important}'}</style>}
-      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) || recrop || tall ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} from={tall ? clipFrom(rn * 5, sub, dur) : rn * 5} crop={tall && sub ? FOOTAGE_CROPS[(sub - 1 + index) % FOOTAGE_CROPS.length] : undefined} /></div> : (
+      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) || recrop || tall ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={shotFile ?? scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} from={tall ? clipFrom(rn * 5, sub, dur) : rn * 5} crop={tall && sub && !shotFile ? FOOTAGE_CROPS[(sub - 1 + index) % FOOTAGE_CROPS.length] : undefined} /></div> : (
       <div style={{position: 'absolute', inset: 0, transform: `scale(${1.12 * Math.max(1, subZ)}) translateX(${panX * 0.4 + subX * w * 0.3}px)`, transformOrigin: '50% 60%', filter: `blur(${tall ? 3 : 2}px)`}}>
         {plan.bgLoop ? <LoopBackdrop file={plan.bgLoop} w={w} h={h} pal={pal} grade={grade.filter} fallback={<Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />} /> : <Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />}
         {qaMarks() && <QaMarks c="backdrop" w={w} h={h} />}
@@ -506,7 +508,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
       <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.42) 100%)'}} />
       <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', background: grade.tint, mixBlendMode: 'soft-light', opacity: 0.28}} />
       {/* licence credit on the shot, as refs B/D do ("Source: @handle"): tiny, top-left, under the Shorts top bar */}
-      {tall && scene.stockFile && credits?.[scene.stockFile] && <div style={{position: 'absolute', left: w * 0.045, top: h * 0.075, maxWidth: w * 0.6, fontFamily: SANS, fontWeight: 600, fontSize: w * 0.02, color: 'rgba(255,255,255,0.7)', textShadow: '0 1px 3px rgba(0,0,0,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>Source: {credits[scene.stockFile]}</div>}
+      {tall && shown && credits?.[shown] && <div style={{position: 'absolute', left: w * 0.045, top: h * 0.075, maxWidth: w * 0.6, fontFamily: SANS, fontWeight: 600, fontSize: w * 0.02, color: 'rgba(255,255,255,0.7)', textShadow: '0 1px 3px rgba(0,0,0,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>Source: {credits[shown]}</div>}
       {active < 0 && null}
     </div>
   );
