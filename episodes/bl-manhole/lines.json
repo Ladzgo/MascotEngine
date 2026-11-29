@@ -1,0 +1,20 @@
+{
+  "note": "Hand-written 3D script (docs/NEXT-SESSION.md priority 2). Per line: what must VISIBLY happen on screen (mute test) and the source of its claim. The Blender world/clips (blender/) belong to agent C.",
+  "question": "Why are manhole covers round?",
+  "answer": "A round cover is the same width every way, so it can't fall through its hole, while a square one slips through diagonally.",
+  "lines": [
+    {"n": 1, "see": "Establishing: city street from above, camera drops to a round iron manhole cover in the asphalt.", "source": "https://en.wikipedia.org/wiki/Manhole_cover"},
+    {"n": 2, "see": "The round cover swaps to a square cover on a square opening.", "source": "-"},
+    {"n": 3, "see": "A worker (or crane hook) lifts the square cover and turns it on its edge above the hole.", "source": "-"},
+    {"n": 4, "see": "Glowing line across the hole's diagonal, shorter glowing line along the cover's side; the diagonal is clearly longer.", "source": "geometry: a square's diagonal is longer than its side"},
+    {"n": 5, "see": "Cover tilts diagonally and drops through the hole into the shaft.", "source": "https://en.wikipedia.org/wiki/Manhole_cover (a square cover might fall in if inserted diagonally)"},
+    {"n": 6, "see": "The falling cover with a weight tag; it is thick, heavy iron.", "source": "https://en.wikipedia.org/wiki/Manhole_cover (cast iron covers can weigh 100 to 300 pounds)"},
+    {"n": 7, "see": "Cutaway of the shaft: the cover falls toward a worker at the bottom, worker looks up.", "source": "https://en.wikipedia.org/wiki/Manhole_cover (designed to prevent anything from falling in)"},
+    {"n": 8, "see": "Back to the street: the round cover is lifted out of its round hole.", "source": "-"},
+    {"n": 9, "see": "A caliper measures the round cover, then rotates around it; the reading never changes.", "source": "https://en.wikipedia.org/wiki/Curve_of_constant_width"},
+    {"n": 10, "see": "The round cover is turned on edge at several angles over the hole; each time it rests on the rim and cannot drop.", "source": "https://en.wikipedia.org/wiki/Manhole_cover (a round cover cannot fall through its circular opening)"},
+    {"n": 11, "see": "A worker rolls the round cover along the street like a wheel.", "source": "https://en.wikipedia.org/wiki/Manhole_cover (can be moved by being rolled)"},
+    {"n": 12, "see": "The cover drops into the hole at a random angle and seats perfectly.", "source": "https://en.wikipedia.org/wiki/Manhole_cover (circular covers do not need to be rotated to align)"},
+    {"n": 13, "see": "Pull back up to the street; people walk over the round cover.", "source": "https://en.wikipedia.org/wiki/Manhole_cover"}
+  ]
+}

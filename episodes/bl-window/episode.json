@@ -1,0 +1,26 @@
+{
+  "id": "bl-window",
+  "title": "Why Airplane Windows Have No Corners",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "sources": ["https://en.wikipedia.org/wiki/De_Havilland_Comet", "https://en.wikipedia.org/wiki/Stress_concentration", "https://en.wikipedia.org/wiki/Cabin_pressurization"],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0},
+  "scenes": [
+    {"type": "talk", "narration": "Why does every airplane window have rounded corners?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "On every flight, the cabin is pumped full of air like a balloon.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Then it lands and lets the air out. Thousands of times.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Now cut a square hole in that stretched metal skin.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The pulling force has to flow around the hole.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "At each sharp corner, it piles up in one tiny spot.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Flight after flight, a crack creeps out from that corner.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "In 1954, a Comet jetliner broke apart high in the sky.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The crack started at the corner of a small square window on its roof.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Round the corners off, and the force spreads along the curve.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "No hot spot, so no crack.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's why your window has no corners.", "emotion": "explaining", "emphasis": []}
+  ]
+}

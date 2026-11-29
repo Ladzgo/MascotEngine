@@ -17,6 +17,17 @@ Runs on `episodes/<id>/build/<id>-final.mp4` (else `-preview.mp4`), needs `decis
 
 Known limit: the frame checks are heuristics (gradient density), not OCR; a transition wipe sampled mid-frame can trip the margin check, re-run or look at the frame. Silent (`--engine silent`) episodes have no speech, so pause and caption checks are not meaningful.
 
+## Meaning first: one-sentence + mute test (`npx tsx scripts/qa/meaning.ts <id> [--sentence-only|--mute-only] [--force]`)
+
+Also run at the end of `npm run qa` (`--no-meaning` skips). Both checks skip (SKIP, never FAIL) without an LLM, Ollama, a vision model or a render, so CI stays green. Code: `src/draft/meaning.ts` (prompts + parsers, tested in `meaning.test.ts`), `scripts/qa/meaning.ts` (frames, caching, CLI).
+
+| Check | Pass | How |
+|---|---|---|
+| one-sentence takeaway | the judge LLM (Groq `STAGE_MODELS.judge`, else local) states the takeaway in ONE sentence (<= 25 words) that answers the hook question, and every line serves it | fail = **rewrite the script** before rendering. Cached in `episodes/<id>/sentence.json`, keyed by a hash of the narration (an edited line re-runs it). The draft step (`npm run draft`) runs it last and prints `DRAFT_WARN REWRITE SCRIPT (one-sentence check)` |
+| mute test | >= 7/10 | 3 frames per beat (15/50/85%) from the beat's CLEAN clip (`stock.json` file, e.g. `assets/stock-cache/blender-<id>-NN.mp4`: no captions, no audio; the render only for beats without a clip). `qwen3-vl:8b-instruct` (via `withOllamaLock`, keep_alive 30s) describes each shot from the frames alone; the judge LLM writes the story the pictures tell and scores it against the script. Fail lists the script lines whose action is not visible. Writes `build/mute.json` (shots, story, score); re-runs when a clip/render or the script is newer |
+
+Cost: ~6 min for 12 beats on the M1 Pro (vision ~30 s/beat), one Groq call per check. Baseline 2026-11-29: bl-rivet one-sentence PASS, mute 4/10 (vibration, heat, re-use of the nail and countersinking not visible).
+
 ## E2E smoke test (`npm run e2e -- ["topic"] [--keep] [--strict] [--engine auto]`)
 
 `scripts/e2e.ts` runs a fresh topic through draft, voice, direct, preview render, QA and subtitle export (via the same stage runner as `npm run batch`) and exits 1 if a stage fails, an output (`-preview.mp4`, `.srt`, `.vtt`, `qa.json`) is missing or empty. QA findings are printed as warnings; `--strict` makes them fail the run. The temporary episode is deleted on success (`--keep` keeps it, a failed run is always kept for inspection). It needs the local LLM (Ollama) and takes about 2 minutes on the 8-core Mac (draft 65 s, voice 14 s, preview 29 s).

@@ -1,0 +1,19 @@
+{
+  "note": "Hand-written 3D script (docs/NEXT-SESSION.md priority 2). Per line: what must VISIBLY happen on screen (mute test) and the source of its claim. The Blender world/clips (blender/) belong to agent C.",
+  "question": "Why does every airplane window have rounded corners?",
+  "answer": "Sharp corners concentrate the stress of repeated cabin pressurisation, and cracks grow from them; rounded corners spread it out.",
+  "lines": [
+    {"n": 1, "see": "Establishing: jet airliner fuselage from outside, camera glides to one cabin window and traces its curved corner.", "source": "https://en.wikipedia.org/wiki/De_Havilland_Comet"},
+    {"n": 2, "see": "Cutaway fuselage swells slightly outward as air arrows fill it.", "source": "https://en.wikipedia.org/wiki/Cabin_pressurization"},
+    {"n": 3, "see": "Fuselage shrinks back, then swells and shrinks again quickly; a cycle counter ticks up.", "source": "https://en.wikipedia.org/wiki/De_Havilland_Comet (forward fuselage tested over 16,000 pressurisation cycles)"},
+    {"n": 4, "see": "Zoom to a flat panel of the skin; a square hole is cut out of it.", "source": "-"},
+    {"n": 5, "see": "Blue force lines stretch across the panel and bend around the square hole.", "source": "https://en.wikipedia.org/wiki/Stress_concentration (holes and sharp internal corners cause stress concentrations)"},
+    {"n": 6, "see": "Lines bunch together at one corner; that corner glows red.", "source": "https://en.wikipedia.org/wiki/Stress_concentration (maximum stress at the lowest radius of curvature)"},
+    {"n": 7, "see": "Panel flexes in and out; a thin crack grows from the red corner.", "source": "https://en.wikipedia.org/wiki/De_Havilland_Comet (fatigue crack growth)"},
+    {"n": 8, "see": "A 1950s jetliner in clouds; its fuselage splits apart.", "source": "https://en.wikipedia.org/wiki/De_Havilland_Comet (G-ALYP broke up in mid-air, 10 January 1954)"},
+    {"n": 9, "see": "Camera on the roof of the jet: small square window, crack running from its corner.", "source": "https://en.wikipedia.org/wiki/De_Havilland_Comet (crack from the aft corner of the rear ADF window, a square cut-out on the roof)"},
+    {"n": 10, "see": "Same panel, hole morphs into a rounded window; the force lines flow smoothly around the curve.", "source": "https://en.wikipedia.org/wiki/Stress_concentration"},
+    {"n": 11, "see": "Panel flexes in and out again; no red spot, no crack.", "source": "https://en.wikipedia.org/wiki/Stress_concentration"},
+    {"n": 12, "see": "Pull back out to the modern airliner window with its rounded corners, clouds outside.", "source": "https://en.wikipedia.org/wiki/De_Havilland_Comet (later jetliners use rectangular windows with a larger corner radius)"}
+  ]
+}

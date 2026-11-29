@@ -208,7 +208,14 @@ if (process.argv[1]?.endsWith('qa.ts')) {
       r.ok = r.checks.every(c => c.ok);
       fs.writeFileSync(`${episodeDir(id)}build/qa.json`, JSON.stringify(r, null, 2));
     }
-    for (const c of r.checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name.padEnd(24)} ${c.value}${c.limit ? `  [${c.limit}]` : ''}`);
+    if (!process.argv.includes('--no-meaning')) { // meaning first: one-sentence takeaway + mute test (LLM + local vision; cached, skip without them)
+      try { process.loadEnvFile(); } catch { /* .env optional */ }
+      const {meaningChecks} = await import('./meaning.js');
+      r.checks.push(...await meaningChecks(id));
+      r.ok = r.checks.every(c => c.ok);
+      fs.writeFileSync(`${episodeDir(id)}build/qa.json`, JSON.stringify(r, null, 2));
+    }
+    for (const c of r.checks) console.log(`${(c as {skipped?: boolean}).skipped ? 'SKIP' : c.ok ? 'PASS' : 'FAIL'}  ${c.name.padEnd(24)} ${c.value}${c.limit ? `  [${c.limit}]` : ''}`);
     console.log(`\nQA ${r.ok ? 'OK' : 'FAILED'}: ${r.checks.filter(c => !c.ok).length} failing of ${r.checks.length} (build/qa.json)`);
     process.exit(r.ok ? 0 : 1);
   } catch (e) { console.error(`QA error: ${(e as Error).message}`); process.exit(2); }

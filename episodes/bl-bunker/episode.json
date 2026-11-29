@@ -1,0 +1,26 @@
+{
+  "id": "bl-bunker",
+  "title": "The Bunker Built on Giant Springs",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "sources": ["https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex"],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0},
+  "scenes": [
+    {"type": "talk", "narration": "How do you protect a command center from a nuclear blast?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "First, you dig deep inside a mountain.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Now 2,000 feet of rock sits over your head.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "But a big explosion still shakes the whole mountain.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Bolt your buildings to the cave floor, and they shake with it.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So you don't bolt them down. You stand them on giant springs.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Fifteen buildings, three stories tall, sit inside the caves.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "When the rock jolts, the springs squeeze, and the buildings barely move.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Over a thousand springs keep each building from shifting more than an inch.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Even the pipes bend, so nothing snaps.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "And the front door is a 25-ton steel blast door.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's Cheyenne Mountain, the bunker that floats on springs.", "emotion": "explaining", "emphasis": []}
+  ]
+}

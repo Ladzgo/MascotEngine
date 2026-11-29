@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {muteJudge, oneSentence, parseMute, parseSentence, scriptHash, sentenceCount} from './meaning.js';
+
+const mk = (t: string) => ({messages: {async create() { return {content: [{type: 'text', text: t}]}; }}});
+
+test('sentenceCount ignores decimals and abbreviations', () => {
+  assert.equal(sentenceCount('Rivets hold planes because the end is flattened.'), 1);
+  assert.equal(sentenceCount('A 2.5 mm rivet in the U.S. Navy holds.'), 1);
+  assert.equal(sentenceCount('Rivets hold. Nails do not.'), 2);
+  assert.equal(sentenceCount(''), 0);
+});
+
+test('parseSentence passes only one sentence that answers the hook', () => {
+  const ok = parseSentence({summary: 'Planes use rivets because they never shake loose.', answers_hook: true, one_takeaway: true}, 'h');
+  assert.ok(ok.ok);
+  assert.match(parseSentence({summary: '', answers_hook: true, one_takeaway: true}, 'h').why, /no single takeaway/);
+  assert.match(parseSentence({summary: 'Rivets hold. Nails slip.', answers_hook: true, one_takeaway: true}, 'h').why, /more than one sentence/);
+  assert.match(parseSentence({summary: 'Rivets exist.', answers_hook: false, one_takeaway: true}, 'h').why, /hook/);
+  assert.equal(parseSentence({summary: 'Rivets exist.', answers_hook: 'yes', one_takeaway: true}, 'h').ok, false); // only a real true counts
+});
+
+test('parseMute clamps the score and keeps valid line numbers', () => {
+  const v = parseMute({score: 12, invisible: [2, 2, 0, 99, '3'], story: 's'}, 5);
+  assert.equal(v.score, 10);
+  assert.deepEqual(v.invisible, [2, 3]);
+  assert.equal(parseMute({score: 6.4}, 3).ok, false);
+  assert.equal(parseMute({score: 7}, 3).ok, true);
+});
+
+test('oneSentence / muteJudge parse model output, hash tracks the script', async () => {
+  const v = await oneSentence(mk('{"hook_question":"Why round?","summary":"Round windows spread stress so the cabin does not crack.","answers_hook":true,"one_takeaway":true}'), ['Why are plane windows round?', 'x']);
+  assert.ok(v.ok && v.hash === scriptHash(['Why are plane windows round?', 'x']));
+  assert.notEqual(scriptHash(['a']), scriptHash(['b']));
+  const m = await muteJudge(mk('```json\n{"story":"a nail falls out","score":4,"invisible":[1]}\n```'), ['shot'], ['line']);
+  assert.deepEqual([m.score, m.ok, m.invisible], [4, false, [1]]);
+});

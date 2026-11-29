@@ -7,6 +7,7 @@ import {splitBeats} from './beats.js';
 import {researchFacts, type Fact} from './facts.js';
 import {closeLoop, concreteGaps, deviceById, pickDevice, recentDevices, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle} from './story.js';
 import {truthJudge} from './truthJudge.js';
+import {oneSentence} from './meaning.js';
 import {criticNotes, criticPass, ensurePayoff} from './critic.js';
 import {editPass, fixEpisode} from './editor.js';
 import {isHu} from './lang.js';
@@ -147,6 +148,12 @@ try {
   fs.writeFileSync(path.join(path.dirname(file), 'script-score.json'), JSON.stringify({...sc, hook: lastHookPick, story, title: titled, concreteGaps: concreteGaps(ep.scenes.map(s => s.narration))}, null, 2));
   if (Object.keys(flags.notes).length) fs.writeFileSync(path.join(path.dirname(file), 'notes.json'), JSON.stringify({notes: flags.notes}, null, 2));
   for (const n of Object.values(flags.notes).flat()) console.log(`DRAFT_WARN ${n}`);
+  // pre-render gate (meaning first): the takeaway must fit one sentence that answers the hook; sentence.json is read again by QA and the render gate
+  try {
+    const v = await oneSentence(client, ep.scenes.map(s => s.narration), {model: STAGE_MODELS.judge});
+    fs.writeFileSync(path.join(path.dirname(file), 'sentence.json'), JSON.stringify({...v, at: new Date().toISOString()}, null, 2));
+    console.log(v.ok ? `DRAFT_NOTE one sentence: ${v.summary}` : `DRAFT_WARN REWRITE SCRIPT (one-sentence check): ${v.why}`);
+  } catch (e) { log(`one-sentence check skipped (${(e as Error).message.slice(0, 120)})`); }
   console.log(`DRAFT_OK ${file}`);
 } catch (e) {
   die(`Draft failed: ${(e as Error).message}`);

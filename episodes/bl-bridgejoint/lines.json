@@ -1,0 +1,20 @@
+{
+  "note": "Hand-written 3D script (docs/NEXT-SESSION.md priority 2). Per line: what must VISIBLY happen on screen (mute test) and the source of its claim. The Blender world/clips (blender/) belong to agent C. Exaggerate the expansion so it is visible.",
+  "question": "Why do big bridges have a strip of metal teeth across the road?",
+  "answer": "The deck grows in heat and shrinks in cold; the interlocking steel teeth of an expansion joint let it move without cracking while cars drive smoothly over.",
+  "lines": [
+    {"n": 1, "see": "Establishing: long road bridge over a river; camera drops to a car tire rolling over a strip of interlocking steel teeth.", "source": "https://en.wikipedia.org/wiki/Expansion_joint (finger type joint)"},
+    {"n": 2, "see": "Bright sun over the bridge; the deck tints warm orange.", "source": "https://en.wikipedia.org/wiki/Expansion_joint (diurnal and seasonal warming)"},
+    {"n": 3, "see": "Side view: the deck visibly stretches longer (exaggerated), a length bar grows.", "source": "https://en.wikipedia.org/wiki/Thermal_expansion"},
+    {"n": 4, "see": "Moon and blue light; the deck shrinks back, length bar shrinks.", "source": "https://en.wikipedia.org/wiki/Expansion_joint (expand and contract)"},
+    {"n": 5, "see": "The deck becomes one solid slab locked into both river banks.", "source": "-"},
+    {"n": 6, "see": "Sun again; the slab grows and presses hard against both banks, red glow at the ends.", "source": "https://en.wikipedia.org/wiki/Expansion_joint"},
+    {"n": 7, "see": "The slab bows upward in the middle and a crack splits across it.", "source": "https://en.wikipedia.org/wiki/Expansion_joint (stops the bridge from bending out of place; before gaps, structures would crack)"},
+    {"n": 8, "see": "Quick cut: straight rail track in the sun bends sideways into an S-shaped kink.", "source": "https://en.wikipedia.org/wiki/Thermal_expansion (rail buckling, sun kink)"},
+    {"n": 9, "see": "Back on the bridge, healed deck, now split into sections with a gap between them; gap narrows in sun, widens at night.", "source": "https://en.wikipedia.org/wiki/Expansion_joint"},
+    {"n": 10, "see": "Close-up: a tire drops into the open gap and bumps out.", "source": "-"},
+    {"n": 11, "see": "Two steel comb plates slide in, one on each side; their teeth mesh across the gap.", "source": "https://en.wikipedia.org/wiki/Expansion_joint (finger type joint, continuous traffic)"},
+    {"n": 12, "see": "Top view: sun, teeth slide deeper together; moon, teeth slide apart, still meshed.", "source": "https://en.wikipedia.org/wiki/Expansion_joint"},
+    {"n": 13, "see": "Tire rolls smoothly over the teeth; pull back to the whole bridge.", "source": "https://en.wikipedia.org/wiki/Expansion_joint"}
+  ]
+}

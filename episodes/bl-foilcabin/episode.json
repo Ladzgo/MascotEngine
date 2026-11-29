@@ -1,0 +1,26 @@
+{
+  "id": "bl-foilcabin",
+  "title": "Why Firefighters Wrap Cabins in Foil",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "sources": ["https://en.wikipedia.org/wiki/Railroad_Fire", "https://en.wikipedia.org/wiki/Washburn_Fire", "https://en.wikipedia.org/wiki/Fire_shelter", "https://en.wikipedia.org/wiki/KNP_Complex_Fire"],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0},
+  "scenes": [
+    {"type": "talk", "narration": "Why are firefighters wrapping this cabin in silver foil?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "A wildfire is coming, and this log cabin dates back to the 1800s.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Fire doesn't have to touch the wood to light it.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Its heat shines out like sunlight, and the dry logs start to smoke.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So crews cover the walls and roof in shiny sheets.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The foil bounces that heat back, like a mirror bounces light.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "It's the same trick as a firefighter's emergency fire shelter.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That shelter is aluminum foil over woven glass fabric.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Crews even wrap giant sequoias, so fire can't burn into old scars.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Then the flames roll past the silver walls.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Their heat hits the foil and bounces away from the logs.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's why the cabin wears tinfoil: it reflects the fire's heat.", "emotion": "explaining", "emphasis": []}
+  ]
+}

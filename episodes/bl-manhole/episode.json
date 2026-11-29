@@ -1,0 +1,27 @@
+{
+  "id": "bl-manhole",
+  "title": "Why Manhole Covers Are Round",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "sources": ["https://en.wikipedia.org/wiki/Manhole_cover", "https://en.wikipedia.org/wiki/Curve_of_constant_width"],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0},
+  "scenes": [
+    {"type": "talk", "narration": "Why are manhole covers round?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Picture a square cover sitting on a square hole.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Lift it up and turn it on its edge.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Corner to corner, the hole is wider than the cover's side.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Tilt it diagonally, and it slips right through.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "A cast iron cover can weigh up to 300 pounds.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's a lot of metal falling toward a worker below.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Now try a round cover.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "A circle is the same width in every direction.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Turn it any way you like, and it still catches on the rim.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Bonus: you can roll it instead of carrying it.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "And it drops back in without lining anything up.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's why the cover under your feet is round: it can't fall in.", "emotion": "explaining", "emphasis": []}
+  ]
+}

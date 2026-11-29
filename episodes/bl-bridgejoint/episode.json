@@ -1,0 +1,27 @@
+{
+  "id": "bl-bridgejoint",
+  "title": "Why Bridges Have Metal Teeth",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "sources": ["https://en.wikipedia.org/wiki/Expansion_joint", "https://en.wikipedia.org/wiki/Thermal_expansion"],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0},
+  "scenes": [
+    {"type": "talk", "narration": "Why do big bridges have a strip of metal teeth across the road?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "On a hot day, the sun bakes the bridge deck.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Steel and concrete grow longer when they heat up.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "At night they cool down and shrink back.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So build the deck as one solid piece from bank to bank.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "On a hot day, it has nowhere to grow.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "It pushes, bends out of place, and cracks.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Rail tracks do it too: hot rails buckle into a kink.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So you leave a gap between the deck sections.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "But every tire now thumps down into that gap.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So you bridge the gap with two steel combs whose teeth interlock.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Heat slides the teeth together, cold slides them apart.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's an expansion joint: it lets the bridge grow without breaking.", "emotion": "explaining", "emphasis": []}
+  ]
+}

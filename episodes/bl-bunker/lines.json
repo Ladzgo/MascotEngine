@@ -1,0 +1,19 @@
+{
+  "note": "Hand-written 3D script (docs/NEXT-SESSION.md priority 2). Per line: what must VISIBLY happen on screen (mute test) and the source of its claim. The Blender world/clips (blender/) belong to agent C. Camera must stay outside the rock until the tunnel shot (the old bunker demo flew through the mountain).",
+  "question": "How do you protect a command center from a nuclear blast?",
+  "answer": "Cheyenne Mountain puts it under 2,000 feet of rock, on more than a thousand giant springs, behind a 25-ton blast door.",
+  "lines": [
+    {"n": 1, "see": "Establishing: a rocky mountain at dusk; far away a bright flash and a dome of shock wave.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (can withstand a blast wave)"},
+    {"n": 2, "see": "A tunnel portal at the mountain foot; camera follows the tunnel into the rock.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (excavation began 1961)"},
+    {"n": 3, "see": "Cutaway of the mountain: tiny chambers deep at the bottom, a huge mass of rock above, a height bar.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (passages under 2,000 feet)"},
+    {"n": 4, "see": "Shock wave hits the mountain; the whole cutaway shakes.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (buildings protected from movement by earthquake or explosion)"},
+    {"n": 5, "see": "A building fixed to the cave floor jerks hard; boxes fall inside.", "source": "common sense: rigidly fixed structure moves with the ground"},
+    {"n": 6, "see": "The building lifts; giant coil springs slide in underneath; it settles onto them.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (system of giant springs connected to the buildings)"},
+    {"n": 7, "see": "Wide shot of a cave chamber with several three-story buildings in a row.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (fifteen three-story buildings)"},
+    {"n": 8, "see": "Cave floor shakes; springs compress and rebound; the building stays almost still.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex"},
+    {"n": 9, "see": "Close-up of a ring of springs under one building; a ruler shows it moves only a tiny bit.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (more than one thousand springs, no building shifts more than 1 inch)"},
+    {"n": 10, "see": "A pipe between rock wall and building flexes like a hose while the floor shakes.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (flexible pipe connectors)"},
+    {"n": 11, "see": "A massive round steel door swings shut in the tunnel.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex (25-ton North blast door)"},
+    {"n": 12, "see": "Pull back out of the tunnel to the calm mountain, the complex hidden inside.", "source": "https://en.wikipedia.org/wiki/Cheyenne_Mountain_Complex"}
+  ]
+}

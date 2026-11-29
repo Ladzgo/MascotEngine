@@ -1,0 +1,19 @@
+{
+  "note": "Hand-written 3D script (docs/NEXT-SESSION.md priority 2). Per line: what must VISIBLY happen on screen (mute test) and the source of its claim. The Blender world/clips (blender/) belong to agent C. Reference A (youtube.com/shorts/8RoN7jxYNJM) is this topic.",
+  "question": "Why are firefighters wrapping this cabin in silver foil?",
+  "answer": "The shiny wrap reflects the fire's radiant heat, so the old dry logs don't ignite, the same way a fire shelter does.",
+  "lines": [
+    {"n": 1, "see": "Establishing: old log cabin in a pine forest, two firefighters unroll a silver sheet against a wall.", "source": "https://en.wikipedia.org/wiki/Washburn_Fire (Galen Clark cabin wrapped in foil, 2022)"},
+    {"n": 2, "see": "Wide shot: orange glow and smoke over the ridge behind the weathered cabin.", "source": "https://en.wikipedia.org/wiki/Railroad_Fire (crews wrapped Nelder Grove cabins dating to the late 1800s)"},
+    {"n": 3, "see": "Flames at a distance from a bare log wall; nothing touches the wall.", "source": "https://en.wikipedia.org/wiki/Fire_shelter (radiant vs convective heat)"},
+    {"n": 4, "see": "Orange heat rays travel from the flames to the wall; the logs darken and start to smoke.", "source": "https://en.wikipedia.org/wiki/Fire_shelter (radiant heat)"},
+    {"n": 5, "see": "Silver sheets wrap around the walls and roof until the cabin is fully silver.", "source": "https://en.wikipedia.org/wiki/Railroad_Fire (protective, heat-shielding material)"},
+    {"n": 6, "see": "Heat rays hit the silver wall and bounce back toward the flames.", "source": "https://en.wikipedia.org/wiki/Fire_shelter (designed to reflect radiant heat)"},
+    {"n": 7, "see": "A small silver tent-shaped fire shelter on the ground; same rays bounce off it.", "source": "https://en.wikipedia.org/wiki/Fire_shelter"},
+    {"n": 8, "see": "Cutaway of the shelter wall: a shiny foil layer peels back over a woven fabric layer.", "source": "https://en.wikipedia.org/wiki/Fire_shelter (aluminum foil, woven silica, fiberglass)"},
+    {"n": 9, "see": "A giant sequoia trunk; firefighters wrap its base in silver foil over a dark scar.", "source": "https://en.wikipedia.org/wiki/KNP_Complex_Fire (General Sherman Tree wrapped to stop fire burning into old cavities or fire scars)"},
+    {"n": 10, "see": "Fire front sweeps through the trees around the silver cabin.", "source": "-"},
+    {"n": 11, "see": "Close-up: heat rays hit the foil and bounce away; logs underneath stay unburned.", "source": "https://en.wikipedia.org/wiki/Fire_shelter"},
+    {"n": 12, "see": "Smoke clears; blackened trees around, the silver cabin standing in the middle.", "source": "https://en.wikipedia.org/wiki/Fire_shelter"}
+  ]
+}
