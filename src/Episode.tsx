@@ -11,10 +11,10 @@ import {TRANSITION_FRAMES, TransitionLayer} from './fx/transitions';
 import {SceneView} from './scenes/SceneView';
 import {ChapterTag, SourceCard} from './fx/overlays';
 import {Camera, Living, ProgressBar, Vignette} from './fx/life';
-import {FullBleedScene, topBusy} from './fullbleed/FullBleedScene';
+import {FullBleedScene, is3d, topBusy} from './fullbleed/FullBleedScene';
 import {isFootageLed, planEpisode} from './fullbleed/episodePlan';
 import {fbCuts} from './fullbleed/cuts';
-import {PunchCaptions, buildPunchPhrases} from './fx/punch';
+import {PunchCaptions, SentenceCaptions, buildPunchPhrases, buildSentencePhrases} from './fx/punch';
 import {DISPLAY, INK, SANS, loadFonts, easeOut, spring, clamp} from './theme';
 
 export type EpisodeProps = {
@@ -26,9 +26,10 @@ export type EpisodeProps = {
 
 export const ENDCARD_FRAMES = 105;
 
-export function frameLayout(decisions: EpisodeDecisions, fps: number) {
+export function frameLayout(decisions: EpisodeDecisions, fps: number, scenes?: {stockFile?: string}[]) {
   const starts = decisions.scenes.map(s => Math.round(s.startSec * fps));
-  const ts = decisions.scenes.map((s, i) => (i > 0 && s.transition !== 'cut' ? TRANSITION_FRAMES : 0));
+  // into an own 3D clip: no overlap (the clip starts on the beat's first frame; the camera move between set-ups is rendered into the clips)
+  const ts = decisions.scenes.map((s, i) => (i > 0 && s.transition !== 'cut' && !is3d(scenes?.[i]?.stockFile) ? TRANSITION_FRAMES : 0));
   const froms = starts.map((s, i) => s - ts[i]);
   const last = decisions.scenes.length - 1;
   const ends = froms.map((_, i) => (i < last ? froms[i + 1] : Math.round((decisions.scenes[last].startSec + decisions.scenes[last].durSec) * fps)));
@@ -52,7 +53,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   const g = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const fullbleed = episode.look === 'fullbleed';
-  const L = useMemo(() => frameLayout(decisions, fps), [decisions, fps]);
+  const L = useMemo(() => frameLayout(decisions, fps, episode.scenes), [decisions, fps, episode]);
 
   const sceneWordsRel = useMemo(() => decisions.scenes.map((d, i) => {
     const tm = timings.scenes[i];
@@ -62,12 +63,14 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   const fbPlan = useMemo(() => (fullbleed ? planEpisode(episode.scenes, sceneWordsRel, decisions.scenes.map(d => d.durSec), {wide: width > height}) : []), [fullbleed, episode, sceneWordsRel, decisions, width, height]);
   // scene.stockCredit is injected by render.ts from stock.json; keyed by file so a re-cropped beat credits the clip it shows
   const credits = useMemo(() => Object.fromEntries(episode.scenes.flatMap(s => { const x = s as {stockCredit?: string; stockExtras?: {file: string; credit?: string}[]}; return [...(s.stockFile && x.stockCredit ? [[s.stockFile, x.stockCredit]] : []), ...(x.stockExtras ?? []).filter(e => e.credit).map(e => [e.file, e.credit])]; })), [episode]);
-  const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan) : []), [fullbleed, episode, fbPlan]);
+  const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan).map((k, i) => (is3d(episode.scenes[i].stockFile) ? 'cut' : k)) : []), [fullbleed, episode, fbPlan]);
+  // caption mode: Episode.style.captions, else one word per cue on a footage-led Short and 2-4 word phrases otherwise
+  const capMode = episode.style?.captions ?? (height > width && isFootageLed(episode.scenes) ? 'word' : 'phrase');
   const phrases = useMemo(() => {
     const sw = decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end})));
     // footage-led Short = footage-commentary look: one word per cue (docs/VISUAL-BAR.md reference set 2)
-    return fullbleed ? buildPunchPhrases(sw, height > width && isFootageLed(episode.scenes) ? 1 : 4) : buildPhrases(sw);
-  }, [decisions, sceneWordsRel, fullbleed, episode, width, height]);
+    return fullbleed ? (capMode === 'sentence' ? buildSentencePhrases(sw) : buildPunchPhrases(sw, capMode === 'word' ? 1 : 4)) : buildPhrases(sw);
+  }, [decisions, sceneWordsRel, fullbleed, capMode]);
 
   // Everything that animates with time uses the frame relative to its chunk (scene), so a chunk looks the same wherever it sits in the video: the render cache survives edits that move later scenes.
   const base = chunkBase(L, g);
@@ -77,7 +80,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   const host0 = (() => { try { return new URL(episode.sources[0]).hostname.replace(/^www\./, ''); } catch { return ''; } })();
   const acc = (i: number) => (decisions.accent === '' ? (episode.look === 'fullbleed' ? '#ff5a36' : INK) : accentHex(decisions.accent));
   const view = (i: number, frame: number, preroll = 0) => fullbleed ? (
-    <FullBleedScene scene={episode.scenes[i]} dec={decisions.scenes[i]} frame={frame} fps={fps} accent={acc(i)} w={width} h={height} words={sceneWordsRel[i]} index={i} episodeTitle={episode.title} plan={fbPlan[i]} preroll={preroll} credits={credits} hook={i === 0 && episode.format === 'short' ? episode.hookOverlay : undefined} />
+    <FullBleedScene scene={episode.scenes[i]} dec={decisions.scenes[i]} frame={frame} fps={fps} accent={acc(i)} w={width} h={height} words={sceneWordsRel[i]} index={i} episodeTitle={episode.title} plan={fbPlan[i]} preroll={preroll} credits={credits} cutSec={episode.style?.cutSec} hook={i === 0 && episode.format === 'short' ? episode.hookOverlay : undefined} />
   ) : (
     <>
     <Living frame={frame + preroll} seed={i} accent={acc(i)} />
@@ -109,7 +112,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
       ))}
       {!fullbleed && <Vignette />}
       {!fullbleed && g < endStart && <ProgressBar index={sceneAt(L, g)} count={totalScenes} p={(g - base) / Math.max(1, L.ends[sceneAt(L, g)] - L.froms[sceneAt(L, g)])} accent={accent} />}
-      {fullbleed ? <PunchCaptions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} w={width} h={height} punch={!topBusy(episode.scenes[sceneAt(L, g)], fbPlan[sceneAt(L, g)], sceneAt(L, g), episode.format === 'short' ? episode.hookOverlay : undefined)} /> : <Captions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} style={decisions.captionStyle} {...cap} bottom={cap.offset} highlight={decisions.captions?.highlight} />}
+      {fullbleed && capMode === 'sentence' ? <SentenceCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed ? <PunchCaptions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} w={width} h={height} punch={!topBusy(episode.scenes[sceneAt(L, g)], fbPlan[sceneAt(L, g)], sceneAt(L, g), episode.format === 'short' ? episode.hookOverlay : undefined)} /> : <Captions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} style={decisions.captionStyle} {...cap} bottom={cap.offset} highlight={decisions.captions?.highlight} />}
       {episode.disclaimer && episode.format !== 'short' && (
         <Sequence from={endStart} durationInFrames={ENDCARD_FRAMES} layout="none">
           <EndCard episode={episode} accent={accent} />

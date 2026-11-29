@@ -16,7 +16,7 @@ import {DRAIN, drainValue} from './entities';
 import {pickKeyword} from '../scenes/keyword';
 
 type Word = {w: string; start: number; end: number};
-export type FBProps = {scene: Scene; dec: SceneDecision; frame: number; fps: number; accent: string; w: number; h: number; words: Word[]; index: number; episodeTitle: string; prevKind?: string; preroll?: number; plan?: ScenePlan; hook?: string; /** stock file -> author, for the on-screen "Source:" credit */ credits?: Record<string, string>};
+export type FBProps = {scene: Scene; dec: SceneDecision; frame: number; fps: number; accent: string; w: number; h: number; words: Word[]; index: number; episodeTitle: string; prevKind?: string; preroll?: number; plan?: ScenePlan; hook?: string; /** stock file -> author, for the on-screen "Source:" credit */ credits?: Record<string, string>; /** Episode.style.cutSec: seconds per sub-shot cut */ cutSec?: number};
 
 type Env = 'city' | 'room' | 'vault' | 'abstract' | 'sky' | 'office' | 'street' | 'kitchen';
 const ENV_OF: Record<string, Env> = {
@@ -107,11 +107,11 @@ export const stageCamera = (mv: number, close: boolean, index: number, stock: bo
 };
 /** Visible zoom of one beat from the same functions the renderer uses (QA "motion" check): the continuous move of the layer that moves, the largest scale jump
  *  at a sub-shot cut, and how many layers zoom at once (must be <= 1). |log scale| units (0.05 ~ 5%). */
-export function beatZoom(o: {mv: number; close: boolean; index: number; stockFile?: string; fixedStage: boolean; dur: number; tall?: boolean}) {
+export function beatZoom(o: {mv: number; close: boolean; index: number; stockFile?: string; fixedStage: boolean; dur: number; tall?: boolean; cutSec?: number}) {
   const lg = (a: number, b: number) => Math.abs(Math.log(b / a)), video = !!o.stockFile && /\.mp4$/i.test(o.stockFile);
   const st0 = stageCamera(o.mv, o.close, o.index, !!o.stockFile, 0, 1000).sc, st1 = stageCamera(o.mv, o.close, o.index, !!o.stockFile, 1, 1000).sc;
   const ph = o.stockFile ? lg(stockMove(video, o.mv, 0, 1000).sc, stockMove(video, o.mv, 1, 1000).sc) : 0;
-  const n = subShots(o.dur), subs = Array.from({length: n}, (_, k) => (k === 0 ? 1 : SUB_FRAMES[(k + o.index) % SUB_FRAMES.length][0]));
+  const n = subShots(o.dur, o.cutSec), subs = Array.from({length: n}, (_, k) => (k === 0 ? 1 : SUB_FRAMES[(k + o.index) % SUB_FRAMES.length][0]));
   // what scales at a cut: the drawn stage (unless its callouts pin it), the backdrop/photo wrapper by max(1, subZ); a clip is never reframed.
   // 9:16 footage: a sub-shot is a new shot (another crop / segment, FOOTAGE_CROPS), a hard cut, not a camera zoom
   let cut = 0;
@@ -219,8 +219,10 @@ const Callout: React.FC<{text: string; t: number; at: number; x: number; y: numb
 
 /** Sub-shot framings [zoom, x shift (share of width), y shift (share of height)]: tight punch-in, wide pull-back, off-centre left/right. */
 export const SUB_FRAMES: [number, number, number][] = [[1, 0.05, -0.01], [1.04, 0, -0.02], [1, -0.05, -0.01], [0.97, 0, -0.01]]; // gentle, and never downwards: a bigger punch-in cut the hero off, a lower one ran it into the captions
+/** An own Blender clip (src/blender cutClips -> stock-cache/blender-<id>-NN.mp4). */
+export const is3d = (file?: string) => !!file && /^stock-cache\/blender-/.test(file);
 /** How many sub-shots a beat of `dur` seconds gets (one per started 2.4 s: footage-commentary Shorts cut every 1.3-2.5 s, VISUAL-BAR reference set 2). */
-export const subShots = (dur: number) => Math.max(1, Math.ceil(dur / 2.4));
+export const subShots = (dur: number, cutSec?: number) => Math.max(1, Math.ceil(dur / Math.max(1, cutSec || 2.4))); // cutSec = Episode.style.cutSec (0/absent = 2.4)
 /** 9:16 footage sub-shots k >= 1: a tighter crop on another part of the picture [scale, transform-origin]; a clip also jumps to a later segment. Never the same frame twice in a row. */
 export const FOOTAGE_CROPS: [number, string][] = [[1.22, '22% 38%'], [1.14, '78% 58%'], [1.3, '50% 30%'], [1.18, '30% 65%']];
 /** Segment start (s) of a 20 s prepared clip for sub-shot k: k * 4.3 s on, wrapped so start + beat stays inside the clip. */
@@ -377,12 +379,14 @@ const HookOverlay: React.FC<{text: string; t: number; w: number; h: number; top:
   );
 };
 
-export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, fps, accent, w, h, words, index, episodeTitle, prevKind, preroll = 0, plan: planIn, hook, credits}) => {
+export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, fps, accent, w, h, words, index, episodeTitle, prevKind, preroll = 0, plan: planIn, hook, credits, cutSec}) => {
   const f = frame + preroll, t = f / fps, dur = Math.max(1, dec.durSec), p = clamp(t / dur);
   const tall = h > w;
   const plan = planIn ?? planEpisode([sceneIn], [words], [dur], {wide: !tall})[0];
   const scene0 = plan.noStock ? ({...sceneIn, stockFile: undefined} as Scene) : sceneIn; // weak clip dropped (wideStockDrop / footage-led < 7)
-  const recrop = !scene0.stockFile && !!plan.reuse, scene = recrop ? ({...scene0, stockFile: plan.reuse} as Scene) : scene0; // footage-led: the nearest strong clip, re-cropped
+  // own 3D clip (docs/BLENDER.md): it IS the beat, cut to the beat's length; full-frame, no move/crop/grade/trim, nothing drawn over it (captions stay)
+  if (is3d(scene0.stockFile)) return <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}><OffthreadVideo src={staticFile(scene0.stockFile!)} muted style={{position: 'absolute', inset: 0, width: w, height: h, objectFit: 'cover'}} /></div>;
+  const recrop = !scene0.stockFile && !!plan.reuse && !is3d(plan.reuse), scene = recrop ? ({...scene0, stockFile: plan.reuse} as Scene) : scene0; // footage-led: the nearest strongclip, re-cropped
   // a repeated clip must read as a new shot: a tight crop on another part of a photo, a later segment of a video (static, small enough that the QA zoom probes stay in frame)
   const rn = recrop ? plan.reuseN ?? 1 : 0, rc = rn ? `scale(${rn % 2 ? -1.35 : 1.3}, ${rn % 2 ? 1.35 : 1.3}) translate(${[1, -1, 0][rn % 3] * w * 0.02}px, ${[-1, 0, 1][(rn + index) % 3] * h * 0.02}px)` : ''; // mirrored on odd repeats
   const drain = plan.shots[0]?.kind.startsWith('drain:') ? plan.shots[0].kind.slice(6).split('|').map(Number) : undefined; // hook counter counts with the jar
@@ -399,7 +403,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   const versus = scene.type === 'compare' || scene.type === 'before_after';
   // sub-shots: a long beat is cut into 2-3 s pieces, each a new framing (hard punch-in/out, like an editor's cut), so no picture holds > 3 s.
   // Beats with callouts/cards cut only the background (their labels and the object they label are laid out against the frame).
-  const nSub = subShots(dur), sub = Math.min(nSub - 1, Math.floor(t / (dur / nSub)));
+  const nSub = subShots(dur, cutSec), sub = Math.min(nSub - 1, Math.floor(t / (dur / nSub)));
   const [subZ, subX, subY] = sub === 0 ? [1, 0, 0] : SUB_FRAMES[(sub + index) % SUB_FRAMES.length];
   // 9:16 footage: a later sub-shot shows another strong clip of the same subject when stock found one (stockExtras), else a crop of the beat's clip
   const shotFile = tall && sub && !recrop ? (scene as {stockExtras?: {file: string}[]}).stockExtras?.[sub - 1]?.file : undefined, shown = shotFile ?? scene.stockFile;

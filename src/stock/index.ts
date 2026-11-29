@@ -221,7 +221,8 @@ export type StockRecord = Clip & {scene: number; query: string; /** the score a 
 /** Credit lines for the video description: one per distinct source that needs or deserves attribution. */
 export function creditLines(items: StockRecord[]): string[] {
   const seen = new Set<string>();
-  return items.flatMap(r => [r, ...(r.extra ?? [])]).flatMap(i => { const l = `${i.title ? `"${i.title.slice(0, 60)}" ` : ''}by ${i.author} (${i.license}) ${i.pageUrl}`; return seen.has(l) ? [] : (seen.add(l), [l]); });
+  // own 3D renders (CC0 assets) need no credit
+  return items.flatMap(r => [r, ...(r.extra ?? [])]).filter(i => i.provider !== 'blender').flatMap(i => { const l = `${i.title ? `"${i.title.slice(0, 60)}" ` : ''}by ${i.author} (${i.license}) ${i.pageUrl}`; return seen.has(l) ? [] : (seen.add(l), [l]); });
 }
 const SITE: Record<string, string> = {pixabay: 'Pixabay', pexels: 'Pexels', wikimedia: 'Wikimedia Commons', openverse: 'Openverse'};
 /** On-screen credit ("Source: ..."): Commons keeps its author (CC BY/BY-SA); a numeric or empty username shows the site instead ("12019" said nothing). */
@@ -232,7 +233,7 @@ export function stockScenes<S extends object>(scenes: S[], items: StockRecord[],
     const it = items.find(x => x.scene === i);
     if (!it) return s;
     const extras = (it.extra ?? []).filter(x => /^stock-cache\/[A-Za-z0-9._-]+$/.test(x.file) && fs.existsSync(path.join(cacheDir, path.basename(x.file)))).slice(0, 3).map(x => ({file: x.file, credit: creditOf(x)}));
-    return {...s, stockFile: it.file, ...(typeof it.score === 'number' ? {stockScore: it.score} : {}), stockCredit: creditOf(it), ...(extras.length ? {stockExtras: extras} : {})};
+    return {...s, stockFile: it.file, ...(typeof it.score === 'number' ? {stockScore: it.score} : {}), ...(it.provider === 'blender' ? {} : {stockCredit: creditOf(it)}), ...(extras.length ? {stockExtras: extras} : {})};
   });
 }
 
@@ -261,6 +262,9 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
   });
   const total = jobs.filter(Boolean).length;
   for (const [i, s] of scenes.entries()) {
+    // an own 3D clip (src/blender writeStock, docs/BLENDER.md) is the beat's picture: kept as is, never searched or vision-checked
+    const own3d = prev.find(x => x.scene === i && x.provider === 'blender');
+    if (own3d) { items.push(own3d); continue; }
     const st = jobs[i];
     if (!st) continue;
     let prior = prev.find(x => x.scene === i && [st.query, ...st.alts].includes(x.query) && (x.kind === st.kind || st.kind === 'video') && fs.existsSync(path.join(cache, path.basename(x.file))));
@@ -296,6 +300,7 @@ export async function stockForEpisode(epDir: string, scenes: {stock?: {query: st
     const used = () => new Set(items.flatMap(x => [x, ...(x.extra ?? [])]).map(x => x.pageUrl));
     for (const it of items) {
       const s = scenes[it.scene], dur = durs[it.scene] ?? String(s.narration ?? '').split(/\s+/).length / 3.3, need = Math.min(2, Math.ceil(dur / 2.4) - 1);
+      if (it.provider === 'blender') continue;
       if ((it.score ?? 0) < WIDE_WANT || need < 1) { delete it.extra; continue; }
       const old = prev.find(x => x.scene === it.scene && x.file === it.file)?.extra?.filter(x => fs.existsSync(path.join(cache, path.basename(x.file)))) ?? [];
       it.extra = old.slice(0, need);

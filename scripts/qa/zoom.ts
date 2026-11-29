@@ -4,7 +4,7 @@
 // A plain frame diff of the video was rejected (captions, titles and moving footage swamp a 4% Ken Burns); zoomFrames.ts measures the rendered layers with marker squares.
 import fs from 'node:fs';
 import {episodeDir, loadEpisode} from '../../src/schema.js';
-import {beatZoom, subShots} from '../../src/fullbleed/FullBleedScene.js';
+import {beatZoom, is3d, subShots} from '../../src/fullbleed/FullBleedScene.js';
 import {planEpisode, wideStockDrop} from '../../src/fullbleed/episodePlan.js';
 
 /** Scenes with their stock clip as the renderer shows it (a weak 16:9 clip is dropped for a drawn hero). */
@@ -28,9 +28,11 @@ export function visualChanges(id: string): number[] {
   const tall = ep.format !== 'wide';
   return scenes.map((s, i) => {
     // 9:16 footage (own clip or a re-cropped one) cuts to a new crop/segment every sub-shot (FOOTAGE_CROPS), whatever the beat type
-    if (tall && (s.stockFile || plans[i].reuse)) return subShots(dec.scenes[i].durSec);
+    const cut = ep.style?.cutSec;
+    if (is3d(s.stockFile)) return 1; // an own 3D clip is one continuous shot per beat
+    if (tall && (s.stockFile || plans[i].reuse)) return subShots(dec.scenes[i].durSec, cut);
     const holds = /\.mp4$/i.test(s.stockFile ?? '') || ['list', 'checklist', 'stats', 'table', 'timeline', 'compare', 'before_after'].includes(s.type);
-    return Math.max(plans[i].shots.length, holds ? 1 : subShots(dec.scenes[i].durSec));
+    return Math.max(plans[i].shots.length, holds ? 1 : subShots(dec.scenes[i].durSec, cut));
   });
 }
 
@@ -52,7 +54,7 @@ export function zoomRows(id: string): BeatZoomRow[] {
   const plans = planEpisode(scenes, words, dec.scenes.map((d: any) => d.durSec));
   return scenes.map((s, i) => {
     const kind = !s.stockFile ? 'drawn' : /\.mp4$/i.test(s.stockFile) ? 'video' : 'photo';
-    const z = beatZoom({mv: plans[i].camera, close: plans[i].zoom === 'close', index: i, stockFile: s.stockFile, fixedStage: false, dur: dec.scenes[i].durSec, tall: ep.format !== 'wide'});
+    const z = beatZoom({mv: plans[i].camera, close: plans[i].zoom === 'close', index: i, stockFile: s.stockFile, fixedStage: false, dur: dec.scenes[i].durSec, tall: ep.format !== 'wide', cutSec: ep.style?.cutSec});
     const over = [
       ...(z.move > (kind === 'photo' ? ZOOM_LIMITS.photo : kind === 'video' ? 0.001 : ZOOM_LIMITS.move) ? [`move ${(z.move * 100).toFixed(1)}%`] : []),
       ...(z.cut > ZOOM_LIMITS.cut ? [`cut ${(z.cut * 100).toFixed(1)}%`] : []), ...(z.layers > ZOOM_LIMITS.layers ? [`${z.layers} layers zoom`] : []),

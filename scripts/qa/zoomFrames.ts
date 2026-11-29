@@ -62,7 +62,7 @@ export async function frameZoomRows(id: string, log: (m: string) => void = () =>
       // a 16:9 clip scored <= 5 is not shown (drawn hero instead): measured as drawn (lf-inflation-fb beats 29, 53 failed as 'video moves')
       const file = wideStockDrop(episode.scenes[i], comp.width > comp.height) ? undefined : episode.scenes[i].stockFile, kind = !file ? 'drawn' : /\.mp4$/i.test(file) ? 'video' : 'photo';
       // the beat's own frames: after its transition-in (froms..starts) and before the next beat's transition starts (ends = next froms); scene time 0 = froms
-      const n = subShots(d.durSec), len = d.durSec / n, f0 = L.starts[i] + 1, bounds = Array.from({length: n + 1}, (_, k) => (k === n ? L.ends[i] : L.froms[i] + Math.round(k * len * fps)));
+      const n = subShots(d.durSec, episode.style?.cutSec), len = d.durSec / n, f0 = L.starts[i] + 1, bounds = Array.from({length: n + 1}, (_, k) => (k === n ? L.ends[i] : L.froms[i] + Math.round(k * len * fps)));
       let move = 0, cut = 0;
       const moving = new Set<Layer>();
       for (let k = 0; k < n; k++) {

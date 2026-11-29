@@ -72,3 +72,11 @@ test('footage cut rhythm: shots <= 2.4 s, clip segments stay inside the 20 s cli
   }
   assert.equal(median([3, 1, 2]), 2); assert.equal(median([1, 2, 3, 4]), 2.5);
 });
+
+import {buildSentencePhrases} from '../../src/fx/punch.js';
+test('sentence captions: one cue per sentence, a long one split evenly into <= 9 words', () => {
+  const ws = 'So you drill a hole. But the nail slips out of the hole every single time it shakes hard.'.split(' ').map((w, i) => ({w, start: i * 0.3, end: i * 0.3 + 0.25}));
+  const ph = buildSentencePhrases([ws]);
+  assert.deepEqual(ph.map(p => p.words.length), [5, 7, 7]);
+  assert.equal(ph[0].words.at(-1)!.w, 'hole.');
+});

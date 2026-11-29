@@ -1,5 +1,5 @@
 import React from 'react';
-import {DISPLAY, clamp, easeOut, spring} from '../theme';
+import {DISPLAY, SANS, clamp, easeOut, spring} from '../theme';
 import {isFunctionWord, type CaptionWord, type Phrase} from './captions';
 import {numeralize} from '../pipeline/speech';
 
@@ -128,4 +128,27 @@ export const PunchCaptions: React.FC<{phrases: Phrase[]; t: number; accent: stri
       })()}
     </>
   );
+};
+
+/** 'sentence' captions (3D Shorts, refs A/E): one sentence (or half of a long one) per cue, at most `max` words, split evenly. */
+export function buildSentencePhrases(sceneWords: CaptionWord[][], max = 9): Phrase[] {
+  const out: Phrase[] = [];
+  for (const ws0 of sceneWords) {
+    const ws = numeralWords(ws0);
+    let a = 0;
+    ws.forEach((w, k) => {
+      if (!/[.!?]$/.test(w.w) && k < ws.length - 1) return;
+      const s = ws.slice(a, k + 1), n = Math.ceil(s.length / max), per = Math.ceil(s.length / n);
+      for (let i = 0; i < s.length; i += per) { const c = s.slice(i, i + per); out.push({start: c[0].start, end: c[c.length - 1].end, words: c}); }
+      a = k + 1;
+    });
+  }
+  return out;
+}
+/** Sentence captions: white sentence case, max 2 lines, thin shadow, centred at ~68% height (refs A/E); a short fade, no pop. */
+export const SentenceCaptions: React.FC<{phrases: Phrase[]; t: number; w: number; h: number}> = ({phrases, t, w, h}) => {
+  const p = phrases.find(x => t >= x.start - 0.05 && t <= x.end + 0.25);
+  if (!p) return null;
+  const text = p.words.map(x => x.w).join(' ').replace(/[,;:]$/, ''), size = Math.min(w * 0.058, (w * 0.84 * 2) / (text.length * 0.5));
+  return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top: h * 0.68 - size * 1.2, textAlign: 'center', fontFamily: SANS, fontWeight: 700, fontSize: size, lineHeight: 1.2, color: '#fff', textShadow: '0 2px 6px rgba(0,0,0,0.75)', opacity: clamp((t - p.start + 0.05) / 0.1)}}>{text}</div>;
 };
