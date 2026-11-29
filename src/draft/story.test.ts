@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Episode} from '../schema.js';
 import {checkShots, repairShots} from './storyboard.js';
 import {scoreScript} from './score.js';
-import {DEVICES, extraNumbers, hookHeuristic, pickDevice} from './story.js';
+import {DEVICES, extraNumbers, hookHeuristic, pickDevice, SHAPES} from './story.js';
 
 const sc = (narration: string, extra: object = {}) => ({type: 'talk', emotion: 'explaining', narration, emphasis: [], ...extra});
 const mk = (n: string[]) => Episode.parse({id: 't', title: 't', series: 's', seed: 0, format: 'short', look: 'fullbleed', scenes: n.map(x => sc(x))});
@@ -15,6 +15,14 @@ test('pickDevice avoids recent devices and is deterministic per topic', () => {
   assert.equal(pickDevice('x', [], 'simulation').id, 'simulation');
   for (const t of ['Bats are not blind', 'Why onions make you cry', 'Bulls and red capes']) assert.ok(!['simulation', 'banks_trick', 'before_after'].includes(pickDevice(t, []).id), t);
   assert.equal(new Set(DEVICES.map(x => x.id)).size, DEVICES.length);
+});
+test('pickDevice routes topics to the measured shapes; money topics and --device keep their choice', () => {
+  const pick = (t: string) => pickDevice(t, [], undefined, {}).id;
+  assert.equal(pick('Why are airplane windows round'), 'fix_chain');
+  assert.equal(pick('Why do Norwegian houses have grass roofs'), 'question_bust');
+  assert.equal(pick('Why fire crews wrap cabins in foil'), 'story_you_see');
+  assert.ok(!SHAPES.some(s => s.id === pick('Why is rent so expensive')));
+  assert.equal(pickDevice('Why fire crews wrap cabins in foil', [], 'question_bust').id, 'question_bust');
 });
 test('extraNumbers reads numbers from fields and text', () => {
   assert.deepEqual(extraNumbers({name: 'Anna', age: 28, numbers: [4200], situation: 'owes $1,500 on a card'}).sort((a, b) => a - b), [28, 1500, 4200]);

@@ -5,7 +5,7 @@ import {loadChannel, channelContext, DEFAULT_CHANNEL_ID} from '../channel/channe
 import {requireClient, STAGE_MODELS} from '../llm/llm.js';
 import {splitBeats} from './beats.js';
 import {researchFacts, type Fact} from './facts.js';
-import {closeLoop, concreteGaps, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle} from './story.js';
+import {closeLoop, concreteGaps, deviceById, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle} from './story.js';
 import {truthJudge} from './truthJudge.js';
 import {criticNotes, criticPass, ensurePayoff} from './critic.js';
 import {editPass, fixEpisode} from './editor.js';
@@ -76,8 +76,9 @@ try {
   }
   const fixed = fixEpisode(ep4, lang);
   // the last line loops back to the hook; the stock closer is only the fallback
-  const closer = storyOn ? await closeLoop({client, hook: fixed.scenes[0]?.narration ?? '', topic, lang, model, log}) : null;
-  const closed = closer ? {...fixed, scenes: [...fixed.scenes, {type: 'talk', emotion: 'neutral', emphasis: [], narration: closer}] as typeof fixed.scenes} : ensurePayoff(fixed, lang);
+  const shaped = !!deviceById(ep0.device)?.closing; // a measured shape writes its own ending ("This is a rivet.", a soft closer, the payoff image)
+  const closer = storyOn && !shaped ? await closeLoop({client, hook: fixed.scenes[0]?.narration ?? '', topic, lang, model, log}) : null;
+  const closed = shaped ? fixed : closer ? {...fixed, scenes: [...fixed.scenes, {type: 'talk', emotion: 'neutral', emphasis: [], narration: closer}] as typeof fixed.scenes} : ensurePayoff(fixed, lang);
   // Shorts come back from the part calls at 25-35 s; below 40 s estimated, add plain beats (no new numbers) before recap + CTA up to ~48 s
   const secs = (e: typeof closed) => e.scenes.reduce((a, s) => a + estSec(s) + SCENE_PAD, 0);
   const padded = values.short && secs(closed) < 40 ? await addScenes(client, closed, {model, lang, log, minWords: closed.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0) + Math.round((46 - secs(closed)) * 2.3), max: 3, before: 2}) : closed;

@@ -18,7 +18,35 @@ export type Device = {
   /** one brief per section (cycled): the job of that section in this device */
   roles: string[];
   opening: string;
+  /** script shapes measured on pro Shorts (docs/VISUAL-BAR.md reference set 2): topics this shape is picked for, the hook's fixed shape and the closing brief */
+  topic?: RegExp; hook?: string; closing?: string;
 };
+
+const FILMABLE = 'Every line names one concrete thing a camera can film in one state (an object, a material, a person doing one action): the picture is the sentence. No abstract-only lines.';
+/** The 3 measured shapes (refs A, C/E, D). Picked by topic before the rotation; `--device <id>` overrides. */
+export const SHAPES: Device[] = [
+  {id: 'fix_chain', name: 'Fix chain (problem -> fix -> name the term)', topic: /\b(how (does|do|is|are|did)|works?|built|engine|machine|shaped?|round|square|windows?|bridges?|rivets?|bunkers?|locks?|valves?|tyres?|tires?|wheels?|air ?planes?|planes?|ships?|towers?|doors?|screws?|nails?|knots?|zippers?|bolts?|hinges?|dams?|tunnels?)\b/i,
+    plan: `Explain how the thing works by building it from scratch as a chain of problems and fixes, the way an engineer would. Start from the simplest version ("If you X, you have Y."). Each section: "But <the concrete problem that version has>. So you <the concrete fix>." End by naming the real thing: "This is a <term>." ${FILMABLE}`,
+    extras: '{"term": "the real name of the finished thing", "chain": ["each step as problem -> fix, 4 to 8 words"]}',
+    roles: ['start with "But" and the concrete problem of the current version, then "So you" and the fix, on a part you can see', 'the fix brings a new problem: "But ..." then "So ..." again, naming the part and its state', 'the last fix: what the part looks like now and why it holds'],
+    opening: 'Beat 1 is the simplest version as "If you <do X>, you have <Y>." Beat 2 shows it working, beat 3 starts the first "But".',
+    hook: '"If you <do one simple physical action>, you have <a simple thing>." The simplest version of the topic\'s object; no number needed.',
+    closing: 'Name the term in one beat: "This is a <term>." (the real name of the finished thing), then one beat with a concrete picture of where it is used.'},
+  {id: 'question_bust', name: 'Question myth-bust (two questions -> Surprisingly -> facts)', topic: /^\s*why\b|\bwhy (do|does|did|are|is|was|were)\b/i,
+    plan: `Answer one curiosity question: two short questions the viewer would ask, then "Surprisingly, ..." with the real answer, then 2 or 3 concrete facts, then a soft closer that leaves one image. ${FILMABLE}`,
+    extras: '{"question": "the first question", "doubt": "the follow-up doubt question", "answer": "the real answer in one sentence"}',
+    roles: ['one concrete fact: name the material or object and what it does', 'the next fact: how people build or use it, a thing you can film', 'the fact that surprises most, shown as one concrete picture'],
+    opening: 'Beat 1 is the first question ("Why do <people> <do the odd thing>?"). Beat 2 is the doubt question ("Wouldn\'t that <obvious problem>?"). Beat 3 starts with "Surprisingly," and gives the answer.',
+    hook: 'a plain "Why do ..." question about the odd thing, under 12 words, ending in a question mark.',
+    closing: 'a soft closer: one calm beat with a concrete picture (the people, the place, the object) that sums it up; no recap list, no "follow" line.'},
+  {id: 'story_you_see', name: 'Story + "You see" (odd act -> reaction -> danger -> fact -> payoff)', topic: /\b(wrap(s|ped|ping)?|cover(s|ed|ing)?|spray(s|ed|ing)?|bur(y|ies|ied)|paint(s|ed|ing)?|soak(s|ed|ing)?|hang(s|ing)?)\b/i,
+    plan: `Tell it as one short scene. A person who is always generic and hypothetical ("a man", "one family", "a cabin owner"; never a first name, never told as a real event) does something that looks odd. Others laugh or stare. Then the danger arrives. Then "You see, <the real sourced fact that explains it>." End on the payoff image: what is still standing, still safe, still working. No invented numbers or statistics. ${FILMABLE}`,
+    extras: '{"person": "a generic role, e.g. a cabin owner", "odd_action": "one sentence", "danger": "one sentence", "fact": "the real fact"}',
+    roles: ['the odd action in detail, one filmable step per beat', 'the danger arrives: what you would see and hear', 'start with "You see," and give the real fact that explains the odd action'],
+    opening: 'Beat 1 shows the generic person doing the odd thing ("This man is wrapping his whole cabin in foil."). Beat 2: others react (they laugh, they stare).',
+    hook: 'a generic person doing the odd thing, as a picture: "This man is wrapping his cabin in foil." Never a name, no number needed.',
+    closing: 'the payoff image: one beat showing the result (the thing still standing or safe), then one short line that lands the point.'},
+];
 
 export const DEVICES: Device[] = [
   {id: 'anecdote', name: 'Cold-open anecdote', plan: 'Open INSIDE a short true-to-life story of one named person (first name, age, one concrete situation, 2 or 3 amounts). The sections follow what happened to them step by step and explain the money mechanics behind each step. The twist is what Anna (or whoever) could have done differently. The person\'s first line labels them as a hypothetical ("Say you\'re Anna, 34..."); never tell it as a real anecdote.',
@@ -46,7 +74,7 @@ export const DEVICES: Device[] = [
     extras: '{"questions": ["the question chain, 3 to 5 questions"]}',
     roles: ['ask the question, answer it with a number', 'the answer raises the next question: ask it and answer it', 'the last question, the one that matters most, and its answer'], opening: 'Beat 1 is the first question, short. Beats 2-3 say why it matters.'},
 ];
-export const deviceById = (id?: string) => DEVICES.find(d => d.id === id);
+export const deviceById = (id?: string) => [...DEVICES, ...SHAPES].find(d => d.id === id);
 
 /** Devices used by the most recent episodes (episode.json `device`), newest first. */
 export function recentDevices(epsRoot: string, n = 3): string[] {
@@ -76,6 +104,9 @@ const MONEY_DEVICES = ['simulation', 'banks_trick', 'before_after'];
 const MONEY_TOPIC = /[$€£%]|\b(money|price|cost|pay|paid|loan|debt|sav(e|ing)|invest|interest|budget|fee|tax|salary|wage|bill|card|bank|mortgage|rent|inflation|subscription|insurance|stock|fund|cash|dollar|spend)/i;
 export function pickDevice(topic: string, recent: string[], force?: string, retention: Record<string, number> = deviceRetention()): Device {
   const f = deviceById(force); if (f) return f;
+  // measured shapes by topic (story > fix chain > question), money topics keep the rotation: "Why is rent so high" is not a myth-bust Short
+  const shape = MONEY_TOPIC.test(topic) ? undefined : SHAPES.find(s => s.id === 'story_you_see' && s.topic!.test(topic)) ?? SHAPES.find(s => s.topic!.test(topic));
+  if (shape) return shape;
   // money-shaped devices only for money topics: "Bats are not blind" as a 10-year simulation opened "If you did bat eyes for 10 years" (wr-bats)
   const fits = MONEY_TOPIC.test(topic) ? DEVICES : DEVICES.filter(d => !MONEY_DEVICES.includes(d.id));
   const free = fits.filter(d => !recent.includes(d.id));
@@ -138,7 +169,10 @@ export async function judgeHooks(client: Client, lines: string[], model?: string
 /** 5 hook candidates, one per formula, judged; below HOOK_TARGET one more round gets the judge's best as the bar to beat. Numbers must pass `allowedOk`. */
 export async function pickHook(o: {client: Client; topic: string; outlineHook: string; stakes: string; device?: Device; lang?: string; model?: string; allowedOk: (h: string) => boolean; log?: (m: string) => void}): Promise<string> {
   const formulas = Object.entries(HOOK_FORMULAS).map(([k, v]) => `${k}: ${v}`).join('\n');
-  const sys = `You write the first spoken line of a vertical Short.${isHu(o.lang) ? `\n${LANG_RULES.hu}` : ''} It must stop a scroll in 3 seconds: under 12 words, a specific claim (a number or an everyday first-name person; never a real celebrity or public figure), opens a question the video answers, signal first: no greeting, no "in this video", no "did you know", no backstory, no hollow shock, no symbols like = or + (it is spoken). Use only numbers that appear in the given facts. Write 5 lines, each from a DIFFERENT formula:\n${formulas}\nAlso give a 5-7 word on-screen overlay per line that says the same promise in different words. Output ONLY JSON: {"hooks": [{"formula": "curiosity_gap", "line": "...", "overlay": "..."}, ... 5 items]}`;
+  const how = o.device?.hook
+    ? `It must stop a scroll in 3 seconds: under 12 words, signal first: no greeting, no "in this video", no "did you know", no hollow shock, no symbols like = or + (it is spoken), no names of people. Use only numbers that appear in the given facts. Write 5 different lines, every one in this fixed shape: ${o.device.hook}\nUse "formula": "shape".`
+    : `It must stop a scroll in 3 seconds: under 12 words, a specific claim (a number or an everyday first-name person; never a real celebrity or public figure), opens a question the video answers, signal first: no greeting, no "in this video", no "did you know", no backstory, no hollow shock, no symbols like = or + (it is spoken). Use only numbers that appear in the given facts. Write 5 lines, each from a DIFFERENT formula:\n${formulas}`;
+  const sys = `You write the first spoken line of a vertical Short.${isHu(o.lang) ? `\n${LANG_RULES.hu}` : ''} ${how}\nAlso give a 5-7 word on-screen overlay per line that says the same promise in different words. Output ONLY JSON: {"hooks": [{"formula": "curiosity_gap", "line": "...", "overlay": "..."}, ... 5 items]}`;
   let pool: (Cand & {s: number})[] = [], tried = 0, bar = '';
   for (let round = 0; round < 2; round++) {
     let cands: Cand[] = [];
