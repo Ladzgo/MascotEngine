@@ -32,6 +32,11 @@ Szabályok:
 - Lemez: ~32 GB szabad (93%); Blender-cache ~25 MB; régi renderek törölhetők, ha kell (előbb nézd meg).
 
 Következő lépések (prioritás):
+0. ÉRTELEM ELŐSZÖR (user, 2026-11-29: „végignéztem a tesztvideókat, semmi értelmük”). Minden tesztvideó egy közzétehető, értelmes Short legyen, ne pipeline-próba:
+   - Egy világos kérdés → egy világos válasz; a néző egy mondatban vissza tudja mondani, mit tanult. Szkript render ELŐTT: logika + igazság ellenőrzés (minden állítás forrással), a „So you… But…” lánc minden lépése okkal következzen az előzőből.
+   - A kép magában is elmondja a történetet (néma teszt): nyitó helyzetkép (hol vagyunk: repülőgép szárnya/törzse közelről, utána rázoom a lemezre), és minden mondatban a cselekvés LÁTHATÓAN megtörténik (a szög kicsúszik a rázkódástól, az anya lecsavarodik, a varrat megreped, a szegecs vége szétlapul). Lebegő, kontextus nélküli alkatrész = rossz.
+   - Új QA-check „néma teszt”: a vision modell csak a képkockákból (hang/felirat nélkül) írja le a történetet; az LLM összeveti a szkripttel; < 7/10 → nem kész. Plusz „egy mondat” check: LLM a szkriptből egy mondatban összefoglalja a tanulságot, ha nem megy → szkript újra.
+   - A bl-rivet szkript logikus, de a képei nem mutatják a cselekvést és a kontextust: ezt kell először javítani (helyzetkép, látható mozgás, rázkódás jelzése).
 1. bl-rivet minőség a ref C szintjére: a végső hátrahúzásnál a felhőpadló még lapos textúra, a kis pad lebeg a repülő mellett; a tárgyak játékszerűek (több bevel, kopás/roughness-variáció, kontakt-árnyék/AO), a refekkel képkockánként összevetve, állóképeken iterálva. A user nézze meg és mondja meg, mi zavarja leginkább.
 2. Szkriptíró 3D-re: jobb fix_chain/story_you_see szkript ingyenes modellel (pl. lépésenkénti generálás + ellenőrzés, vagy erősebb ingyenes Groq modell), minden sor renderelhető 3D cselekvés, tények forrással. Addig 5 kézzel írt, forrásolt téma (miért kerek a repülőablak, hegyi bunker, fóliázott faház, ...).
 3. Pipeline egy parancsra: 3d formátumnál draft → tts → direct → `tsx src/blender/cli.ts <id>` → render --final → qa (package.json: "blender", "blender:assets" scriptek), Studióban is.
