@@ -121,7 +121,7 @@ export const StyleProfile = z.object({
   /** target words per minute of speech (Shorts refs: 177-222) */
   wpm: z.number().min(120).max(240).optional(),
   /** word = one word per cue (refs B/D), phrase = 2-5 words (ref C), sentence = 2-line sentence (refs A/E) */
-  captions: z.enum(['word', 'phrase', 'sentence']).optional(),
+  captions: z.enum(['word', 'phrase', 'sentence', 'reveal']).optional(), // reveal = word-by-word build-up, earlier words grey (ref F)
   /** seconds per hard cut; 0 = one continuous camera, cut only on a scene change (3d) */
   cutSec: z.number().min(0).max(10).optional(),
 });
