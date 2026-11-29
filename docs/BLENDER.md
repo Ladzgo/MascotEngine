@@ -85,19 +85,30 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   frame. `shake` jitters the camera (vibration reads on mute). `intro` = establishing move inside the beat: the camera starts on the intro shot and
   log-zooms into `shot` by fraction `until` (bl-rivet: whole airliner -> the wing panel in 1.7 s).
 - **Wear pass** (anti toy look, on by default): every opaque PBR material gets ambient occlusion in creases/contacts (AO distance `wear_dist`, world
-  units) and roughness noise (+-0.12, `wear_scale`). Emissive, glass, crack and sky materials are skipped. `"wear": 0` turns it off.
+  units), roughness noise (+-0.12, `wear_scale`) and low-frequency grime (colour x 0.78..1). Emissive, glass, crack and sky materials are skipped.
+  `"wear": 0` turns it off (measured on bl-rivet beat 1: RMSE 2.5 % between wear 0 and 1 - subtle; bevels and the reflection HDRI matter more).
+- **Reflections**: `world.reflect: "aircraft_workshop"` (any catalog HDRI or path; `reflect_rotation`, `reflect_strength`) lights and reflects in
+  materials while camera rays still see the gradient sky / cloud deck (Light Path "Is Camera Ray"). Chrome, steel and aluminium stop looking like
+  grey plastic. Use it in every metal-parts video.
+- **Readable in single frames** (the mute test samples 3 stills per beat at 15/50/85 %): vibration = `shakelines` marks + a big `shake` on the
+  parts + camera `shake`; state changes must already be visible at 15 % and finished by 85 % (crack grows in 0.12-0.45); the subject must be
+  >= 15 % of the frame width (432 px wide stills).
 - **Camera**: per beat one shot (orbit around `target`: yaw 0 = from -Y, pitch up, `dist`). Inside a beat it keeps moving (`drift` dolly-in fraction,
   `orbit` degrees, `rise`). Between beats it flies over the boundary: `glide` (0.9 s smootherstep, ref C) or `whip` (0.32 s, motion-blurred, refs A/E).
   Depth of field follows the target (`fstop`). Clip range follows the shot scale.
-- **Parts**: box, plane, cylinder, cone, sphere, torus, hex, nail, screw, nut, washer, rivet (`head` round|flush), hammer, torch, bead (weld seam),
-  crack, spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building (window bands), mountain
+- **Parts**: box, plane, cylinder, cone, sphere, torus, hex, nail (diamond point, grip grooves, chamfered head), screw, nut (hex with threaded
+  hole, `hole`), washer, rivet (`head` round|flush), hammer (claw hammer: oval hickory handle, forged head, polished face +X, split claw -X),
+  torch (MIG: copper nozzle, chrome gooseneck, ribbed grip, hose), rivet_gun (pneumatic, tip at origin pointing -Z, `material` = body colour),
+  sparks (`count` glowing streaks, `radius`; spin it for flicker), shakelines (vibration marks ")))" in XZ, `radius`, `thickness`),
+  bead (rippled weld seam from the origin along +X), crack (`thickness`, `branches`), spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building (window bands), mountain
   (displaced rock massif), airplane, tree (pine), cabin (log cabin), lamp (emissive box), light (`kind` point|area|spot|sun, `energy`),
   smoke (volumetric column: `radius`, `length`, `density`, `color`), asset (`asset`: catalog name, `height`, `anim`: clip name),
   device (`device` phone|monitor|laptop, `screen`: PNG path shown emissive on the screen), desk (top at z=0), stanchion (`length`), rope (velvet,
   `length` span, `radius`), drawer, cable (tangle in `size`), pastry.
 - **Materials**: aluminium, steel, chrome, dark_metal, brass, copper, paint_white, paint_blue, primer (green zinc chromate), section (beige cut),
   plastic_yellow, rubber, rock, concrete, dirt, wood, dark_wood, grass, glass, dark_glass, water, hot (glowing orange), lamp (emissive), crack,
-  facade, velvet, foil, pastry. `color` overrides the base colour.
+  facade, velvet, foil, pastry, hickory (tool-handle wood, grain along Z), forged (dark mottled steel), matte_alu (bead-blasted: rivet heads
+  read by shading, not mirror highlights). `color` overrides the base colour.
 - **Actions** (window `at` = fraction of the beat, default [0.15, 0.85], eased): show, hide (instant), move (`to` or `by`), rotate (`to`/`by` degrees),
   scale (`to`), spin (`turns`, `axis`, optional `by` travel = unscrew), squash (`amount`: shorter in Z, fatter in XY), grow (from nothing along `axis`),
   appear / vanish (scale pop), open (door swing, `amount` degrees), shake (`amount`, `axis`; ends where it started), glow / cool / color (per-object

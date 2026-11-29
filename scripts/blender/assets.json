@@ -16,6 +16,7 @@
     {"name": "crate", "kind": "model", "tags": ["crate", "box", "wood"], "height": 0.6, "source": "polyhaven", "id": "wooden_crate_01", "author": "Poly Haven", "license": "CC0"},
     {"name": "street_lamp", "kind": "model", "tags": ["lamp", "street", "city"], "height": 4.5, "source": "polyhaven", "id": "street_lamp_01", "author": "Poly Haven", "license": "CC0"},
     {"name": "sky_partly_cloudy", "kind": "hdri", "tags": ["sky", "day", "clouds"], "source": "polyhaven", "id": "kloofendal_48d_partly_cloudy_puresky", "author": "Poly Haven (Greg Zaal)", "license": "CC0"},
-    {"name": "forest_day", "kind": "hdri", "tags": ["forest", "day", "trees"], "source": "polyhaven", "id": "autumn_forest_01", "author": "Poly Haven", "license": "CC0"}
+    {"name": "forest_day", "kind": "hdri", "tags": ["forest", "day", "trees"], "source": "polyhaven", "id": "autumn_forest_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "aircraft_workshop", "kind": "hdri", "tags": ["hangar", "workshop", "indoor", "reflections"], "source": "polyhaven", "id": "aircraft_workshop_01", "author": "Poly Haven (Oliksiy Yakovlyev)", "license": "CC0"}
   ]
 }

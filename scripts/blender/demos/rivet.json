@@ -21,7 +21,7 @@
     {"id": "torch", "part": "torch", "radius": 0.35, "length": 2.5, "loc": [2, 3, 0.9], "rot": [0, -20, 0], "hidden": true},
     {"id": "spark", "part": "sphere", "radius": 0.28, "loc": [2.3, 3, 0.45], "material": "lamp", "color": [0.7, 0.85, 1.0], "hidden": true},
     {"id": "weldLight", "part": "light", "kind": "point", "energy": 30, "color": [0.75, 0.85, 1.0], "loc": [2.3, 3, 1.0], "hidden": true},
-    {"id": "bead", "part": "bead", "radius": 0.28, "length": 12, "loc": [8, 3, 0.3], "material": "hot", "hidden": true},
+    {"id": "bead", "part": "bead", "radius": 0.28, "length": 12, "loc": [2, 3, 0.3], "material": "hot", "hidden": true},
     {"id": "crack", "part": "crack", "radius": 0.3, "length": 10, "loc": [8, 3, 0.42], "material": "crack", "hidden": true},
 
     {"id": "rivet", "part": "rivet", "radius": 0.25, "length": 0.6, "loc": [24, 0, 4], "material": "aluminium", "color": [0.78, 0.74, 0.66], "cut": true, "hidden": true},

@@ -143,6 +143,7 @@ def make_material(kind, color=None):
         nt.links.new(n_.outputs['Fac'], mr_.inputs['Value']); nt.links.new(mr_.outputs['Result'], b.inputs['Roughness'])
     elif kind == 'steel': m, nt, b = principled(kind, c or (0.6, 0.61, 0.62), 1.0, 0.3); noise_mix(nt, b, c or (0.55, 0.56, 0.57), c or (0.66, 0.66, 0.67), 40, 4, (0.25, 0.4))
     elif kind == 'chrome': m, nt, b = principled(kind, c or (0.94, 0.94, 0.95), 1.0, 0.06)
+    elif kind == 'matte_alu': m, nt, b = principled(kind, c or (0.72, 0.73, 0.74), 1.0, 0.55); noise_mix(nt, b, c or (0.64, 0.65, 0.66), c or (0.76, 0.77, 0.78), 30, 4, (0.48, 0.66))  # bead-blasted: no mirror highlights, shape reads by shading
     elif kind == 'dark_metal': m, nt, b = principled(kind, c or (0.16, 0.16, 0.17), 1.0, 0.38)
     elif kind == 'brass': m, nt, b = principled(kind, c or (0.85, 0.65, 0.3), 1.0, 0.25)
     elif kind == 'copper': m, nt, b = principled(kind, c or (0.95, 0.55, 0.38), 1.0, 0.22)
@@ -150,6 +151,18 @@ def make_material(kind, color=None):
     elif kind == 'paint_blue': m, nt, b = principled(kind, c or (0.03, 0.12, 0.45), 0.0, 0.3, Coat_Weight=0.4)
     elif kind == 'primer': m, nt, b = principled(kind, c or (0.13, 0.19, 0.07), 0.0, 0.5); noise_mix(nt, b, (0.11, 0.16, 0.06), c or (0.15, 0.21, 0.08), 3, 4, (0.42, 0.6))
     elif kind == 'section': m, nt, b = principled(kind, c or (0.8, 0.64, 0.44), 0.0, 0.6)
+    elif kind in ('hickory', 'forged'):  # varnished tool-handle wood with grain along local Z / blued forged steel with hammer-scale mottling
+        wood = kind == 'hickory'
+        m, nt, b = principled(kind, c or ((0.62, 0.38, 0.18) if wood else (0.11, 0.115, 0.125)), 0.0 if wood else 1.0, 0.4, Coat_Weight=0.5 if wood else 0.0)
+        v = tex_coord(nt, 1.0); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (9, 9, 0.5) if wood else (3, 3, 3); nt.links.new(v, mp.inputs['Vector'])
+        n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = 3 if wood else 6; n_.inputs['Detail'].default_value = 10; n_.inputs['Distortion'].default_value = 0.6 if wood else 0.2
+        nt.links.new(mp.outputs['Vector'], n_.inputs['Vector'])
+        rp = nt.nodes.new('ShaderNodeValToRGB'); e0, e1 = rp.color_ramp.elements; e0.position, e1.position = 0.35, 0.65
+        lo, hi = ((0.36, 0.19, 0.08), c or (0.72, 0.47, 0.24)) if wood else ((0.05, 0.05, 0.06), c or (0.2, 0.2, 0.21))
+        e0.color, e1.color = (*lo, 1), (*hi, 1); nt.links.new(n_.outputs['Fac'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], b.inputs['Base Color'])
+        mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = (0.3, 0.55) if wood else (0.3, 0.7)
+        nt.links.new(n_.outputs['Fac'], mr.inputs['Value']); nt.links.new(mr.outputs['Result'], b.inputs['Roughness'])
+        bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.08 if wood else 0.25; nt.links.new(n_.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
     elif kind == 'plastic_yellow': m, nt, b = principled(kind, c or (0.92, 0.6, 0.04), 0.0, 0.35)
     elif kind == 'rubber': m, nt, b = principled(kind, c or (0.03, 0.03, 0.03), 0.0, 0.8)
     elif kind == 'rock': m, nt, b = principled(kind, c or (0.4, 0.36, 0.33), 0.0, 0.85); rock(nt, b, c)
@@ -279,10 +292,11 @@ class MB:
     def torus(self, m, R, r, mtx=Matrix(), segs=64, rsegs=16):
         pts = [(R * math.cos(2 * math.pi * i / segs), R * math.sin(2 * math.pi * i / segs), 0) for i in range(segs)]
         return self.sweep(m, pts, r, mtx, rsegs, closed=True)
-    def sweep(self, m, pts, r, mtx=Matrix(), rsegs=12, closed=False):
-        """Tube of radius r along a polyline (springs, rings, wires)."""
-        before = set(self.bm.faces); rings = []; n = len(pts)
+    def sweep(self, m, pts, r, mtx=Matrix(), rsegs=12, closed=False, r1=None, smooth=True):
+        """Tube of radius r along a polyline (springs, rings, wires); r1 = radius at the last point (tapered claws, crack tips)."""
+        before = set(self.bm.faces); rings = []; n = len(pts); r0 = r
         for i, p in enumerate(pts):
+            if r1 is not None: r = r0 + (r1 - r0) * i / max(1, n - 1)
             p = Vector(p); a = Vector(pts[(i - 1) % n] if (closed or i > 0) else pts[i]); c = Vector(pts[(i + 1) % n] if (closed or i < n - 1) else pts[i])
             t = (c - a).normalized(); u = t.cross(Vector((0, 0, 1)))
             if u.length < 1e-4: u = t.cross(Vector((0, 1, 0)))
@@ -293,7 +307,7 @@ class MB:
             for k in range(rsegs): self.bm.faces.new((A[k], A[(k + 1) % rsegs], B[(k + 1) % rsegs], B[k]))
         if not closed:
             self.bm.faces.new(list(reversed(rings[0]))); self.bm.faces.new(rings[-1])
-        return self._tag(before, m, True)
+        return self._tag(before, m, smooth)
     def screen(self, m, w, h, mtx=Matrix()):
         """One quad in the XZ plane facing -Y, UV-mapped 0..1 (device screens)."""
         uv = self.bm.loops.layers.uv.verify(); before = set(self.bm.faces)
@@ -339,32 +353,96 @@ def part_mesh(o):
     elif p == 'sphere': mb.sphere(M(), r)
     elif p == 'torus': mb.torus(M(), r, o.get('thickness', r * 0.2))
     elif p == 'hex': mb.cyl(M(), r, L, T(0, 0, L / 2), segs=6, smooth=False)
-    elif p == 'nail':
-        mb.cyl(M(), r, L * 0.9, T(0, 0, L * 0.55))                   # shank
-        mb.cyl(M(), 0.0, L * 0.1, T(0, 0, L * 0.05), r2=r)  # point (tip at z=0)
-        mb.cyl(M(), r * 2.6, r * 0.5, T(0, 0, L + r * 0.25))          # flat head
+    elif p == 'nail':  # common nail: 4-facet diamond point, round shank, grip grooves under a chamfered flat head
+        mb.cyl(M(), r, L * 0.88, T(0, 0, L * 0.56), segs=32)                                  # shank
+        mb.cyl(M(), 0.0, L * 0.12, T(0, 0, L * 0.06), r2=r * 1.02, segs=4, smooth=False)      # diamond point (tip at z=0)
+        for i in range(3): mb.torus(M(), r * 1.0, r * 0.12, T(0, 0, L - r * (0.5 + 0.45 * i)), segs=24, rsegs=6)
+        mb.cyl(M(), r * 2.6, r * 0.3, T(0, 0, L + r * 0.15), segs=40)                         # head
+        mb.cyl(M(), r * 2.6, r * 0.14, T(0, 0, L + r * 0.37), r2=r * 2.25, segs=40)           # chamfered rim
     elif p == 'screw':  # threaded shank + hex head
         mb.cyl(M(), r * 0.85, L, T(0, 0, L / 2))
         n = int(L / (r * 0.5))
         for i in range(n): mb.torus(M(), r * 0.85, r * 0.16, T(0, 0, (i + 0.5) * L / n), segs=32, rsegs=8)
         mb.cyl(M(), r * 1.9, r * 1.3, T(0, 0, L + r * 0.65), segs=6, smooth=False)
-    elif p == 'nut': mb.cyl(M(), r, o.get('length', r * 0.9), T(0, 0, o.get('length', r * 0.9) / 2), segs=6, smooth=False)
+    elif p == 'nut':  # hex nut with a threaded through hole (bevel on the spec rounds the corners)
+        h = o.get('length', r * 0.9); ri = o.get('hole', r * 0.5); n4 = 4; V = mb.bm.verts.new; before = set(mb.bm.faces)
+        hexp = [Vector((r * math.cos(math.pi / 3 * k), r * math.sin(math.pi / 3 * k), 0)) for k in range(6)]
+        outer = [hexp[k // n4].lerp(hexp[(k // n4 + 1) % 6], (k % n4) / n4) for k in range(6 * n4)]
+        inner = [Vector((ri * math.cos(2 * math.pi * k / (6 * n4)), ri * math.sin(2 * math.pi * k / (6 * n4)), 0)) for k in range(6 * n4)]
+        o0, o1 = [V(q) for q in outer], [V(q + Vector((0, 0, h))) for q in outer]; i0, i1 = [V(q) for q in inner], [V(q + Vector((0, 0, h))) for q in inner]
+        N_ = 6 * n4
+        for k in range(N_):
+            j = (k + 1) % N_
+            for f in ((o0[k], o0[j], o1[j], o1[k]), (i0[j], i0[k], i1[k], i1[j]), (o1[k], o1[j], i1[j], i1[k]), (o0[j], o0[k], i0[k], i0[j])): mb.bm.faces.new(f)
+        mb._tag(before, M(), False)
+        for k in range(int(h / (ri * 0.35))): mb.torus(mat('dark_metal'), ri * 1.02, ri * 0.08, T(0, 0, (k + 0.5) * ri * 0.35), segs=24, rsegs=6)  # thread
     elif p == 'washer': mb.cyl(M(), r, r * 0.15, T(0, 0, r * 0.075))
     elif p == 'rivet':  # shank + head; head: round (dome) or flush (countersunk cone, top flush at z = L)
         mb.cyl(M(), r, L, T(0, 0, L / 2))
         if o.get('head', 'round') == 'flush': mb.cyl(M(), r, r * 1.0, T(0, 0, L - r * 0.5), r2=r * 2.0)
         else: mb.sphere(M(), r * 1.8, T(0, 0, L) @ Matrix.Diagonal((1, 1, 0.5, 1)))
-    elif p == 'hammer':  # handle along Z, head on top along X
-        mb.cyl(mat('wood'), r, L, T(0, 0, L / 2), segs=24)
-        mb.cyl(mat('steel'), r * 1.9, r * 9, T(0, 0, L) @ RY(90), segs=32)
-    elif p == 'torch':  # welding nozzle pointing down -Z
-        mb.cyl(mat('copper'), r, L, T(0, 0, L / 2 + r), r2=r * 1.4)
-        mb.cyl(mat('dark_metal'), r * 1.5, L * 1.5, T(0, 0, L + r + L * 0.75))
-    elif p == 'bead':  # weld seam along X
-        mb.cyl(M(), r, L, RY(90), segs=16)
+    elif p == 'hammer':  # claw hammer: oval hickory handle along Z (knob at the bottom), forged head on top along X (polished face +X, claw -X)
+        wd, hd, fc = mat('hickory'), mat(o.get('material', 'forged')), mat('chrome')
+        mb.cyl(wd, r * 1.05, L, T(0, 0, L / 2) @ Matrix.Diagonal((1, 0.72, 1, 1)), r2=r * 0.82, segs=32)                 # handle (oval, tapers up)
+        mb.cyl(wd, r * 1.15, r * 0.9, T(0, 0, r * 0.45) @ Matrix.Diagonal((1, 0.75, 1, 1)), r2=r * 1.05, segs=32)          # knob
+        Z = L + r * 0.2
+        mb.box(hd, [r * 2.6, r * 1.9, r * 3.0], T(0, 0, Z))                                                               # eye block
+        mb.box(mat('dark_wood'), [r * 1.5, r * 1.2, r * 0.12], T(0, 0, Z + r * 1.52))                                    # handle end + wedge
+        mb.cyl(hd, r * 1.15, r * 2.9, T(r * 2.7, 0, Z) @ RY(90), r2=r * 1.35, segs=32)                                    # neck
+        mb.cyl(fc, r * 1.45, r * 0.55, T(r * 4.4, 0, Z) @ RY(90), r2=r * 1.3, segs=40)                                    # polished face
+        for sy in (-1, 1):                                                                                               # split claw, curving down
+            pts = [(-r * 1.2 - r * 4.2 * math.sin(a), sy * r * (0.28 + 0.25 * a), Z + r * 0.6 - r * 4.2 * (1 - math.cos(a))) for a in [i * 0.16 for i in range(8)]]
+            mb.sweep(hd, pts, r * 0.62, rsegs=6, r1=r * 0.14, smooth=False)
+    elif p == 'rivet_gun':  # pneumatic rivet hammer pointing down -Z (rivet set tip at z = 0): barrel, retainer spring, body, side grip, hose
+        body = mat(o.get('material', 'plastic_yellow')); dm = mat('dark_metal'); ch = mat('chrome')
+        mb.cyl(ch, r * 0.32, L * 0.1, T(0, 0, L * 0.05), r2=r * 0.42)                                                    # rivet set
+        pts = [(r * 0.62 * math.cos(2 * math.pi * 5 * i / 160), r * 0.62 * math.sin(2 * math.pi * 5 * i / 160), L * (0.08 + 0.16 * i / 160)) for i in range(161)]
+        mb.sweep(mat('steel'), pts, r * 0.07, rsegs=8)                                                                    # retainer spring
+        mb.cyl(dm, r * 0.55, L * 0.55, T(0, 0, L * 0.375), segs=40)                                                       # barrel
+        for k in range(4): mb.torus(ch, r * 0.56, r * 0.05, T(0, 0, L * (0.42 + 0.05 * k)), segs=40, rsegs=6)            # barrel grip rings
+        mb.box(body, [r * 1.6, r * 1.3, L * 0.32], T(r * 0.15, 0, L * 0.8))                                              # body
+        mb.cyl(dm, r * 0.62, L * 0.06, T(0, 0, L * 0.635), segs=40)                                                       # collar
+        G = T(r * 1.9, 0, L * 0.86) @ RY(68)
+        mb.box(body, [r * 0.85, r * 1.0, L * 0.42], G)                                                                   # grip
+        mb.box(dm, [r * 0.25, r * 0.4, L * 0.1], T(r * 1.5, 0, L * 0.74) @ RY(68))                                       # trigger
+        mb.cyl(mat('brass'), r * 0.2, L * 0.08, T(r * 3.75, 0, L * 0.94) @ RY(68), segs=6, smooth=False)                 # air fitting
+        hose = [(r * 3.9 + r * 2.5 * math.sin(a), 0, L * 0.98 + r * 3.5 * (1 - math.cos(a))) for a in [i * 0.12 for i in range(14)]]
+        mb.sweep(mat('rubber'), hose, r * 0.17, rsegs=12)                                                                 # air hose
+    elif p == 'sparks':  # spray of glowing streaks from the origin (welding / grinding), radius r, o.count streaks
+        for _ in range(o.get('count', 40)):
+            a = rnd.uniform(0, 2 * math.pi); el = rnd.uniform(0.15, 1.2); ln = r * rnd.uniform(0.25, 1.0); d = Vector((math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el)))
+            s0 = d * r * rnd.uniform(0.05, 0.5)
+            mb.sweep(M('hot'), [tuple(s0), tuple(s0 + d * ln)], o.get('thickness', r * 0.012), rsegs=4, r1=o.get('thickness', r * 0.012) * 0.3)
+    elif p == 'shakelines':  # comic vibration marks ")))" left and right of the origin in the XZ plane (face -Y), r = inner radius
+        th = o.get('thickness', r * 0.03)
+        for sgn in (-1, 1):
+            for k in range(3):
+                R = r * (1 + 0.22 * k)
+                pts = [(sgn * R * math.cos(math.radians(a)), 0, R * math.sin(math.radians(a))) for a in range(-30, 31, 5)]
+                mb.sweep(M(), pts, th, rsegs=6)
+    elif p == 'torch':  # MIG welding torch pointing down -Z (tip at z = 0): contact tip, copper nozzle, chrome gooseneck bending to -X, ribbed grip, hose
+        z0 = r * 0.7; z1 = z0 + L * 0.5
+        mb.cyl(mat('brass'), r * 0.22, r * 0.9, T(0, 0, r * 0.45), r2=r * 0.3, segs=16)                                   # contact tip
+        mb.cyl(mat('copper'), r * 0.8, L * 0.5, T(0, 0, (z0 + z1) / 2), r2=r * 1.15, segs=40)                            # nozzle
+        R_ = L * 0.9; neck = [(-R_ * (1 - math.cos(a)), 0, z1 + R_ * math.sin(a)) for a in [i * 0.09 for i in range(10)]]
+        mb.sweep(mat('chrome'), neck, r * 0.5, rsegs=16)                                                                  # gooseneck
+        e = Vector(neck[-1]); dv = (e - Vector(neck[-2])).normalized(); rotq = dv.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        mb.cyl(mat('rubber'), r * 0.85, L * 1.3, T(*(e + dv * L * 0.65)) @ rotq, segs=32)                                # grip
+        for k in range(6): mb.torus(mat('rubber'), r * 0.86, r * 0.1, T(*(e + dv * L * (0.2 + 0.18 * k))) @ rotq, segs=32, rsegs=6)
+        h0 = e + dv * L * 1.3; hose = [tuple(h0 + dv * L * 1.2 * t + Vector((0, 0, -L * 0.6 * t * t))) for t in [i / 8 for i in range(9)]]
+        mb.sweep(mat('rubber'), hose, r * 0.45, rsegs=12)                                                                 # hose
+    elif p == 'bead':  # weld seam from the origin along +X (so "grow" follows the torch): flattened core + overlapping ripples
+        F = Matrix.Diagonal((1, 1, 0.6, 1))
+        mb.cyl(M(), r * 0.8, L, F @ T(L / 2, 0, 0) @ RY(90), segs=16)
+        for i in range(int(L / (r * 0.6))): mb.sphere(M(), r, F @ T(r * 0.5 + i * r * 0.6, 0, 0) @ Matrix.Diagonal((0.55, 1, 1, 1)), segs=16)
     elif p == 'crack':  # jagged dark line along X, depth Z
-        pts = [(x * L / 12 - L / 2, rnd.uniform(-r, r) * 0.6, 0) for x in range(13)]
-        mb.sweep(M(), pts, r * 0.25, Matrix.Diagonal((1, 1, 4, 1)), rsegs=4)
+        th = o.get('thickness', r * 0.25); D = Matrix.Diagonal((1, 1, 4, 1))
+        pts = [(x * L / 24 - L / 2, rnd.uniform(-r, r) * 0.6, 0) for x in range(25)]
+        mb.sweep(M(), pts, th, D, rsegs=4)
+        for _ in range(o.get('branches', 0)):  # side cracks forking off the main line, thinning to a point
+            i = rnd.randrange(3, 22); x0, y0, _z = pts[i]; sy = rnd.choice((-1, 1)); bl = L * rnd.uniform(0.08, 0.2)
+            bp = [(x0 + bl * t * rnd.uniform(0.6, 1.0), y0 + sy * bl * t * 0.8 + rnd.uniform(-r, r) * 0.2, 0) for t in [k / 5 for k in range(6)]]
+            mb.sweep(M(), bp, th * 0.8, D, rsegs=4, r1=th * 0.15)
     elif p == 'spring':
         turns = o.get('turns', 6); wire = o.get('thickness', r * 0.12); n = int(turns * 32)
         pts = [(r * math.cos(2 * math.pi * turns * i / n), r * math.sin(2 * math.pi * turns * i / n), L * i / n) for i in range(n + 1)]
@@ -551,6 +629,16 @@ if g == 'clouds':  # an endless cloud deck below the horizon, drawn in the world
     mx = N('ShaderNodeMixShader'); L(hz.outputs['Result'], mx.inputs['Fac']); L(cbg.outputs['Background'], mx.inputs[1]); L(bg.outputs['Background'], mx.inputs[2])
     L(mx.outputs['Shader'], wn.nodes['World Output'].inputs['Surface'])
     g = 'none'
+if wspec.get('reflect'):  # an HDRI lights and reflects in metal (rich, real-world reflections) while the camera still sees the art-directed sky
+    wo = wn.nodes['World Output']; seen = wo.inputs['Surface'].links[0].from_socket
+    env = wn.nodes.new('ShaderNodeTexEnvironment'); h_ = wspec['reflect']
+    env.image = bpy.data.images.load(h_ if os.path.exists(h_) else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', h_, 'env.hdr'))
+    rot = wn.nodes.new('ShaderNodeMapping'); rot.inputs['Rotation'].default_value = (0, 0, math.radians(wspec.get('reflect_rotation', 0)))
+    tc2 = wn.nodes.new('ShaderNodeTexCoord'); wn.links.new(tc2.outputs['Generated'], rot.inputs['Vector']); wn.links.new(rot.outputs['Vector'], env.inputs['Vector'])
+    rb = wn.nodes.new('ShaderNodeBackground'); rb.inputs['Strength'].default_value = wspec.get('reflect_strength', 1.0); wn.links.new(env.outputs['Color'], rb.inputs['Color'])
+    lp = wn.nodes.new('ShaderNodeLightPath'); mxr = wn.nodes.new('ShaderNodeMixShader')
+    wn.links.new(lp.outputs['Is Camera Ray'], mxr.inputs['Fac']); wn.links.new(rb.outputs['Background'], mxr.inputs[1]); wn.links.new(seen, mxr.inputs[2])
+    wn.links.new(mxr.outputs['Shader'], wo.inputs['Surface'])
 sun =bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
 sun.data.energy = wspec.get('sun_strength', 4.0); sun.data.angle = math.radians(wspec.get('sun_angle', 1.5))  # bigger = softer shadows, smaller hotspot
 sun.data.color = wspec.get('sun_color', (1.0, 0.96, 0.9))
@@ -753,7 +841,13 @@ for m in list(bpy.data.materials) if WEAR else []:
     if bc.is_linked: nt.links.new(bc.links[0].from_socket, ms(mx.inputs, 'A'))
     else: ms(mx.inputs, 'A').default_value = tuple(bc.default_value)
     nt.links.new(mr.outputs['Result'], ms(mx.inputs, 'B'))
-    nt.links.new(ms(mx.outputs, 'Result'), bc)
+    # grime: low-frequency smudges multiply the colour (no surface is evenly clean)
+    gn = nt.nodes.new('ShaderNodeTexNoise'); gn.inputs['Scale'].default_value = spec.get('wear_scale', 3.0) * 0.35; gn.inputs['Detail'].default_value = 6
+    gr = nt.nodes.new('ShaderNodeMapRange'); gr.inputs['From Min'].default_value, gr.inputs['From Max'].default_value = 0.35, 0.75
+    gr.inputs['To Min'].default_value = 1 - 0.22 * WEAR; nt.links.new(gn.outputs['Fac'], gr.inputs['Value'])
+    mg = nt.nodes.new('ShaderNodeMix'); mg.data_type = 'RGBA'; mg.blend_type = 'MULTIPLY'; mg.inputs['Factor'].default_value = 1.0
+    nt.links.new(ms(mx.outputs, 'Result'), ms(mg.inputs, 'A')); nt.links.new(gr.outputs['Result'], ms(mg.inputs, 'B'))
+    nt.links.new(ms(mg.outputs, 'Result'), bc)
     rg = b.inputs['Roughness']
     if not rg.is_linked:
         n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = spec.get('wear_scale', 3.0); n_.inputs['Detail'].default_value = 8

@@ -22,6 +22,7 @@ Every entry below is CC0: no attribution required (credited anyway). Add only CC
 | street_lamp | street lamp | Poly Haven | CC0 | https://polyhaven.com/a/street_lamp_01 |
 | sky_partly_cloudy | HDRI sky (world.hdri) | Poly Haven / Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 | forest_day | HDRI forest (world.hdri) | Poly Haven | CC0 | https://polyhaven.com/a/autumn_forest_01 |
+| aircraft_workshop | HDRI hangar interior (world.reflect: metal reflections) | Poly Haven | CC0 | https://polyhaven.com/a/aircraft_workshop_01 |
 
 Tried and dropped: Poly Haven `fir_tree_01` (465 MB at 1k, too heavy to scatter; the procedural `tree` part is used for forests).
 Kenney.nl blocks scripted downloads (HTTP 403); Quaternius packs are taken from their poly.pizza mirror (CC0, direct GLB).
