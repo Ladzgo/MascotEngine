@@ -102,8 +102,11 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 | cabin.json | A: log cabin wrapped in foil, worker stapling (Quaternius character), smoke column, forest (3 beats) | 9.6 s | | |
 | phone.json | F: phone on a stand with a screenshot, dark desk, lamp, velvet rope, croissant, drawer of cables (4 s glide) | 4 s | | |
 
-Render speed (M1 Pro 16 GB, 1080x1920, 16 samples, motion blur): rivet ~1.9 s/frame (= 46 s per video second);
-heavy outdoor scenes (mountain + 300 trees + area lights) ~8-10 s/frame. `--preview` is ~4x faster for iteration.
+End-to-end test episode: `bl-rivet` (12 beats, 37.5 s, hand-written fix_chain script, style.format 3d, cutSec 0): spec in
+`episodes/bl-rivet/blender/spec.json` (hand-tuned from rivet.json), clips `episodes/bl-rivet/blender/beat-01..12.mp4` + `assets/stock-cache/blender-bl-rivet-NN.mp4`.
+
+Render speed (M1 Pro 16 GB, 1080x1920, 16 samples, motion blur, measured): bl-rivet 37.5 s in ~17 min (~1.1 s/frame = ~27 s per video
+second); phone 2.5 s/frame, cabin 1.9 s/frame, bunker 3.1 s/frame (mountain + 320 trees). `--preview` (540x960, 8 samples): bl-rivet in 4.5 min.
 
 ## Honest gap to the references
 - Assets: refs use detailed game-engine assets (photoscanned pines, crumpled foil sheets, real vault doors, realistic people). Ours are procedural
