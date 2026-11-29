@@ -26,4 +26,30 @@
 6. **One grade + one style per video** (pick footage-led or drawn-led per topic, never mixed in a frame).
 7. QA: semantic judge asks "does this frame show the thing the sentence is about?" and penalises symbol-for-word and overlaid icons.
 
+## Reference set 2 (user, 2026-11-29): measured
+Measured with ffmpeg (scene > 0.12 / 0.3, loudnorm, 1 frame / 2 s contact sheets) and whisper-cli base.en.
+
+| | A: "Wrapped his cabin in foil" (Mildly Elsewhere, 3.4M) | B: "Zero-waste farm under $80" (Quantloop, 11.5M) | C: "Nail becomes a rivet" (Aviontra, 21.3M) |
+|---|---|---|---|
+| Look | one stylised 3D world (game-engine render: low-poly people, real-scale forest, volumetric smoke, day -> sunset -> night fire -> grey morning) | someone else's real phone footage, one location, one family | one clean 3D world (CAD-like parts, cross-section cutaways, plane over clouds) |
+| Length / wpm | 72 s / 185 wpm | 34 s / 222 wpm | 62 s / 177 wpm |
+| Cuts | few hard cuts (~15 in 72 s); shots linked by fast whip-pans with heavy motion blur; camera always moving | hard cut every ~1.3 s (26 in 34 s), one clip per sentence chunk | **no cuts**: one continuous camera that glides between set-ups; the object changes, not the shot |
+| Caption | white sentence case, 2 lines, 3-5 words, thin shadow, at ~68% height, centred | ONE word at a time, bold condensed white uppercase with black outline, centred ~78% | 2-3 words, white uppercase condensed (DIN-like), ~78% height |
+| Story | character story -> laugh -> danger -> "You see, ..." fact -> payoff image | "This guy discovered..." -> why it's genius (3 facts) -> "Rate this 1-10" CTA | problem -> fix -> new problem -> fix ... ("So you... But..."), names the term ("This is a rivet") |
+| Audio | -14.0 LUFS, -1.1 dBTP, voice + bed, no silent gaps > 0.3 s | -14.0 LUFS, -0.7 dBTP | -14.2 LUFS, -1.7 dBTP |
+| Picture = sentence | every line shows the exact action (staple gun, butter on porch, sprinklers stop) | every chunk shows the thing said (trench, fish, dye drop) | every line shows the exact part in the exact state |
+
+### Targets (QA-checkable)
+- Loudness -14 LUFS +-1, true peak <= -1 dBTP (already in qa). No silence > 0.3 s inside the voice track.
+- wpm 175-225 (Shorts). Footage-commentary (B) 200+, story/explainer (A, C) ~180.
+- Caption: one layer, uppercase or sentence case, 1-5 words per cue, centre at 65-80% height, never two text layers.
+- Cut rhythm by style: footage-commentary 1-2 s per cut; 3D world: continuous camera, cut only on scene change.
+- Script shapes to add to the drafter: (1) "story with a twist + You see, fact", (2) "This guy discovered... why it's genius... rate it", (3) "problem -> fix chain -> name the term".
+- One world per video: same location / same objects through the whole Short (A, B, C all keep ONE place).
+
+### What it takes (free)
+- **B (commentary on real footage)** is our footage-led pipeline: needs one-word caption style, 1.3 s cut rhythm, the "This guy..." script shape, and ONE long source video cut into chunks instead of many stock clips. Source must be licensed: Wikimedia Commons / Internet Archive CC video, Pexels/Pixabay videos, or footage the creator gave permission for. Reposting other YouTubers' clips without permission = Content ID / strikes.
+- **C (3D mechanical explainer)**: Blender (free) driven headless by Python: primitives + bevels, cross-section boolean, keyframed parts, one camera path, Eevee render 1080x1920. Fits topics about how objects work. Biggest new build.
+- **A (3D story with characters)**: Blender + CC0 assets (Quaternius/Kenney characters, Poly Haven HDRIs/textures) or a paid AI-video API (Veo/Kling/Runway). Hardest; character animation is the cost.
+
 Sources: faceless.so b-roll guide, reap.video "AI slop in video", overseeros "AI slop vs AI-assisted", easyviral "AI videos that don't feel like slop", Medium "How Johnny Harris mastered visual storytelling", PremiumBeat "replicating Vox motion graphic", bestproductivityresources trending faceless channels (zackdfilms 3D Shorts).
