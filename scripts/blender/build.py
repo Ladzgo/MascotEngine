@@ -130,10 +130,10 @@ def make_material(kind, color=None):
     elif kind == 'dark_metal': m, nt, b = principled(kind, c or (0.16, 0.16, 0.17), 1.0, 0.38)
     elif kind == 'brass': m, nt, b = principled(kind, c or (0.85, 0.65, 0.3), 1.0, 0.25)
     elif kind == 'copper': m, nt, b = principled(kind, c or (0.95, 0.55, 0.38), 1.0, 0.22)
-    elif kind == 'paint_white': m, nt, b = principled(kind, c or (0.7, 0.71, 0.73), 0.0, 0.32, Coat_Weight=0.4)
+    elif kind == 'paint_white': m, nt, b = principled(kind, c or (0.7, 0.71, 0.73), 0.0, 0.45)
     elif kind == 'paint_blue': m, nt, b = principled(kind, c or (0.03, 0.12, 0.45), 0.0, 0.3, Coat_Weight=0.4)
     elif kind == 'primer': m, nt, b = principled(kind, c or (0.13, 0.19, 0.07), 0.0, 0.5); noise_mix(nt, b, (0.11, 0.16, 0.06), c or (0.15, 0.21, 0.08), 3, 4, (0.42, 0.6))
-    elif kind == 'section': m, nt, b = principled(kind, c or (0.72, 0.67, 0.58), 0.0, 0.55)
+    elif kind == 'section': m, nt, b = principled(kind, c or (0.8, 0.64, 0.44), 0.0, 0.6)
     elif kind == 'plastic_yellow': m, nt, b = principled(kind, c or (0.92, 0.6, 0.04), 0.0, 0.35)
     elif kind == 'rubber': m, nt, b = principled(kind, c or (0.03, 0.03, 0.03), 0.0, 0.8)
     elif kind == 'rock': m, nt, b = principled(kind, c or (0.4, 0.36, 0.33), 0.0, 0.85); rock(nt, b, c)
@@ -536,7 +536,7 @@ if g == 'clouds':  # an endless cloud deck below the horizon, drawn in the world
     L(mx.outputs['Shader'], wn.nodes['World Output'].inputs['Surface'])
     g = 'none'
 sun =bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-sun.data.energy = wspec.get('sun_strength', 4.0); sun.data.angle = math.radians(1.5)
+sun.data.energy = wspec.get('sun_strength', 4.0); sun.data.angle = math.radians(wspec.get('sun_angle', 1.5))  # bigger = softer shadows, smaller hotspot
 sun.data.color = wspec.get('sun_color', (1.0, 0.96, 0.9))
 sun.rotation_euler = Euler((math.radians(90 - SUN_EL), 0, math.radians(SUN_ROT + 90)))
 scene.collection.objects.link(sun)
@@ -676,6 +676,8 @@ for o in spec['objects']:
             bo = ob.modifiers.new('holes', 'BOOLEAN'); bo.object = ho; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
         if o.get('cut') and cutter and not shader_cut:
             bo = ob.modifiers.new('section', 'BOOLEAN'); bo.object = cutter; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
+            try: bo.material_mode = 'TRANSFER'  # cut faces take the cutter's beige "section" material (ref C cross-sections)
+            except Exception: pass
             try: bo.solver = os.environ.get('BLEND_SOLVER', 'MANIFOLD')  # Blender 4.5+: ~10x faster than EXACT; re-evaluated every frame (and blur step)
             except Exception: bo.use_self = True; bo.use_hole_tolerant = True
     sc_ = o.get('scatter')  # {"count", "area": [x0, y0, x1, y1], "avoid": [[x, y, r]], "scale": [a, b]}: linked copies (forests, rocks)
