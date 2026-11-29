@@ -30,6 +30,10 @@ Also run at the end of `npm run qa` (`--no-meaning` skips). Both checks skip (SK
 
 Cost: ~6 min for 12 beats on the M1 Pro (vision ~30 s/beat), one Groq call per check. Baseline 2026-11-29: bl-rivet one-sentence PASS, mute 4/10 (vibration, heat, re-use of the nail and countersinking not visible).
 
+## 3D scriptwriter (`npm run script3d -- "<topic>" --id <id> [--model <groq id>]`, `src/draft/script3d.ts`)
+
+Step by step instead of one shot: question + one-sentence answer, Wikipedia facts (F-ids, URLs), problem/fix outline with a reason per step, lines with `see`, then local checks (9-15 lines, 85-140 words, numbers only from the cited fact, no on-screen text in `see`) + judge (true / follows / visible per line) + one-sentence; up to 3 rewrite rounds. Bake-off 2026-11-30 (3 topics, judge gpt-oss-120b): **gpt-oss-120b** writes full-length chains (11-12 lines, 106-119 words, all one-sentence PASS: s3-trainwheel, s3-damper, s3-tread), still with occasional padding lines; **qwen3.8-27b** has the punchier voice closest to the hand-written bl-* scripts but stops at 9 lines / ~80 words and ignores the length feedback, and stretches facts more. Known gap: the judge misses subtle physics errors not covered by a fact (both 120b train-wheel drafts said the tread radius grows "outward"; it grows toward the flange): a human still reads every script.
+
 ## E2E smoke test (`npm run e2e -- ["topic"] [--keep] [--strict] [--engine auto]`)
 
 `scripts/e2e.ts` runs a fresh topic through draft, voice, direct, preview render, QA and subtitle export (via the same stage runner as `npm run batch`) and exits 1 if a stage fails, an output (`-preview.mp4`, `.srt`, `.vtt`, `qa.json`) is missing or empty. QA findings are printed as warnings; `--strict` makes them fail the run. The temporary episode is deleted on success (`--keep` keeps it, a failed run is always kept for inspection). It needs the local LLM (Ollama) and takes about 2 minutes on the 8-core Mac (draft 65 s, voice 14 s, preview 29 s).
