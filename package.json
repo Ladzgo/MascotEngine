@@ -39,7 +39,10 @@
     "voice-test": "tsx scripts/tts/voiceTest.ts",
     "setup:voice": "bash scripts/tts/setup.sh",
     "qa:restoryboard": "tsx scripts/qa/restoryboard.ts",
-    "assets:fetch": "tsx scripts/assets/fetch.ts"
+    "assets:fetch": "tsx scripts/assets/fetch.ts",
+    "blender": "tsx src/blender/cli.ts",
+    "blender:assets": "tsx src/blender/assets.ts",
+    "make3d": "tsx src/pipeline/cli.ts make3d"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",

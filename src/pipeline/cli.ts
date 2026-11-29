@@ -85,6 +85,20 @@ async function main() {
       await shorts(id, Number(flag('count') ?? 3));
       break;
     }
+    case 'make3d': {
+      const {make3d, STEPS} = await import('./make3d.js');
+      const from = flag('from');
+      if (from !== undefined && !STEPS.includes(from as never)) throw new Error(`--from must be one of: ${STEPS.join(', ')}`);
+      make3d(id, {topic: typeof flag('topic') === 'string' ? String(flag('topic')) : undefined, engine: typeof flag('engine') === 'string' ? String(flag('engine')) : undefined, from: from as never, plan: rest.includes('--plan')});
+      break;
+    }
+    case 'blender': case 'qa': { // Studio stages: run the 3D render / QA script with this process's exit code
+      const {spawnSync} = await import('node:child_process');
+      const root = new URL('../../', import.meta.url).pathname;
+      const r = spawnSync(`${root}node_modules/.bin/tsx`, [cmd === 'qa' ? 'scripts/qa/qa.ts' : 'src/blender/cli.ts', id, ...rest], {cwd: root, stdio: 'inherit'});
+      if (r.status !== 0) process.exit(r.status ?? 1);
+      break;
+    }
     default:
       throw new Error(`Not implemented yet: ${cmd}`);
   }
