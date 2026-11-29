@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {Episode} from '../schema.js';
 import {detectAligner, mapToNarration, probeDuration, proportionalWords, runAligner, type RelWord} from './align.js';
-import {segmentize, spoken} from './speech.js';
+import {SHORT_GAP, SHORT_PACE, segmentize, spoken} from './speech.js';
 import {FPS, LEAD_IN, MIN_SCENE, SCENE_GAP, TRIM_AF, alignLang, audioKey, cacheGet, cachePut, episodeLang, type SceneTiming, type TTSAdapter, type Timings} from './tts.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -65,12 +65,12 @@ const f32 = (file: string): Float32Array => { // any audio file -> mono 44.1k fl
 export const neuralPost = () => `highpass=f=70,aecho=0.9:0.9:23|41:0.10|0.06,${TRIM_AF}`; // a function: tts.ts and neural.ts import each other
 
 /** Synthesise `text` (already spoken-form) as clause segments joined with pauses -> mono 44.1k wav at `outWav`. Used by scenes and by voice-test. */
-export function renderSpeech(engine: NeuralName, text: string, lang: string, outWav: string, o: {seed?: number; emphasis?: string[]} = {}): void {
+export function renderSpeech(engine: NeuralName, text: string, lang: string, outWav: string, o: {seed?: number; emphasis?: string[]; pace?: number} = {}): void {
   const segs = segmentize(spoken(text, lang), {lang, seed: o.seed, emphasis: o.emphasis});
   const tmp = `${outWav}.parts`;
   fs.mkdirSync(tmp, {recursive: true});
   const ext = engine === 'edge' ? 'mp3' : 'wav';
-  const job = {engine, voice: neuralVoice(engine, lang), lang, models: modelsDir(), segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * (VOICE_RATE[neuralVoice(engine, lang)] ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`}))};
+  const job = {engine, voice: neuralVoice(engine, lang), lang, models: modelsDir(), segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * (VOICE_RATE[neuralVoice(engine, lang)] ?? 1) * (o.pace ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`}))};
   const run = () => spawnSync(engine === 'chatterbox' ? cbPy() : py(), [path.join(ROOT, 'scripts/tts/bridge.py')], {input: JSON.stringify(job), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 24});
   let r = run();
   if (r.status !== 0 && /LibsndfileError|System error/.test(r.stderr ?? '')) { fs.mkdirSync(tmp, {recursive: true}); r = run(); } // a transient write error seen once on ep011; a second try passes
@@ -105,14 +105,14 @@ export class NeuralTTS implements TTSAdapter {
     fs.mkdirSync(`${outDir}audio`, {recursive: true});
     const aligner = detectAligner(), lang = aligner === 'whisper-cli' ? alignLang(ep) : L, voice = neuralVoice(this.name, L);
     let t = LEAD_IN;
-    const scenes: SceneTiming[] = [];
+    const scenes: SceneTiming[] = [], short = ep.format === 'short', pace = short ? SHORT_PACE : 1, gap = short ? SHORT_GAP : SCENE_GAP;
     for (const [index, s] of ep.scenes.entries()) {
       const file = `${outDir}audio/scene-${index + 1}.mp3`, wav = `${outDir}audio/scene-${index + 1}.wav`;
-      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${VOICE_RATE[voice] ?? 1}`; // speed/pause changes re-voice on their own
+      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${VOICE_RATE[voice] ?? 1}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
       const key = audioKey(this.name, voice, 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs), cached = cacheGet(file, key);
       let dur: number, rel: RelWord[];
       if (cached) { dur = cached.dur; rel = cached.rel; console.log(`scene ${index + 1}: audio cached`); } else {
-        renderSpeech(this.name, s.narration, L, wav, {seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []});
+        renderSpeech(this.name, s.narration, L, wav, {seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : [], pace});
         const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', wav, '-af', neuralPost(), '-ar', '44100', '-codec:a', 'libmp3lame', '-q:a', '3', file], {encoding: 'utf8'});
         fs.rmSync(wav, {force: true});
         if (c.status !== 0) throw new Error(`ffmpeg failed on scene ${index + 1}: ${(c.stderr || '').slice(0, 200)}`);
@@ -126,7 +126,7 @@ export class NeuralTTS implements TTSAdapter {
       const words = rel.map(w => ({w: w.w, start: r9(t + w.start), end: r9(t + w.end)}));
       const end = Math.max(t + dur + 0.05, t + MIN_SCENE);
       scenes.push({index, start: r9(t), end: r9(end), audioFile: file, words});
-      t = end + SCENE_GAP;
+      t = end + gap;
     }
     return {engine: this.name, fps: FPS, total: Math.round(t * 1e9) / 1e9, scenes};
   }

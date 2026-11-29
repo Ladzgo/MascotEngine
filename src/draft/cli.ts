@@ -5,7 +5,7 @@ import {loadChannel, channelContext, DEFAULT_CHANNEL_ID} from '../channel/channe
 import {requireClient, STAGE_MODELS} from '../llm/llm.js';
 import {splitBeats} from './beats.js';
 import {researchFacts, type Fact} from './facts.js';
-import {closeLoop, concreteGaps, deviceById, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle} from './story.js';
+import {closeLoop, concreteGaps, deviceById, pickDevice, recentDevices, dropFlat, extraNumbers, fillConcrete, improveStory, judgeStory, lastHookPick, namesPerson, pickTitle} from './story.js';
 import {truthJudge} from './truthJudge.js';
 import {criticNotes, criticPass, ensurePayoff} from './critic.js';
 import {editPass, fixEpisode} from './editor.js';
@@ -51,9 +51,12 @@ try {
   const legacy = () => draftEpisode({client, topic, id, angle: userAngle || undefined, voice, channel: channelId, channelContext: ctx, lang, model});
   // outline first, then one call per section (progress lines feed the Studio); the one-shot storyboard prompt is the fallback
   // free fact research (Wikipedia) first: the outline and the story rewrites may use these sourced numbers
-  const facts: Fact[] = !values.legacy && !values['no-facts'] ? await researchFacts(client, topic, {model: STAGE_MODELS.facts, log}) : [];
+  // the device is picked first: a measured shape (fix chain, myth-bust, story) explains a mechanism, so its facts may be sentences without a figure
+  const device = values.legacy || values.device?.startsWith('none') ? values.device : pickDevice(topic, recentDevices(path.join(root, 'episodes')), values.device).id;
+  const shaped = !!deviceById(device)?.hook; // shapes write their own ending and are not rewritten toward numbers and first-name people (score/concrete passes)
+  const facts: Fact[] = !values.legacy && !values['no-facts'] ? await researchFacts(client, topic, {model: STAGE_MODELS.facts, log, mechanism: shaped}) : [];
   const angle = [userAngle, facts.length ?`Sourced facts (use their exact numbers where they fit the topic's point; never bend the story to fit one in, and never mix their units with the viewer's own numbers):${facts.map(f => f.text).join(' ')}` : '', values.short && (userAngle || facts.length) ? 'Numbers: use ONLY the numbers in this material (and simple arithmetic on them); invent no other number, count, share or statistic.' : ''].filter(Boolean).join('\n') || undefined;
-  const ep0 = values.legacy && !values.short ? await legacy() : await draftByOutline({client, topic, id, angle, voice, channel: channelId, channelContext: ctx, lang, model, log, short: values.short, device: values.device, epsRoot: path.join(root, 'episodes'), progress: (d, n, label) => console.log(`DRAFT_PROGRESS ${d}/${n} ${label}`)}).catch(e => { log(`outline draft failed (${(e as Error).message.replace(/\s*\n- /g, ' | ').slice(0, 300)}); using the one-shot prompt`); return legacy(); });
+  const ep0 = values.legacy && !values.short ? await legacy() : await draftByOutline({client, topic, id, angle, voice, channel: channelId, channelContext: ctx, lang, model, log, short: values.short, device, epsRoot: path.join(root, 'episodes'), progress: (d, n, label) => console.log(`DRAFT_PROGRESS ${d}/${n} ${label}`)}).catch(e => { log(`outline draft failed (${(e as Error).message.replace(/\s*\n- /g, ' | ').slice(0, 300)}); using the one-shot prompt`); return legacy(); });
   log(`first draft: ${ep0.scenes.length} beats, ${ep0.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0)} words`);
   // the one-shot fallback knows nothing about Shorts: a --short draft is a 9:16 full-bleed episode whichever path wrote it (ep014 came out 16:9)
   if (values.short) Object.assign(ep0, {format: 'short', look: 'fullbleed'});
@@ -76,12 +79,11 @@ try {
   }
   const fixed = fixEpisode(ep4, lang);
   // the last line loops back to the hook; the stock closer is only the fallback
-  const shaped = !!deviceById(ep0.device)?.closing; // a measured shape writes its own ending ("This is a rivet.", a soft closer, the payoff image)
   const closer = storyOn && !shaped ? await closeLoop({client, hook: fixed.scenes[0]?.narration ?? '', topic, lang, model, log}) : null;
   const closed = shaped ? fixed : closer ? {...fixed, scenes: [...fixed.scenes, {type: 'talk', emotion: 'neutral', emphasis: [], narration: closer}] as typeof fixed.scenes} : ensurePayoff(fixed, lang);
   // Shorts come back from the part calls at 25-35 s; below 40 s estimated, add plain beats (no new numbers) before recap + CTA up to ~48 s
   const secs = (e: typeof closed) => e.scenes.reduce((a, s) => a + estSec(s) + SCENE_PAD, 0);
-  const padded = values.short && secs(closed) < 40 ? await addScenes(client, closed, {model, lang, log, minWords: closed.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0) + Math.round((46 - secs(closed)) * 2.3), max: 3, before: 2}) : closed;
+  const padded = values.short && secs(closed) < 40 ? await addScenes(client, closed, {model, lang, log, minWords: closed.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0) + Math.round((46 - secs(closed)) * 3), max: 3, before: 2}) : closed;
   if (padded !== closed) log(`short length: est ${secs(closed).toFixed(1)} s -> ${secs(padded).toFixed(1)} s`);
   const split = splitBeats(padded, values.short ? {max: 11, clauses: true} : {max: 16, clauses: true}); // beats last: the fixers above merge short talk runs; caps keep a Short beat under 5 s (12 words at 168 wpm + padding was 5.02 s)
   // a data or talk beat over ~5 s ("3000 mAh ... 600 mAh at zero degrees" read 7.4 s) becomes two sentences, then splits again
@@ -89,15 +91,15 @@ try {
   const spread = values.short ? spreadVisuals(tight) : {ep: tight, fixed: 0};
   const fit = values.short ? fitDuration(spread.ep) : {ep: spread.ep, dropped: 0};
   let ep = fit.ep;
-  for (let round = 0; round < 2 && !values['no-rewrite'] && scoreScript(ep).total < SCORE_REWRITE_BELOW; round++) { const next = await rewriteWeak(client, ep, {model, lang, log}); if (next === ep) break; ep = next; } // up to 2 rounds while under 75
-  if (storyOn && !values['no-rewrite'] && concreteGaps(ep.scenes.map(s => s.narration)).length) ep = await fillConcrete(client, ep, {model, log, maxWords: values.short ? 12 : 20});
-  if (values.short && concreteGaps(ep.scenes.map(s => s.narration)).length) { const d = dropFlat(ep, estSec); if (d.dropped) { log(`concrete: ${d.dropped} flat beats dropped`); ep = d.ep; } }
+  for (let round = 0; round < 2 && !values['no-rewrite'] && !shaped && scoreScript(ep).total < SCORE_REWRITE_BELOW; round++) { const next = await rewriteWeak(client, ep, {model, lang, log}); if (next === ep) break; ep = next; } // up to 2 rounds while under 75
+  if (storyOn && !values['no-rewrite'] && !shaped && concreteGaps(ep.scenes.map(s => s.narration)).length) ep = await fillConcrete(client, ep, {model, log, maxWords: values.short ? 12 : 20});
+  if (values.short && !shaped && concreteGaps(ep.scenes.map(s => s.narration)).length) { const d = dropFlat(ep, estSec); if (d.dropped) { log(`concrete: ${d.dropped} flat beats dropped`); ep = d.ep; } }
   ep = fixCta(ep, chanName, fits); // never "Follow Money Myths" on a battery video
   // title and the first story verdict do not depend on each other: run them together
   const [titled, story0] = storyOn ? await Promise.all([pickTitle(client, ep, {model, log}), judgeStory(client, ep)]) : [{title: ep.title, score: 0}, {score: 0}];
   ep = {...ep, title: titled.title};
   // the judge quotes its weakest line: rewrite that line by its note, re-judge, keep only a gain (2 rounds)
-  const improved = storyOn && !values['no-rewrite'] ? await improveStory(client, ep, story0, {model, log, maxWords: values.short ? 14 : 28, facts: [...facts.flatMap(f => f.numbers), ...lastAllowed.filter(n => Number.isInteger(n) || n < 100).slice(0, 40)], factLines: facts.map(f => f.text), ...(values.short ? {est: estSec, maxSec: 6.5} : {})}) : {ep, score: story0.score, history: [story0.score]};
+  const improved = storyOn && !values['no-rewrite'] && !shaped ? await improveStory(client, ep, story0, {model, log, maxWords: values.short ? 14 : 28, facts: [...facts.flatMap(f => f.numbers), ...lastAllowed.filter(n => Number.isInteger(n) || n < 100).slice(0, 40)], factLines: facts.map(f => f.text), ...(values.short ? {est: estSec, maxSec: 6.5} : {})}) : {ep, score: story0.score, history: [story0.score]};
   ep = improved.ep;
   const story = {...story0, score: improved.score, history: improved.history};
   // story rewrites may run long; Shorts re-tighten and re-split before the storyboard sees the final text

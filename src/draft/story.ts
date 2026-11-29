@@ -30,7 +30,7 @@ export const SHAPES: Device[] = [
     extras: '{"term": "the real name of the finished thing", "chain": ["each step as problem -> fix, 4 to 8 words"]}',
     roles: ['start with "But" and the concrete problem of the current version, then "So you" and the fix, on a part you can see', 'the fix brings a new problem: "But ..." then "So ..." again, naming the part and its state', 'the last fix: what the part looks like now and why it holds'],
     opening: 'Beat 1 is the simplest version as "If you <do X>, you have <Y>." Beat 2 shows it working, beat 3 starts the first "But".',
-    hook: '"If you <do one simple physical action>, you have <a simple thing>." The simplest version of the topic\'s object; no number needed.',
+    hook: '"If you <do one simple physical action>, you have <a simple thing>." The most basic version of the object BEFORE any fix, never the answer (rivet video: "If you hammer a nail through two sheets, you join them."); no number needed.',
     closing: 'Name the term in one beat: "This is a <term>." (the real name of the finished thing), then one beat with a concrete picture of where it is used.'},
   {id: 'question_bust', name: 'Question myth-bust (two questions -> Surprisingly -> facts)', topic: /^\s*why\b|\bwhy (do|does|did|are|is|was|were)\b/i,
     plan: `Answer one curiosity question: two short questions the viewer would ask, then "Surprisingly, ..." with the real answer, then 2 or 3 concrete facts, then a soft closer that leaves one image. ${FILMABLE}`,

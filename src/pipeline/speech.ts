@@ -86,6 +86,10 @@ export function numeralize(text: string): string {
   }).replace(/(\d\.\d)_(million|billion|thousand)\b/gi, '$1 $2');
 }
 
+/** Shorts read at the measured reference pace (refs A-E: 177-222 wpm, no silent gap over 0.3 s): neural speed x1.2 and 0.2 s between scenes
+ *  gave sc-moon2 196 wpm of speech, 182 wpm over the whole voice track (x1.0 and 0.5 s: 157 / 136). */
+export const SHORT_PACE = 1.2, SHORT_GAP = 0.2;
+
 export type Segment = {text: string; speed: number; pauseMs: number};
 const NUM_WORD = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|percent)\b/i;
 const PAUSE: Record<string, number> = {'.': 280, '?': 340, '!': 280, ';': 200, ':': 200, ',': 120, '—': 220, '…': 400};

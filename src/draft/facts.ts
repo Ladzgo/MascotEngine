@@ -41,11 +41,14 @@ export function onSubject(facts: Fact[], topic: string): Fact[] {
   return subj.size ? facts.filter(f => { const n = names(f.text); return !n.size || [...n].some(w => subj.has(w)); }) : facts;
 }
 
-export async function researchFacts(client: Client, topic: string, o: {model?: string; log?: (m: string) => void; fetcher?: Fetcher} = {}): Promise<Fact[]> {
+/** `mechanism`: the script explains how or why something works (story.ts SHAPES), so a fact may be a plain sentence without a figure. */
+export async function researchFacts(client: Client, topic: string, o: {model?: string; log?: (m: string) => void; fetcher?: Fetcher; mechanism?: boolean} = {}): Promise<Fact[]> {
   const log = o.log ?? (() => {});
   let titles: string[] = [];
   try {
-    const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 300, system: 'Name the 3 English Wikipedia article titles most likely to contain surprising, numeric facts about this exact topic (specific articles, not broad ones like "Inflation" when a narrower one exists). Exact article titles only. Output ONLY JSON: {"titles": [3 strings]}', messages: [{role: 'user', content: `Topic: ${topic}`}]}))) as {titles?: unknown};
+    // "Why are airplane windows round" named only "Round window" (the ear): mechanism topics ask for the object and the event that explains it
+    const want = o.mechanism ? 'that explain how or why this works: the object itself and the event, material or engineering problem behind it (e.g. for "why manhole covers are round": "Manhole cover")' : 'most likely to contain surprising, numeric facts about this exact topic';
+    const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 300, system: `Name the 3 English Wikipedia article titles ${want} (specific articles, not broad ones like "Inflation" when a narrower one exists; never a different thing with the same words). Exact article titles only. Output ONLY JSON: {"titles": [3 strings]}`, messages: [{role: 'user', content: `Topic: ${topic}`}]}))) as {titles?: unknown};
     titles = (Array.isArray(j.titles) ? j.titles : []).map(x => String(x).trim()).filter(Boolean).slice(0, 3);
   } catch (e) { log(`facts: no article titles (${(e as Error).message.slice(0, 60)})`); return []; }
   const pages = (await Promise.all(titles.map(t => wikiText(t, o.fetcher)))).filter((p): p is NonNullable<typeof p> => !!p);
@@ -54,14 +57,15 @@ export async function researchFacts(client: Client, topic: string, o: {model?: s
   for (const p of pages) {
     try {
       // only sentences with a figure go to the model: intros are mostly definitions (0 usable facts on 'Inflation' from the first 8000 characters)
-      const numeric = (p.text.match(/[^.!?\n]+[.!?]/g) ?? []).filter(x => /\d/.test(x) && !/^\s*(\^|ISBN|doi)/i.test(x)).join(' ').slice(0, 7000);
+      const numeric = (p.text.match(/[^.!?\n]+[.!?]/g) ?? []).filter(x => (o.mechanism || /\d/.test(x)) && !/^\s*(\^|ISBN|doi)/i.test(x)).join(' ').slice(0, 7000);
       if (!numeric) continue;
-      const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 700, system: 'From the article text, copy up to 3 facts that would surprise a general viewer AND directly support the point of the topic as a viewer would ask it (for "why a daily coffee costs more than you think" a world production figure does not count; a price or a habit cost does). Return an empty list when nothing fits; never stretch. Each fact is ONE sentence close to the article wording and contains at least one number exactly as written in the text. "subject" is the specific named thing the fact is about, as you would search for its photo (e.g. "Empire State Building", "Lake Maracaibo"), else the article title. Output ONLY JSON: {"facts": [{"text": string, "subject": string}]}', messages: [{role: 'user', content: `Topic: ${topic}\nArticle "${p.title}" (sentences with figures):\n${numeric}`}]}))) as {facts?: unknown};
+      const kind = o.mechanism ? 'explains the mechanism or names a concrete physical detail (a number is welcome but not required; numbers exactly as written in the text)' : 'contains at least one number exactly as written in the text';
+      const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 700, system: `From the article text, copy up to 3 facts that would surprise a general viewer AND directly support the point of the topic as a viewer would ask it (for "why a daily coffee costs more than you think" a world production figure does not count; a price or a habit cost does). Return an empty list when nothing fits; never stretch. Each fact is ONE sentence close to the article wording and ${kind}. "subject" is the specific named thing the fact is about, as you would search for its photo (e.g. "Empire State Building", "Lake Maracaibo"), else the article title. Output ONLY JSON: {"facts": [{"text": string, "subject": string}]}`, messages: [{role: 'user', content: `Topic: ${topic}\nArticle "${p.title}" (sentences with figures):\n${numeric}`}]}))) as {facts?: unknown};
       for (const x of Array.isArray(j.facts) ? j.facts : []) {
         const t = String(typeof x === 'object' && x ? (x as {text?: unknown}).text ?? '' : x).trim();
         // the named thing goes to facts.json so the visuals fetch the real Empire State Building, not "tall building" (wr-lightning3 "This building, 23 hits")
         const subject = String((typeof x === 'object' && x ? (x as {subject?: unknown}).subject : '') || p.title).trim().slice(0, 80);
-        if (grounded(t, p.text)) out.push({text: t, numbers: spokenNumbers(t), source: p.url, title: p.title, subject});
+        if (grounded(t, p.text, !o.mechanism)) out.push({text: t, numbers: spokenNumbers(t), source: p.url, title: p.title, subject});
         else log(`facts: dropped (not in "${p.title}"): ${t.slice(0, 90)}`);
       }
     } catch (e) { log(`facts: "${p.title}" skipped (${(e as Error).message.slice(0, 80)})`); } // a spent quota read as "0 sourced facts" (wr-lightning4)
