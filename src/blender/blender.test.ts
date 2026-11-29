@@ -45,7 +45,8 @@ test('blender: compilePlan lays props out, frames the focus prop, keys actions a
 test('blender: planSpec retries once with the validation error, then compiles', async () => {
   const prompts: string[] = [];
   const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages[0].content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({world: 'desk', props: [{id: 'phone', kind: 'device'}], beats: [{i: 1, focus: 'phone', shot: 'close', action: 'appear'}]}); };
-  const {spec} = await planSpec(beats, {chat});
+  const {spec} = await planSpec(beats, {chat, assets: ['man'], cutSec: 0});
+  assert.ok(spec.beats.every(b => b.move === 'glide')); // cutSec 0: one continuous camera
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /invalid/);
   assert.ok(spec.objects.some(o => o.part === 'desk'));

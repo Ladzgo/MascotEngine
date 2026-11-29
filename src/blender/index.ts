@@ -8,6 +8,13 @@ import {chat as llmChat} from '../llm/llm.js';
 import {extractJson} from '../llm/json.js';
 import {MATERIALS, Spec} from './spec.js';
 import {Plan, compilePlan, planPrompt} from './plan.js';
+import {catalog} from './assets.js';
+
+/** Episode.style (src/schema.ts StyleProfile): the 3D path runs for format "3d"; shape picks the scene style, cutSec 0 = one gliding camera. */
+export function episodeStyle(epDir: string): {format?: string; shape?: string; cutSec?: number} {
+  try { return JSON.parse(fs.readFileSync(path.join(epDir, 'episode.json'), 'utf8')).style ?? {}; } catch { return {}; }
+}
+export const wants3d = (epDir: string) => episodeStyle(epDir).format === '3d';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 export const BUILD_PY = `${ROOT}scripts/blender/build.py`;
@@ -30,15 +37,17 @@ export function episodeBeats(epDir: string): Beat[] {
 }
 
 /** Ask the LLM for a plan (one retry with the validation error), then compile it. Throws when both answers are unusable. */
-export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]} = {}): Promise<{plan: Plan; spec: Spec}> {
-  const ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, o.assets);
+export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]; shape?: string; cutSec?: number} = {}): Promise<{plan: Plan; spec: Spec}> {
+  const assets = o.assets ?? catalog().filter(a => a.kind !== 'hdri').map(a => a.name);
+  const ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, assets, o.shape);
   const user = beats.map((b, i) => `${i + 1}. ${b.text}`).join('\n');
   let err = '';
   for (let k = 0; k < 2; k++) {
     const txt = await ask({system, json: true, messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});
     try {
       const plan = Plan.parse(extractJson(txt));
-      return {plan, spec: compilePlan(plan, beats, MATERIALS)};
+      for (const p of plan.props) if (p.kind === 'asset' && !assets.includes(p.asset ?? '')) p.asset = assets.includes('man') ? 'man' : assets[0];
+      return {plan, spec: compilePlan(plan, beats, MATERIALS, {cutSec: o.cutSec})};
     } catch (e) { err = (e as Error).message.slice(0, 300); }
   }
   throw new Error(`3D plan failed: ${err}`);
@@ -83,7 +92,8 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
   const beats = episodeBeats(epDir), specFile = path.join(dir, 'spec.json');
   if (o.replan || !fs.existsSync(specFile)) {
     log(`planning ${beats.length} beats with the local LLM`);
-    const {plan, spec} = await planSpec(beats, {chat: o.chat});
+    const st = episodeStyle(epDir);
+    const {plan, spec} = await planSpec(beats, {chat: o.chat, shape: st.shape, cutSec: st.cutSec});
     fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     fs.writeFileSync(specFile, JSON.stringify(spec, null, 2));
   } else { // a kept spec follows the current voice timing (re-voiced episode)

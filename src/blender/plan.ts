@@ -8,7 +8,7 @@ export const PROPS = {
   nail: {h: 2.4, mat: 'steel'}, screw: {h: 2.6, mat: 'chrome'}, nut: {h: 0.5, mat: 'chrome'}, rivet: {h: 1.2, mat: 'aluminium'}, hammer: {h: 12, mat: 'wood'},
   spring: {h: 4, mat: 'chrome'}, door: {h: 9, mat: 'steel'}, building: {h: 13, mat: 'facade'}, mountain: {h: 80, mat: 'rock'}, airplane: {h: 12, mat: 'paint_white'},
   tree: {h: 9, mat: 'grass'}, box: {h: 2, mat: 'wood'}, cylinder: {h: 3, mat: 'steel'}, sphere: {h: 2, mat: 'steel'}, sheet: {h: 0.6, mat: 'aluminium'},
-  device: {h: 1.6, mat: 'dark_metal'}, stanchion: {h: 1, mat: 'brass'}, drawer: {h: 0.5, mat: 'dark_wood'}, pastry: {h: 0.15, mat: 'wood'}, asset: {h: 1.8, mat: 'steel'},
+  device: {h: 1.6, mat: 'dark_metal'}, stanchion: {h: 1, mat: 'brass'}, drawer: {h: 0.5, mat: 'dark_wood'}, pastry: {h: 0.15, mat: 'wood'}, asset: {h: 1.8, mat: 'steel'}, cabin: {h: 4.5, mat: 'wood'}, smoke: {h: 60, mat: 'section'},
 } as const;
 export type PropKind = keyof typeof PROPS;
 export const PLAN_ACTIONS = ['none', 'appear', 'drop', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide'] as const;
@@ -32,8 +32,15 @@ export const Plan = z.object({
 });
 export type Plan = z.infer<typeof Plan>;
 
-export function planPrompt(materials: readonly string[], assets: string[] = []): string {
-  return `You storyboard a 3D explainer Short rendered in ONE modelled world with a camera that flies between set-ups.
+/** Scene style per script shape (Episode.style.shape, src/draft/story.ts). */
+export const SHAPE_HINT: Record<string, string> = {
+  fix_chain: 'This is a problem -> fix chain about how an object works: the props are the parts, show each fix on the same parts, prefer close and section shots, world sky or clouds.',
+  story_you_see: 'This is a story with people in one place: use "asset" props (person, man, woman) plus the place (cabin, trees), world grass, wide and medium shots, and the fact beat as a close-up.',
+  question_bust: 'This answers a question: show the thing asked about, then the reason as a close or section shot.',
+};
+
+export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string): string {
+  return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short rendered in ONE modelled world with a camera that flies between set-ups.
 For the numbered narration lines, choose the props once, then for every line the prop on screen ("focus"), one camera shot and one action, so the picture shows exactly what the line says.
 Prop kinds: ${Object.keys(PROPS).join(', ')}${assets.length ? `. "asset" props need "asset": one of ${assets.join(', ')}` : ''}.
 Materials (optional): ${materials.join(', ')}.
@@ -46,7 +53,7 @@ Use 2-6 props, ids lowercase. Output ONLY JSON: {"world": "...", "props": [{"id"
 const r = (x: number) => Math.round(x * 1000) / 1000;
 
 /** Plan + beat timing -> a validated build.py spec. Props stand on a row along X at their own scale; the camera frames the focus prop. */
-export function compilePlan(plan: Plan, beats: {start: number; end: number; text: string}[], materials: readonly string[]): Spec {
+export function compilePlan(plan: Plan, beats: {start: number; end: number; text: string}[], materials: readonly string[], o: {cutSec?: number} = {}): Spec {
   const ids = new Set(plan.props.map(p => p.id));
   const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k);
   const H = (id: string) => PROPS[props.find(p => p.id === id)?.kind ?? 'box'].h;
@@ -77,7 +84,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       case 'stanchion': return {...base, part: 'stanchion', length: h};
       case 'drawer': return {...base, part: 'drawer', size: [h * 2.4, h * 2, h]};
       case 'pastry': return {...base, part: 'pastry', radius: h * 1.6};
-      case 'asset': return {...base, part: 'asset', asset: p.asset ?? 'person'};
+      case 'asset': return {...base, part: 'asset', asset: p.asset ?? 'man', material: undefined};
+      case 'cabin': return {...base, part: 'cabin', size: [6, 4.5, 2.6], material: p.material === 'foil' ? 'foil' : undefined};
+      case 'smoke': return {...base, part: 'smoke', radius: h / 4, length: h * 2.5, density: 2.5, color: [0.9, 0.88, 0.85], loc: [xs[p.id], h * 3, 0]};
     }
   });
   const hidden = new Set<string>(), out: SpecBeat[] = [];
@@ -109,7 +118,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (a === 'cool') actions.push({id: focus, do: 'cool', at: [0.1, 0.8]});
     if (a === 'open') actions.push({id: focus, do: 'open', amount: -100, at: [0.15, 0.85]});
     if (a === 'hide') actions.push({id: focus, do: 'hide', at: [0.8, 0.85]});
-    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, move: prevFocus && prevFocus !== focus ? 'whip' : 'glide',
+    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, move: o.cutSec !== 0 && prevFocus && prevFocus !== focus ? 'whip' : 'glide', // style.cutSec 0 = one gliding camera (ref C)
       shot: {target: [fx, 0, r(cz)], dist: r(shot.dist), yaw: shot.yaw, pitch: shot.pitch, lens: 40, orbit: 10}, ...(actions.length ? {actions} : {})});
     prevFocus = focus;
   }

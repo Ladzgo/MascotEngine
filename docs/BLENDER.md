@@ -1,0 +1,113 @@
+# 3D Shorts with Blender (refs A, C, E, F)
+
+One modelled world per video, one camera that flies between set-ups (glide, or a motion-blurred whip-pan), the exact object in the exact state
+for every sentence. Free: Blender 5.3 (Eevee) headless + CC0 assets + the local LLM. Lane: `scripts/blender/`, `src/blender/`.
+
+## Install
+- `brew install --cask blender` (CLI: `/Applications/Blender.app/Contents/MacOS/Blender`; override with `BLENDER_BIN`).
+- Assets: `npx tsx src/blender/assets.ts` (CC0, ~25 MB, into `scripts/blender/cache/`, gitignored). List + licenses: `scripts/blender/ASSETS.md`.
+- CI has no Blender: `src/blender/blender.test.ts` never calls it.
+
+## Run
+| What | Command |
+|---|---|
+| render a spec | `Blender -b -P scripts/blender/build.py -- spec.json out.mp4` |
+| fast look (50 %, 8 samples) | add `--preview` |
+| stills at seconds | `--still 1.5,9,30` -> `out-001.5.png ...` |
+| part of the frames | `--frames 1-240` (frames go to `out.mp4.frames/`, existing ones are skipped, the mp4 is encoded when all exist: run again to resume) |
+| episode -> clips | `npx tsx src/blender/cli.ts <episode-id> [--preview] [--replan] [--plan-only] [--force]` |
+
+Suggested package.json scripts (owned by agent B): `"blender": "tsx src/blender/cli.ts"`, `"blender:assets": "tsx src/blender/assets.ts"`.
+
+`cli.ts` runs for episodes with `style.format === "3d"` (Episode.style, src/schema.ts); `--force` for any episode. `style.shape` picks the scene
+style (`fix_chain` = object parts + cutaways, `story_you_see` = characters in a place, `question_bust`); `style.cutSec === 0` = one gliding camera, else
+the camera whip-pans when the subject changes.
+
+## Episode pipeline (src/blender/index.ts)
+1. `episodeBeats(dir)`: beat i = scene i. Times from `build/timings.json`: beat i runs from scene i's start (0 for the first) to scene i+1's start
+   (the last to `total`), so the clips tile the voice track with no gap. Without timings: ~2.9 words/s estimate.
+2. `planSpec()`: the local LLM (src/llm `chat`, Ollama under `withOllamaLock`, keep_alive 30 s) answers a small plan: world, 2-6 props from a fixed list,
+   and per beat `{focus, shot, action}`. zod-validated, one retry with the error. `compilePlan()` (src/blender/plan.ts) does all geometry: props in a
+   row at their own scale, camera distance/angle per shot type, keyframe windows per action, section cut on/off. -> `episodes/<id>/blender/plan.json`, `spec.json`.
+   A kept `spec.json` is reused (hand edits survive) and re-timed to the current voice. `--replan` asks the LLM again.
+3. `renderSpec()`: one continuous Blender render -> `episodes/<id>/build/blender-final.mp4` (frames in `...mp4.frames/`, resumable).
+4. `cutClips()`: one clip per beat, frame-exact re-encode (24 fps, 1080x1920, no audio):
+   - `episodes/<id>/blender/beat-01.mp4`, `beat-02.mp4`, ... (beat number = scene index + 1)
+   - a copy in the stock cache: `assets/stock-cache/blender-<id>-01.mp4` ...
+5. `writeStock()`: merges one record per beat into `episodes/<id>/stock.json` (replacing that scene's stock record, other scenes untouched):
+   ```json
+   {"scene": 0, "query": "3d:<first 60 chars of the line>", "file": "stock-cache/blender-<id>-01.mp4", "provider": "blender",
+    "pageUrl": "", "author": "own 3D render", "license": "own work", "title": "", "kind": "video", "score": 10}
+   ```
+   Credits: own renders add none (CC0 assets need none).
+
+## What agent A must change to play the clips (not done here: A's files)
+1. **src/stock/index.ts `stockForEpisode`**: keep records with `provider === "blender"` untouched (skip the search for that scene; today a re-run of
+   stock drops any record whose query is not in the scene's query list). One line at the top of the scene loop:
+   `const own = prev.find(x => x.scene === i && x.provider === 'blender'); if (own) { items.push(own); continue; }`.
+   Also skip the vision check (`vlmScore`/`clipScore`) for them (score is 10).
+2. **`creditLines`**: skip `provider === "blender"` (no "by own 3D render" line in the description).
+3. **src/fullbleed/FullBleedScene.tsx / src/Episode.tsx**: a blender record plays like a stock video (`kind: "video"`, `OffthreadVideo`) but:
+   - full-frame, no Ken Burns / zoom / crop / grade / brightness filter (the 3D grade and camera move are in the clip);
+   - no `trimBefore` offset (the clip starts exactly at the beat start) and no looping assumptions: the clip is exactly the beat length
+     (from timings.json), 24 fps, so it ends on the next beat's first frame;
+   - no transition between consecutive blender beats (the camera move between set-ups is rendered into the clips; a cross-fade or slide would double it);
+   - no drawn hero / data card over it unless the beat type asks (3D videos tell with the picture). Captions stay (the clip has none).
+4. **Pipeline order** (B: src/pipeline): for `style.format === "3d"` run `tsx src/blender/cli.ts <id>` after TTS (needs timings.json) and before render;
+   skip the stock search for those scenes. Re-voicing an episode re-times the kept spec; run the CLI again to re-render.
+
+## Spec format (scripts/blender/build.py; zod mirror: src/blender/spec.ts)
+Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo uses 1 unit = 1 cm); z is up, the default camera looks along +Y.
+```jsonc
+{
+  "fps": 24, "size": [1080, 1920], "samples": 16, "fstop": 2.8, "motion_blur": true,
+  "world": {"sun_elevation": 35, "sun_rotation": 150, "sun_strength": 4.5, "sky_strength": 0.3, "haze": 0.6, "look": "AgX - Punchy",
+            "ground": "grass|clouds|dirt|rock|concrete|water|none", "cloud_scale": 0.4, "hdri": "<catalog name or path>",
+            "color": [r,g,b] /* plain studio backdrop instead of the sky */, "fog": 0.002, "bloom": true, "exposure": 0},
+  "section": {"y": -20},   // a cut plane (id "section"): objects with "cut": true lose everything at y < plane; move it in a beat to reveal
+  "objects": [{"id": "nail", "part": "nail", "radius": 0.28, "length": 2.4, "loc": [x,y,z], "rot": [deg,deg,deg], "scale": 1,
+               "material": "steel", "color": [r,g,b], "bevel": 0.04, "cut": true, "hidden": true, "parent": "<id>",
+               "holes": [[x,y],[x,y,1]], "hole_radius": 0.3, "array": {"count": 6, "offset": [4,0,0]},
+               "scatter": {"count": 300, "area": [x0,y0,x1,y1], "avoid": [[x,y,r]], "scale": [0.7,1.4]}, "carve": "<id to cut a hole into>"}],
+  "beats": [{"start": 0, "end": 5.2, "text": "...", "move": "glide|whip|cut", "glide": 0.9,
+             "shot": {"target": [x,y,z], "dist": 30, "yaw": -38, "pitch": 20, "lens": 50, "orbit": 10, "drift": 0.08, "rise": 0, "roll": 0},
+             "actions": [{"id": "nail", "do": "move", "to": [x,y,z], "at": [0.15, 0.85]}]}]
+}
+```
+- **Camera**: per beat one shot (orbit around `target`: yaw 0 = from -Y, pitch up, `dist`). Inside a beat it keeps moving (`drift` dolly-in fraction,
+  `orbit` degrees, `rise`). Between beats it flies over the boundary: `glide` (0.9 s smootherstep, ref C) or `whip` (0.32 s, motion-blurred, refs A/E).
+  Depth of field follows the target (`fstop`). Clip range follows the shot scale.
+- **Parts**: box, plane, cylinder, cone, sphere, torus, hex, nail, screw, nut, washer, rivet (`head` round|flush), hammer, torch, bead (weld seam),
+  crack, spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building (window bands), mountain
+  (displaced rock massif), airplane, tree (pine), cabin (log cabin), lamp (emissive box), light (`kind` point|area|spot|sun, `energy`),
+  smoke (volumetric column: `radius`, `length`, `density`, `color`), asset (`asset`: catalog name, `height`, `anim`: clip name),
+  device (`device` phone|monitor|laptop, `screen`: PNG path shown emissive on the screen), desk (top at z=0), stanchion (`length`), rope (velvet,
+  `length` span, `radius`), drawer, cable (tangle in `size`), pastry.
+- **Materials**: aluminium, steel, chrome, dark_metal, brass, copper, paint_white, paint_blue, primer (green zinc chromate), section (beige cut),
+  plastic_yellow, rubber, rock, concrete, dirt, wood, dark_wood, grass, glass, dark_glass, water, hot (glowing orange), lamp (emissive), crack,
+  facade, velvet, foil, pastry. `color` overrides the base colour.
+- **Actions** (window `at` = fraction of the beat, default [0.15, 0.85], eased): show, hide (instant), move (`to` or `by`), rotate (`to`/`by` degrees),
+  scale (`to`), spin (`turns`, `axis`, optional `by` travel = unscrew), squash (`amount`: shorter in Z, fatter in XY), grow (from nothing along `axis`),
+  appear / vanish (scale pop), open (door swing, `amount` degrees), shake (`amount`, `axis`; ends where it started), glow / cool / color (per-object
+  material keys), play (character clip `anim`, e.g. Man_Walk, Man_Punch, Idle).
+- **Cross-sections**: big parts (box/plane/mountain/tube/building) are cut in the shader (free per frame: the inside back faces are drawn as one flat
+  cap); small parts get a live Manifold boolean (a true solid cap face in front of hole walls).
+
+## Demos (scripts/blender/demos/)
+| spec | ref | length | render | contact sheet |
+|---|---|---|---|---|
+| rivet.json | C: nail -> screw -> weld -> rivet -> flush rivet -> plane (22 beats) | 65.6 s | see below | |
+| bunker.json | E: tunnel + door, cutaway with side tunnel and blast, building on springs (3 beats) | 15.9 s | | |
+| cabin.json | A: log cabin wrapped in foil, worker stapling (Quaternius character), smoke column, forest (3 beats) | 9.6 s | | |
+| phone.json | F: phone on a stand with a screenshot, dark desk, lamp, velvet rope, croissant, drawer of cables (4 s glide) | 4 s | | |
+
+Render speed (M1 Pro 16 GB, 1080x1920, 16 samples, motion blur): rivet ~1.9 s/frame (= 46 s per video second);
+heavy outdoor scenes (mountain + 300 trees + area lights) ~8-10 s/frame. `--preview` is ~4x faster for iteration.
+
+## Honest gap to the references
+- Assets: refs use detailed game-engine assets (photoscanned pines, crumpled foil sheets, real vault doors, realistic people). Ours are procedural
+  primitives + a few CC0 models: clean but toy-like; trees are stylised cones, people are low-poly Quaternius.
+- Lighting: Eevee with sky + sun + screen-space GI reads clean but flatter than the refs (no baked GI, weaker contact shadows); volumetric smoke is a
+  soft column, not a billowing pyrocumulus.
+- Camera: one continuous path with glides/whips works; the refs' hand-tuned framing per shot is better than our per-shot-type defaults.
+- LLM-planned scenes are generic (props on a row); the hand-written demo specs show the ceiling. Best results: let the LLM plan, then edit spec.json.

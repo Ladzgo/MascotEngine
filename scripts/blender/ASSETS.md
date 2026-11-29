@@ -1,0 +1,28 @@
+# 3D assets (CC0 only)
+
+Catalog: `scripts/blender/assets.json` (name, kind, tags, fitted height, source, author, license).
+Download: `npx tsx src/blender/assets.ts [name ...]` -> `scripts/blender/cache/<name>/` (gitignored, ~25 MB for the whole list at 1k textures).
+Every entry below is CC0: no attribution required (credited anyway). Add only CC0 (or CC-BY with the credit line copied into the video description).
+
+| name | what | author | license | source |
+|---|---|---|---|---|
+| person | animated character (Idle, Walk, Run, Punch, PickUp, Roll, Death...) | Quaternius | CC0 | https://poly.pizza/m/DgOCW9ZCRJ |
+| woman | animated woman (Idle, Walking, Running, Jump, PickUp, Sitting...) | Quaternius | CC0 | https://poly.pizza/m/9kF7eTDbhO |
+| man | animated man (Man_Idle, Man_Walk, Man_Run, Man_Punch, Man_Clapping, Man_Sitting...) | Quaternius | CC0 | https://poly.pizza/m/HMnuH5geEG |
+| hut | open wooden shelter | Quaternius | CC0 | https://poly.pizza/m/4MJWbyd6vw |
+| smartphone | phone model | smallbigsquare | CC0 | https://poly.pizza/m/4DRZmTs3jq |
+| croissant | pastry | Poly Haven | CC0 | https://polyhaven.com/a/croissant |
+| desk_lamp | arm desk lamp | Poly Haven | CC0 | https://polyhaven.com/a/desk_lamp_arm_01 |
+| laptop | classic laptop | Poly Haven | CC0 | https://polyhaven.com/a/classic_laptop |
+| drawer | vintage wooden drawer | Poly Haven | CC0 | https://polyhaven.com/a/vintage_wooden_drawer_01 |
+| table | wooden table | Poly Haven | CC0 | https://polyhaven.com/a/wooden_table_02 |
+| tree_stump | tree stump | Poly Haven | CC0 | https://polyhaven.com/a/tree_stump_01 |
+| rock | rock face | Poly Haven | CC0 | https://polyhaven.com/a/rock_face_01 |
+| crate | wooden crate | Poly Haven | CC0 | https://polyhaven.com/a/wooden_crate_01 |
+| street_lamp | street lamp | Poly Haven | CC0 | https://polyhaven.com/a/street_lamp_01 |
+| sky_partly_cloudy | HDRI sky (world.hdri) | Poly Haven / Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| forest_day | HDRI forest (world.hdri) | Poly Haven | CC0 | https://polyhaven.com/a/autumn_forest_01 |
+
+Tried and dropped: Poly Haven `fir_tree_01` (465 MB at 1k, too heavy to scatter; the procedural `tree` part is used for forests).
+Kenney.nl blocks scripted downloads (HTTP 403); Quaternius packs are taken from their poly.pizza mirror (CC0, direct GLB).
+Sketchfab needs an account token for downloads: not used yet (a free account token would open CC-BY/CC0 models there).
