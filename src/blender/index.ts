@@ -21,12 +21,19 @@ export const BUILD_PY = `${ROOT}scripts/blender/build.py`;
 export const CACHE_DIR = `${ROOT}assets/stock-cache/`;
 export const blenderBin = (env = process.env) => env.BLENDER_BIN || ['/Applications/Blender.app/Contents/MacOS/Blender', '/opt/homebrew/bin/blender'].find(p => fs.existsSync(p)) || 'blender';
 
-export type Beat = {start: number; end: number; text: string};
+/** see: the visible action the shot must show (lines.json, hand-written scripts) - the planner stages it */
+export type Beat = {start: number; end: number; text: string; see?: string};
 type Chat = (o: {system: string; messages: {role: 'user'; content: string}[]; json: boolean}) => Promise<string>;
 
 /** Beat timing: the director timeline build/decisions.json (beat i = [startSec, startSec + durSec], what the video plays), else raw TTS
  *  build/timings.json (each beat runs to the next one's start, so the clips tile the voice track), else ~2.9 words/s. */
 export function episodeBeats(epDir: string): Beat[] {
+  let see: string[] = [];
+  try { see = (JSON.parse(fs.readFileSync(path.join(epDir, 'lines.json'), 'utf8')).lines as {see?: string}[]).map(l => l.see ?? ''); } catch { /* no hand-written lines */ }
+  return timedBeats(epDir).map((b, i) => see[i] ? {...b, see: see[i]} : b);
+}
+
+function timedBeats(epDir: string): Beat[] {
   const ep = JSON.parse(fs.readFileSync(path.join(epDir, 'episode.json'), 'utf8')) as {scenes: {narration?: string}[]};
   const lines = ep.scenes.map(s => String(s.narration ?? '').trim());
   try {
@@ -45,7 +52,7 @@ export function episodeBeats(epDir: string): Beat[] {
 export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]; shape?: string; cutSec?: number} = {}): Promise<{plan: Plan; spec: Spec}> {
   const assets = o.assets ?? catalog().filter(a => a.kind !== 'hdri').map(a => a.name);
   const ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, assets, o.shape);
-  const user = beats.map((b, i) => `${i + 1}. ${b.text}`).join('\n');
+  const user = beats.map((b, i) => `${i + 1}. ${b.text}${b.see ? `\n   MUST SHOW: ${b.see}` : ''}`).join('\n');
   let err = '';
   for (let k = 0; k < 2; k++) {
     const txt = await ask({system, json: true, messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});

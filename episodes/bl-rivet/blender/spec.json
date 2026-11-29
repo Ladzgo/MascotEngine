@@ -34,7 +34,7 @@
     {"id": "bead", "part": "bead", "material": "hot", "radius": 0.28, "length": 12, "loc": [8, 3, 0.3], "hidden": true},
     {"id": "crack", "part": "crack", "material": "crack", "radius": 0.3, "length": 10, "loc": [8, 3, 0.42], "hidden": true},
     {"id": "rivet", "part": "rivet", "material": "section", "color": [0.88, 0.72, 0.52], "radius": 0.25, "length": 0.6, "loc": [24, 0, 4], "cut": true, "hidden": true},
-    {"id": "tail", "part": "cylinder", "material": "section", "color": [0.88, 0.72, 0.52], "radius": 0.25, "length": 0.6, "loc": [0, 0, 0], "rot": [180, 0, 0], "parent": "rivet", "cut": true},
+    {"id": "tail", "part": "cylinder", "material": "section", "color": [0.88, 0.72, 0.52], "radius": 0.25, "length": 0.6, "loc": [0, 0, 0], "rot": [180, 0, 0], "parent": "rivet", "cut": true, "hidden": true},
     {"id": "gun", "part": "cylinder", "material": "dark_metal", "radius": 1.3, "length": 5, "loc": [24, 0, 9], "bevel": 0.1, "hidden": true},
     {"id": "bar", "part": "box", "material": "steel", "size": [3.5, 3.5, 1.6], "loc": [24, 0, -7], "bevel": 0.08, "hidden": true},
     {"id": "rowA", "part": "rivet", "material": "aluminium", "radius": 0.3, "length": 0.6, "loc": [34, -3, -0.3], "array": {"count": 6, "offset": [4, 0, 0]}},
@@ -119,8 +119,13 @@
      "shot": {"preset": "close", "target": [24, 0, 1.6], "dist": 24, "yaw": -22, "orbit": 12},
      "light": {"sun_elevation": 60, "sun_rotation": 60},
      "actions": [
-       {"id": "rivet", "do": "show", "at": [0.1, 0.15]},
-       {"id": "rivet", "do": "move", "to": [24, 0, 2.2], "at": [0.15, 0.6]}
+       {"id": "nail", "do": "move", "to": [24, 0, 3.2], "at": [0, 0.02]},
+       {"id": "nail", "do": "show", "at": [0.04, 0.06]},
+       {"id": "nail", "do": "vanish", "at": [0.42, 0.52]},
+       {"id": "rivet", "do": "move", "to": [24, 0, 2.2], "at": [0, 0.02]},
+       {"id": "rivet", "do": "show", "at": [0.42, 0.44]},
+       {"id": "tail", "do": "show", "at": [0.42, 0.44]},
+       {"id": "rivet", "do": "appear", "at": [0.44, 0.58]}
      ]},
     {"start": 23.7007, "end": 26.3007, "text": "Drop it into a drilled hole and pound the bottom.",
      "shot": {"preset": "medium", "target": [24, 0, 0.2], "dist": 13, "yaw": 32, "pitch": 6, "orbit": -8},

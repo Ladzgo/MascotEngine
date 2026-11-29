@@ -75,6 +75,16 @@ test('blender: episode beats tile the voice track; stock.json keeps other scenes
   fs.rmSync(dir, {recursive: true, force: true});
 });
 
+test('blender: lines.json "see" reaches the beats', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-see-'));
+  fs.writeFileSync(path.join(dir, 'episode.json'), JSON.stringify({scenes: [{narration: 'A nail.'}, {narration: 'It slides out.'}]}));
+  fs.writeFileSync(path.join(dir, 'lines.json'), JSON.stringify({lines: [{n: 1, see: 'nail in two sheets'}, {n: 2}]}));
+  const b = episodeBeats(dir);
+  assert.equal(b[0].see, 'nail in two sheets');
+  assert.equal(b[1].see, undefined);
+  fs.rmSync(dir, {recursive: true, force: true});
+});
+
 test('blender: framingRepeats flags consecutive look-alike shots; bl-rivet has none and round-trips', () => {
   const sh = (o: object) => ({start: 0, end: 1, shot: {target: [0, 0, 0] as [number, number, number], dist: 10, ...o}});
   assert.deepEqual(framingRepeats({beats: [sh({}), sh({dist: 12}), sh({dist: 40}), sh({dist: 15, preset: 'macro'}), sh({dist: 90, preset: 'macro'})]}), [2, 5]);
