@@ -85,7 +85,7 @@ export const Spec = z.object({
     sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional(),
     sky_strength: z.number().optional(), haze: z.number().optional(), air: z.number().optional(), exposure: z.number().optional(), look: z.string().optional(),
     ground: z.enum(['grass', 'clouds', 'rock', 'dirt', 'concrete', 'water', 'none']).optional(), ground_size: z.number().optional(), ground_z: z.number().optional(),
-    cloud_scale: z.number().optional(), cloud_strength: z.number().optional(), hdri: z.string().optional(), color: rgb.optional(), fog: z.number().optional(), bloom: z.boolean().optional(),
+    cloud_scale: z.number().optional(), cloud_strength: z.number().optional(), hdri: z.string().optional(), color: rgb.optional(), gradient: z.tuple([rgb, rgb]).optional(), fog: z.number().optional(), bloom: z.boolean().optional(),
   }).optional(),
   section: z.object({y: z.number()}).optional(),
   objects: z.array(SpecObject).min(1),

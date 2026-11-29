@@ -12,8 +12,11 @@ const beats = [{start: 0, end: 3, text: 'Two sheets nailed together.'}, {start: 
 
 test('blender: the hand-written demo specs validate against the zod mirror of build.py', () => {
   for (const f of fs.readdirSync(`${root}scripts/blender/demos`).filter(f => f.endsWith('.json'))) {
-    const r = Spec.safeParse(JSON.parse(fs.readFileSync(`${root}scripts/blender/demos/${f}`, 'utf8')));
+    const raw = JSON.parse(fs.readFileSync(`${root}scripts/blender/demos/${f}`, 'utf8'));
+    const r = Spec.safeParse(raw);
     assert.ok(r.success, `${f}: ${r.success ? '' : r.error.message}`);
+    // a kept spec is re-written through Spec.parse (re-timing): no field build.py reads may be stripped
+    assert.deepEqual(r.data, raw, `${f}: Spec.parse dropped or changed fields`);
   }
 });
 
