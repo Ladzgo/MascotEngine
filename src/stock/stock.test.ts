@@ -134,3 +134,20 @@ test('mid-clip check: a clip black at mid-frame scores 0 without asking the visi
   assert.equal(await clipScore(f, 'lightning over a house', 'short', dir), 0);
   fs.rmSync(dir, {recursive: true, force: true});
 });
+
+import {creditOf, stockScenes} from './index.js';
+test('on-screen credit: Commons keeps the author, numeric/empty usernames show the site; stockScenes injects extras that exist', () => {
+  assert.equal(creditOf({provider: 'wikimedia', author: 'Luc Viatour'}), 'Luc Viatour');
+  assert.equal(creditOf({provider: 'wikimedia', author: ''}), 'Wikimedia Commons');
+  assert.equal(creditOf({provider: 'pixabay', author: '12019'}), 'Pixabay');
+  assert.equal(creditOf({provider: 'pexels', author: ''}), 'Pexels');
+  assert.equal(creditOf({provider: 'pixabay', author: 'anurajsl'}), 'anurajsl');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-'));
+  fs.writeFileSync(path.join(dir, 'a.jpg'), png);
+  const rec = {scene: 0, query: 'moon', file: 'stock-cache/m.jpg', provider: 'pixabay', pageUrl: 'p', author: '1', license: 'x', title: '', kind: 'photo', score: 9,
+    extra: [{file: 'stock-cache/a.jpg', provider: 'wikimedia', pageUrl: 'q', author: 'Jane', license: 'CC BY 4.0', title: '', kind: 'photo'}, {file: 'stock-cache/gone.jpg', provider: 'pexels', pageUrl: 'r', author: '', license: '', title: '', kind: 'photo'}]};
+  const [s, t] = stockScenes([{narration: 'a'}, {narration: 'b'}], [rec], dir) as any[];
+  assert.deepEqual([s.stockFile, s.stockScore, s.stockCredit, s.stockExtras], ['stock-cache/m.jpg', 9, 'Pixabay', [{file: 'stock-cache/a.jpg', credit: 'Jane'}]]);
+  assert.equal(t.stockFile, undefined);
+  fs.rmSync(dir, {recursive: true, force: true});
+});

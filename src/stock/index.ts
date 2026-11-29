@@ -216,11 +216,24 @@ export async function fetchStock(o: {query: string; kind: 'photo' | 'video'; for
   }
 }
 
-export type StockRecord = {scene: number; query: string; file: string; provider: string; pageUrl: string; author: string; license: string; title: string; kind: string; /** vision score 0-10 against the sentence, when checked */ score?: number; /** the score a search already went after (16:9: 7), so a weaker record is not searched again on every run */ wanted?: number; /** a video's score after the mid-clip frame check (clipScore) */ frames?: number};
+type Clip = {file: string; provider: string; pageUrl: string; author: string; license: string; title: string; kind: string; score?: number};
+export type StockRecord = Clip & {scene: number; query: string; /** the score a search already went after (16:9: 7), so a weaker record is not searched again on every run */ wanted?: number; /** a video's score after the mid-clip frame check (clipScore) */ frames?: number; /** footage-led Short: more strong clips (>= 7) of the same subject for the beat's later sub-shots */ extra?: Clip[]};
 /** Credit lines for the video description: one per distinct source that needs or deserves attribution. */
 export function creditLines(items: StockRecord[]): string[] {
   const seen = new Set<string>();
-  return items.flatMap(i => { const l = `${i.title ? `"${i.title.slice(0, 60)}" ` : ''}by ${i.author} (${i.license}) ${i.pageUrl}`; return seen.has(l) ? [] : (seen.add(l), [l]); });
+  return items.flatMap(r => [r, ...(r.extra ?? [])]).flatMap(i => { const l = `${i.title ? `"${i.title.slice(0, 60)}" ` : ''}by ${i.author} (${i.license}) ${i.pageUrl}`; return seen.has(l) ? [] : (seen.add(l), [l]); });
+}
+const SITE: Record<string, string> = {pixabay: 'Pixabay', pexels: 'Pexels', wikimedia: 'Wikimedia Commons', openverse: 'Openverse'};
+/** On-screen credit ("Source: ..."): Commons keeps its author (CC BY/BY-SA); a numeric or empty username shows the site instead ("12019" said nothing). */
+export const creditOf = (c: {provider: string; author?: string}) => { const a = String(c.author ?? '').trim().slice(0, 80); return (c.provider === 'wikimedia' ? a : /\p{L}/u.test(a) && a) || SITE[c.provider] || a || c.provider; };
+/** Scenes with their stock as the renderer gets it (render.ts withStock): stockFile, stockScore, stockCredit, and stockExtras whose file is in the cache. */
+export function stockScenes<S extends object>(scenes: S[], items: StockRecord[], cacheDir = CACHE_DIR): S[] {
+  return scenes.map((s, i) => {
+    const it = items.find(x => x.scene === i);
+    if (!it) return s;
+    const extras = (it.extra ?? []).filter(x => /^stock-cache\/[A-Za-z0-9._-]+$/.test(x.file) && fs.existsSync(path.join(cacheDir, path.basename(x.file)))).slice(0, 3).map(x => ({file: x.file, credit: creditOf(x)}));
+    return {...s, stockFile: it.file, ...(typeof it.score === 'number' ? {stockScore: it.score} : {}), stockCredit: creditOf(it), ...(extras.length ? {stockExtras: extras} : {})};
+  });
 }
 
 /** Fetch stock for every scene with `stock`, write episodes/<id>/stock.json and return the records.
