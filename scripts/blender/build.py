@@ -119,15 +119,20 @@ def rock(nt, b, c):
 
 def make_material(kind, color=None):
     c = tuple(color) if color else None
-    if kind == 'aluminium': m, nt, b = principled(kind, c or (0.8, 0.81, 0.82), 1.0, 0.34); noise_mix(nt, b, c or (0.76, 0.77, 0.78), c or (0.84, 0.85, 0.86), 30, 3, (0.28, 0.42))
+    if kind == 'aluminium':  # brushed: anisotropic highlight, streaky roughness
+        m, nt, b = principled(kind, c or (0.8, 0.81, 0.82), 1.0, 0.3, Anisotropic=0.7)
+        v = tex_coord(nt, 1.0); st_ = nt.nodes.new('ShaderNodeMapping'); st_.inputs['Scale'].default_value = (2, 60, 60); nt.links.new(v, st_.inputs['Vector'])
+        n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = 4; n_.inputs['Detail'].default_value = 8; nt.links.new(st_.outputs['Vector'], n_.inputs['Vector'])
+        mr_ = nt.nodes.new('ShaderNodeMapRange'); mr_.inputs['To Min'].default_value, mr_.inputs['To Max'].default_value = 0.2, 0.42
+        nt.links.new(n_.outputs['Fac'], mr_.inputs['Value']); nt.links.new(mr_.outputs['Result'], b.inputs['Roughness'])
     elif kind == 'steel': m, nt, b = principled(kind, c or (0.6, 0.61, 0.62), 1.0, 0.3); noise_mix(nt, b, c or (0.55, 0.56, 0.57), c or (0.66, 0.66, 0.67), 40, 4, (0.25, 0.4))
     elif kind == 'chrome': m, nt, b = principled(kind, c or (0.94, 0.94, 0.95), 1.0, 0.06)
     elif kind == 'dark_metal': m, nt, b = principled(kind, c or (0.16, 0.16, 0.17), 1.0, 0.38)
     elif kind == 'brass': m, nt, b = principled(kind, c or (0.85, 0.65, 0.3), 1.0, 0.25)
     elif kind == 'copper': m, nt, b = principled(kind, c or (0.95, 0.55, 0.38), 1.0, 0.22)
-    elif kind == 'paint_white': m, nt, b = principled(kind, c or (0.86, 0.87, 0.89), 0.0, 0.32, Coat_Weight=0.4)
+    elif kind == 'paint_white': m, nt, b = principled(kind, c or (0.7, 0.71, 0.73), 0.0, 0.32, Coat_Weight=0.4)
     elif kind == 'paint_blue': m, nt, b = principled(kind, c or (0.03, 0.12, 0.45), 0.0, 0.3, Coat_Weight=0.4)
-    elif kind == 'primer': m, nt, b = principled(kind, c or (0.30, 0.38, 0.22), 0.0, 0.55)
+    elif kind == 'primer': m, nt, b = principled(kind, c or (0.13, 0.19, 0.07), 0.0, 0.5); noise_mix(nt, b, (0.11, 0.16, 0.06), c or (0.15, 0.21, 0.08), 3, 4, (0.42, 0.6))
     elif kind == 'section': m, nt, b = principled(kind, c or (0.72, 0.67, 0.58), 0.0, 0.55)
     elif kind == 'plastic_yellow': m, nt, b = principled(kind, c or (0.92, 0.6, 0.04), 0.0, 0.35)
     elif kind == 'rubber': m, nt, b = principled(kind, c or (0.03, 0.03, 0.03), 0.0, 0.8)
@@ -370,17 +375,45 @@ def part_mesh(o):
     elif p == 'mountain':  # rough rock massif, base at z = 0 (half below)
         mb.ico(M('rock'), 1.0, 6, Matrix.Diagonal((s[0] / 2, s[1] / 2, s[2], 1)))
     elif p == 'airplane':  # airliner along +X (nose), wings along Y, ~L long
-        k = L / 38.0; w = mat('paint_white'); bl = mat('paint_blue', o.get('color')); dk = mat('dark_glass')
-        mb.cyl(w, 2.0 * k, 26 * k, RY(90))
-        mb.sphere(w, 2.0 * k, T(13 * k, 0, 0) @ Matrix.Diagonal((2.2, 1, 1, 1)))
-        mb.cyl(w, 2.0 * k, 9 * k, T(-17.5 * k, 0, 0.5 * k) @ RY(-90), r2=0.5 * k)
-        mb.box(dk, [1.6 * k, 2.6 * k, 0.5 * k], T(16.6 * k, 0, 0.9 * k) @ RY(18))   # cockpit windows
+        # lofted fuselage (ogive nose, upswept tapered tail), cabin window row, swept tapered wings with dihedral, high-bypass engines
+        # (nacelle, dark fan, spinner), swept fin and stabilisers. k = 1 m for a 38 m airliner.
+        k = L / 38.0; w = mat('paint_white'); bl = mat('paint_blue', o.get('color')); dk = mat('dark_glass'); gr = mat('aluminium')
+        R = 2.0 * k; x0, x1 = -19 * k, 19 * k
+        def prof(t):  # t 0 (tail) .. 1 (nose): radius, centre z
+            if t > 0.88: u = (1 - t) / 0.12; return R * math.sqrt(max(0.0, 1 - (1 - u) ** 2)) * 0.98 + 0.02 * R * u, -0.15 * R * (1 - u)
+            if t < 0.28: u = t / 0.28; return R * (0.18 + 0.82 * (1 - (1 - u) ** 2)), 0.55 * R * (1 - u)
+            return R, 0.0
+        rings, n, segs = [], 40, 40
+        for i in range(n + 1):
+            t = i / n; rr, cz = prof(t); x = x0 + (x1 - x0) * t
+            rings.append([mb.bm.verts.new((x, rr * math.cos(2 * math.pi * j / segs), cz + rr * math.sin(2 * math.pi * j / segs))) for j in range(segs)])
+        before = set(mb.bm.faces)
+        for i in range(n):
+            for j in range(segs): mb.bm.faces.new((rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]))
+        mb.bm.faces.new(list(reversed(rings[0]))); mb._tag(before, w, True)
+        for i in range(34):  # cabin windows, both sides
+            for sgn in (1, -1): mb.box(dk, [0.22 * k, 0.05 * k, 0.32 * k], T(-11 * k + i * 0.62 * k, sgn * R * 0.985, 0.35 * R))
+        mb.box(dk, [0.9 * k, 2.4 * k, 0.35 * k], T(16.9 * k, 0, 0.55 * R) @ RY(22))  # cockpit glazing
+        def slab(m, le0, c0, le1, c1, p0, p1, th, axis='z'):  # tapered wing slab between root point p0 and tip point p1 (leading-edge x given)
+            q = []
+            for (le, c, p) in ((le0, c0, p0), (le1, c1, p1)):
+                for dx in (0, -c):
+                    for s in (-1, 1):
+                        off = Vector((0, 0, s * th / 2)) if axis == 'z' else Vector((0, s * th / 2, 0))
+                        q.append(mb.bm.verts.new(Vector((le + dx, p[1], p[2])) + off))
+            b4 = set(mb.bm.faces); a, b_, c_, d, e, f, g, h = q
+            for fc in ((a, c_, d, b_), (e, f, h, g), (a, b_, f, e), (c_, g, h, d), (a, e, g, c_), (b_, d, h, f)): mb.bm.faces.new(fc)
+            mb._tag(b4, m, False)
         for sgn in (1, -1):
-            wing = mb.box(w, [6 * k, 17 * k, 0.5 * k], T(-1 * k, sgn * 10 * k, -1.2 * k) @ RZ(sgn * 25))
-            mb.cyl(mat('dark_metal'), 1.1 * k, 4 * k, T(2.5 * k, sgn * 6 * k, -2.4 * k) @ RY(90), segs=32)
-            mb.cyl(w, 1.25 * k, 3.6 * k, T(2.6 * k, sgn * 6 * k, -2.4 * k) @ RY(90), segs=32, caps=False)
-            mb.box(w, [3 * k, 6 * k, 0.3 * k], T(-19 * k, sgn * 3.2 * k, 0.8 * k) @ RZ(sgn * 25))
-        mb.box(bl, [5 * k, 0.4 * k, 7 * k], T(-18.5 * k, 0, 4.2 * k) @ RY(-30))
+            slab(w, 3.5 * k, 6.5 * k, -5.5 * k, 1.6 * k, (0, sgn * 1.5 * k, -1.0 * k), (0, sgn * 17 * k, 0.4 * k), 0.45 * k)          # wing
+            slab(w, -14.2 * k, 3.2 * k, -18.2 * k, 1.2 * k, (0, sgn * 0.8 * k, 0.6 * k), (0, sgn * 6.5 * k, 1.0 * k), 0.22 * k)       # stabiliser
+            ex, ey, ez = 3.6 * k, sgn * 5.8 * k, -2.0 * k
+            mb.pipe(w, 1.3 * k, 1.12 * k, 4.2 * k, T(ex, ey, ez) @ RY(90), segs=40)                                                    # nacelle
+            mb.cyl(mat('dark_metal'), 1.12 * k, 0.1 * k, T(ex + 1.4 * k, ey, ez) @ RY(90), segs=40)                                    # fan face
+            mb.cyl(mat('chrome'), 0.38 * k, 0.8 * k, T(ex + 1.5 * k, ey, ez) @ RY(90), r2=0.0, segs=24)                               # spinner
+            mb.cyl(gr, 0.6 * k, 1.4 * k, T(ex - 2.6 * k, ey, ez) @ RY(-90), r2=0.3 * k, segs=24)                                       # exhaust cone
+            mb.box(w, [3.0 * k, 0.35 * k, 1.0 * k], T(ex - 0.2 * k, ey, ez + 1.2 * k))                                                # pylon
+        slab(bl, -13.0 * k, 5.0 * k, -18.3 * k, 2.0 * k, (0, 0, 1.4 * k), (0, 0, 8.2 * k), 0.3 * k, axis='y')                         # fin
     elif p == 'tree':  # tall pine: bare reddish trunk, tiered dark crown in the top half (ref A forest)
         mb.cyl(mat('wood', (0.32, 0.17, 0.09)), r * 0.09, L * 0.95, T(0, 0, L * 0.475), r2=r * 0.03, segs=10)
         for i in range(5):
@@ -468,6 +501,11 @@ if wspec.get('hdri'):
     wn.links.new(env.outputs['Color'], bg.inputs['Color'])
 elif wspec.get('color'):  # a plain studio backdrop colour (dark desk scenes: deep purple)
     bg.inputs['Color'].default_value = (*wspec['color'], 1)
+elif wspec.get('gradient'):  # art-directed sky: [zenith, horizon] colours (ref C: deep blue overhead, pale at the horizon)
+    zc, hc = wspec['gradient']; tc_ = wn.nodes.new('ShaderNodeTexCoord'); sp_ = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tc_.outputs['Generated'], sp_.inputs['Vector'])
+    pw = wn.nodes.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 0.3; pw.use_clamp = True; wn.links.new(sp_.outputs['Z'], pw.inputs[0])
+    mx_ = wn.nodes.new('ShaderNodeMix'); mx_.data_type = 'RGBA'; ms(mx_.inputs, 'A').default_value = (*hc, 1); ms(mx_.inputs, 'B').default_value = (*zc, 1)
+    wn.links.new(pw.outputs[0], mx_.inputs['Factor']); wn.links.new(ms(mx_.outputs, 'Result'), bg.inputs['Color'])
 else:
     sky = wn.nodes.new('ShaderNodeTexSky')
     try: sky.sky_type = 'MULTIPLE_SCATTERING'
