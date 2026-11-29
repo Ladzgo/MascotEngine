@@ -1,0 +1,93 @@
+{
+  "id": "s3-damper",
+  "title": "Inside the Giant Swinging Dampers",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "scenes": [
+    {
+      "type": "talk",
+      "narration": "Why do tall buildings have giant swinging balls?",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Strong winds push hard against the side of the building.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The building bends like a tall, flexible pole.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The top sways back and forth, moving over a meter.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "This swaying shakes the floors and makes people dizzy.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The shaking builds up because it matches the building's rhythm.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "So engineers hang a giant steel ball inside the top.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "It is tuned to swing exactly opposite the building.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "As the tower sways, the heavy ball pulls it back.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The ball absorbs the wind's energy, so the sway shrinks.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The top stays stable, and the people inside feel safe.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That's why the giant ball keeps the building steady.",
+      "emotion": "explaining",
+      "emphasis": []
+    }
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Wind_engineering",
+    "https://en.wikipedia.org/wiki/Tuned_mass_damper"
+  ],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {
+    "format": "3d",
+    "shape": "fix_chain",
+    "cutSec": 0
+  }
+}

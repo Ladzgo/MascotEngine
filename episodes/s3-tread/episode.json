@@ -1,0 +1,93 @@
+{
+  "id": "s3-tread",
+  "title": "How Tire Treads Beat Aquaplaning",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "scenes": [
+    {
+      "type": "talk",
+      "narration": "Why do car tires have grooves?",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Your car needs grip to move, steer, and stop.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Imagine a completely smooth tire on a wet road.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Without any pattern, water just sits on the tread.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That trapped water builds pressure and lifts the tire.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The tire hydroplanes, losing contact with the pavement.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Now steering and braking become almost useless.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Grooves are cut into the rubber like tiny channels.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "As the tire rolls, these channels push water out.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The water escapes, so the rubber stays glued to road.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "You keep grip, steering and braking work even when wet.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That's why tires have grooves—to keep you safe on wet roads.",
+      "emotion": "explaining",
+      "emphasis": []
+    }
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Tire_tread",
+    "https://en.wikipedia.org/wiki/Aquaplaning"
+  ],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {
+    "format": "3d",
+    "shape": "fix_chain",
+    "cutSec": 0
+  }
+}

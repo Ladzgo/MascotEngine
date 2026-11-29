@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "summary": "Conical train wheels let each wheel have a different effective radius on curves, so they self‑steer without slipping.",
+  "hookQuestion": "Why do train wheels look like tiny cones?",
+  "answersHook": true,
+  "oneTakeaway": true,
+  "why": "All lines logically build to the single explanation of self‑steering via conical tread.",
+  "hash": "271a5cbf84cc",
+  "at": "2026-11-29T22:55:12.981Z"
+}

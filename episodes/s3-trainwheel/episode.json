@@ -1,0 +1,86 @@
+{
+  "id": "s3-trainwheel",
+  "title": "How Cone Wheels Guide Trains",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "scenes": [
+    {
+      "type": "talk",
+      "narration": "Why do train wheels look like tiny cones?",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "If they were flat, both wheels would roll the same.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "But on a curve the outer rail is longer than the inner one.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "With identical radii the outer wheel would have to slip.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The wheels are locked on one axle, so they spin together.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That's why the tread is made conical, increasing radius outward.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "When the set shifts toward the outer rail, that wheel gets a bigger circumference.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The inner wheel gets a smaller one, matching the shorter rail.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The difference lets each wheel travel its own distance without slipping.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The whole set then steers itself into the curve.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That's why train wheels are conical, keeping the train centered.",
+      "emotion": "explaining",
+      "emphasis": []
+    }
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Train_wheel"
+  ],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {
+    "format": "3d",
+    "shape": "fix_chain",
+    "cutSec": 0
+  }
+}

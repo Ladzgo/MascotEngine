@@ -28,7 +28,7 @@ export function steps3d(id: string, o: {topic?: string; engine?: string; force?:
   const final = path.join(b, `${id}-final.mp4`);
   const cli = (...a: string[]) => ['tsx', 'src/pipeline/cli.ts', ...a, id];
   return [
-    {name: 'draft', inputs: [], outputs: [ep], cmd: o.topic ? ['tsx', 'src/draft/cli.ts', o.topic, '--id', id, '--short'] : []},
+    {name: 'draft', inputs: [], outputs: [ep], cmd: o.topic ? ['tsx', 'src/draft/script3d.ts', o.topic, '--id', id] : []}, // step-by-step 3D writer: episode.json + lines.json (see per line) + sentence.json
     {name: 'tts', inputs: [ep], outputs: [timings], cmd: [...cli('tts'), '--engine', o.engine ?? 'auto']},
     {name: 'direct', inputs: [ep, timings], outputs: [decisions], cmd: [...cli('direct'), '--final']},
     // a later --preview run re-cuts the beats at 50 %: blender-preview.mp4 newer than blender-final.mp4 makes this step stale again

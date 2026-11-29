@@ -68,10 +68,14 @@ export function localErrors(lines: Line3d[], facts: Fact[]): string[] {
   const e: string[] = [];
   if (lines.length < 9 || lines.length > 15) e.push(`${lines.length} lines; write 11 to 13 (split the problem and the fix into more steps, each its own picture).`);
   if (lines[0] && !/\?\s*$/.test(lines[0].say)) e.push('line 1 must be the question.');
+  const words = lines.reduce((s, l) => s + wc(l.say), 0);
+  if (words < 85 || words > 140) e.push(`${words} words in total; the Short needs 90 to 130 (30-45 s): ${words < 85 ? 'show the problem in more steps' : 'cut tangents'}.`);
   lines.forEach((l, i) => {
     const n = i + 1, f = /^F(\d+)$/.exec(l.fact), fact = f ? facts[+f[1] - 1] : undefined;
     if (wc(l.say) > 15 || wc(l.say) < 3) e.push(`line ${n} has ${wc(l.say)} words; 3 to 14.`);
     if (wc(l.see) < 5) e.push(`line ${n}: "see" is missing or too vague.`);
+    // the mute test reads pictures, not words: an on-screen label is the script admitting the action is not visible
+    if (/\b(label|text|caption|title|reads|displays|words?)\b|\bsign\b/i.test(l.see)) e.push(`line ${n}: "see" relies on on-screen text; show the thing physically (size next to a bus, a counter is fine).`);
     if (l.fact !== '-' && !fact) e.push(`line ${n} cites ${l.fact}, which does not exist.`);
     const bad = spokenNumbers(l.say).filter(x => x > 1 && !(fact && spokenNumbers(fact.text).includes(x)));
     if (bad.length) e.push(`line ${n} says ${bad.join(', ')}, not in its cited fact: cite the fact that has it or drop the number.`);
@@ -171,5 +175,7 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   fs.writeFileSync(path.join(dir, 'sentence.json'), JSON.stringify({...d.sentence, at: new Date().toISOString()}, null, 2));
   console.log(`${v.id}: ${d.lines.length} lines, ${d.facts.length} facts, ${d.rounds} round(s), ${d.issues.length} open issue(s), one-sentence ${d.sentence.ok ? 'PASS' : 'FAIL'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   d.lines.forEach((l, i) => console.log(`${String(i + 1).padStart(2)}. [${l.fact}] ${l.say}\n    see: ${l.see}`));
-  process.exit(d.issues.length || !d.sentence.ok ? 1 : 0);
+  for (const i of d.issues) console.log(`SCRIPT3D_WARN ${i}`);
+  // only a failed one-sentence check stops make3d here (render --final would refuse it anyway); line issues are for the human to review in lines.json
+  process.exit(d.sentence.ok ? 0 : 1);
 }

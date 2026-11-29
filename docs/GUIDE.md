@@ -40,7 +40,9 @@ Mindig nézd meg a videót és hallgasd meg a hangot publikálás előtt, a scri
 
 ### 3D Short egy paranccsal (`style.format: "3d"`)
 
-`npm run make3d -- <id> [--topic "<téma>"] [--engine kokoro] [--from <lépés>] [--plan]`
+`npm run make3d -- <id> [--topic "<téma>"] [--engine kokoro] [--from <lépés>] [--plan] [--force]`
+
+A draft lépés a lépésenkénti 3D szkriptíró (`npm run script3d -- "<téma>" --id <id> [--model <groq id>]`): kérdés + egymondatos válasz → Wikipedia-tények URL-lel → probléma/javítás vázlat okokkal → sorok `see` (látható 3D cselekvés) mezővel → ellenőrzés (szám a hivatkozott tényben, igazság, következik-e, látható-e, egy-mondat), max 3 javító kör. Kimenet: `episode.json`, `lines.json` (per sor see + forrás, `openIssues`), `sentence.json`. Nyitott hibák `SCRIPT3D_WARN` sorként: olvasd át. A `render --final` megtagadja, ha a `sentence.json` ok:false a jelenlegi szkriptre (`--force` felülírja).
 
 Lépések: draft → tts → direct → blender (`src/blender/cli.ts`) → render --final → qa. Folytatható: a lépés kimarad, ha minden kimenete létezik és nem régebbi a bemeneteinél (`[make3d] <lépés>: skip`). Az első hibánál megáll; javítás után ugyanaz a parancs onnan folytatja. `--from blender` = onnantól mindent újra; `--plan` = csak kiírja, mi futna. `--topic` csak akkor kell, ha még nincs `episode.json`.
 Külön: `npm run blender -- <id> [--preview|--plan-only]`, eszközök: `npm run blender:assets`.

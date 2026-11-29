@@ -5,7 +5,7 @@ import type {Fact} from './facts.js';
 
 const facts: Fact[] = [{text: 'The Comet was tested over 16,000 pressurisation cycles.', numbers: [16000], source: 'https://en.wikipedia.org/wiki/De_Havilland_Comet', title: 'De Havilland Comet'}];
 const say = (s: string, fact = '-') => ({say: s, see: 'panel flexes in and out, a crack grows', fact});
-const ok = [say('Why do airplane windows have round corners?'), ...Array.from({length: 9}, (_, i) => say(`Step number line here ${'abcdefghi'[i]} happens.`)), say('It survived 16,000 cycles in the tank.', 'F1')];
+const ok = [say('Why do airplane windows have round corners?'), ...Array.from({length: 9}, (_, i) => say(`Step number line here ${'abcdefghi'[i]} happens and then it goes on.`)), say('It survived 16,000 cycles in the tank.', 'F1')];
 
 test('parseLines strips a "see:" prefix and defaults the fact', () => {
   assert.deepEqual(parseLines({lines: [{say: ' Hi  there ', see: 'see: see: a crack', fact: ''}, {say: ''}]}), [{say: 'Hi there', see: 'a crack', fact: '-'}]);
@@ -19,6 +19,8 @@ test('localErrors: clean script passes; numbers must be in the cited fact', () =
   assert.match(e, /cites F9/);
   assert.match(localErrors([say('Not a question.'), ...ok.slice(1)], facts).join(), /line 1 must be the question/);
   assert.match(localErrors(ok.slice(0, 5), facts).join(), /5 lines/);
+  assert.match(localErrors(ok.slice(0, 5), facts).join(), /words in total/);
+  assert.match(localErrors([...ok.slice(0, -1), {...ok[1], see: 'a label appears showing 800 tons'}], facts).join(), /on-screen text/);
 });
 
 test('parseJudge keeps real line numbers with a false flag, one per line', () => {

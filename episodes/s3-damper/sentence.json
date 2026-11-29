@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "summary": "Tall buildings use tuned mass dampers, which are heavy balls swinging opposite the wind, to absorb energy and stop the structure from swaying dangerously.",
+  "hookQuestion": "Why do tall buildings have giant swinging balls?",
+  "answersHook": true,
+  "oneTakeaway": true,
+  "why": "Clear causal chain from problem (sway) to solution (damper) to result (safety).",
+  "hash": "f476d21e0ed0",
+  "at": "2026-11-29T23:12:12.386Z"
+}
