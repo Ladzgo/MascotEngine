@@ -61,3 +61,14 @@ test('zoom probe: marker spread scales with the layer, colours stay apart', asyn
   assert.ok(Math.abs(Math.log(b / a) - Math.log(1.1)) < 0.02, `${a} -> ${b}`);
   assert.equal(spreads(img(1), w, h).backdrop, undefined);
 });
+
+import {clipFrom, subShots} from '../../src/fullbleed/FullBleedScene.js';
+import {median} from './zoom.js';
+test('footage cut rhythm: shots <= 2.4 s, clip segments stay inside the 20 s clip and change at every cut', () => {
+  for (const dur of [1.5, 2.4, 3, 4.8, 5, 7]) {
+    assert.ok(dur / subShots(dur) <= 2.4, String(dur));
+    const fr = Array.from({length: subShots(dur)}, (_, k) => clipFrom(5, k, dur));
+    fr.forEach((f, k) => { assert.ok(f >= 0 && f + dur <= 19.5, `${dur} ${f}`); if (k) assert.notEqual(f, fr[k - 1]); });
+  }
+  assert.equal(median([3, 1, 2]), 2); assert.equal(median([1, 2, 3, 4]), 2.5);
+});

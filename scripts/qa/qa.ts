@@ -6,7 +6,8 @@ import {SCORE_FAIL_BELOW, scoreScript} from '../../src/draft/score.js';
 import {buildPhrases} from '../../src/fx/captions.js';
 import {activeRmsDb} from '../../src/pipeline/audio.js';
 import {spoken} from '../../src/pipeline/speech.js';
-import {visualChanges, zoomRows} from './zoom.js';
+import {medianShot, visualChanges, zoomRows} from './zoom.js';
+import {isFootageLed} from '../../src/fullbleed/episodePlan.js';
 import {frameZoomRows} from './zoomFrames.js';
 
 /** Thresholds (documented in docs/QA.md). */
@@ -16,6 +17,13 @@ export const LIMITS = {
   blankStd: 4, marginEdge: 0.12, captionEdge: 0.02, captionCover: 0.9,
   minSec: 45, maxSec: 20 * 60, shortSec: [15, 62], shortWpm: [150, 175], shortChange: 3, wideChange: 6, // Shorts: duration, speaking pace, seconds per visual change
   preRoll: [0.15, 1.0], outro: 0.5, sceneSpreadDb: 4, // voice: first word start (s), silence after the last word (s), max level gap between scenes (dB)
+  footageShot: 2.5, // footage-led Short: median shot length (s); footage-commentary refs cut every 1.3-2.5 s (docs/VISUAL-BAR.md)
+};
+/** Footage-led as the renderer decides it (isFootageLed over stock.json: a third of the beats with a >= 7 clip). */
+const footageLedShort = (dir: string, n: number) => {
+  let items: {scene: number; file: string; score?: number}[] = [];
+  try { items = JSON.parse(fs.readFileSync(`${dir}stock.json`, 'utf8')).items ?? []; } catch { /* no stock */ }
+  return isFootageLed(Array.from({length: n}, (_, i) => { const it = items.find(x => x.scene === i); return {stockFile: it?.file, stockScore: it?.score}; }));
 };
 export type Check = {name: string; ok: boolean; value: string; limit?: string};
 
@@ -141,6 +149,7 @@ export function qa(id: string, fileArg?: string) {
   const changes = ep.look === 'fullbleed' ? visualChanges(ep.id).reduce((a, n) => a + n, 0) : ep.scenes.length; // what the renderer shows: planned shots and sub-shot cuts
   const perChange = dur / Math.max(1, changes), cap = short ? LIMITS.shortChange : LIMITS.wideChange;
   add('visual change rate', perChange <= cap, `a new visual every ${perChange.toFixed(1)} s (${changes} changes)`, `<= ${cap} s`);
+  if (short && ep.look === 'fullbleed' && footageLedShort(dir, ep.scenes.length)) { const m = medianShot(ep.id); add('cut rhythm (footage)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s`, `<= ${LIMITS.footageShot} s (refs B/D)`); }
   const longest = Math.max(...dec.scenes.map((d: any) => d.durSec)), longCap = short ? 5 : 12;
   add('longest scene', longest <= longCap, `${longest.toFixed(1)} s`, `<= ${longCap} s`);
   const edge = edgeSilence((run('ffmpeg', ['-hide_banner', '-nostats', '-i', voice, '-vn', '-af', 'silencedetect=n=-38dB:d=0.1', '-f', 'null', '-']).err), vdur);

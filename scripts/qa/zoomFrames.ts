@@ -69,7 +69,8 @@ export async function frameZoomRows(id: string, log: (m: string) => void = () =>
         if (bounds[k + 1] - 1 <= Math.max(bounds[k] + 1, f0)) continue;
         const a = await at(Math.max(bounds[k] + 1, f0)), b = await at(bounds[k + 1] - 1);
         for (const l of ['stock', 'backdrop', 'stage'] as Layer[]) { const m = lg(a[l], b[l]); if (m > 0.004) moving.add(l); move = Math.max(move, m); }
-        if (k > 0) { const p = await at(bounds[k] - 1), q = await at(bounds[k] + 1); for (const l of ["stock", "backdrop", "stage"] as Layer[]) cut = Math.max(cut, lg(p[l], q[l])); if (process.env.ZDEBUG) log(`  cut ${k} @${bounds[k]}: ${JSON.stringify(p)} -> ${JSON.stringify(q)}`); }
+        // 9:16 footage cuts to a new crop at a sub-shot (FOOTAGE_CROPS): a new shot, not a zoom, so the stock layer's jump is not a camera cut
+        if (k > 0) { const p = await at(bounds[k] - 1), q = await at(bounds[k] + 1); for (const l of (comp.height > comp.width ? ['backdrop', 'stage'] : ['stock', 'backdrop', 'stage']) as Layer[]) cut = Math.max(cut, lg(p[l], q[l])); if (process.env.ZDEBUG) log(`  cut ${k} @${bounds[k]}: ${JSON.stringify(p)} -> ${JSON.stringify(q)}`); }
       }
       const layers = moving.size, lim = kind === 'photo' ? ZOOM_LIMITS.photo : kind === 'video' ? 0.012 : ZOOM_LIMITS.move; // a clip: only the 2-frame scale rounding
       const over = [...(move > lim ? [`move ${(move * 100).toFixed(1)}%`] : []), ...(cut > ZOOM_LIMITS.cut ? [`cut ${(cut * 100).toFixed(1)}%`] : []), ...(layers > ZOOM_LIMITS.layers ? [`${layers} layers zoom`] : [])];

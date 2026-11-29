@@ -25,11 +25,21 @@ export function visualChanges(id: string): number[] {
   const scenes = withStock(ep, stock);
   const words = scenes.map((_, i) => { const d = dec.scenes[i], tm = tim.scenes[i]; return (tm?.words ?? []).map((w: any) => ({w: w.w, start: w.start - tm.start + d.speechStart, end: w.end - tm.start + d.speechStart})); });
   const plans = planEpisode(scenes, words, dec.scenes.map((d: any) => d.durSec));
+  const tall = ep.format !== 'wide';
   return scenes.map((s, i) => {
+    // 9:16 footage (own clip or a re-cropped one) cuts to a new crop/segment every sub-shot (FOOTAGE_CROPS), whatever the beat type
+    if (tall && (s.stockFile || plans[i].reuse)) return subShots(dec.scenes[i].durSec);
     const holds = /\.mp4$/i.test(s.stockFile ?? '') || ['list', 'checklist', 'stats', 'table', 'timeline', 'compare', 'before_after'].includes(s.type);
     return Math.max(plans[i].shots.length, holds ? 1 : subShots(dec.scenes[i].durSec));
   });
 }
+
+/** Median on-screen shot length (s) of an episode: each beat's duration split evenly over its visual changes. Footage-commentary target <= 2.5 s. */
+export function medianShot(id: string): number {
+  const dec = JSON.parse(fs.readFileSync(`${episodeDir(loadEpisode(id).id)}build/decisions.json`, 'utf8'));
+  return median(visualChanges(id).flatMap((n, i) => Array(n).fill(dec.scenes[i].durSec / n)));
+}
+export const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return !s.length ? 0 : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 export type BeatZoomRow = {beat: number; kind: 'drawn' | 'photo' | 'video'; move: number; cut: number; layers: number; over: string[]};
 export function zoomRows(id: string): BeatZoomRow[] {
@@ -42,7 +52,7 @@ export function zoomRows(id: string): BeatZoomRow[] {
   const plans = planEpisode(scenes, words, dec.scenes.map((d: any) => d.durSec));
   return scenes.map((s, i) => {
     const kind = !s.stockFile ? 'drawn' : /\.mp4$/i.test(s.stockFile) ? 'video' : 'photo';
-    const z = beatZoom({mv: plans[i].camera, close: plans[i].zoom === 'close', index: i, stockFile: s.stockFile, fixedStage: false, dur: dec.scenes[i].durSec});
+    const z = beatZoom({mv: plans[i].camera, close: plans[i].zoom === 'close', index: i, stockFile: s.stockFile, fixedStage: false, dur: dec.scenes[i].durSec, tall: ep.format !== 'wide'});
     const over = [
       ...(z.move > (kind === 'photo' ? ZOOM_LIMITS.photo : kind === 'video' ? 0.001 : ZOOM_LIMITS.move) ? [`move ${(z.move * 100).toFixed(1)}%`] : []),
       ...(z.cut > ZOOM_LIMITS.cut ? [`cut ${(z.cut * 100).toFixed(1)}%`] : []), ...(z.layers > ZOOM_LIMITS.layers ? [`${z.layers} layers zoom`] : []),

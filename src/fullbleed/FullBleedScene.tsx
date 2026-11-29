@@ -16,7 +16,7 @@ import {DRAIN, drainValue} from './entities';
 import {pickKeyword} from '../scenes/keyword';
 
 type Word = {w: string; start: number; end: number};
-export type FBProps = {scene: Scene; dec: SceneDecision; frame: number; fps: number; accent: string; w: number; h: number; words: Word[]; index: number; episodeTitle: string; prevKind?: string; preroll?: number; plan?: ScenePlan; hook?: string};
+export type FBProps = {scene: Scene; dec: SceneDecision; frame: number; fps: number; accent: string; w: number; h: number; words: Word[]; index: number; episodeTitle: string; prevKind?: string; preroll?: number; plan?: ScenePlan; hook?: string; /** stock file -> author, for the on-screen "Source:" credit */ credits?: Record<string, string>};
 
 type Env = 'city' | 'room' | 'vault' | 'abstract' | 'sky' | 'office' | 'street' | 'kitchen';
 const ENV_OF: Record<string, Env> = {
@@ -107,14 +107,15 @@ export const stageCamera = (mv: number, close: boolean, index: number, stock: bo
 };
 /** Visible zoom of one beat from the same functions the renderer uses (QA "motion" check): the continuous move of the layer that moves, the largest scale jump
  *  at a sub-shot cut, and how many layers zoom at once (must be <= 1). |log scale| units (0.05 ~ 5%). */
-export function beatZoom(o: {mv: number; close: boolean; index: number; stockFile?: string; fixedStage: boolean; dur: number}) {
+export function beatZoom(o: {mv: number; close: boolean; index: number; stockFile?: string; fixedStage: boolean; dur: number; tall?: boolean}) {
   const lg = (a: number, b: number) => Math.abs(Math.log(b / a)), video = !!o.stockFile && /\.mp4$/i.test(o.stockFile);
   const st0 = stageCamera(o.mv, o.close, o.index, !!o.stockFile, 0, 1000).sc, st1 = stageCamera(o.mv, o.close, o.index, !!o.stockFile, 1, 1000).sc;
   const ph = o.stockFile ? lg(stockMove(video, o.mv, 0, 1000).sc, stockMove(video, o.mv, 1, 1000).sc) : 0;
   const n = subShots(o.dur), subs = Array.from({length: n}, (_, k) => (k === 0 ? 1 : SUB_FRAMES[(k + o.index) % SUB_FRAMES.length][0]));
-  // what scales at a cut: the drawn stage (unless its callouts pin it), the backdrop/photo wrapper by max(1, subZ); a clip is never reframed
+  // what scales at a cut: the drawn stage (unless its callouts pin it), the backdrop/photo wrapper by max(1, subZ); a clip is never reframed.
+  // 9:16 footage: a sub-shot is a new shot (another crop / segment, FOOTAGE_CROPS), a hard cut, not a camera zoom
   let cut = 0;
-  for (let k = 1; k < n; k++) cut = Math.max(cut, video ? 0 : lg(Math.max(1, subs[k - 1]), Math.max(1, subs[k])), o.fixedStage || o.stockFile ? 0 : lg(subs[k - 1], subs[k]));
+  for (let k = 1; k < n; k++) cut = Math.max(cut, video || (o.tall && o.stockFile) ? 0 : lg(Math.max(1, subs[k - 1]), Math.max(1, subs[k])), o.fixedStage || o.stockFile ? 0 : lg(subs[k - 1], subs[k]));
   const move = Math.max(lg(st0, st1), ph), layers = (lg(st0, st1) > 0.001 ? 1 : 0) + (ph > 0.001 ? 1 : 0);
   return {move, cut, layers};
 }
@@ -147,13 +148,13 @@ const QaMarks: React.FC<{c: keyof typeof QA_MARK_COLORS; w: number; h: number; s
     {(c === 'stage' ? [[0.38, 0.33], [0.62, 0.33], [0.38, 0.62], [0.62, 0.62]] : [[0.18, 0.18], [0.82, 0.18], [0.18, 0.5], [0.82, 0.5]]).map(([fx, fy], i) => <div key={i} style={{position: 'absolute', left: fx * w - w * 0.025, top: fy * h - w * 0.025, width: w * 0.05, height: w * 0.05, background: QA_MARK_COLORS[c]}} />)}
   </div>
 );
-const StockLayer: React.FC<{file: string; p: number; mv: number; w: number; h: number; pal: [string, string, string, string]; grade: string; from?: number}> = ({file, p, mv, w, h, pal, grade, from = 0}) => {
+const StockLayer: React.FC<{file: string; p: number; mv: number; w: number; h: number; pal: [string, string, string, string]; grade: string; from?: number; crop?: [number, string]}> = ({file, p, mv, w, h, pal, grade, from = 0, crop}) => {
     const video = /\.mp4$/i.test(file), {sc, tx} = stockMove(video, mv, p, w);
-  const style: React.CSSProperties = {position: 'absolute', inset: 0, width: w, height: h, objectFit: 'cover', transform: `translateX(${tx}px) scale(${sc})`, filter: grade};
+  const style: React.CSSProperties = {position: 'absolute', inset: 0, width: w, height: h, objectFit: 'cover', transform: `translateX(${tx}px) scale(${sc * (crop?.[0] ?? 1)})`, transformOrigin: crop?.[1], filter: grade};
   return (
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: pal[2]}}>
       {video ? <OffthreadVideo src={staticFile(file)} muted style={style} trimBefore={from ? Math.round(from * 30) : undefined} /> : <Img src={staticFile(file)} style={style} />}
-      {qaMarks() && <QaMarks c="stock" w={w} h={h} style={{transform: style.transform}} />}
+      {qaMarks() && <QaMarks c="stock" w={w} h={h} style={{transform: style.transform, transformOrigin: style.transformOrigin}} />}
       <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.18), rgba(0,0,0,0) 35%, rgba(0,0,0,0.3))'}} />
       <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.6))'}} />
     </div>
@@ -218,8 +219,12 @@ const Callout: React.FC<{text: string; t: number; at: number; x: number; y: numb
 
 /** Sub-shot framings [zoom, x shift (share of width), y shift (share of height)]: tight punch-in, wide pull-back, off-centre left/right. */
 export const SUB_FRAMES: [number, number, number][] = [[1, 0.05, -0.01], [1.04, 0, -0.02], [1, -0.05, -0.01], [0.97, 0, -0.01]]; // gentle, and never downwards: a bigger punch-in cut the hero off, a lower one ran it into the captions
-/** How many 2-3 s sub-shots a beat of `dur` seconds gets (one per started 2.8 s). */
-export const subShots = (dur: number) => Math.max(1, Math.ceil(dur / 2.8));
+/** How many sub-shots a beat of `dur` seconds gets (one per started 2.4 s: footage-commentary Shorts cut every 1.3-2.5 s, VISUAL-BAR reference set 2). */
+export const subShots = (dur: number) => Math.max(1, Math.ceil(dur / 2.4));
+/** 9:16 footage sub-shots k >= 1: a tighter crop on another part of the picture [scale, transform-origin]; a clip also jumps to a later segment. Never the same frame twice in a row. */
+export const FOOTAGE_CROPS: [number, string][] = [[1.22, '22% 38%'], [1.14, '78% 58%'], [1.3, '50% 30%'], [1.18, '30% 65%']];
+/** Segment start (s) of a 20 s prepared clip for sub-shot k: k * 4.3 s on, wrapped so start + beat stays inside the clip. */
+export const clipFrom = (base: number, k: number, dur: number) => (base + k * 4.3) % Math.max(1, 19.5 - dur);
 /** Objects drawn edge to edge in their 400 box: at full hero size (box 1.15x the frame width) their sides were cut (ep016 receipts). */
 const WIDE_ART = new Set(['receipts', 'bills', 'skyline', 'people', 'coin_stacks', 'bars3d', 'stacked_bars', 'line_chart', 'map_route', 'tax_form', 'person_bills', 'groceries', 'cart']);
 const CHARTY = new Set(['line_chart', 'bars3d', 'bars_arrow', 'chart', 'pie', 'gauge']);
@@ -372,7 +377,7 @@ const HookOverlay: React.FC<{text: string; t: number; w: number; h: number; top:
   );
 };
 
-export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, fps, accent, w, h, words, index, episodeTitle, prevKind, preroll = 0, plan: planIn, hook}) => {
+export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, fps, accent, w, h, words, index, episodeTitle, prevKind, preroll = 0, plan: planIn, hook, credits}) => {
   const f = frame + preroll, t = f / fps, dur = Math.max(1, dec.durSec), p = clamp(t / dur);
   const tall = h > w;
   const plan = planIn ?? planEpisode([sceneIn], [words], [dur], {wide: !tall})[0];
@@ -416,7 +421,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
       <svg width={0} height={0} style={{position: 'absolute'}}><GradDefs accent={accent} /></svg>
       {qaMarks() && <style>{'html,body{background:#000!important}body *{visibility:hidden!important}.qamk,.qamk *{visibility:visible!important}'}</style>}
-      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) || recrop ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} from={rn * 5} /></div> : (
+      {scene.stockFile ? <div style={{position: 'absolute', inset: 0, transform: `${rc} ${/\.mp4$/i.test(scene.stockFile) || recrop || tall ? '' : `scale(${1.05 * Math.max(1, subZ)}) translate(${subX * w * 0.4}px, 0px)`}`.trim() || undefined}}><StockLayer file={scene.stockFile} p={p} mv={mv} w={w} h={h} pal={pal} grade={grade.filter} from={tall ? clipFrom(rn * 5, sub, dur) : rn * 5} crop={tall && sub ? FOOTAGE_CROPS[(sub - 1 + index) % FOOTAGE_CROPS.length] : undefined} /></div> : (
       <div style={{position: 'absolute', inset: 0, transform: `scale(${1.12 * Math.max(1, subZ)}) translateX(${panX * 0.4 + subX * w * 0.3}px)`, transformOrigin: '50% 60%', filter: `blur(${tall ? 3 : 2}px)`}}>
         {plan.bgLoop ? <LoopBackdrop file={plan.bgLoop} w={w} h={h} pal={pal} grade={grade.filter} fallback={<Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />} /> : <Backdrop w={w} h={h} env={env} pal={pal} cx={panX} t={t} seed={index} />}
         {qaMarks() && <QaMarks c="backdrop" w={w} h={h} />}
@@ -471,8 +476,9 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
       {!scene.stockFile && <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', mixBlendMode: 'soft-light', background: 'radial-gradient(ellipse 80% 60% at 22% 18%, rgba(255,244,220,0.85), rgba(255,244,220,0) 60%), linear-gradient(160deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.45))'}} />}
       {scene.type === 'title' && !showHook && <div style={{position: 'absolute', left: w * 0.06, width: w * 0.88, top: tall ? 250 : h * 0.1, textAlign: 'center', fontFamily: DISPLAY, fontSize: Math.min(w * 0.115, 150) * (drain ? 1.25 : 1), lineHeight: 1.04, color: drain && t > DRAIN[1] ? '#ff6b57' : '#fff', textShadow: `0 6px 0 ${accent}, 0 12px 30px rgba(0,0,0,0.5)`, opacity: easeOut((t - 0.1) / 0.35), transform: `translateY(${(1 - easeOut((t - 0.1) / 0.35)) * -40}px)`}}>{drain ? `$${Math.round(drainValue(drain[0], drain[1], t)).toLocaleString('en-US')}` : episodeTitle}</div>}
       {scene.type === 'big_number' && <Counter s={scene} t={t} w={w} y={tall ? h * 0.12 : h * 0.14} accent={accent} words={words} />}
-      {versus && <Versus a={scene.type === 'compare' ? scene.left : scene.before} b={scene.type === 'compare' ? scene.right : scene.after} t={t} w={w} h={h} y={tall ? h * 0.085 : h * 0.07} accent={accent} />}
-      {hasCallouts && (() => {
+      {/* 9:16 footage = footage-commentary look (refs B/D): no drawn cards or pills over the shot, the one-word caption carries the words */}
+      {versus && !(tall && scene.stockFile) && <Versus a={scene.type === 'compare' ? scene.left : scene.before} b={scene.type === 'compare' ? scene.right : scene.after} t={t} w={w} h={h} y={tall ? h * 0.085 : h * 0.07} accent={accent} />}
+      {hasCallouts && !(tall && scene.stockFile) && (() => {
         const size = tall ? 48 : 44, maxW = tall ? w * 0.86 : w * 0.4;
         const cut = (raw: string) => (raw.length > 38 ? raw.slice(0, 36).replace(/[\s,;:]+\S*$/, '') + '…' : raw);
         const hOf = (txt: string) => Math.max(1, Math.ceil((txt.length * size * 0.6) / Math.max(1, calloutWidth(txt, size, maxW) - size * 1.8))) * size * 1.12 + size * 1.29;
@@ -499,6 +505,8 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
       {plan.character && !sideTitle && <Character id={plan.character} t={t - (nSub >= 2 ? (nSub - 1) * dur / nSub - 0.45 : 0)} w={w} feet={groundY} left={index % 2 === 0} />}
       <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.42) 100%)'}} />
       <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', background: grade.tint, mixBlendMode: 'soft-light', opacity: 0.28}} />
+      {/* licence credit on the shot, as refs B/D do ("Source: @handle"): tiny, top-left, under the Shorts top bar */}
+      {tall && scene.stockFile && credits?.[scene.stockFile] && <div style={{position: 'absolute', left: w * 0.045, top: h * 0.075, maxWidth: w * 0.6, fontFamily: SANS, fontWeight: 600, fontSize: w * 0.02, color: 'rgba(255,255,255,0.7)', textShadow: '0 1px 3px rgba(0,0,0,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>Source: {credits[scene.stockFile]}</div>}
       {active < 0 && null}
     </div>
   );
