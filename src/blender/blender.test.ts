@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {Spec, MATERIALS} from './spec.js';
+import {Spec, MATERIALS, framingRepeats} from './spec.js';
 import {compilePlan, Plan} from './plan.js';
 import {episodeBeats, planSpec, writeStock} from './index.js';
 
@@ -73,4 +73,14 @@ test('blender: episode beats tile the voice track; stock.json keeps other scenes
   assert.deepEqual(st.items.map((i: {provider: string}) => i.provider), ['pexels', 'blender']);
   assert.equal(st.credits.length, 1);
   fs.rmSync(dir, {recursive: true, force: true});
+});
+
+test('blender: framingRepeats flags consecutive look-alike shots; bl-rivet has none and round-trips', () => {
+  const sh = (o: object) => ({start: 0, end: 1, shot: {target: [0, 0, 0] as [number, number, number], dist: 10, ...o}});
+  assert.deepEqual(framingRepeats({beats: [sh({}), sh({dist: 12}), sh({dist: 40}), sh({dist: 15, preset: 'macro'}), sh({dist: 90, preset: 'macro'})]}), [2, 5]);
+  const raw = JSON.parse(fs.readFileSync(`${root}episodes/bl-rivet/blender/spec.json`, 'utf8'));
+  const r = Spec.safeParse(raw);
+  assert.ok(r.success, r.success ? '' : r.error.message);
+  assert.deepEqual(r.data, raw);
+  assert.deepEqual(framingRepeats(r.data), []);
 });

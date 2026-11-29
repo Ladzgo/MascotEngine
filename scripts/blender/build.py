@@ -21,6 +21,22 @@ FPS = spec.get('fps', 24)
 W, H = spec.get('size', [1080, 1920])
 rnd = random.Random(spec.get('seed', 7))
 
+# shot presets (variety between beats): a beat's shot {"preset": "macro", ...} takes these defaults; its own keys win.
+# dist stays explicit (it carries the world's unit scale). Mirror: SHOT_PRESETS in src/blender/spec.ts.
+SHOT_PRESETS = {
+    'wide':     {'pitch': 18, 'lens': 28, 'orbit': 8, 'drift': 0.1},
+    'medium':   {'pitch': 12, 'lens': 50, 'orbit': 10},
+    'close':    {'pitch': 8, 'lens': 85, 'orbit': 6, 'drift': 0.06},
+    'macro':    {'pitch': 3, 'lens': 100, 'orbit': 4, 'drift': 0.05},
+    'overhead': {'pitch': 72, 'lens': 35, 'orbit': 20, 'drift': 0.05},
+    'low':      {'pitch': -14, 'lens': 35, 'orbit': 10, 'rise': 6},
+    'section':  {'yaw': 0, 'pitch': 1, 'lens': 85, 'orbit': 4},
+    'dutch':    {'pitch': 10, 'lens': 40, 'orbit': 12, 'roll': 12},
+}
+for b_ in spec.get('beats', []):
+    for k_ in ('shot', 'intro'):
+        if b_.get(k_, {}).get('preset'): b_[k_] = {**SHOT_PRESETS[b_[k_]['preset']], **b_[k_]}
+
 # ---------------------------------------------------------------- scene reset
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -540,6 +556,16 @@ sun.data.energy = wspec.get('sun_strength', 4.0); sun.data.angle = math.radians(
 sun.data.color = wspec.get('sun_color', (1.0, 0.96, 0.9))
 sun.rotation_euler = Euler((math.radians(90 - SUN_EL), 0, math.radians(SUN_ROT + 90)))
 scene.collection.objects.link(sun)
+if any(b.get('light') for b in spec['beats']):  # per-beat key light (time of day / mood change), switched on the beat's first frame
+    base_lt = {'sun_elevation': SUN_EL, 'sun_rotation': SUN_ROT, 'sun_strength': sun.data.energy, 'sun_color': tuple(sun.data.color)}
+    def key_sun(lt, f):
+        sun.rotation_euler = Euler((math.radians(90 - lt['sun_elevation']), 0, math.radians(lt['sun_rotation'] + 90))); sun.keyframe_insert('rotation_euler', frame=f)
+        sun.data.energy, sun.data.color = lt['sun_strength'], lt['sun_color']; sun.data.keyframe_insert('energy', frame=f); sun.data.keyframe_insert('color', frame=f)
+    prev = None
+    for b in spec['beats']:
+        lt = {**base_lt, **b.get('light', {})}; f = sec(b['start'])
+        if prev: key_sun(prev, f - 1)  # hold the previous beat's light up to here: a switch, not a slow drift (Blender 5 has no simple fcurve access)
+        key_sun(lt, f); prev = lt
 if g != 'none':
     gs = wspec.get('ground_size', 4000); gz = wspec.get('ground_z', 0.0)
     me = bpy.data.meshes.new('ground'); bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=gs / 2); bm.to_mesh(me); bm.free()
@@ -713,6 +739,28 @@ for o in spec['objects']:  # cutters are baked in now
     if o.get('holes'): bpy.data.objects.remove(bpy.data.objects[o['id'] + '_holes'])
     if o.get('carve'): bpy.data.objects.remove(OBJ.pop(o['id'])); STATE.pop(o['id'])
 
+# wear pass on every opaque PBR material (anti toy look): ambient occlusion darkens creases and contact areas, and a fine noise
+# varies the roughness (fingerprints, polish marks). Emissive/glass/sky materials stay clean. spec "wear": 0 turns it off.
+WEAR = spec.get('wear', 1.0)
+for m in list(bpy.data.materials) if WEAR else []:
+    if not m.node_tree or m.name.split('.')[0] in ('hot', 'lamp', 'glass', 'cloud_sea', 'crack', 'dark_glass', 'water') or 'smoke' in m.name: continue
+    nt = m.node_tree; b = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if not b or b.inputs['Emission Strength'].default_value > 0 or b.inputs['Transmission Weight'].default_value > 0: continue
+    ao = nt.nodes.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = spec.get('wear_dist', 1.0)
+    mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value = 1 - 0.45 * WEAR; nt.links.new(ao.outputs['AO'], mr.inputs['Value'])
+    mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+    bc = b.inputs['Base Color']
+    if bc.is_linked: nt.links.new(bc.links[0].from_socket, ms(mx.inputs, 'A'))
+    else: ms(mx.inputs, 'A').default_value = tuple(bc.default_value)
+    nt.links.new(mr.outputs['Result'], ms(mx.inputs, 'B'))
+    nt.links.new(ms(mx.outputs, 'Result'), bc)
+    rg = b.inputs['Roughness']
+    if not rg.is_linked:
+        n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = spec.get('wear_scale', 3.0); n_.inputs['Detail'].default_value = 8
+        r0 = rg.default_value; rr = nt.nodes.new('ShaderNodeMapRange')
+        rr.inputs['To Min'].default_value, rr.inputs['To Max'].default_value = max(0.02, r0 - 0.12 * WEAR), min(1.0, r0 + 0.12 * WEAR)
+        nt.links.new(n_.outputs['Fac'], rr.inputs['Value']); nt.links.new(rr.outputs['Result'], rg)
+
 # ---------------------------------------------------------------- object animation
 def key_state(oid, frame):
     ob, st = OBJ[oid], STATE[oid]
@@ -788,6 +836,7 @@ def pose(shot, u):
     """Camera pose for a beat's shot at progress u (0..1): a slow dolly-in and orbit keep the camera always moving."""
     tg = Vector(shot['target']); d = shot['dist'] * (1 - shot.get('drift', 0.08) * u)
     yaw = math.radians(shot.get('yaw', 0) + shot.get('orbit', 6) * u); pit = math.radians(shot.get('pitch', 10) + shot.get('rise', 0) * u)
+    if shot.get('shake'): tg = tg + Vector([rnd.uniform(-1, 1) for _ in range(3)]) * shot['dist'] * shot['shake']  # vibration: the picture jitters
     return tg, d, yaw, pit, shot.get('lens', 35), shot.get('roll', 0)
 
 def smooth(x): x = min(1, max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10)
@@ -802,6 +851,8 @@ def cam_at(t):
         if t <= b['end'] or i == len(beats) - 1: break
     b = beats[i]; u = lambda bb, tt: (tt - bb['start']) / max(1e-3, bb['end'] - bb['start'])
     here = pose(b['shot'], u(b, t))
+    if b.get('intro'):  # establishing move: from the wide intro shot into the beat's shot (log-distance zoom)
+        here = blend(pose(b['intro'], u(b, t)), here, smooth(u(b, t) / b.get('until', 0.4)))
     # transition centred on a beat boundary: glide (default, ref C) or whip (fast, motion blurred, ref A/E)
     for j in (i - 1, i):
         if 0 <= j < len(beats) - 1:

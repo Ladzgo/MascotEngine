@@ -1,0 +1,26 @@
+{
+  "id": "bl-rivet",
+  "title": "How a Nail Became an Airplane Rivet",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "sources": ["https://en.wikipedia.org/wiki/Rivet", "https://en.wikipedia.org/wiki/2024_aluminium_alloy"],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0},
+  "scenes": [
+    {"type": "talk", "narration": "Hammer a nail through two aluminum sheets, and you've built the skin of an airplane.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Then the plane vibrates, and every nail wiggles loose.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So you swap in bolts, each with a nut underneath.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "But the vibration slowly spins the nuts right off.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So you weld the sheets into one piece.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "But heat ruins the strong aluminum planes are made of, and the weld cracks.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So you go back to the nail. Soft metal, flat end, no point.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Drop it into a drilled hole and pound the bottom.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The end mushrooms into a second head, clamping both sheets.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's a rivet.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Sink the heads so the skin stays smooth, and set them by the thousands.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's how a nail ends up holding a plane together.", "emotion": "explaining", "emphasis": []}
+  ]
+}

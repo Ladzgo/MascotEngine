@@ -63,15 +63,25 @@ export const SpecAction = z.object({
   anim: z.string().optional(),
 });
 
+/** shot presets build.py fills in (SHOT_PRESETS there; the beat's own keys win): one per framing, so beats can differ */
+export const SHOT_PRESETS = ['wide', 'medium', 'close', 'macro', 'overhead', 'low', 'section', 'dutch'] as const;
+
 export const Shot = z.object({
+  preset: z.enum(SHOT_PRESETS).optional(),
   target: v3, dist: z.number().positive(), yaw: z.number().optional(), pitch: z.number().optional(), lens: z.number().positive().optional(),
   orbit: z.number().optional(), drift: z.number().optional(), rise: z.number().optional(), roll: z.number().optional(),
+  /** camera jitter (fraction of dist): the whole picture vibrates */
+  shake: z.number().nonnegative().optional(),
 });
 
 export const SpecBeat = z.object({
   start: z.number().nonnegative(), end: z.number().positive(), text: z.string().optional(),
   move: z.enum(['glide', 'whip', 'cut']).optional(), glide: z.number().positive().optional(),
   shot: Shot, actions: z.array(SpecAction).optional(),
+  /** establishing move inside the beat: the camera starts on `intro` and flies into `shot` by fraction `until` (default 0.4) */
+  intro: Shot.optional(), until: z.number().min(0.05).max(1).optional(),
+  /** key light for this beat (switched on its first frame, held until the next beat's light): mood / time-of-day variety */
+  light: z.object({sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional()}).optional(),
 });
 
 export const Spec = z.object({
@@ -81,6 +91,8 @@ export const Spec = z.object({
   seed: z.number().optional(),
   fstop: z.number().positive().optional(),
   motion_blur: z.boolean().optional(),
+  /** wear pass (AO in creases + roughness noise) strength 0..1 (default 1), AO distance and noise scale in world units */
+  wear: z.number().min(0).max(1).optional(), wear_dist: z.number().positive().optional(), wear_scale: z.number().positive().optional(),
   world: z.object({
     sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional(), sun_angle: z.number().optional(),
     sky_strength: z.number().optional(), haze: z.number().optional(), air: z.number().optional(), exposure: z.number().optional(), look: z.string().optional(),
@@ -101,5 +113,19 @@ export const Spec = z.object({
   });
 });
 export type Spec = z.infer<typeof Spec>;
+
+/** Beat numbers (1-based) whose framing repeats the previous beat's: same preset, or a similar distance (< 1.4x), yaw (< 15 deg),
+ *  pitch (< 10 deg) and lens. Variety rule: no two consecutive beats look the same. */
+export function framingRepeats(s: Pick<Spec, 'beats'>): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < s.beats.length; i++) {
+    const a = s.beats[i - 1].shot, b = s.beats[i].shot;
+    const same = a.preset && a.preset === b.preset ? true
+      : Math.max(a.dist, b.dist) / Math.min(a.dist, b.dist) < 1.4 && Math.abs((a.yaw ?? 0) - (b.yaw ?? 0)) < 15
+        && Math.abs((a.pitch ?? 10) - (b.pitch ?? 10)) < 10 && Math.abs((a.lens ?? 35) - (b.lens ?? 35)) < 15;
+    if (same) out.push(i + 1);
+  }
+  return out;
+}
 export type SpecObject = z.infer<typeof SpecObject>;
 export type SpecBeat = z.infer<typeof SpecBeat>;
