@@ -1,0 +1,102 @@
+// The scene spec scripts/blender/build.py renders (docs/BLENDER.md). This file is the single TS mirror of its vocabulary:
+// keep PARTS / MATERIALS / ACTIONS in step with build.py.
+import {z} from 'zod';
+
+export const PARTS = ['box', 'plane', 'cylinder', 'cone', 'sphere', 'torus', 'hex', 'nail', 'screw', 'nut', 'washer', 'rivet', 'hammer', 'torch', 'bead', 'crack',
+  'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry'] as const;
+export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass', 'copper', 'paint_white', 'paint_blue', 'primer', 'section', 'plastic_yellow', 'rubber',
+  'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil'] as const;
+export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'glow', 'cool', 'color', 'play'] as const;
+
+const v3 = z.tuple([z.number(), z.number(), z.number()]);
+const rgb = v3;
+
+export const SpecObject = z.object({
+  id: z.string().min(1),
+  part: z.enum(PARTS),
+  material: z.enum(MATERIALS).optional(),
+  color: rgb.optional(),
+  size: z.array(z.number()).min(2).max(3).optional(),
+  radius: z.number().positive().optional(),
+  length: z.number().positive().optional(),
+  thickness: z.number().positive().optional(),
+  turns: z.number().positive().optional(),
+  segments: z.number().int().min(3).optional(),
+  head: z.enum(['round', 'flush']).optional(),
+  loc: v3.optional(),
+  rot: v3.optional(),
+  scale: z.union([z.number(), v3]).optional(),
+  parent: z.string().optional(),
+  bevel: z.number().nonnegative().optional(),
+  cut: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  carve: z.string().optional(),
+  holes: z.array(z.array(z.number()).min(2).max(3)).optional(),
+  hole_radius: z.number().positive().optional(),
+  countersink: z.boolean().optional(),
+  array: z.object({count: z.number().int().min(1), offset: v3}).optional(),
+  scatter: z.object({count: z.number().int().min(1), area: z.tuple([z.number(), z.number(), z.number(), z.number()]), avoid: z.array(v3).optional(), scale: z.tuple([z.number(), z.number()]).optional()}).optional(),
+  roughness: z.number().optional(),
+  noise: z.number().optional(),
+  kind: z.enum(['point', 'area', 'spot', 'sun', 'POINT', 'AREA', 'SPOT', 'SUN']).optional(),
+  energy: z.number().optional(),
+  /** asset: a name from scripts/blender/assets.json (or a .glb/.blend path); anim: the clip to play from frame 1 */
+  asset: z.string().optional(),
+  anim: z.string().optional(),
+  /** device: what kind, and the PNG shown on its screen */
+  device: z.enum(['phone', 'monitor', 'laptop']).optional(),
+  screen: z.string().optional(),
+});
+
+export const SpecAction = z.object({
+  id: z.string(),
+  do: z.enum(ACTIONS),
+  to: z.union([z.number(), z.array(z.number())]).optional(),
+  by: v3.optional(),
+  at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).optional(),
+  amount: z.number().optional(),
+  axis: z.enum(['x', 'y', 'z']).optional(),
+  turns: z.number().optional(),
+  anim: z.string().optional(),
+});
+
+export const Shot = z.object({
+  target: v3, dist: z.number().positive(), yaw: z.number().optional(), pitch: z.number().optional(), lens: z.number().positive().optional(),
+  orbit: z.number().optional(), drift: z.number().optional(), rise: z.number().optional(), roll: z.number().optional(),
+});
+
+export const SpecBeat = z.object({
+  start: z.number().nonnegative(), end: z.number().positive(), text: z.string().optional(),
+  move: z.enum(['glide', 'whip', 'cut']).optional(), glide: z.number().positive().optional(),
+  shot: Shot, actions: z.array(SpecAction).optional(),
+});
+
+export const Spec = z.object({
+  fps: z.number().int().positive().optional(),
+  size: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional(),
+  samples: z.number().int().positive().optional(),
+  seed: z.number().optional(),
+  fstop: z.number().positive().optional(),
+  motion_blur: z.boolean().optional(),
+  world: z.object({
+    sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional(),
+    sky_strength: z.number().optional(), haze: z.number().optional(), air: z.number().optional(), exposure: z.number().optional(), look: z.string().optional(),
+    ground: z.enum(['grass', 'clouds', 'rock', 'dirt', 'concrete', 'water', 'none']).optional(), ground_size: z.number().optional(), ground_z: z.number().optional(),
+    cloud_scale: z.number().optional(), cloud_strength: z.number().optional(), hdri: z.string().optional(), fog: z.number().optional(), bloom: z.boolean().optional(),
+  }).optional(),
+  section: z.object({y: z.number()}).optional(),
+  objects: z.array(SpecObject).min(1),
+  beats: z.array(SpecBeat).min(1),
+}).superRefine((s, ctx) => {
+  const ids = new Set(s.objects.map(o => o.id));
+  if (ids.size !== s.objects.length) ctx.addIssue({code: 'custom', message: 'duplicate object id'});
+  if (s.section) ids.add('section');
+  for (const o of s.objects) for (const k of ['parent', 'carve'] as const) if (o[k] && !ids.has(o[k]!)) ctx.addIssue({code: 'custom', message: `${o.id}.${k}: unknown id ${o[k]}`});
+  s.beats.forEach((b, i) => {
+    if (b.end <= b.start) ctx.addIssue({code: 'custom', message: `beat ${i + 1}: end <= start`});
+    for (const a of b.actions ?? []) if (!ids.has(a.id)) ctx.addIssue({code: 'custom', message: `beat ${i + 1}: unknown id ${a.id}`});
+  });
+});
+export type Spec = z.infer<typeof Spec>;
+export type SpecObject = z.infer<typeof SpecObject>;
+export type SpecBeat = z.infer<typeof SpecBeat>;
