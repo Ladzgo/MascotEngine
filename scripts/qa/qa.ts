@@ -15,7 +15,7 @@ export const LIMITS = {
   lufs: [-16, -12.5], truePeak: -1.0, lra: 14,
   maxPause: 1.5, pauseShare: 0.25, // voice track: longest silence, silence / total
   blankStd: 4, marginEdge: 0.12, captionEdge: 0.02, captionCover: 0.9,
-  minSec: 45, maxSec: 20 * 60, shortSec: [15, 62], shortWpm: [150, 175], shortChange: 3, wideChange: 6, // Shorts: duration, speaking pace, seconds per visual change
+  minSec: 45, maxSec: 20 * 60, shortSec: [15, 62], shortWpm: [175, 225], shortChange: 3, wideChange: 6, // Shorts: duration, speaking pace, seconds per visual change
   preRoll: [0.15, 1.0], outro: 0.5, sceneSpreadDb: 4, // voice: first word start (s), silence after the last word (s), max level gap between scenes (dB)
   footageShot: 2.5, // footage-led Short: median shot length (s); footage-commentary refs cut every 1.3-2.5 s (docs/VISUAL-BAR.md)
 };

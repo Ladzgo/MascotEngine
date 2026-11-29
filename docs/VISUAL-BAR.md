@@ -45,6 +45,16 @@ More from the user (same day):
 - A, C, E are 3D-engine renders (one modelled world per video), not AI text-to-video: consistent geometry, scale and lighting across 70 s.
 
 Built: footage-led Shorts now caption ONE word per cue, white only (src/fx/punch.tsx buildPunchPhrases maxWords, Episode.tsx).
+Built (refs B/D look, 9:16 footage): a hard cut every <= 2.4 s (`subShots`): each sub-shot is a tighter crop on another part of the picture
+(`FOOTAGE_CROPS`, scale 1.14-1.3, varied transform-origin) and a clip jumps to a later segment (`clipFrom`, inside the 20 s prepared clip); "Source: <author>"
+top-left (~22 px, 70% white, from stock.json via scene.stockCredit; a re-cropped beat credits the clip it shows); no Versus cards or callout pills over footage
+(the big_number counter stays: number reveal). QA: `cut rhythm (footage)` median shot <= 2.5 s; footage crop cuts are new shots, not camera zooms.
+| episode | median shot (s) before -> after | scene cuts (ffmpeg > 0.12) | semantic median (mean) before -> after |
+|---|---|---|---|
+| sc-moon2 | 3.27 (one shot per beat) -> 1.83 | 19 in 38 s | 9 (8.8) -> 9 (8.2): list #6 lost its pills (5) |
+| wr-lightning3 | 3.05 -> 1.62 | 18 in 38 s | 9 (8.3) -> 8.5 (8.4): #7 "a year" re-crops the Dubai skyline clip (5) |
+QA both 20/21: the only fail is speaking pace (173 / 154 wpm) against the new Shorts range 175-225; they need a re-voice at the faster pace (agent B).
+Refs B: 26 cuts in 34 s. Ours count fewer at scene > 0.12 because a crop of the same photo is a softer change than a new clip; next lever: a second strong clip of the same subject per long beat.
 
 ### Targets (QA-checkable)
 - Loudness -14 LUFS +-1, true peak <= -1 dBTP (already in qa). No silence > 0.3 s inside the voice track.
