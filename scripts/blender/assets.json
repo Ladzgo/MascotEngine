@@ -1,0 +1,21 @@
+{
+  "_doc": "Asset catalog for build.py part 'asset' and the 3D planner. height = size in metres after import (scaled to fit). Download with: npx tsx src/blender/assets.ts (into scripts/blender/cache/, gitignored). CC0 only unless license says otherwise; every entry is listed in ASSETS.md.",
+  "assets": [
+    {"name": "person", "kind": "character", "tags": ["person", "man", "worker", "walk", "wave", "point"], "height": 1.8, "source": "polypizza", "page": "https://poly.pizza/m/DgOCW9ZCRJ", "url": "https://static.poly.pizza/1a8a9d55-9aa9-43c4-a031-d926e251d80a.glb", "author": "Quaternius", "license": "CC0"},
+    {"name": "woman", "kind": "character", "tags": ["person", "woman", "walk", "wave"], "height": 1.7, "source": "polypizza", "page": "https://poly.pizza/m/9kF7eTDbhO", "url": "https://static.poly.pizza/cf08b740-dd48-443e-9fde-6d3d54abf119.glb", "author": "Quaternius", "license": "CC0"},
+    {"name": "man", "kind": "character", "tags": ["person", "man", "walk", "run"], "height": 1.8, "source": "polypizza", "page": "https://poly.pizza/m/HMnuH5geEG", "url": "https://static.poly.pizza/3746be88-6799-4817-929b-6bc067c47caa.glb", "author": "Quaternius", "license": "CC0"},
+    {"name": "hut", "kind": "model", "tags": ["cabin", "hut", "house", "shed", "forest"], "height": 4.0, "source": "polypizza", "page": "https://poly.pizza/m/4MJWbyd6vw", "url": "https://static.poly.pizza/36d65045-d2ff-4689-a34d-a4acbe1873cb.glb", "author": "Quaternius", "license": "CC0"},
+    {"name": "smartphone", "kind": "model", "tags": ["phone", "smartphone", "mobile"], "height": 0.15, "source": "polypizza", "page": "https://poly.pizza/m/4DRZmTs3jq", "url": "https://static.poly.pizza/68a8586b-e540-431c-b42e-e3c6bc691e11.glb", "author": "smallbigsquare", "license": "CC0"},
+    {"name": "croissant", "kind": "model", "tags": ["pastry", "food", "croissant", "bread"], "height": 0.06, "source": "polyhaven", "id": "croissant", "author": "Poly Haven", "license": "CC0"},
+    {"name": "desk_lamp", "kind": "model", "tags": ["lamp", "desk", "office"], "height": 0.6, "source": "polyhaven", "id": "desk_lamp_arm_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "laptop", "kind": "model", "tags": ["laptop", "computer", "office"], "height": 0.25, "source": "polyhaven", "id": "classic_laptop", "author": "Poly Haven", "license": "CC0"},
+    {"name": "drawer", "kind": "model", "tags": ["drawer", "cabinet", "furniture"], "height": 0.9, "source": "polyhaven", "id": "vintage_wooden_drawer_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "table", "kind": "model", "tags": ["table", "desk", "wood"], "height": 0.78, "source": "polyhaven", "id": "wooden_table_02", "author": "Poly Haven", "license": "CC0"},
+    {"name": "tree_stump", "kind": "model", "tags": ["stump", "forest", "wood"], "height": 0.6, "source": "polyhaven", "id": "tree_stump_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "rock", "kind": "model", "tags": ["rock", "cliff", "stone"], "height": 3.0, "source": "polyhaven", "id": "rock_face_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "crate", "kind": "model", "tags": ["crate", "box", "wood"], "height": 0.6, "source": "polyhaven", "id": "wooden_crate_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "street_lamp", "kind": "model", "tags": ["lamp", "street", "city"], "height": 4.5, "source": "polyhaven", "id": "street_lamp_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "sky_partly_cloudy", "kind": "hdri", "tags": ["sky", "day", "clouds"], "source": "polyhaven", "id": "kloofendal_48d_partly_cloudy_puresky", "author": "Poly Haven (Greg Zaal)", "license": "CC0"},
+    {"name": "forest_day", "kind": "hdri", "tags": ["forest", "day", "trees"], "source": "polyhaven", "id": "autumn_forest_01", "author": "Poly Haven", "license": "CC0"}
+  ]
+}

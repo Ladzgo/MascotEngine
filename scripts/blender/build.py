@@ -31,7 +31,8 @@ scene.render.resolution_percentage = 50 if PREVIEW else 100
 ee = scene.eevee
 ee.taa_render_samples = 8 if PREVIEW else spec.get('samples', 16)  # 16: 1.9 s/frame on an M1 Pro, clean enough with motion blur; 32 doubles it
 for k, v in {'use_raytracing': True, 'ray_tracing_method': 'SCREEN', 'use_shadows': True, 'shadow_ray_count': 2, 'shadow_step_count': 8,
-             'use_fast_gi': True, 'fast_gi_method': 'GLOBAL_ILLUMINATION', 'motion_blur_steps': 1, 'motion_blur_max': 96, 'volumetric_samples': 32}.items():
+             'use_fast_gi': True, 'fast_gi_method': 'GLOBAL_ILLUMINATION', 'motion_blur_steps': 1, 'motion_blur_max': 96, 'volumetric_samples': 48,
+             'volumetric_start': 0.5, 'volumetric_end': 2500, 'volumetric_tile_size': '8', 'use_volumetric_shadows': True}.items():  # default end 100 m clipped a smoke column
     try: setattr(ee, k, v)
     except Exception as e: print('eevee setting skipped', k, e)
 try: ee.ray_tracing_options.resolution_scale = '2'
@@ -141,6 +142,13 @@ def make_material(kind, color=None):
     elif kind == 'hot': m, nt, b = principled(kind, (0.2, 0.08, 0.03), 0.0, 0.4, Emission_Color=(*(c or (1.0, 0.32, 0.04)), 1), Emission_Strength=25.0)
     elif kind == 'lamp': m, nt, b = principled(kind, (1, 1, 1), 0.0, 0.4, Emission_Color=(*(c or (1.0, 0.92, 0.8)), 1), Emission_Strength=20.0)
     elif kind == 'crack': m, nt, b = principled(kind, c or (0.01, 0.01, 0.01), 0.0, 1.0)
+    elif kind == 'dark_wood': m, nt, b = principled(kind, c or (0.12, 0.06, 0.03), 0.0, 0.35, Coat_Weight=0.3); noise_mix(nt, b, (0.07, 0.035, 0.018), c or (0.18, 0.09, 0.045), 3, 12, (0.3, 0.45), 0.03)
+    elif kind == 'velvet': m, nt, b = principled(kind, c or (0.45, 0.02, 0.04), 0.0, 0.8, Sheen_Weight=1.0)
+    elif kind == 'pastry': m, nt, b = principled(kind, c or (0.75, 0.45, 0.16), 0.0, 0.45, Subsurface_Weight=0.2); noise_mix(nt, b, (0.55, 0.28, 0.08), c or (0.85, 0.58, 0.25), 20, 4, None, 0.2)
+    elif kind == 'foil':  # crumpled kitchen foil: mirror metal with facet bump
+        m, nt, b = principled(kind, c or (0.9, 0.9, 0.92), 1.0, 0.18)
+        v = tex_coord(nt, 6.0); vo = nt.nodes.new('ShaderNodeTexVoronoi'); nt.links.new(v, vo.inputs['Vector'])
+        bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.5; nt.links.new(vo.outputs['Distance'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
     elif kind == 'facade': m, nt, b = principled(kind, (0.9, 0.9, 0.9), 0.0, 0.4); stripes(nt, b, c or (0.88, 0.88, 0.86), (0.02, 0.035, 0.05), 6)
     elif kind == 'cloud_sea':
         m, nt, b = principled(kind, (1, 1, 1), 0.0, 0.9)
@@ -151,6 +159,39 @@ def make_material(kind, color=None):
         nt.links.new(n.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
     else:
         m, nt, b = principled(kind, c or (0.7, 0.7, 0.7), 0.0, 0.5)
+    return m
+
+def screen_material(path, glow=3.0):
+    """A device screen: the PNG as emission (reads in a dark room) over a glossy black glass."""
+    m, nt, b = principled('screen', (0.01, 0.01, 0.01), 0.0, 0.05)
+    if path and os.path.exists(path):
+        im = nt.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(os.path.abspath(path)); im.extension = 'EXTEND'
+        nt.links.new(im.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = glow
+    else: print('screen image missing:', path)
+    return m
+
+def smoke_material(density=0.6, color=(0.35, 0.35, 0.36)):
+    """Rising smoke column for a cylinder: noise-shaped density that fades out at the sides and top; W is keyed so it churns."""
+    m = bpy.data.materials.new('smoke'); m.use_nodes = True; nt = m.node_tree; L = nt.links.new; N = nt.nodes.new
+    nt.nodes.remove(nt.nodes['Principled BSDF']); out = nt.nodes['Material Output']
+    vol = N('ShaderNodeVolumePrincipled'); vol.inputs['Color'].default_value = (*color, 1)
+    tc = N('ShaderNodeTexCoord'); n = N('ShaderNodeTexNoise'); n.noise_dimensions = '4D'; n.inputs['Scale'].default_value = 0.035; n.inputs['Detail'].default_value = 5
+    n.inputs['Roughness'].default_value = 0.45; L(tc.outputs['Object'], n.inputs['Vector']);  # object space in metres: ~30 m billows
+    vol.inputs['Anisotropy'].default_value = 0.3; n.inputs['W'].default_value = 0; n.inputs['W'].keyframe_insert('default_value', frame=1)
+    n.inputs['W'].default_value = 3; n.inputs['W'].keyframe_insert('default_value', frame=2400)
+    sp = N('ShaderNodeSeparateXYZ'); L(tc.outputs['Generated'], sp.inputs['Vector'])
+    # radial falloff from the axis (generated x,y in 0..1) and fade toward the top
+    cx = N('ShaderNodeMath'); cx.operation = 'SUBTRACT'; cx.inputs[1].default_value = 0.5; L(sp.outputs['X'], cx.inputs[0])
+    cy = N('ShaderNodeMath'); cy.operation = 'SUBTRACT'; cy.inputs[1].default_value = 0.5; L(sp.outputs['Y'], cy.inputs[0])
+    cb = N('ShaderNodeCombineXYZ'); L(cx.outputs[0], cb.inputs['X']); L(cy.outputs[0], cb.inputs['Y'])
+    ln = N('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L(cb.outputs['Vector'], ln.inputs[0])
+    rad = N('ShaderNodeMapRange'); rad.inputs['From Min'].default_value, rad.inputs['From Max'].default_value = 0.5, 0.1; L(ln.outputs['Value'], rad.inputs['Value'])
+    top = N('ShaderNodeMapRange'); top.inputs['From Min'].default_value, top.inputs['From Max'].default_value = 1.0, 0.3; L(sp.outputs['Z'], top.inputs['Value'])
+    m1 = N('ShaderNodeMath'); m1.operation = 'MULTIPLY'; L(rad.outputs['Result'], m1.inputs[0]); L(top.outputs['Result'], m1.inputs[1])
+    nn = N('ShaderNodeMapRange'); nn.inputs['From Min'].default_value, nn.inputs['From Max'].default_value = 0.42, 0.7; L(n.outputs['Fac'], nn.inputs['Value'])
+    m2 = N('ShaderNodeMath'); m2.operation = 'MULTIPLY'; L(m1.outputs[0], m2.inputs[0]); L(nn.outputs['Result'], m2.inputs[1])
+    m3 = N('ShaderNodeMath'); m3.operation = 'MULTIPLY'; m3.inputs[1].default_value = density; L(m2.outputs[0], m3.inputs[0])
+    L(m3.outputs[0], vol.inputs['Density']); L(vol.outputs['Volume'], out.inputs['Volume'])
     return m
 
 MATS = {}; CUTTER = [None]  # CUTTER[0]: the section object while a "cut" object is being built
@@ -232,6 +273,13 @@ class MB:
         if not closed:
             self.bm.faces.new(list(reversed(rings[0]))); self.bm.faces.new(rings[-1])
         return self._tag(before, m, True)
+    def screen(self, m, w, h, mtx=Matrix()):
+        """One quad in the XZ plane facing -Y, UV-mapped 0..1 (device screens)."""
+        uv = self.bm.loops.layers.uv.verify(); before = set(self.bm.faces)
+        vs = [self.bm.verts.new(mtx @ Vector(p)) for p in ((-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2), (-w / 2, 0, h / 2))]
+        f = self.bm.faces.new(vs)
+        for loop, c in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): loop[uv].uv = c
+        self._tag(before, m, False); return f
     def pipe(self, m, R, r, L, mtx=Matrix(), segs=64):
         """Closed hollow cylinder along Z (a solid, so section booleans can cut it)."""
         before = set(self.bm.faces); V = self.bm.verts.new
@@ -262,6 +310,7 @@ RZ = lambda d: Matrix.Rotation(math.radians(d), 4, 'Z')
 def part_mesh(o):
     p = o['part']; mb = MB(); M = lambda k=None: mat(k or o.get('material', 'steel'), o.get('color'))
     s = o.get('size', [1, 1, 1]); r = o.get('radius', 0.5); L = o.get('length', 1.0)
+    sz = lambda dflt: tuple((list(o['size']) + list(dflt))[:3]) if 'size' in o else dflt
     if p == 'box': mb.box(M(), s)
     elif p == 'plane': mb.box(M(), [s[0], s[1], 0.001])
     elif p == 'cylinder': mb.cyl(M(), r, L, T(0, 0, L / 2), segs=o.get('segments', 48))
@@ -332,11 +381,79 @@ def part_mesh(o):
             mb.cyl(w, 1.25 * k, 3.6 * k, T(2.6 * k, sgn * 6 * k, -2.4 * k) @ RY(90), segs=32, caps=False)
             mb.box(w, [3 * k, 6 * k, 0.3 * k], T(-19 * k, sgn * 3.2 * k, 0.8 * k) @ RZ(sgn * 25))
         mb.box(bl, [5 * k, 0.4 * k, 7 * k], T(-18.5 * k, 0, 4.2 * k) @ RY(-30))
-    elif p == 'tree':  # low-poly conifer
-        mb.cyl(mat('wood', (0.25, 0.16, 0.09)), r * 0.12, L * 0.3, T(0, 0, L * 0.15), segs=8)
-        for i, (z, rr) in enumerate(((0.25, 1.0), (0.5, 0.75), (0.72, 0.5))):
-            mb.cyl(mat('grass', (0.06, 0.16, 0.06)), r * rr, L * 0.45, T(0, 0, L * z + L * 0.2), r2=0.0, segs=9, smooth=False)
+    elif p == 'tree':  # tall pine: bare reddish trunk, tiered dark crown in the top half (ref A forest)
+        mb.cyl(mat('wood', (0.32, 0.17, 0.09)), r * 0.09, L * 0.95, T(0, 0, L * 0.475), r2=r * 0.03, segs=10)
+        for i in range(5):
+            z = 0.42 + i * 0.12; rr = 1.0 - i * 0.17
+            mb.cyl(mat('grass', (0.035, 0.09, 0.04)), r * rr, L * 0.2, T(0, 0, L * z + L * 0.1), r2=r * rr * 0.15, segs=10, smooth=False)
+    elif p == 'cabin':  # log cabin, size [w, d, wall h]; logs along X and Y, gable roof along X, door + windows on the -Y side, chimney
+        w, d, h = sz((6.0, 4.5, 2.6)); lr = h / 22; foil = o.get('material') == 'foil'
+        wd = M() if foil else M('wood'); dk = mat('dark_glass'); rf = M() if foil else M('dark_metal')
+        for i in range(11):
+            z = lr + i * 2 * lr
+            for y in (-d / 2, d / 2): mb.cyl(wd, lr, w + 4 * lr, T(0, y, z) @ RY(90), segs=12)
+            for x in (-w / 2, w / 2): mb.cyl(wd, lr, d + 4 * lr, T(x, 0, z + lr) @ RX(90), segs=12)
+        mb.box(wd, [w, d, h], T(0, 0, h / 2))  # inner fill so the walls read solid
+        rise = d * 0.42; sl = math.hypot(d / 2, rise) + 0.35; ang = math.degrees(math.atan2(rise, d / 2))
+        for sgn in (1, -1): mb.box(rf, [w + 0.8, sl, 0.12], T(0, sgn * d / 4, h + rise / 2) @ RX(-sgn * ang))
+        for sgn in (1, -1):  # gable triangles
+            vs = [mb.bm.verts.new(Vector(p_)) for p_ in ((sgn * w / 2, -d / 2, h), (sgn * w / 2, d / 2, h), (sgn * w / 2, 0, h + rise))]
+            f = mb.bm.faces.new(vs); f.material_index = mb.slot(wd)
+        mb.box(wd if foil else mat('wood', (0.2, 0.11, 0.05)), [0.9, 0.1, 1.9], T(-w * 0.15, -d / 2 - lr - 0.02, 0.95))
+        for x in (w * 0.22, -w * 0.38): mb.box(dk, [0.9, 0.1, 0.8], T(x, -d / 2 - lr - 0.02, h * 0.6))
+        mb.box(M() if foil else M('rock'), [0.7, 0.7, 2.2], T(w * 0.32, d * 0.15, h + rise * 0.6))
     elif p == 'lamp': mb.box(mat('lamp', o.get('color')), s)
+    elif p == 'device':  # phone on a stand / monitor / laptop, screen = the spec's PNG; origin on the desk surface, screen faces -Y
+        kind = o.get('device', 'phone'); body = mat(o.get('material', 'dark_metal')); scr = screen_material(o.get('screen'))
+        if kind == 'phone':
+            w, d, h = sz((0.075, 0.009, 0.16)); tilt = RX(-14)
+            P = T(0, 0, h * 0.22) @ tilt
+            mb.box(body, [w, d, h], P @ T(0, 0, h / 2))
+            mb.screen(scr, w * 0.92, h * 0.95, P @ T(0, -d / 2 - 0.0004, h / 2))
+            mb.box(mat('dark_metal', (0.08, 0.08, 0.09)), [w * 0.9, h * 0.5, 0.006], T(0, h * 0.12, 0.003))            # stand base
+            mb.box(mat('dark_metal', (0.08, 0.08, 0.09)), [w * 0.5, 0.006, h * 0.5], T(0, d * 1.2, h * 0.3) @ RX(-14))  # back support
+            mb.box(mat('dark_metal', (0.08, 0.08, 0.09)), [w * 0.9, d * 2.2, h * 0.05], T(0, -d * 0.4, h * 0.2))      # lip
+        elif kind == 'monitor':
+            w, d, h = sz((0.62, 0.03, 0.37))
+            mb.box(body, [w, d, h], T(0, 0, h * 0.5 + 0.12)); mb.screen(scr, w * 0.96, h * 0.93, T(0, -d / 2 - 0.0005, h * 0.5 + 0.12))
+            mb.cyl(body, 0.02, 0.12, T(0, d, 0.06), segs=16); mb.box(body, [0.22, 0.16, 0.012], T(0, d, 0.006))
+        else:  # laptop
+            w, d, h = sz((0.33, 0.23, 0.21))
+            mb.box(body, [w, d, 0.016], T(0, 0, 0.008)); H = T(0, d / 2, 0.016) @ RX(-15)
+            mb.box(body, [w, 0.008, h], H @ T(0, 0, h / 2)); mb.screen(scr, w * 0.93, h * 0.9, H @ T(0, -0.0045, h / 2))
+            mb.box(mat('dark_metal', (0.03, 0.03, 0.03)), [w * 0.86, d * 0.45, 0.002], T(0, -d * 0.08, 0.017))  # keyboard
+    elif p == 'desk':  # top surface at z = 0
+        w, d, t = sz((1.4, 0.7, 0.04))
+        mb.box(M('dark_wood'), [w, d, t], T(0, 0, -t / 2))
+        for x in (-w / 2 + 0.05, w / 2 - 0.05):
+            for y in (-d / 2 + 0.05, d / 2 - 0.05): mb.box(M('dark_wood'), [0.05, 0.05, 0.74], T(x, y, -t - 0.37))
+    elif p == 'stanchion':  # brass queue post, height L
+        L = o.get('length', 1.0); m = M('brass')  # proportions scale with the height (desk-size props work too)
+        mb.cyl(m, 0.17 * L, 0.03 * L, T(0, 0, 0.015 * L), segs=48); mb.cyl(m, 0.025 * L, L, T(0, 0, L / 2 + 0.03 * L), segs=24); mb.sphere(m, 0.045 * L, T(0, 0, L * 1.06))
+    elif p == 'rope':  # velvet rope hanging from x = 0 to x = length (catenary-ish), attach points at z = 0; radius = rope thickness
+        L = o.get('length', 1.5); sag = L * 0.18
+        pts = [(L * i / 24, 0, -sag * (1 - (2 * i / 24 - 1) ** 2)) for i in range(25)]
+        mb.sweep(M('velvet'), pts, o.get('radius', 0.022), rsegs=12)
+    elif p == 'drawer':  # open-top tray with a front panel and knob; size [w, d, h]
+        w, d, h = sz((0.5, 0.45, 0.14)); m = M('dark_wood'); t = 0.012
+        mb.box(m, [w, d, t], T(0, 0, t / 2))
+        for y in (-d / 2 + t / 2, d / 2 - t / 2): mb.box(m, [w, t, h], T(0, y, h / 2))
+        for x in (-w / 2 + t / 2, w / 2 - t / 2): mb.box(m, [t, d, h], T(x, 0, h / 2))
+        mb.box(m, [w * 1.06, 0.02, h * 1.2], T(0, -d / 2 - 0.01, h * 0.55)); mb.sphere(mat('brass'), 0.016, T(0, -d / 2 - 0.03, h * 0.6), segs=16)
+    elif p == 'cable':  # a tangle of cables in a box of `size`
+        w, d, h = sz((0.4, 0.35, 0.08))
+        cols = [(0.02, 0.02, 0.02), (0.9, 0.9, 0.9), (0.02, 0.02, 0.02), (0.6, 0.05, 0.05), (0.03, 0.03, 0.03), (0.05, 0.2, 0.6)]
+        for k in range(o.get('turns', 9)):
+            pts, x0 = [], rnd.uniform(-w / 2, w / 2)
+            for i in range(30):
+                a = i / 29 * math.pi * rnd.uniform(2, 4)
+                pts.append((max(-w / 2, min(w / 2, x0 + math.sin(a) * w * 0.35)), (i / 29 - 0.5) * d * 0.9, h * (0.2 + 0.6 * rnd.random() * (i % 7 == 0) + 0.25 * math.sin(a * 0.7) ** 2)))
+            mb.sweep(mat('rubber', cols[k % len(cols)]), pts, 0.004, rsegs=8)
+    elif p == 'pastry':  # a bun / croissant-ish swirl
+        r = o.get('radius', 0.06)
+        mb.torus(M('pastry'), r * 0.6, r * 0.42, Matrix.Diagonal((1.3, 1, 0.75, 1)) @ T(0, 0, r * 0.4), segs=32, rsegs=16)
+    elif p == 'smoke':  # volumetric column (material set by the caller)
+        mb.cyl(smoke_material(o.get('density', 0.6), tuple(o.get('color', (0.35, 0.35, 0.36)))), r, L, T(0, 0, L / 2), segs=24)
     else: raise SystemExit(f"unknown part {p}")
     return mb.finish(o['id'])
 
@@ -346,8 +463,11 @@ world = bpy.data.worlds.new('world'); world.use_nodes = True; scene.world = worl
 wn = world.node_tree; bg = wn.nodes['Background']
 SUN_EL, SUN_ROT = wspec.get('sun_elevation', 35), wspec.get('sun_rotation', 140)
 if wspec.get('hdri'):
-    env = wn.nodes.new('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(os.path.abspath(wspec['hdri']))
+    env = wn.nodes.new('ShaderNodeTexEnvironment'); h_ = wspec['hdri']  # a path or a catalog name (scripts/blender/cache/<name>/env.hdr)
+    env.image = bpy.data.images.load(h_ if os.path.exists(h_) else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', h_, 'env.hdr'))
     wn.links.new(env.outputs['Color'], bg.inputs['Color'])
+elif wspec.get('color'):  # a plain studio backdrop colour (dark desk scenes: deep purple)
+    bg.inputs['Color'].default_value = (*wspec['color'], 1)
 else:
     sky = wn.nodes.new('ShaderNodeTexSky')
     try: sky.sky_type = 'MULTIPLE_SCATTERING'
@@ -387,6 +507,78 @@ if g != 'none':
     me = bpy.data.meshes.new('ground'); bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=gs / 2); bm.to_mesh(me); bm.free()
     me.materials.append(mat({'grass': 'grass', 'clouds': 'cloud_sea', 'rock': 'rock', 'dirt': 'dirt', 'concrete': 'concrete', 'water': 'water'}.get(g, 'grass')))
     go = bpy.data.objects.new('ground', me); go.location.z = gz; scene.collection.objects.link(go)
+if wspec.get('fog'):  # aerial haze / dusty room: a thin world volume (light shafts from the sun and lamps)
+    fv = wn.nodes.new('ShaderNodeVolumeScatter'); fv.inputs['Density'].default_value = wspec['fog']
+    wn.links.new(fv.outputs['Volume'], wn.nodes['World Output'].inputs['Volume'])
+if wspec.get('bloom', True):  # glow around lamps, screens and sparks (Blender 5 compositor node group)
+    try:
+        ng = bpy.data.node_groups.new('comp', 'CompositorNodeTree'); scene.compositing_node_group = ng
+        ng.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+        rl = ng.nodes.new('CompositorNodeRLayers'); gl = ng.nodes.new('CompositorNodeGlare'); go_ = ng.nodes.new('NodeGroupOutput')
+        for k, v in (('Type', 'Bloom'), ('Threshold', 1.0), ('Strength', 0.4), ('Size', 0.5)):
+            if k in gl.inputs:
+                try: gl.inputs[k].default_value = v
+                except Exception: pass
+        try: gl.glare_type = 'BLOOM'
+        except Exception: pass
+        ng.links.new(rl.outputs['Image'], gl.inputs['Image']); ng.links.new(gl.outputs['Image'], go_.inputs[0])
+    except Exception as e: print('bloom skipped:', e)
+
+# ---------------------------------------------------------------- assets (CC0 glTF from scripts/blender/assets.json)
+HERE = os.path.dirname(os.path.abspath(__file__))
+CATALOG = {a['name']: a for a in json.load(open(os.path.join(HERE, 'assets.json')))['assets']}
+ARMS = {}  # spec id -> armature inside its asset, for "play" actions
+
+def asset_file(name):
+    if os.path.exists(name): return name
+    for f in ('model.glb', 'model.gltf', 'env.hdr'):
+        p = os.path.join(HERE, 'cache', name, f)
+        if os.path.exists(p): return p
+    raise SystemExit(f'asset {name} not downloaded: npx tsx src/blender/assets.ts {name}')
+
+def nla_play(arm, name, frame):
+    """Play the asset's clip whose name ends with `name` (Walk, Idle, Punch, PickUp...) from `frame`, looping; later clips stack above."""
+    act = next((a for a in bpy.data.actions if a.name.lower().endswith(name.lower()) and a.name in ARM_ACTIONS.get(arm.name, [])), None) \
+        or next((a for a in bpy.data.actions if name.lower() in a.name.lower() and a.name in ARM_ACTIONS.get(arm.name, [])), None)
+    if not act: print('no clip', name, 'on', arm.name, ARM_ACTIONS.get(arm.name)); return
+    ad = arm.animation_data or arm.animation_data_create(); ad.action = None
+    tr = ad.nla_tracks.new(); st = tr.strips.new(act.name, int(frame), act)
+    st.repeat = max(1.0, (sec(spec['beats'][-1]['end']) + 24 - frame) / max(1.0, act.frame_range[1] - act.frame_range[0]))
+    st.blend_in = 4 if frame > 1 else 0
+ARM_ACTIONS = {}
+
+def load_asset(o):
+    """Import a glTF into its own collection, fit it to the catalog height (base centred on the origin) and return an empty instancing it.
+    Characters stay real objects (their armature plays NLA clips)."""
+    a = CATALOG.get(o['asset'], {}); path = asset_file(o['asset'])
+    before_o, before_a = set(bpy.data.objects), set(bpy.data.actions)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [x for x in bpy.data.objects if x not in before_o]
+    coll = bpy.data.collections.new(o['id'] + '_asset')
+    for x in new:
+        for c in list(x.users_collection): c.objects.unlink(x)
+        coll.objects.link(x)
+    fit = bpy.data.objects.new(o['id'] + '_fit', None); coll.objects.link(fit)
+    for x in new:
+        if x.parent is None: x.parent = fit
+    bpy.context.view_layer.update()
+    dg_ = bpy.context.evaluated_depsgraph_get()
+    pts = [x.matrix_world @ Vector(c) for x in new if x.type == 'MESH' for c in x.bound_box] or [Vector((0, 0, 0)), Vector((1, 1, 1))]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    k = o.get('height', a.get('height', 1.0)) / max(1e-6, hi.z - lo.z)
+    fit.scale = (k, k, k); fit.location = (-(lo.x + hi.x) / 2 * k, -(lo.y + hi.y) / 2 * k, -lo.z * k)
+    arm = next((x for x in new if x.type == 'ARMATURE'), None)
+    if arm:  # bone display shapes (a big icosphere in the Quaternius rigs) are not part of the character
+        for sh in {pb.custom_shape for pb in arm.pose.bones if pb.custom_shape}: sh.hide_render = sh.hide_viewport = True
+        ARMS[o['id']] = arm; ARM_ACTIONS[arm.name] = [x.name for x in bpy.data.actions if x not in before_a]
+        if arm.animation_data: arm.animation_data.action = None
+        nla_play(arm, o.get('anim', 'Idle'), 1)
+    root = bpy.data.objects.new(o['id'], None); root.instance_type = 'COLLECTION'; root.instance_collection = coll
+    if o.get('material') == 'foil':  # wrap the whole asset in foil (the cabin in ref A)
+        fm = mat('foil')
+        for x in new:
+            if x.type == 'MESH': x.data.materials.clear(); x.data.materials.append(fm)
+    return root
 
 # ---------------------------------------------------------------- objects
 OBJ = {}; STATE = {}; UNIQUE = {}
@@ -406,6 +598,8 @@ for o in spec['objects']:
         ld = bpy.data.lights.new(o['id'], o.get('kind', 'POINT').upper()); ld.energy = o.get('energy', 500); ld.color = o.get('color', (1, 0.95, 0.85))
         if ld.type == 'AREA': ld.size = o.get('radius', 2)
         ob = bpy.data.objects.new(o['id'], ld)
+    elif o['part'] == 'asset':
+        ob = load_asset(o)
     else:
         # big, many-holed parts are cut in the shader (free per frame); small parts get a real boolean so their cap is a true solid face
         # in front of overlapping hole walls (a rivet in a sheet's hole)
@@ -453,6 +647,7 @@ for o in spec['objects']:
             tries += 1; x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
             if any((x - ax) ** 2 + (y - ay) ** 2 < ar ** 2 for ax, ay, ar in sc_.get('avoid', [])): continue
             c = bpy.data.objects.new(f"{o['id']}_{n}", ob.data); scene.collection.objects.link(c); n += 1
+            if ob.instance_type == 'COLLECTION': c.instance_type, c.instance_collection = 'COLLECTION', ob.instance_collection
             c.location = (x, y, ob.location.z); c.rotation_euler.z = rnd.uniform(0, 6.3); c.scale = [rnd.uniform(*sc_.get('scale', [0.7, 1.3]))] * 3
     OBJ[o['id']] = ob
     STATE[o['id']] = {'loc': Vector(ob.location), 'rot': Vector(ob.rotation_euler), 'scale': Vector(ob.scale)}
@@ -536,6 +731,8 @@ for b in spec['beats']:
         elif do == 'appear':
             s = Vector(st['scale']); st['scale'] = s * 0.001; key_state(oid, f0); st['scale'] = s
         elif do == 'vanish': st['scale'] = Vector(st['scale']) * 0.001
+        elif do == 'play':  # switch a character's clip (Walk, Idle, Punch, PickUp, Wave...) at the window start
+            if oid in ARMS: nla_play(ARMS[oid], a.get('anim', 'Idle'), f0)
         elif do == 'open':  # door swing about its hinge (local Z)
             r = Vector(st['rot']); r[2] += math.radians(a.get('amount', -100)); st['rot'] = r
         else: raise SystemExit(f'unknown action {do}')

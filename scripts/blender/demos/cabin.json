@@ -1,0 +1,24 @@
+{
+  "fps": 24,
+  "size": [1080, 1920],
+  "fstop": 2.8,
+  "world": {"sun_elevation": 24, "sun_rotation": 230, "sun_strength": 4.5, "sun_color": [1.0, 0.88, 0.74], "sky_strength": 0.3, "haze": 0.5, "ground": "dirt", "ground_size": 3000, "look": "AgX - Punchy"},
+  "objects": [
+    {"id": "cabin", "part": "cabin", "size": [6, 4.5, 2.6], "loc": [0, 0, 0]},
+    {"id": "foil", "part": "cabin", "size": [6, 4.5, 2.6], "material": "foil", "loc": [0, 0, -0.01], "scale": 1.02, "hidden": true},
+    {"id": "guy", "part": "asset", "asset": "man", "anim": "Man_Punch", "height": 1.8, "loc": [1.6, -3.1, 0], "rot": [0, 0, 180]},
+    {"id": "smoke", "part": "smoke", "radius": 45, "length": 190, "density": 3, "color": [0.95, 0.93, 0.9], "loc": [70, 220, 0]},
+    {"id": "meadow", "part": "box", "size": [600, 600, 0.02], "loc": [0, 120, 0.0], "material": "grass"},
+    {"id": "trees", "part": "tree", "radius": 3.2, "length": 24, "loc": [-30, 30, 0], "scatter": {"count": 300, "area": [-200, -140, 200, 300], "avoid": [[0, 0, 12], [0, -40, 30], [70, 220, 50]], "scale": [0.7, 1.4]}}
+  ],
+  "beats": [
+    {"start": 0.0, "end": 3.2, "text": "He wrapped his cabin in tin foil.",
+     "shot": {"target": [0, 0, 2.4], "dist": 17, "yaw": -28, "pitch": 6, "lens": 28, "orbit": 10, "drift": 0.2},
+     "actions": [{"id": "foil", "do": "show", "at": [0.0, 0.02]}, {"id": "foil", "do": "grow", "axis": "z", "at": [0.02, 1.0]}]},
+    {"start": 3.2, "end": 6.0, "text": "Everyone else is packing up, and he's out there with a staple gun.", "move": "whip",
+     "shot": {"target": [1.6, -2.8, 1.3], "dist": 4.5, "yaw": -50, "pitch": 4, "lens": 35, "orbit": 12}},
+    {"start": 6.0, "end": 9.6, "text": "By sunset, the whole town is calling it the baked potato.", "move": "whip",
+     "shot": {"target": [0, 25, 16], "dist": 60, "yaw": -14, "pitch": 9, "lens": 24, "drift": 0.15, "rise": 6, "orbit": 8},
+     "actions": [{"id": "guy", "do": "play", "anim": "Man_Idle", "at": [0.0, 0.1]}]}
+  ]
+}

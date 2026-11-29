@@ -3,9 +3,9 @@
 import {z} from 'zod';
 
 export const PARTS = ['box', 'plane', 'cylinder', 'cone', 'sphere', 'torus', 'hex', 'nail', 'screw', 'nut', 'washer', 'rivet', 'hammer', 'torch', 'bead', 'crack',
-  'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry'] as const;
+  'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry', 'smoke', 'cabin'] as const;
 export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass', 'copper', 'paint_white', 'paint_blue', 'primer', 'section', 'plastic_yellow', 'rubber',
-  'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil'] as const;
+  'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry'] as const;
 export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'glow', 'cool', 'color', 'play'] as const;
 
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
@@ -43,6 +43,9 @@ export const SpecObject = z.object({
   /** asset: a name from scripts/blender/assets.json (or a .glb/.blend path); anim: the clip to play from frame 1 */
   asset: z.string().optional(),
   anim: z.string().optional(),
+  /** asset: fitted height in metres (default: the catalog's); smoke: volume density */
+  height: z.number().positive().optional(),
+  density: z.number().positive().optional(),
   /** device: what kind, and the PNG shown on its screen */
   device: z.enum(['phone', 'monitor', 'laptop']).optional(),
   screen: z.string().optional(),
@@ -82,7 +85,7 @@ export const Spec = z.object({
     sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional(),
     sky_strength: z.number().optional(), haze: z.number().optional(), air: z.number().optional(), exposure: z.number().optional(), look: z.string().optional(),
     ground: z.enum(['grass', 'clouds', 'rock', 'dirt', 'concrete', 'water', 'none']).optional(), ground_size: z.number().optional(), ground_z: z.number().optional(),
-    cloud_scale: z.number().optional(), cloud_strength: z.number().optional(), hdri: z.string().optional(), fog: z.number().optional(), bloom: z.boolean().optional(),
+    cloud_scale: z.number().optional(), cloud_strength: z.number().optional(), hdri: z.string().optional(), color: rgb.optional(), fog: z.number().optional(), bloom: z.boolean().optional(),
   }).optional(),
   section: z.object({y: z.number()}).optional(),
   objects: z.array(SpecObject).min(1),
