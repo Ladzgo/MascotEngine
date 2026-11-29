@@ -14,7 +14,7 @@ import {Camera, Living, ProgressBar, Vignette} from './fx/life';
 import {FullBleedScene, is3d, topBusy} from './fullbleed/FullBleedScene';
 import {isFootageLed, planEpisode} from './fullbleed/episodePlan';
 import {fbCuts} from './fullbleed/cuts';
-import {PunchCaptions, SentenceCaptions, buildPunchPhrases, buildSentencePhrases} from './fx/punch';
+import {PunchCaptions, RevealCaptions, SentenceCaptions, buildPunchPhrases, buildSentencePhrases} from './fx/punch';
 import {DISPLAY, INK, SANS, loadFonts, easeOut, spring, clamp} from './theme';
 
 export type EpisodeProps = {
@@ -65,11 +65,11 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   const credits = useMemo(() => Object.fromEntries(episode.scenes.flatMap(s => { const x = s as {stockCredit?: string; stockExtras?: {file: string; credit?: string}[]}; return [...(s.stockFile && x.stockCredit ? [[s.stockFile, x.stockCredit]] : []), ...(x.stockExtras ?? []).filter(e => e.credit).map(e => [e.file, e.credit])]; })), [episode]);
   const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan).map((k, i) => (is3d(episode.scenes[i].stockFile) ? 'cut' : k)) : []), [fullbleed, episode, fbPlan]);
   // caption mode: Episode.style.captions, else one word per cue on a footage-led Short and 2-4 word phrases otherwise
-  const capMode = episode.style?.captions ?? (height > width && isFootageLed(episode.scenes) ? 'word' : 'phrase');
+  const capMode: string = episode.style?.captions ?? (height > width && isFootageLed(episode.scenes) ? 'word' : 'phrase');
   const phrases = useMemo(() => {
     const sw = decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end})));
     // footage-led Short = footage-commentary look: one word per cue (docs/VISUAL-BAR.md reference set 2)
-    return fullbleed ? (capMode === 'sentence' ? buildSentencePhrases(sw) : buildPunchPhrases(sw, capMode === 'word' ? 1 : 4)) : buildPhrases(sw);
+    return fullbleed ? (capMode === 'sentence' || capMode === 'reveal' ? buildSentencePhrases(sw) : buildPunchPhrases(sw, capMode === 'word' ? 1 : 4)) : buildPhrases(sw);
   }, [decisions, sceneWordsRel, fullbleed, capMode]);
 
   // Everything that animates with time uses the frame relative to its chunk (scene), so a chunk looks the same wherever it sits in the video: the render cache survives edits that move later scenes.
@@ -112,7 +112,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
       ))}
       {!fullbleed && <Vignette />}
       {!fullbleed && g < endStart && <ProgressBar index={sceneAt(L, g)} count={totalScenes} p={(g - base) / Math.max(1, L.ends[sceneAt(L, g)] - L.froms[sceneAt(L, g)])} accent={accent} />}
-      {fullbleed && capMode === 'sentence' ? <SentenceCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed ? <PunchCaptions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} w={width} h={height} punch={!topBusy(episode.scenes[sceneAt(L, g)], fbPlan[sceneAt(L, g)], sceneAt(L, g), episode.format === 'short' ? episode.hookOverlay : undefined)} /> : <Captions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} style={decisions.captionStyle} {...cap} bottom={cap.offset} highlight={decisions.captions?.highlight} />}
+      {fullbleed && capMode === 'reveal' ? <RevealCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed && capMode === 'sentence' ? <SentenceCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed ? <PunchCaptions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} w={width} h={height} punch={!topBusy(episode.scenes[sceneAt(L, g)], fbPlan[sceneAt(L, g)], sceneAt(L, g), episode.format === 'short' ? episode.hookOverlay : undefined)} /> : <Captions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} style={decisions.captionStyle} {...cap} bottom={cap.offset} highlight={decisions.captions?.highlight} />}
       {episode.disclaimer && episode.format !== 'short' && (
         <Sequence from={endStart} durationInFrames={ENDCARD_FRAMES} layout="none">
           <EndCard episode={episode} accent={accent} />

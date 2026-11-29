@@ -145,6 +145,23 @@ export function buildSentencePhrases(sceneWords: CaptionWord[][], max = 9): Phra
   }
   return out;
 }
+/** Word-reveal captions (ref F): the line builds as words are spoken, the active word bright white, earlier words dim grey, numbers and names
+ *  in a thin outline box; sentence case, top zone (~15-20% height) above the stage. */
+export const RevealCaptions: React.FC<{phrases: Phrase[]; t: number; w: number; h: number}> = ({phrases, t, w, h}) => {
+  const p = phrases.find(x => t >= x.start - 0.05 && t <= x.end + 0.35);
+  if (!p) return null;
+  const chars = p.words.reduce((a, x) => a + x.w.length + 1, 0), size = Math.min(w * 0.062, (w * 0.86 * 2) / (chars * 0.52));
+  const cur = p.words.reduce((a, x, i) => (t >= x.start - 0.03 ? i : a), 0);
+  return (
+    <div style={{position: 'absolute', left: w * 0.07, width: w * 0.86, top: h * 0.14, textAlign: 'center', fontFamily: SANS, fontWeight: 700, fontSize: size, lineHeight: 1.3}}>
+      {p.words.map((x, i) => {
+        if (t < x.start - 0.03) return null;
+        const boxed = /\d/.test(x.w) || (i > 0 && /^[A-Z][a-z]/.test(x.w)), word = x.w.replace(/[,;:]$/, '');
+        return <span key={i} style={{display: 'inline-block', margin: `0 ${size * 0.13}px`, color: i === cur ? '#fff' : '#8d939c', ...(boxed ? {border: `${Math.max(2, size * 0.04)}px solid ${i === cur ? '#fff' : '#8d939c'}`, borderRadius: size * 0.16, padding: `0 ${size * 0.14}px`} : {}), textShadow: '0 2px 6px rgba(0,0,0,0.6)', opacity: clamp((t - x.start + 0.03) / 0.08)}}>{word}</span>;
+      })}
+    </div>
+  );
+};
 /** Sentence captions: white sentence case, max 2 lines, thin shadow, centred at ~68% height (refs A/E); a short fade, no pop. */
 export const SentenceCaptions: React.FC<{phrases: Phrase[]; t: number; w: number; h: number}> = ({phrases, t, w, h}) => {
   const p = phrases.find(x => t >= x.start - 0.05 && t <= x.end + 0.25);
