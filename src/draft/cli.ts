@@ -12,6 +12,9 @@ import {editPass, fixEpisode} from './editor.js';
 import {isHu} from './lang.js';
 import {numeralize, sourceFlags} from './lint.js';
 import {draftByOutline, lastAllowed} from './outline.js';
+import {draftShape} from './shape.js';
+import {autoStyle} from './style.js';
+import {StyleProfile, VIDEO_FORMATS} from '../schema.js';
 import {mergeFragments, truthGates} from './truth.js';
 import {rewriteWeak, scoreScript, SCORE_REWRITE_BELOW} from './score.js';
 import {storyboard} from './storyboard.js';
@@ -21,7 +24,7 @@ import {addScenes, fixCta, topicFitsChannel, tightenLong, expandThin, punchUpHoo
 const root = path.resolve(new URL('../../', import.meta.url).pathname);
 const {values, positionals} = parseArgs({
   allowPositionals: true,
-  options: {id: {type: 'string'}, angle: {type: 'string'}, dry: {type: 'boolean'}, channel: {type: 'string'}, 'no-punchup': {type: 'boolean'}, 'no-expand': {type: 'boolean'}, 'no-edit': {type: 'boolean'}, legacy: {type: 'boolean'}, short: {type: 'boolean'}, device: {type: 'string'}, 'no-storyboard': {type: 'boolean'}, 'no-rewrite': {type: 'boolean'}, 'no-facts': {type: 'boolean'}},
+  options: {id: {type: 'string'}, angle: {type: 'string'}, dry: {type: 'boolean'}, channel: {type: 'string'}, 'no-punchup': {type: 'boolean'}, 'no-expand': {type: 'boolean'}, 'no-edit': {type: 'boolean'}, legacy: {type: 'boolean'}, short: {type: 'boolean'}, device: {type: 'string'}, 'no-storyboard': {type: 'boolean'}, 'no-rewrite': {type: 'boolean'}, 'no-facts': {type: 'boolean'}, format: {type: 'string'}},
 });
 const topic = positionals.join(' ').trim();
 const id = values.id;
@@ -35,6 +38,8 @@ const channelId = values.channel ?? DEFAULT_CHANNEL_ID;
 let ctx: string, lang = 'en', chanName = '', fits = true;
 try { const chan = loadChannel(channelId); ctx = channelContext(chan); lang = chan.language; chanName = chan.name; fits = topicFitsChannel(topic, chan); } catch (e) { die((e as Error).message); }
 const voice = loadVoice(path.join(root, 'docs/VOICE.md'));
+// shortcut: the channel default style is read from channel.json directly (src/channel's schema strips unknown keys; that file is another lane)
+const chanStyle = (() => { try { const s = StyleProfile.safeParse(JSON.parse(fs.readFileSync(path.join(root, 'channels', channelId, 'channel.json'), 'utf8')).style); return s.success ? s.data : undefined; } catch { return undefined; } })();
 if (values.dry) {
   console.log(buildSystem(voice, ctx, lang) + '\n\n---\n' + buildUser(topic, id, values.angle));
   process.exit(0);
@@ -56,7 +61,15 @@ try {
   const shaped = !!deviceById(device)?.hook; // shapes write their own ending and are not rewritten toward numbers and first-name people (score/concrete passes)
   const facts: Fact[] = !values.legacy && !values['no-facts'] ? await researchFacts(client, topic, {model: STAGE_MODELS.facts, log, mechanism: shaped}) : [];
   const angle = [userAngle, facts.length ?`Sourced facts (use their exact numbers where they fit the topic's point; never bend the story to fit one in, and never mix their units with the viewer's own numbers):${facts.map(f => f.text).join(' ')}` : '', values.short && (userAngle || facts.length) ? 'Numbers: use ONLY the numbers in this material (and simple arithmetic on them); invent no other number, count, share or statistic.' : ''].filter(Boolean).join('\n') || undefined;
-  const ep0 = values.legacy && !values.short ? await legacy() : await draftByOutline({client, topic, id, angle, voice, channel: channelId, channelContext: ctx, lang, model, log, short: values.short, device, epsRoot: path.join(root, 'episodes'), progress: (d, n, label) => console.log(`DRAFT_PROGRESS ${d}/${n} ${label}`)}).catch(e => { log(`outline draft failed (${(e as Error).message.replace(/\s*\n- /g, ' | ').slice(0, 300)}); using the one-shot prompt`); return legacy(); });
+  const byOutline = () => draftByOutline({client, topic, id, angle, voice, channel: channelId, channelContext: ctx, lang, model, log, short: values.short, device, epsRoot: path.join(root, 'episodes'), progress: (d, n, label) => console.log(`DRAFT_PROGRESS ${d}/${n} ${label}`)}).catch(e => { log(`outline draft failed (${(e as Error).message.replace(/\s*\n- /g, ' | ').slice(0, 300)}); using the one-shot prompt`); return legacy(); });
+  // a measured shape is one chain: written whole in one call (shape.ts); the outline path is its fallback
+  let shapeAllowed: number[] | undefined;
+  const shapeDev = values.short && shaped ? deviceById(device) : undefined;
+  if (shapeDev) log(`story device: ${shapeDev.name} (one-call shape draft)`);
+  const ep0 = values.legacy && !values.short ? await legacy() : shapeDev
+    ? await draftShape({client, device: shapeDev, topic, id, angle, voice, channel: channelId, channelContext: ctx, lang, model, sources: [...new Set(facts.map(f => f.source))], log}).then(r => { shapeAllowed = r.allowed; return r.ep; }).catch(e => { log(`${(e as Error).message.slice(0, 200)}; using the outline`); return byOutline(); })
+    : await byOutline();
+  const allowedNums = () => shapeAllowed ?? lastAllowed;
   log(`first draft: ${ep0.scenes.length} beats, ${ep0.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0)} words`);
   // the one-shot fallback knows nothing about Shorts: a --short draft is a 9:16 full-bleed episode whichever path wrote it (ep014 came out 16:9)
   if (values.short) Object.assign(ep0, {format: 'short', look: 'fullbleed'});
@@ -83,7 +96,7 @@ try {
   const closed = shaped ? fixed : closer ? {...fixed, scenes: [...fixed.scenes, {type: 'talk', emotion: 'neutral', emphasis: [], narration: closer}] as typeof fixed.scenes} : ensurePayoff(fixed, lang);
   // Shorts come back from the part calls at 25-35 s; below 40 s estimated, add plain beats (no new numbers) before recap + CTA up to ~48 s
   const secs = (e: typeof closed) => e.scenes.reduce((a, s) => a + estSec(s) + SCENE_PAD, 0);
-  const padded = values.short && secs(closed) < 40 ? await addScenes(client, closed, {model, lang, log, minWords: closed.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0) + Math.round((46 - secs(closed)) * 3), max: 3, before: 2}) : closed;
+  const padded = values.short && !shaped && secs(closed) < 40 ? await addScenes(client, closed, {model, lang, log, minWords: closed.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0) + Math.round((46 - secs(closed)) * 3), max: 3, before: 2}) : closed;
   if (padded !== closed) log(`short length: est ${secs(closed).toFixed(1)} s -> ${secs(padded).toFixed(1)} s`);
   const split = splitBeats(padded, values.short ? {max: 11, clauses: true} : {max: 16, clauses: true}); // beats last: the fixers above merge short talk runs; caps keep a Short beat under 5 s (12 words at 168 wpm + padding was 5.02 s)
   // a data or talk beat over ~5 s ("3000 mAh ... 600 mAh at zero degrees" read 7.4 s) becomes two sentences, then splits again
@@ -115,7 +128,7 @@ try {
     if (!r.kept.length) break; // an unsupported hook/closer gets one more rewrite round
     if (round) for (const k of r.kept) console.log(`DRAFT_WARN unsupported line kept (hook/closer): ${k}`);
   }
-  const gated = truthGates(ep, [...facts.flatMap(f => f.numbers), ...lastAllowed], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)]); // deterministic: wrong/unsaid arithmetic, dangling She/He, unsourced "N times as fast" (sc-moon2)
+  const gated = truthGates(ep, [...facts.flatMap(f => f.numbers), ...allowedNums()], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)]); // deterministic: wrong/unsaid arithmetic, dangling She/He, unsourced "N times as fast" (sc-moon2)
   if (gated.dropped.length) { log(`truth gates: ${gated.dropped.length} beats dropped (${gated.dropped.join('; ').slice(0, 300)})`); ep = gated.ep; }
   if (values.short) ep = splitBeats(ep, {max: 11, clauses: true, est: estSec, maxSec: 4.4}); // last word: a beat over 4.4 s spoken splits at a sentence end even under 11 words (sc-honey compare beat read 5.0 s, QA max 5 s)
   if (!values['no-storyboard']) ep = await storyboard(client, ep, {model, log: m => console.log(`DRAFT_NOTE ${m}`)});
@@ -127,7 +140,11 @@ try {
   for (const n of criticNotes(ep)) console.log(`DRAFT_WARN ${n}`);
   if (ep2 !== ep1b) console.log(`DRAFT_NOTE hook sharpened: ${ep.scenes[0].narration}`);
   const flags = sourceFlags(ep);
-  const file = writeDraft(path.join(root, 'episodes'), {...ep, sources: flags.vetted, ...(lastHookPick?.overlay ? {hookOverlay: lastHookPick.overlay} : {})}); // 5-7 word on-screen line for muted viewers (renderer: beat 1)
+  // style profile: --format, then the channel default (channel.json "style"), then shape -> format defaults (style.ts)
+  const fmt = VIDEO_FORMATS.find(f => f === values.format);
+  const style = values.short ? autoStyle(ep.device ?? device, fmt ? {format: fmt} : undefined, chanStyle) : undefined;
+  if (style) log(`style: ${style.format}, ${style.wpm} wpm, ${style.captions} captions, cut ${style.cutSec || 'continuous'}`);
+  const file = writeDraft(path.join(root, 'episodes'), {...ep, ...(style ? {style} : {}), sources: flags.vetted, ...(lastHookPick?.overlay ? {hookOverlay: lastHookPick.overlay} : {})}); // 5-7 word on-screen line for muted viewers (renderer: beat 1)
   fs.writeFileSync(path.join(path.dirname(file), 'facts.json'), JSON.stringify({topic, ...(userAngle ? {angle: userAngle} : {}), facts}, null, 2)); // also with no facts: the truth measure needs the topic
   fs.writeFileSync(path.join(path.dirname(file), 'script-score.json'), JSON.stringify({...sc, hook: lastHookPick, story, title: titled, concreteGaps: concreteGaps(ep.scenes.map(s => s.narration))}, null, 2));
   if (Object.keys(flags.notes).length) fs.writeFileSync(path.join(path.dirname(file), 'notes.json'), JSON.stringify({notes: flags.notes}, null, 2));

@@ -24,6 +24,15 @@ export async function wikiText(title: string, f: Fetcher = fetch): Promise<{titl
   } catch { return null; }
 }
 
+/** Top article titles from Wikipedia's full-text search ([] on any failure). */
+export async function wikiSearch(q: string, f: Fetcher = fetch): Promise<string[]> {
+  try {
+    const r = await f(`https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&srsearch=${encodeURIComponent(q)}`, {headers: UA, signal: AbortSignal.timeout(15000)});
+    if (!r.ok) return [];
+    return (((await r.json()) as {query?: {search?: {title?: string}[]}}).query?.search ?? []).map(x => String(x.title ?? '')).filter(Boolean);
+  } catch { return []; }
+}
+
 /** A fact is kept only when every number it states appears in the source and most of its content words do too. */
 export function grounded(fact: string, source: string, needNumber = true): boolean {
   const src = norm(source), srcNums = new Set(spokenNumbers(source));
@@ -52,12 +61,17 @@ export async function researchFacts(client: Client, topic: string, o: {model?: s
     titles = (Array.isArray(j.titles) ? j.titles : []).map(x => String(x).trim()).filter(Boolean).slice(0, 3);
   } catch (e) { log(`facts: no article titles (${(e as Error).message.slice(0, 60)})`); return []; }
   const pages = (await Promise.all(titles.map(t => wikiText(t, o.fetcher)))).filter((p): p is NonNullable<typeof p> => !!p);
+  // model titles are guesses ("Shape of an airplane window" does not exist): fewer than 2 found -> Wikipedia's own search on the topic fills up
+  if (pages.length < 2) for (const t of (await wikiSearch(topic, o.fetcher)).filter(t => !pages.some(p => p.title === t)).slice(0, 3 - pages.length)) { const p = await wikiText(t, o.fetcher); if (p) pages.push(p); }
   if (!pages.length) { log(`facts: none of ${titles.join(', ')} found on Wikipedia`); return []; }
   const out: Fact[] = [];
   for (const p of pages) {
     try {
       // only sentences with a figure go to the model: intros are mostly definitions (0 usable facts on 'Inflation' from the first 8000 characters)
-      const numeric = (p.text.match(/[^.!?\n]+[.!?]/g) ?? []).filter(x => (o.mechanism || /\d/.test(x)) && !/^\s*(\^|ISBN|doi)/i.test(x)).join(' ').slice(0, 7000);
+      // mechanism topics: sentences naming a topic word go first (the Comet's window cracks sit deep in a long article)
+      const kw = (topic.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !['why', 'does', 'have', 'they', 'their', 'with', 'what'].includes(w)).map(w => w.replace(/s$/, ''));
+      const sents = (p.text.match(/[^.!?\n]+[.!?]/g) ?? []).filter(x => (o.mechanism || /\d/.test(x)) && !/^\s*(\^|ISBN|doi)/i.test(x));
+      const numeric = (o.mechanism ? [...sents.filter(x => kw.some(w => x.toLowerCase().includes(w))), ...sents.filter(x => !kw.some(w => x.toLowerCase().includes(w)))] : sents).join(' ').slice(0, 7000);
       if (!numeric) continue;
       const kind = o.mechanism ? 'explains the mechanism or names a concrete physical detail (a number is welcome but not required; numbers exactly as written in the text)' : 'contains at least one number exactly as written in the text';
       const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 700, system: `From the article text, copy up to 3 facts that would surprise a general viewer AND directly support the point of the topic as a viewer would ask it (for "why a daily coffee costs more than you think" a world production figure does not count; a price or a habit cost does). Return an empty list when nothing fits; never stretch. Each fact is ONE sentence close to the article wording and ${kind}. "subject" is the specific named thing the fact is about, as you would search for its photo (e.g. "Empire State Building", "Lake Maracaibo"), else the article title. Output ONLY JSON: {"facts": [{"text": string, "subject": string}]}`, messages: [{role: 'user', content: `Topic: ${topic}\nArticle "${p.title}" (sentences with figures):\n${numeric}`}]}))) as {facts?: unknown};

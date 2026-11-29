@@ -165,7 +165,7 @@ export function inferType(b: any): any {
   return {...b, type: t};
 }
 
-function parseBeats(out: string): Sc[] | string {
+export function parseBeats(out: string): Sc[] | string {
   let raw: any;
   try { raw = extractJson(out); } catch (e) { return `Output is not valid JSON: ${(e as Error).message}`; }
   if (Array.isArray(raw)) raw = {beats: raw};
@@ -199,8 +199,15 @@ export function withFeature(beats: Sc[], p: Part): Sc[] {
   const b = beats[i], m = /([$€£])\s?\d|\d\s?(%|percent)/i.exec(b.narration);
   const f = p.focus, decimals = Number.isInteger(f) ? 0 : Math.min(2, (String(f).split('.')[1] ?? '').length);
   const out = [...beats];
-  out[i] = {type: 'big_number', emotion: b.emotion, emphasis: b.emphasis, narration: b.narration, value: f, prefix: m?.[1] && m[1] !== '%' && /[$€£]/.test(m[1]) ? m[1] : '', suffix: m?.[2] ? '%' : '', label: p.label.slice(0, 60), decimals} as Sc;
+  out[i] = {type: 'big_number', emotion: b.emotion, emphasis: b.emphasis, narration: b.narration, value: f, prefix: m?.[1] && m[1] !== '%' && /[$€£]/.test(m[1]) ? m[1] : '', suffix: m?.[2] ? '%' : '', label: numberLabel(b.narration, p.label), decimals} as Sc;
   return out;
+}
+/** The words that say what the number is ("1.5 times as fast as it orbits" -> "times as fast as it orbits"); the section heading only as a fallback:
+ *  as a label it read as nonsense on screen ("Mercury's Twist" over 1.5 in sc-moon2). */
+export function numberLabel(narration: string, heading: string): string {
+  const m = /[$€£]?\d[\d,.]*\s?(%|percent)?/.exec(narration);
+  const after = m ? narration.slice(m.index + m[0].length).replace(/[.!?;:,].*$/, '').trim().split(/\s+/).filter(Boolean).slice(0, 6).join(' ') : '';
+  return (after || heading).slice(0, 40);
 }
 
 export async function expandPart(o: {client: Client; part: Part; system: string; allowed: number[]; title: string; before: string; used: string; model?: string; log?: (m: string) => void}): Promise<Sc[]> {

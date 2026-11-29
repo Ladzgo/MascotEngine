@@ -20,32 +20,38 @@ export type Device = {
   opening: string;
   /** script shapes measured on pro Shorts (docs/VISUAL-BAR.md reference set 2): topics this shape is picked for, the hook's fixed shape and the closing brief */
   topic?: RegExp; hook?: string; closing?: string;
+  /** a measured reference script in this shape: rhythm and line length only (src/draft/shape.ts) */
+  example?: string;
 };
 
-const FILMABLE = 'Every line names one concrete thing a camera can film in one state (an object, a material, a person doing one action): the picture is the sentence. No abstract-only lines.';
+// lines become 3D scenes (agent C's spec generator) or a matching clip: each one must be renderable as object + action + place
+const FILMABLE = 'Every line describes one concrete, renderable action or state: an object (or a generic person), what it does or how it looks, and where ("the nail\'s tail squashes flat against the second sheet"). The picture is the sentence. No abstract-only lines ("this is important", "safety matters").';
 /** The 3 measured shapes (refs A, C/E, D). Picked by topic before the rotation; `--device <id>` overrides. */
 export const SHAPES: Device[] = [
   {id: 'fix_chain', name: 'Fix chain (problem -> fix -> name the term)', topic: /\b(how (does|do|is|are|did)|works?|built|engine|machine|shaped?|round|square|windows?|bridges?|rivets?|bunkers?|locks?|valves?|tyres?|tires?|wheels?|air ?planes?|planes?|ships?|towers?|doors?|screws?|nails?|knots?|zippers?|bolts?|hinges?|dams?|tunnels?)\b/i,
-    plan: `Explain how the thing works by building it from scratch as a chain of problems and fixes, the way an engineer would. Start from the simplest version ("If you X, you have Y."). Each section: "But <the concrete problem that version has>. So you <the concrete fix>." End by naming the real thing: "This is a <term>." ${FILMABLE}`,
+    plan: `Explain how the thing works by building it from scratch as a chain of problems and fixes, the way its inventor would: every fix is a part the builder ADDS or changes on the object (never a user, thief or tool working on it). Start from a cruder, older thing that is NOT yet the topic's object (for a lock: a plain bolt on a door), and only the last fix turns it into the real thing. Start from the simplest version ("If you X, you have Y."). Each section: "But <the concrete problem that version has>. So you <the concrete fix>." End by naming the real thing: "This is a <term>." ${FILMABLE}`,
     extras: '{"term": "the real name of the finished thing", "chain": ["each step as problem -> fix, 4 to 8 words"]}',
     roles: ['start with "But" and the concrete problem of the current version, then "So you" and the fix, on a part you can see', 'the fix brings a new problem: "But ..." then "So ..." again, naming the part and its state', 'the last fix: what the part looks like now and why it holds'],
     opening: 'Beat 1 is the simplest version as "If you <do X>, you have <Y>." Beat 2 shows it working, beat 3 starts the first "But".',
     hook: '"If you <do one simple physical action>, you have <a simple thing>." The most basic version of the object BEFORE any fix, never the answer (rivet video: "If you hammer a nail through two sheets, you join them."); no number needed.',
-    closing: 'Name the term in one beat: "This is a <term>." (the real name of the finished thing), then one beat with a concrete picture of where it is used.'},
+    closing: 'Name the term in one beat: "This is a <term>." (the real name of the finished thing), then one beat with a concrete picture of where it is used.',
+    example: 'If you nail two sheets of aluminum together, you have the skin of an airplane. | But nails only hold by friction. | The plane shakes and they slide right out. | So you use screws with a nut on the back. | But the shaking slowly turns the nuts until they fall off. | So you melt the two sheets into one. | This is welding. | But the strong aluminum in an airplane\'s skin can\'t take that heat. | The seam cracks. | So you go back to the nail, a soft one with no point. | Push it through a hole and hammer the tail. | The tail spreads into a second head, pinching the sheets. | This is a rivet.'},
   {id: 'question_bust', name: 'Question myth-bust (two questions -> Surprisingly -> facts)', topic: /^\s*why\b|\bwhy (do|does|did|are|is|was|were)\b/i,
     plan: `Answer one curiosity question: two short questions the viewer would ask, then "Surprisingly, ..." with the real answer, then 2 or 3 concrete facts, then a soft closer that leaves one image. ${FILMABLE}`,
     extras: '{"question": "the first question", "doubt": "the follow-up doubt question", "answer": "the real answer in one sentence"}',
     roles: ['one concrete fact: name the material or object and what it does', 'the next fact: how people build or use it, a thing you can film', 'the fact that surprises most, shown as one concrete picture'],
     opening: 'Beat 1 is the first question ("Why do <people> <do the odd thing>?"). Beat 2 is the doubt question ("Wouldn\'t that <obvious problem>?"). Beat 3 starts with "Surprisingly," and gives the answer.',
     hook: 'a plain "Why do ..." question about the odd thing, under 12 words, ending in a question mark.',
-    closing: 'a soft closer: one calm beat with a concrete picture (the people, the place, the object) that sums it up; no recap list, no "follow" line.'},
+    closing: 'a soft closer: one calm beat with a concrete picture (the people, the place, the object) that sums it up; no recap list, no "follow" line.',
+    example: 'Why do <people> <do the odd thing>? | Wouldn\'t that <obvious problem>? | Surprisingly, <the real answer in one line>. | <material or part> does <what it does>. | In winter, <what you would see>. | In summer, <what you would see>. | <one concrete detail of how it is built>. | <a calm closing picture of the place>.'},
   {id: 'story_you_see', name: 'Story + "You see" (odd act -> reaction -> danger -> fact -> payoff)', topic: /\b(wrap(s|ped|ping)?|cover(s|ed|ing)?|spray(s|ed|ing)?|bur(y|ies|ied)|paint(s|ed|ing)?|soak(s|ed|ing)?|hang(s|ing)?)\b/i,
     plan: `Tell it as one short scene. A person who is always generic and hypothetical ("a man", "one family", "a cabin owner"; never a first name, never told as a real event) does something that looks odd. Others laugh or stare. Then the danger arrives. Then "You see, <the real sourced fact that explains it>." End on the payoff image: what is still standing, still safe, still working. No invented numbers or statistics. ${FILMABLE}`,
     extras: '{"person": "a generic role, e.g. a cabin owner", "odd_action": "one sentence", "danger": "one sentence", "fact": "the real fact"}',
     roles: ['the odd action in detail, one filmable step per beat', 'the danger arrives: what you would see and hear', 'start with "You see," and give the real fact that explains the odd action'],
     opening: 'Beat 1 shows the generic person doing the odd thing ("This man is wrapping his whole cabin in foil."). Beat 2: others react (they laugh, they stare).',
     hook: 'a generic person doing the odd thing, as a picture: "This man is wrapping his cabin in foil." Never a name, no number needed.',
-    closing: 'the payoff image: one beat showing the result (the thing still standing or safe), then one short line that lands the point.'},
+    closing: 'the payoff image: one beat showing the result (the thing still standing or safe), then one short line that lands the point.',
+    example: 'Picture a man on a ladder, <doing the odd thing>. | Everyone else on the street is <doing the normal thing>. | A neighbour rolls down a window and laughs. | He keeps going: <the next concrete step>. | By sunset, <how odd it looks>. | That night, <the danger arrives, as a picture>. | <what the danger does to the houses around>. | You see, <the real fact>. | <the mechanism in one plain line>. | <the mechanism, second line>. | In the morning, <the payoff image>. | Next door, <the contrast picture>.'},
 ];
 
 export const DEVICES: Device[] = [

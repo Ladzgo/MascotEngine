@@ -103,8 +103,29 @@ export const Episode = z.object({
   device: z.string().max(24).optional(),
   /** 5-7 word on-screen line for muted viewers, drawn on beat 1 (src/draft/story.ts pickHook). Longer than 7 words is dropped, never a load error. */
   hookOverlay: z.preprocess(v => typeof v === 'string' && v.trim() && v.trim().split(/\s+/).length <= 7 ? v.trim() : undefined, z.string().optional()),
+  /** How the Short is made and paced (src/draft/style.ts autoStyle fills unset fields from the topic and shape). */
+  style: z.lazy(() => StyleProfile).optional(),
 });
 export type Episode = z.infer<typeof Episode>;
+
+/** Style profile, per episode (and as a channel default): picture format, script shape, voice, pace, caption mode, cut rhythm.
+ *  3d = one modelled Blender world, camera always moving (refs A/C/E); commentary = one licensed source video narrated (refs B/D);
+ *  footage = many stock clips; drawn = the full-bleed drawn look. */
+export const VIDEO_FORMATS = ['3d', 'commentary', 'footage', 'drawn'] as const;
+export const StyleProfile = z.object({
+  format: z.enum(VIDEO_FORMATS).optional(),
+  /** story device / shape id (src/draft/story.ts) */
+  shape: z.string().max(24).optional(),
+  /** TTS voice id for the episode's engine (e.g. am_fenrir) */
+  voice: z.string().max(60).optional(),
+  /** target words per minute of speech (Shorts refs: 177-222) */
+  wpm: z.number().min(120).max(240).optional(),
+  /** word = one word per cue (refs B/D), phrase = 2-5 words (ref C), sentence = 2-line sentence (refs A/E) */
+  captions: z.enum(['word', 'phrase', 'sentence']).optional(),
+  /** seconds per hard cut; 0 = one continuous camera, cut only on a scene change (3d) */
+  cutSec: z.number().min(0).max(10).optional(),
+});
+export type StyleProfile = z.infer<typeof StyleProfile>;
 
 export function episodeDir(id: string) {
   return new URL(`../episodes/${id}/`, import.meta.url).pathname;

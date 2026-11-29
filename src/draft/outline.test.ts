@@ -1,11 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {safeCalc, parseOutline, allowedNumbers, unsupportedNumbers, planParts, draftByOutline} from './outline.js';
+import {numberLabel, safeCalc, parseOutline, allowedNumbers, unsupportedNumbers, planParts, draftByOutline} from './outline.js';
 import {FALLBACK_VOICE} from './draft.js';
 
 const sec = (i: number, extra: any = {}) => ({heading: `Part ${i}`, point: 'p', fact: `A loan of 20000 dollars at 6 percent costs 1200 dollars a year`, numbers: [20000, 6, 1200], calc: {expr: '20000*0.06', result: 1200}, tease: `Why does part ${i} cost so much?`, ...extra});
 const outline = (over: any = {}) => ({title: 'Car Loans', sources: ['https://www.federalreserve.gov/x'], hook: 'Your car loan hides a second price tag.', stakes: 'It can add 3000 dollars.', sections: [sec(1), sec(2), sec(3), sec(4)], twist: 'The catch is the term.', rehook: 'And the biggest cost is still ahead.', recap: 'Check the term.', cta: 'Follow for more.', ...over});
 
+test('numberLabel says what the number is, not the section heading (sc-moon2 "Mercury\'s Twist")', () => {
+  assert.equal(numberLabel("That's 1.5 times as fast as it orbits.", "Mercury's Twist"), 'times as fast as it orbits');
+  assert.equal(numberLabel('It takes 27.3 days.', 'Spin'), 'days');
+  assert.equal(numberLabel('About one point five times.', 'Spin'), 'Spin');
+});
 test('safeCalc evaluates arithmetic only', () => {
   assert.equal(safeCalc('20000*0.06'), 1200);
   assert.equal(safeCalc('1,000 x 12'), 12000);
