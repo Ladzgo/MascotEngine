@@ -14,7 +14,7 @@ import {numeralize, sourceFlags} from './lint.js';
 import {draftByOutline, lastAllowed} from './outline.js';
 import {draftShape} from './shape.js';
 import {autoStyle} from './style.js';
-import {StyleProfile, VIDEO_FORMATS} from '../schema.js';
+import {VIDEO_FORMATS, type StyleProfile} from '../schema.js';
 import {mergeFragments, truthGates} from './truth.js';
 import {rewriteWeak, scoreScript, SCORE_REWRITE_BELOW} from './score.js';
 import {storyboard} from './storyboard.js';
@@ -35,11 +35,9 @@ if (!topic || !id) die('Usage: npm run draft -- "<topic>" --id <episode-id> [--c
 if (!/^[a-z0-9-]+$/.test(id)) die('Episode id must match [a-z0-9-]+');
 
 const channelId = values.channel ?? DEFAULT_CHANNEL_ID;
-let ctx: string, lang = 'en', chanName = '', fits = true;
-try { const chan = loadChannel(channelId); ctx = channelContext(chan); lang = chan.language; chanName = chan.name; fits = topicFitsChannel(topic, chan); } catch (e) { die((e as Error).message); }
+let ctx: string, lang = 'en', chanName = '', fits = true, chanStyle: StyleProfile | undefined;
+try { const chan = loadChannel(channelId); ctx = channelContext(chan); lang = chan.language; chanName = chan.name; fits = topicFitsChannel(topic, chan); chanStyle = chan.style; } catch (e) { die((e as Error).message); }
 const voice = loadVoice(path.join(root, 'docs/VOICE.md'));
-// shortcut: the channel default style is read from channel.json directly (src/channel's schema strips unknown keys; that file is another lane)
-const chanStyle = (() => { try { const s = StyleProfile.safeParse(JSON.parse(fs.readFileSync(path.join(root, 'channels', channelId, 'channel.json'), 'utf8')).style); return s.success ? s.data : undefined; } catch { return undefined; } })();
 if (values.dry) {
   console.log(buildSystem(voice, ctx, lang) + '\n\n---\n' + buildUser(topic, id, values.angle));
   process.exit(0);

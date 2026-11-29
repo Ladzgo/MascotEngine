@@ -8,7 +8,7 @@ export type Scene = {
   left?: {title: string; value: string}; right?: {title: string; value: string};
   items?: string[]; events?: {when: string; what: string}[]; before?: {title: string; value: string}; after?: {title: string; value: string}; quote?: {text: string; by?: string};
 };
-export type EpisodeDoc = {id: string; channel?: string; title: string; series: string; seed: number; scenes: Scene[]; sources: string[]; disclaimer: boolean};
+export type EpisodeDoc = {id: string; channel?: string; title: string; series: string; seed: number; scenes: Scene[]; sources: string[]; disclaimer: boolean; style?: StyleProfile};
 export type SceneDecision = {index: number; type: string; layout: string; pose: string; camera: string; transition: string; startSec: number; durSec: number};
 export type Decisions = {accent: string; background: string; captionStyle: string; intro: string; music: {mood: string}; totalSec: number; scenes: SceneDecision[]};
 export type Summary = {status?: {state: 'draft' | 'scheduled' | 'published'}; archived?: boolean; channel: string; stale: {preview: boolean; final: boolean}; id: string; title: string; scenes: number; accent: string | null; totalSec: number | null; stages: {voice: boolean; direct: boolean; preview: boolean; final: boolean; shorts: number}};
@@ -23,7 +23,9 @@ export type Readiness = {ok: boolean; items: {id: string; label: string; ok: boo
 export type ClipItem = {id: string; start: number; end: number; score: number; reasons: string[]; text: string; video: string | null};
 export type ClipsData = {job: {status: 'idle' | 'running' | 'done' | 'error'; name?: string; log: string[]; error?: string}; sources: string[]; items: {name: string; source: string; clips: ClipItem[]}[]};
 export type AnalyticsSummary = {videos: number; withCurve: number; byType: {type: string; scenes: number; avgLossPer10s: number}[]; hooks: {episode: string; kind: string; retentionAfterHook: number}[]; best?: string; worst?: string; note: string};
-export type Channel = {id: string; name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId?: string; bannedTopics: string[]; postingPerWeek: number; createdAt: string; accent?: string; sayVoice?: string; voiceStyle?: string; branding?: {handle?: string; cta?: string; outroSec: number; watermark: boolean}};
+export type Channel = {id: string; name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId?: string; bannedTopics: string[]; postingPerWeek: number; createdAt: string; accent?: string; sayVoice?: string; voiceStyle?: string; branding?: {handle?: string; cta?: string; outroSec: number; watermark: boolean}; style?: StyleProfile};
+/** Mirrors src/schema.ts StyleProfile. */
+export type StyleProfile = {format?: '3d' | 'commentary' | 'footage' | 'drawn'; shape?: string; voice?: string; wpm?: number; captions?: 'word' | 'phrase' | 'sentence'; cutSec?: number};
 export type PresetRow = {id: string; builtin: boolean; preset: Omit<Channel, 'id' | 'createdAt'>};
 export type ChannelRow = Channel & {episodes: number};
 export type Idea = {id: string; title: string; angle: string; hook: string; whyInteresting: string; format: string; difficulty: string; needsSources: string[]; device?: string; viewer?: string; facts?: {fact: string; source?: string; calc?: string}[]; status: 'new' | 'drafted' | 'dismissed'; episodeId?: string; createdAt: string};

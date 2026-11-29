@@ -18,7 +18,7 @@ import {createServer as createVite} from 'vite';
 import {deletePreset, listPresets, savePreset} from '../src/channel/userPresets.js';
 import react from '@vitejs/plugin-react';
 import {z} from 'zod';
-import {Episode} from '../src/schema.js';
+import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusBody, NewEpisodeBody, NotesBody, QueueBody, RegenerateBody, SettingsBody, LlmProviderBody, StockKeyBody, ThumbBody, ChannelBody, DraftBody, GenerateBody, IdeasGenerateBody, MakeBody, parseBody, PresetBody, StatusBody} from './schemas.js';
 import {testPixabayKey, setApiCacheDir, type StockHit} from '../src/stock/providers.js';
@@ -334,7 +334,7 @@ const needAi = (script: string) => {
 };
 
 // ---------- channels ----------
-type Channel = {id: string; name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId?: string; bannedTopics: string[]; postingPerWeek: number; createdAt: string; accent?: string; sayVoice?: string; voiceStyle?: string; branding?: {handle?: string; cta?: string; outroSec: number; watermark: boolean}};
+type Channel = {id: string; name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId?: string; bannedTopics: string[]; postingPerWeek: number; createdAt: string; accent?: string; sayVoice?: string; voiceStyle?: string; branding?: {handle?: string; cta?: string; outroSec: number; watermark: boolean}; style?: StyleProfile};
 const chDir = (id: unknown) => { if (typeof id !== 'string' || !ID_RE.test(id)) throw new HttpError(400, 'Invalid channel id. Use lowercase letters, numbers and dashes only.'); return `${CHANNELS}${id}/`; };
 function ensureDefaultChannel() {
   const dir = `${CHANNELS}default/`;
@@ -359,6 +359,11 @@ function extras(b: Record<string, unknown>): Partial<Channel> {
   if (br && typeof br === 'object') {
     const x = br as Record<string, unknown>, handle = str(x.handle, 40, 'Handle'), cta = str(x.cta, 60, 'Call to action'), sec = Number(x.outroSec ?? 2);
     o.branding = {...(handle ? {handle} : {}), ...(cta ? {cta} : {}), outroSec: Number.isFinite(sec) ? Math.min(6, Math.max(0, sec)) : 2, watermark: x.watermark !== false};
+  }
+  if (b.style && typeof b.style === 'object') { // style profile: empty fields dropped, the rest validated by the schema
+    const s = StyleProfile.safeParse(Object.fromEntries(Object.entries(b.style).filter(([, v]) => v !== '' && v !== null && v !== undefined)));
+    if (!s.success) throw new HttpError(422, `Style: ${s.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+    if (Object.keys(s.data).length) o.style = s.data;
   }
   return o;
 }

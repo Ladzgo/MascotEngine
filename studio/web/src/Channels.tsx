@@ -1,11 +1,12 @@
 import React, {useEffect, useState} from 'react';
-import {api, initial, type Channel, type ChannelRow, type PresetRow} from './api';
+import {api, initial, type Channel, type ChannelRow, type PresetRow, type StyleProfile} from './api';
+import {StyleFields} from './StyleFields';
 import {Alert, Pencil, Plus, Trash} from './icons';
 import {setRoute, type Route} from './router';
 
-type Form = {name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId: string; banned: string; ppw: string; accent: string; sayVoice: string; voiceStyle: string; handle: string; cta: string};
+type Form = {name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId: string; banned: string; ppw: string; accent: string; sayVoice: string; voiceStyle: string; handle: string; cta: string; style?: StyleProfile};
 const blank: Form = {name: '', description: '', niche: '', audience: '', tone: '', language: 'English', voiceId: '', banned: '', ppw: '1', accent: '', sayVoice: '', voiceStyle: '', handle: '', cta: ''};
-const toForm = (c: Channel): Form => ({name: c.name, description: c.description, niche: c.niche, audience: c.audience, tone: c.tone, language: c.language, voiceId: c.voiceId ?? '', banned: c.bannedTopics.join(', '), ppw: String(c.postingPerWeek), accent: c.accent ?? '', sayVoice: c.sayVoice ?? '', voiceStyle: c.voiceStyle ?? '', handle: c.branding?.handle ?? '', cta: c.branding?.cta ?? ''});
+const toForm = (c: Channel): Form => ({name: c.name, description: c.description, niche: c.niche, audience: c.audience, tone: c.tone, language: c.language, voiceId: c.voiceId ?? '', banned: c.bannedTopics.join(', '), ppw: String(c.postingPerWeek), accent: c.accent ?? '', sayVoice: c.sayVoice ?? '', voiceStyle: c.voiceStyle ?? '', handle: c.branding?.handle ?? '', cta: c.branding?.cta ?? '', style: c.style});
 const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function Channels({route, active, onChanged, onPick}: {route: Route; active: string; onChanged: () => void; onPick: (id: string) => void}) {
@@ -26,7 +27,7 @@ export function Channels({route, active, onChanged, onPick}: {route: Route; acti
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({...f, [k]: e.target.value});
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    const base = {name: f.name, description: f.description, niche: f.niche, audience: f.audience, tone: f.tone, language: f.language, voiceId: f.voiceId, bannedTopics: f.banned.split(/[,\n]/).map(x => x.trim()).filter(Boolean), postingPerWeek: Number(f.ppw), accent: f.accent, sayVoice: f.sayVoice, voiceStyle: f.voiceStyle, branding: f.handle || f.cta || rows.find(r => r.id === edit)?.branding ? {...rows.find(r => r.id === edit)?.branding, outroSec: rows.find(r => r.id === edit)?.branding?.outroSec ?? 2, watermark: rows.find(r => r.id === edit)?.branding?.watermark ?? true, handle: f.handle, cta: f.cta} : undefined};
+    const base = {name: f.name, description: f.description, niche: f.niche, audience: f.audience, tone: f.tone, language: f.language, voiceId: f.voiceId, bannedTopics: f.banned.split(/[,\n]/).map(x => x.trim()).filter(Boolean), postingPerWeek: Number(f.ppw), accent: f.accent, sayVoice: f.sayVoice, voiceStyle: f.voiceStyle, branding: f.handle || f.cta || rows.find(r => r.id === edit)?.branding ? {...rows.find(r => r.id === edit)?.branding, outroSec: rows.find(r => r.id === edit)?.branding?.outroSec ?? 2, watermark: rows.find(r => r.id === edit)?.branding?.watermark ?? true, handle: f.handle, cta: f.cta} : undefined, style: f.style};
     try {
       if (edit === 'new') { const c = await api.createChannel({...base, id: slug(f.name)}); onPick(c.id); }
       else { const cur = rows.find(r => r.id === edit)!; await api.saveChannel({...cur, ...base}); }
@@ -92,6 +93,7 @@ export function Channels({route, active, onChanged, onPick}: {route: Route; acti
               <label className="field"><span>Mac voice <em>· optional</em></span><input value={f.sayVoice} onChange={set('sayVoice')} placeholder="Samantha, Tünde" /></label>
             </div>
             <label className="field"><span>Voice style <em>· optional</em></span><input value={f.voiceStyle} onChange={set('voiceStyle')} placeholder="calm, dry, mid pace" /></label>
+            <StyleFields value={f.style} onChange={style => setF({...f, style})} />
             <div className="two">
               <label className="field"><span>Handle <em>· optional</em></span><input value={f.handle} onChange={set('handle')} placeholder="@MoneyMyths" /></label>
               <label className="field"><span>End-card line <em>· optional</em></span><input value={f.cta} onChange={set('cta')} placeholder="Subscribe for the next myth" /></label>

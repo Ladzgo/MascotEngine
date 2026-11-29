@@ -8,6 +8,7 @@ import {Player} from './Player';
 import {Publish} from './Publish';
 import {ScriptEditor} from './ScriptEditor';
 import {StageTrack} from './StageTrack';
+import {StyleFields} from './StyleFields';
 import {registerActions} from './router';
 import {STEPS, Stepper, type StepAction, type StepId, type StepState} from './Stepper';
 import {Storyboard} from './Storyboard';
@@ -255,6 +256,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
             <div className="ws-main">
               <ScriptEditor scenes={doc.scenes} decisions={data.decisions} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} onAdd={() => add('talk')} />
               <ImportScript onImport={importScript} hasContent={doc.scenes.some(s => s.narration.trim() && s.narration !== 'New scene narration.')} />
+              <StyleFields value={doc.style} onChange={style => commit({...doc, style})} />
             </div>
             <aside className="ws-side">
               {insp('episode')}
