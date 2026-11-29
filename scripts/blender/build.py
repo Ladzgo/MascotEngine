@@ -29,7 +29,7 @@ scene.render.fps = FPS
 scene.render.resolution_x, scene.render.resolution_y = W, H
 scene.render.resolution_percentage = 50 if PREVIEW else 100
 ee = scene.eevee
-ee.taa_render_samples = 8 if PREVIEW else spec.get('samples', 32)
+ee.taa_render_samples = 8 if PREVIEW else spec.get('samples', 16)  # 16: 1.9 s/frame on an M1 Pro, clean enough with motion blur; 32 doubles it
 for k, v in {'use_raytracing': True, 'ray_tracing_method': 'SCREEN', 'use_shadows': True, 'shadow_ray_count': 2, 'shadow_step_count': 8,
              'use_fast_gi': True, 'fast_gi_method': 'GLOBAL_ILLUMINATION', 'motion_blur_steps': 1, 'motion_blur_max': 96, 'volumetric_samples': 32}.items():
     try: setattr(ee, k, v)
@@ -81,6 +81,10 @@ def noise_mix(nt, b, c1, c2, scale, detail=6, rough_range=None, bump=0.0, vorono
         bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump
         nt.links.new(src, bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
 
+def ms(socks, name, t='RGBA'):
+    """A Mix node socket of one data type (the node carries float, vector and colour sockets under the same names)."""
+    return next(s for s in socks if s.name == name and s.type == t)
+
 def stripes(nt, b, c_panel, c_glass, bands):
     """Facade: horizontal bands of white panel and dark glass along object Z (generated coords 0..1)."""
     tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ')
@@ -91,10 +95,26 @@ def stripes(nt, b, c_panel, c_glass, bands):
     st = nt.nodes.new('ShaderNodeMath'); st.operation = 'GREATER_THAN'; st.inputs[1].default_value = 0.45
     nt.links.new(fr.outputs[0], st.inputs[0])
     mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
-    mix.inputs['A'].default_value, mix.inputs['B'].default_value = (*c_panel, 1), (*c_glass, 1)
-    nt.links.new(st.outputs[0], mix.inputs['Factor']); nt.links.new(mix.outputs['Result'], b.inputs['Base Color'])
+    ms(mix.inputs, 'A').default_value, ms(mix.inputs, 'B').default_value = (*c_panel, 1), (*c_glass, 1)
+    nt.links.new(st.outputs[0], mix.inputs['Factor']); nt.links.new(ms(mix.outputs, 'Result'), b.inputs['Base Color'])
     rm = nt.nodes.new('ShaderNodeMapRange'); rm.inputs['To Min'].default_value, rm.inputs['To Max'].default_value = 0.45, 0.04
     nt.links.new(st.outputs[0], rm.inputs['Value']); nt.links.new(rm.outputs['Result'], b.inputs['Roughness'])
+
+def rock(nt, b, c):
+    """Rock face: large colour patches, dark crack lines (voronoi edges) and faceted bump. Scale in metres."""
+    L = nt.links.new; N = nt.nodes.new; v = tex_coord(nt, 1.0)
+    n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 0.06; n.inputs['Detail'].default_value = 8; L(v, n.inputs['Vector'])
+    ramp = N('ShaderNodeValToRGB'); e0, e1 = ramp.color_ramp.elements; e0.position, e1.position = 0.3, 0.72
+    e0.color, e1.color = (0.24, 0.2, 0.18, 1), (*(c or (0.56, 0.47, 0.42)), 1); L(n.outputs['Fac'], ramp.inputs['Fac'])
+    dn = N('ShaderNodeTexNoise'); dn.inputs['Scale'].default_value = 0.08; L(v, dn.inputs['Vector'])  # warp so cracks do not read as cobblestones
+    wv = N('ShaderNodeMix'); wv.data_type = 'VECTOR'; wv.inputs['Factor'].default_value = 0.35; L(v, ms(wv.inputs, 'A', 'VECTOR')); L(dn.outputs['Color'], ms(wv.inputs, 'B', 'VECTOR'))
+    vo = N('ShaderNodeTexVoronoi'); vo.feature = 'DISTANCE_TO_EDGE'; vo.inputs['Scale'].default_value = 0.07; vo.inputs['Randomness'].default_value = 1.0; L(ms(wv.outputs, 'Result', 'VECTOR'), vo.inputs['Vector'])
+    cr = N('ShaderNodeMapRange'); cr.inputs['From Max'].default_value = 0.012; cr.inputs['To Min'].default_value = 0.5; L(vo.outputs['Distance'], cr.inputs['Value'])
+    mul = N('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs['Factor'].default_value = 1.0
+    L(ramp.outputs['Color'], ms(mul.inputs, 'A')); L(cr.outputs['Result'], ms(mul.inputs, 'B')); L(ms(mul.outputs, 'Result'), b.inputs['Base Color'])
+    f1 = N('ShaderNodeTexVoronoi'); f1.inputs['Scale'].default_value = 0.35; L(v, f1.inputs['Vector'])
+    bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.7; bp.inputs['Distance'].default_value = 0.6
+    L(f1.outputs['Distance'], bp.inputs['Height']); L(bp.outputs['Normal'], b.inputs['Normal'])
 
 def make_material(kind, color=None):
     c = tuple(color) if color else None
@@ -110,11 +130,11 @@ def make_material(kind, color=None):
     elif kind == 'section': m, nt, b = principled(kind, c or (0.72, 0.67, 0.58), 0.0, 0.55)
     elif kind == 'plastic_yellow': m, nt, b = principled(kind, c or (0.92, 0.6, 0.04), 0.0, 0.35)
     elif kind == 'rubber': m, nt, b = principled(kind, c or (0.03, 0.03, 0.03), 0.0, 0.8)
-    elif kind == 'rock': m, nt, b = principled(kind, c or (0.4, 0.36, 0.33), 0.0, 0.85); noise_mix(nt, b, (0.22, 0.2, 0.19), c or (0.5, 0.46, 0.42), 0.35, 8, (0.75, 0.95), 0.6, True)
+    elif kind == 'rock': m, nt, b = principled(kind, c or (0.4, 0.36, 0.33), 0.0, 0.85); rock(nt, b, c)
     elif kind == 'concrete': m, nt, b = principled(kind, c or (0.58, 0.55, 0.52), 0.0, 0.9); noise_mix(nt, b, (0.48, 0.46, 0.44), c or (0.64, 0.62, 0.58), 2.0, 6, (0.8, 0.95), 0.1)
     elif kind == 'dirt': m, nt, b = principled(kind, c or (0.35, 0.27, 0.2), 0.0, 0.95); noise_mix(nt, b, (0.25, 0.19, 0.14), c or (0.45, 0.36, 0.27), 1.5, 6, None, 0.3)
     elif kind == 'wood': m, nt, b = principled(kind, c or (0.45, 0.28, 0.14), 0.0, 0.55); noise_mix(nt, b, (0.36, 0.2, 0.09), c or (0.6, 0.4, 0.22), 8, 10, (0.45, 0.65), 0.05)
-    elif kind == 'grass': m, nt, b = principled(kind, c or (0.12, 0.24, 0.05), 0.0, 0.95); noise_mix(nt, b, (0.07, 0.15, 0.03), c or (0.22, 0.32, 0.08), 0.08, 6, None, 0.4)
+    elif kind == 'grass': m, nt, b = principled(kind, c or (0.12, 0.24, 0.05), 0.0, 0.95); noise_mix(nt, b, (0.09, 0.16, 0.04), c or (0.24, 0.3, 0.1), 0.6, 8, None, 0.6)
     elif kind == 'glass': m, nt, b = principled(kind, c or (0.9, 0.95, 1.0), 0.0, 0.02, Transmission_Weight=1.0, IOR=1.45)
     elif kind == 'dark_glass': m, nt, b = principled(kind, c or (0.02, 0.04, 0.06), 0.0, 0.04)
     elif kind == 'water': m, nt, b = principled(kind, c or (0.02, 0.1, 0.16), 0.0, 0.04)
@@ -133,14 +153,33 @@ def make_material(kind, color=None):
         m, nt, b = principled(kind, c or (0.7, 0.7, 0.7), 0.0, 0.5)
     return m
 
-MATS = {}
+MATS = {}; CUTTER = [None]  # CUTTER[0]: the section object while a "cut" object is being built
 def mat(kind, color=None, unique=False):
-    key = (kind, tuple(color) if color else None)
+    key = (kind, tuple(color) if color else None, CUTTER[0] is not None)
     if unique or key not in MATS:
         m = make_material(kind, color)
+        if CUTTER[0] is not None: section_shader(m, CUTTER[0])
         if unique: return m
         MATS[key] = m
     return MATS[key]
+
+def section_shader(m, cutter):
+    """Cross-section in the shader, not a boolean (8 s/frame): everything in front of the cutter's plane (its local y < 0) is
+    transparent, and the back faces seen through the opening are shaded as one flat cap facing -Y, so the part reads as solid."""
+    nt = m.node_tree; L = nt.links.new; N = nt.nodes.new; b = nt.nodes[m['bsdf']]; out = nt.nodes['Material Output']
+    tc = N('ShaderNodeTexCoord'); tc.object = cutter; sp = N('ShaderNodeSeparateXYZ'); L(tc.outputs['Object'], sp.inputs['Vector'])
+    keep = N('ShaderNodeMath'); keep.operation = 'GREATER_THAN'; keep.inputs[1].default_value = 0.0; L(sp.outputs['Y'], keep.inputs[0])
+    cap = N('ShaderNodeBsdfDiffuse'); cap.inputs['Normal'].default_value = (0, -1, 0)
+    if b.inputs['Base Color'].links: L(b.inputs['Base Color'].links[0].from_socket, cap.inputs['Color'])
+    else: cap.inputs['Color'].default_value = b.inputs['Base Color'].default_value
+    geo = N('ShaderNodeNewGeometry'); face = N('ShaderNodeMixShader'); L(geo.outputs['Backfacing'], face.inputs['Fac'])
+    L(b.outputs['BSDF'], face.inputs[1]); L(cap.outputs['BSDF'], face.inputs[2])
+    tr = N('ShaderNodeBsdfTransparent'); clip = N('ShaderNodeMixShader'); L(keep.outputs[0], clip.inputs['Fac'])
+    L(tr.outputs['BSDF'], clip.inputs[1]); L(face.outputs['Shader'], clip.inputs[2]); L(clip.outputs['Shader'], out.inputs['Surface'])
+    m.use_backface_culling = False
+    for k, v in (('surface_render_method', 'DITHERED'), ('use_transparent_shadow', True)):
+        try: setattr(m, k, v)
+        except Exception: pass
 
 # ---------------------------------------------------------------- mesh building (bmesh, one mesh per spec object)
 class MB:
@@ -193,6 +232,20 @@ class MB:
         if not closed:
             self.bm.faces.new(list(reversed(rings[0]))); self.bm.faces.new(rings[-1])
         return self._tag(before, m, True)
+    def pipe(self, m, R, r, L, mtx=Matrix(), segs=64):
+        """Closed hollow cylinder along Z (a solid, so section booleans can cut it)."""
+        before = set(self.bm.faces); V = self.bm.verts.new
+        ring = lambda rad, z: [V(mtx @ Vector((rad * math.cos(2 * math.pi * k / segs), rad * math.sin(2 * math.pi * k / segs), z))) for k in range(segs)]
+        o0, o1, i0, i1 = ring(R, -L / 2), ring(R, L / 2), ring(r, -L / 2), ring(r, L / 2)
+        for k in range(segs):
+            n = (k + 1) % segs
+            for f in ((o0[k], o0[n], o1[n], o1[k]), (i0[n], i0[k], i1[k], i1[n]), (o1[k], o1[n], i1[n], i1[k]), (o0[n], o0[k], i0[k], i0[n])): self.bm.faces.new(f)
+        new = self._tag(before, m, True)
+        for f in new:  # end rings flat
+            if abs((f.calc_center_median() - mtx @ Vector((0, 0, 0))).dot((mtx.to_3x3() @ Vector((0, 0, 1))).normalized())) > L / 2 - 1e-4:
+                f.smooth = False
+                for e in f.edges: e.smooth = False
+        return new
     def finish(self, name):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         me = bpy.data.meshes.new(name); self.bm.to_mesh(me); self.bm.free()
@@ -248,10 +301,7 @@ def part_mesh(o):
         mb.sweep(M(), pts, wire, rsegs=10)
     elif p == 'tube':  # hollow tunnel lining along X, inner radius r
         th = o.get('thickness', r * 0.08)
-        for (rad, flip) in ((r + th, False), (r, True)):
-            fs = mb.cyl(M(), rad, L, RY(90), segs=64, caps=False)
-            if flip:
-                for f in fs: f.normal_flip()
+        mb.pipe(M(), r + th, r, L, RY(90))
         mb.box(mat('concrete'), [L, r * 1.6, th], T(0, 0, -r * 0.62))  # flat floor
     elif p == 'rails':  # along X
         for y in (-0.72, 0.72): mb.box(mat('steel'), [L, 0.07, 0.15], T(0, y, 0.2))
@@ -349,6 +399,7 @@ if section is not None:
     cutter.hide_render = True; cutter.hide_viewport = True; cutter.location.y = section.get('y', 0)
     OBJ['section'] = cutter; STATE['section'] = {'loc': Vector(cutter.location), 'rot': Vector((0, 0, 0)), 'scale': Vector((1, 1, 1))}
 
+SHADER_CUT = {'box', 'plane', 'mountain', 'tube', 'building', 'rails', 'floor'}
 needs_unique = {a['id'] for b in spec['beats'] for a in b.get('actions', []) if a['do'] in ('glow', 'color', 'cool')}
 for o in spec['objects']:
     if o['part'] == 'light':
@@ -356,20 +407,25 @@ for o in spec['objects']:
         if ld.type == 'AREA': ld.size = o.get('radius', 2)
         ob = bpy.data.objects.new(o['id'], ld)
     else:
+        # big, many-holed parts are cut in the shader (free per frame); small parts get a real boolean so their cap is a true solid face
+        # in front of overlapping hole walls (a rivet in a sheet's hole)
+        shader_cut = o.get('cut') and cutter and o['part'] in SHADER_CUT
+        CUTTER[0] = cutter if shader_cut else None
         if o['id'] in needs_unique:  # per-object material so its colour/glow can be keyed alone
             m0 = mat(o.get('material', 'steel'), o.get('color'), unique=True); UNIQUE[o['id']] = m0
-            MATS_SAVE = dict(MATS); MATS[(o.get('material', 'steel'), tuple(o['color']) if o.get('color') else None)] = m0
+            MATS_SAVE = dict(MATS); MATS[(o.get('material', 'steel'), tuple(o['color']) if o.get('color') else None, CUTTER[0] is not None)] = m0
             ob = bpy.data.objects.new(o['id'], part_mesh(o)); MATS.clear(); MATS.update(MATS_SAVE)
         else:
             ob = bpy.data.objects.new(o['id'], part_mesh(o))
+        CUTTER[0] = None
     scene.collection.objects.link(ob)
     ob.location = o.get('loc', [0, 0, 0]); ob.rotation_euler = Euler([math.radians(a) for a in o.get('rot', [0, 0, 0])])
     sc = o.get('scale', 1); ob.scale = sc if isinstance(sc, list) else [sc] * 3
     if o.get('parent'): ob.parent = OBJ[o['parent']]
     if ob.type == 'MESH':
         if o['part'] == 'mountain':
-            tx = bpy.data.textures.new(o['id'] + '_n', 'CLOUDS'); tx.noise_scale = o.get('noise', 0.35); tx.noise_depth = 4
-            d = ob.modifiers.new('rough', 'DISPLACE'); d.texture = tx; d.strength = o.get('roughness', 0.12) * max(o.get('size', [1, 1, 1])); d.mid_level = 0.5
+            tx = bpy.data.textures.new(o['id'] + '_n', 'CLOUDS'); tx.noise_scale = o.get('noise', 0.25) * max(o.get('size', [1, 1, 1])); tx.noise_depth = 6
+            d = ob.modifiers.new('rough', 'DISPLACE'); d.texture = tx; d.strength = o.get('roughness', 0.06) * max(o.get('size', [1, 1, 1])); d.mid_level = 0.5
             d.texture_coords = 'LOCAL'
         if o.get('array'):
             a = ob.modifiers.new('array', 'ARRAY'); a.count = o['array']['count']
@@ -386,9 +442,18 @@ for o in spec['objects']:
             ho = bpy.data.objects.new(o['id'] + '_holes', hm.finish(o['id'] + '_holes')); scene.collection.objects.link(ho)
             ho.parent = ob; ho.hide_render = ho.hide_viewport = True
             bo = ob.modifiers.new('holes', 'BOOLEAN'); bo.object = ho; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
-        if o.get('cut') and cutter:
+        if o.get('cut') and cutter and not shader_cut:
             bo = ob.modifiers.new('section', 'BOOLEAN'); bo.object = cutter; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
-            bo.use_self = True; bo.use_hole_tolerant = True  # composite parts are overlapping shells (nail head + shank + point)
+            try: bo.solver = os.environ.get('BLEND_SOLVER', 'MANIFOLD')  # Blender 4.5+: ~10x faster than EXACT; re-evaluated every frame (and blur step)
+            except Exception: bo.use_self = True; bo.use_hole_tolerant = True
+    sc_ = o.get('scatter')  # {"count", "area": [x0, y0, x1, y1], "avoid": [[x, y, r]], "scale": [a, b]}: linked copies (forests, rocks)
+    if sc_:
+        x0, y0, x1, y1 = sc_['area']; n = 0; tries = 0
+        while n < sc_['count'] and tries < sc_['count'] * 20:
+            tries += 1; x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+            if any((x - ax) ** 2 + (y - ay) ** 2 < ar ** 2 for ax, ay, ar in sc_.get('avoid', [])): continue
+            c = bpy.data.objects.new(f"{o['id']}_{n}", ob.data); scene.collection.objects.link(c); n += 1
+            c.location = (x, y, ob.location.z); c.rotation_euler.z = rnd.uniform(0, 6.3); c.scale = [rnd.uniform(*sc_.get('scale', [0.7, 1.3]))] * 3
     OBJ[o['id']] = ob
     STATE[o['id']] = {'loc': Vector(ob.location), 'rot': Vector(ob.rotation_euler), 'scale': Vector(ob.scale)}
     if o.get('hidden'): STATE[o['id']]['hidden'] = True
@@ -398,9 +463,20 @@ for o in spec['objects']:
     if o.get('carve'):
         c = OBJ[o['id']]; c.hide_render = c.hide_viewport = True
         tgt = OBJ[o['carve']]; bo = tgt.modifiers.new('carve_' + o['id'], 'BOOLEAN'); bo.object = c; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
-        # the section cut must come last
-        if 'section' in tgt.modifiers:
-            with bpy.context.temp_override(object=tgt): bpy.ops.object.modifier_move_to_index(modifier='section', index=len(tgt.modifiers) - 1)
+
+# bake every static modifier (holes, carves, bevels, arrays, displacement) into the mesh once: an animated object would otherwise
+# re-run its exact booleans on every frame (8.6 s/frame on the rivet demo).
+dg = bpy.context.evaluated_depsgraph_get()
+for ob in list(OBJ.values()):
+    live = ob.modifiers.get('section')
+    if ob.type != 'MESH' or ob.name == 'section' or not [m for m in ob.modifiers if m != live]: continue
+    if live: live.show_viewport = live.show_render = False
+    dg.update(); ob.data = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    for m in [m for m in ob.modifiers if m != live]: ob.modifiers.remove(m)
+    if live: live.show_viewport = live.show_render = True
+for o in spec['objects']:  # cutters are baked in now
+    if o.get('holes'): bpy.data.objects.remove(bpy.data.objects[o['id'] + '_holes'])
+    if o.get('carve'): bpy.data.objects.remove(OBJ.pop(o['id'])); STATE.pop(o['id'])
 
 # ---------------------------------------------------------------- object animation
 def key_state(oid, frame):
@@ -464,6 +540,7 @@ for b in spec['beats']:
             r = Vector(st['rot']); r[2] += math.radians(a.get('amount', -100)); st['rot'] = r
         else: raise SystemExit(f'unknown action {do}')
         key_state(oid, f1)
+
 
 # ---------------------------------------------------------------- camera: one continuous path, baked per frame
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam

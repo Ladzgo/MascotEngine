@@ -1,0 +1,47 @@
+{
+  "fps": 24,
+  "size": [1080, 1920],
+  "world": {"sun_elevation": 40, "sun_rotation": 200, "sun_strength": 4.5, "sky_strength": 0.25, "haze": 0.6, "ground": "grass", "ground_size": 3000, "look": "AgX - Punchy"},
+  "section": {"y": -150},
+  "objects": [
+    {"id": "mountain", "part": "mountain", "size": [320, 160, 80], "loc": [0, 40, -8], "material": "rock", "roughness": 0.1, "noise": 0.15, "cut": true},
+    {"id": "boreMain", "part": "cylinder", "radius": 5, "length": 400, "loc": [-200, 0, 6], "rot": [0, 90, 0], "carve": "mountain"},
+    {"id": "boreSide", "part": "cylinder", "radius": 3.6, "length": 34, "loc": [20, 0, 4.6], "rot": [-90, 0, 0], "carve": "mountain"},
+    {"id": "cave", "part": "box", "size": [44, 34, 24], "loc": [-48, 16, 27.5], "carve": "mountain"},
+
+    {"id": "tunnel", "part": "tube", "radius": 5, "length": 290, "thickness": 0.5, "loc": [0, 0, 6], "material": "concrete", "cut": true},
+    {"id": "side", "part": "tube", "radius": 3.6, "length": 30, "thickness": 0.3, "loc": [20, 19, 4.6], "rot": [0, 0, 90], "material": "concrete", "cut": true},
+    {"id": "rails", "part": "rails", "length": 290, "loc": [0, 1.6, 2.95]},
+    {"id": "lamps", "part": "lamp", "size": [1.6, 0.35, 0.15], "loc": [-140, 1.5, 10.7], "array": {"count": 57, "offset": [5, 0, 0]}},
+    {"id": "door", "part": "door", "radius": 4.6, "thickness": 1.1, "loc": [-146, -4.6, 6], "rot": [0, 0, 90]},
+    {"id": "frame", "part": "frame", "radius": 3.7, "thickness": 0.45, "loc": [20, 12, 4.6], "material": "concrete"},
+    {"id": "blast", "part": "sphere", "radius": 4.2, "scale": [2.4, 1, 1], "loc": [-170, 0, 6], "material": "lamp", "color": [0.75, 0.88, 1.0], "hidden": true},
+    {"id": "blastLight", "part": "light", "kind": "point", "energy": 60000, "color": [0.75, 0.88, 1.0], "loc": [-170, 0, 7], "hidden": true},
+
+    {"id": "floor", "part": "box", "size": [44, 34, 1.0], "loc": [-48, 16, 15.5], "material": "concrete", "cut": true},
+    {"id": "s1", "part": "spring", "radius": 0.9, "length": 4.2, "turns": 6, "thickness": 0.16, "loc": [-61, 6, 16.0], "material": "chrome", "array": {"count": 6, "offset": [5.2, 0, 0]}},
+    {"id": "s2", "part": "spring", "radius": 0.9, "length": 4.2, "turns": 6, "thickness": 0.16, "loc": [-61, 12, 16.0], "material": "chrome", "array": {"count": 6, "offset": [5.2, 0, 0]}},
+    {"id": "s3", "part": "spring", "radius": 0.9, "length": 4.2, "turns": 6, "thickness": 0.16, "loc": [-61, 18, 16.0], "material": "chrome", "array": {"count": 6, "offset": [5.2, 0, 0]}},
+    {"id": "s4", "part": "spring", "radius": 0.9, "length": 4.2, "turns": 6, "thickness": 0.16, "loc": [-61, 24, 16.0], "material": "chrome", "array": {"count": 6, "offset": [5.2, 0, 0]}},
+    {"id": "building", "part": "building", "size": [30, 21, 13], "loc": [-48, 15, 20.7], "color": [0.9, 0.9, 0.88]},
+    {"id": "plate", "part": "box", "size": [32, 23, 0.5], "loc": [0, 0, -0.25], "parent": "building", "material": "dark_metal", "bevel": 0.05},
+    {"id": "caveLight", "part": "light", "kind": "area", "radius": 30, "energy": 30000, "loc": [-48, 16, 38.5]},
+
+    {"id": "trees", "part": "tree", "radius": 2.2, "length": 9, "loc": [-160, -60, 0], "scatter": {"count": 320, "area": [-450, -300, 450, 350], "avoid": [[0, 40, 150], [-180, -30, 45], [-230, -80, 50]], "scale": [0.7, 1.5]}}
+  ],
+  "beats": [
+    {"start": 0.0, "end": 5.4, "text": "If you dig into a mountain and put a door on it, you have a nuclear bunker.",
+     "shot": {"target": [-146, 0, 8], "dist": 110, "yaw": -55, "pitch": 8, "lens": 24, "drift": 0.6, "orbit": 20}},
+    {"start": 5.4, "end": 10.1, "text": "So, you move your door into a side tunnel, and the blast flies past it.", "move": "whip",
+     "shot": {"target": [10, 0, 7], "dist": 45, "yaw": -50, "pitch": 9, "lens": 22, "orbit": 8, "drift": 0.2},
+     "actions": [{"id": "section", "do": "move", "to": [0, 0, 0], "at": [0.0, 0.3]},
+                 {"id": "door", "do": "move", "to": [16.4, 12, 4.6], "at": [0.15, 0.45]}, {"id": "door", "do": "rotate", "to": [0, 0, 0], "at": [0.15, 0.45]},
+                 {"id": "door", "do": "scale", "to": 0.78, "at": [0.15, 0.45]},
+                 {"id": "blast", "do": "show", "at": [0.55, 0.56]}, {"id": "blastLight", "do": "show", "at": [0.55, 0.56]},
+                 {"id": "blast", "do": "move", "to": [170, 0, 6], "at": [0.56, 0.95]}, {"id": "blastLight", "do": "move", "to": [170, 0, 7], "at": [0.56, 0.95]},
+                 {"id": "blast", "do": "hide", "at": [0.9, 0.95]}, {"id": "blastLight", "do": "hide", "at": [0.9, 0.95]}]},
+    {"start": 10.1, "end": 15.9, "text": "So, you set every building on giant steel springs, with a gap between the buildings and the rock.", "move": "whip",
+     "shot": {"target": [-48, 8, 22], "dist": 50, "yaw": -24, "pitch": 6, "lens": 24, "orbit": 16},
+     "actions": [{"id": "building", "do": "shake", "amount": 0.35, "axis": "x", "at": [0.45, 1.0]}]}
+  ]
+}
