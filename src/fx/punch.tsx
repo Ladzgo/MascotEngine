@@ -138,8 +138,14 @@ export function buildSentencePhrases(sceneWords: CaptionWord[][], max = 9): Phra
     let a = 0;
     ws.forEach((w, k) => {
       if (!/[.!?]$/.test(w.w) && k < ws.length - 1) return;
-      const s = ws.slice(a, k + 1), n = Math.ceil(s.length / max), per = Math.ceil(s.length / n);
-      for (let i = 0; i < s.length; i += per) { const c = s.slice(i, i + per); out.push({start: c[0].start, end: c[c.length - 1].end, words: c}); }
+      // a long sentence splits at the comma nearest its middle (not after "and"), else evenly
+      let s = ws.slice(a, k + 1);
+      while (s.length > max) {
+        const commas = s.map((x, j) => (j >= 2 && j <= s.length - 3 && /,$/.test(x.w) ? j + 1 : 0)).filter(Boolean);
+        const at = commas.length ? commas.reduce((b, j) => (Math.abs(j - s.length / 2) < Math.abs(b - s.length / 2) ? j : b)) : Math.ceil(s.length / Math.ceil(s.length / max));
+        const c = s.slice(0, Math.min(at, max)); out.push({start: c[0].start, end: c[c.length - 1].end, words: c}); s = s.slice(c.length);
+      }
+      if (s.length) out.push({start: s[0].start, end: s[s.length - 1].end, words: s});
       a = k + 1;
     });
   }
@@ -167,5 +173,5 @@ export const SentenceCaptions: React.FC<{phrases: Phrase[]; t: number; w: number
   const p = phrases.find(x => t >= x.start - 0.05 && t <= x.end + 0.25);
   if (!p) return null;
   const text = p.words.map(x => x.w).join(' ').replace(/[,;:]$/, ''), size = Math.min(w * 0.058, (w * 0.84 * 2) / (text.length * 0.5));
-  return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top: h * 0.68 - size * 1.2, textAlign: 'center', fontFamily: SANS, fontWeight: 700, fontSize: size, lineHeight: 1.2, color: '#fff', textShadow: '0 2px 6px rgba(0,0,0,0.75)', opacity: clamp((t - p.start + 0.05) / 0.1)}}>{text}</div>;
+  return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top: h * 0.68 - size * 1.2, textAlign: 'center', fontFamily: SANS, fontWeight: 700, fontSize: size, lineHeight: 1.2, color: '#fff', WebkitTextStroke: `${size * 0.06}px rgba(0,0,0,0.85)`, paintOrder: 'stroke fill', textShadow: '0 2px 8px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)', opacity: clamp((t - p.start + 0.05) / 0.1)}}>{text}</div>;
 };

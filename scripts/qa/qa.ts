@@ -148,8 +148,10 @@ export function qa(id: string, fileArg?: string) {
   // a visual change = every shot the renderer plans inside a scene (src/fullbleed/shots.ts), or one per scene for the paper look
   const changes = ep.look === 'fullbleed' ? visualChanges(ep.id).reduce((a, n) => a + n, 0) : ep.scenes.length; // what the renderer shows: planned shots and sub-shot cuts
   const perChange = dur / Math.max(1, changes), cap = short ? LIMITS.shortChange : LIMITS.wideChange;
-  add('visual change rate', perChange <= cap, `a new visual every ${perChange.toFixed(1)} s (${changes} changes)`, `<= ${cap} s`);
-  if (short && ep.look === 'fullbleed' && footageLedShort(dir, ep.scenes.length)) { const m = medianShot(ep.id); add('cut rhythm (footage)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s`, `<= ${LIMITS.footageShot} s (refs B/D)`); }
+  // a 3D Short is one camera that never stops moving (refs C/E: no cuts at all): change rate and cut rhythm are footage rules
+  const threeD = ep.style?.format === '3d';
+  if (!threeD) add('visual change rate', perChange <= cap, `a new visual every ${perChange.toFixed(1)} s (${changes} changes)`, `<= ${cap} s`);
+  if (!threeD && short && ep.look === 'fullbleed' && footageLedShort(dir, ep.scenes.length)) { const m = medianShot(ep.id); add('cut rhythm (footage)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s`, `<= ${LIMITS.footageShot} s (refs B/D)`); }
   const longest = Math.max(...dec.scenes.map((d: any) => d.durSec)), longCap = short ? 5 : 12;
   add('longest scene', longest <= longCap, `${longest.toFixed(1)} s`, `<= ${longCap} s`);
   const edge = edgeSilence((run('ffmpeg', ['-hide_banner', '-nostats', '-i', voice, '-vn', '-af', 'silencedetect=n=-38dB:d=0.1', '-f', 'null', '-']).err), vdur);

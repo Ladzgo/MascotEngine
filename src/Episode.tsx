@@ -65,7 +65,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   const credits = useMemo(() => Object.fromEntries(episode.scenes.flatMap(s => { const x = s as {stockCredit?: string; stockExtras?: {file: string; credit?: string}[]}; return [...(s.stockFile && x.stockCredit ? [[s.stockFile, x.stockCredit]] : []), ...(x.stockExtras ?? []).filter(e => e.credit).map(e => [e.file, e.credit])]; })), [episode]);
   const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan).map((k, i) => (is3d(episode.scenes[i].stockFile) ? 'cut' : k)) : []), [fullbleed, episode, fbPlan]);
   // caption mode: Episode.style.captions, else one word per cue on a footage-led Short and 2-4 word phrases otherwise
-  const capMode: string = episode.style?.captions ?? (height > width && isFootageLed(episode.scenes) ? 'word' : 'phrase');
+  const capMode: string = episode.style?.captions ?? (episode.style?.format === '3d' ? 'sentence' : undefined) ?? (height > width && isFootageLed(episode.scenes) ? 'word' : 'phrase');
   const phrases = useMemo(() => {
     const sw = decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end})));
     // footage-led Short = footage-commentary look: one word per cue (docs/VISUAL-BAR.md reference set 2)
