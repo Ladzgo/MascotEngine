@@ -71,10 +71,21 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
                "holes": [[x,y],[x,y,1]], "hole_radius": 0.3, "array": {"count": 6, "offset": [4,0,0]},
                "scatter": {"count": 300, "area": [x0,y0,x1,y1], "avoid": [[x,y,r]], "scale": [0.7,1.4]}, "carve": "<id to cut a hole into>"}],
   "beats": [{"start": 0, "end": 5.2, "text": "...", "move": "glide|whip|cut", "glide": 0.9,
-             "shot": {"target": [x,y,z], "dist": 30, "yaw": -38, "pitch": 20, "lens": 50, "orbit": 10, "drift": 0.08, "rise": 0, "roll": 0},
-             "actions": [{"id": "nail", "do": "move", "to": [x,y,z], "at": [0.15, 0.85]}]}]
+             "shot": {"preset": "wide|medium|close|macro|overhead|low|section|dutch", "target": [x,y,z], "dist": 30, "yaw": -38, "pitch": 20,
+                      "lens": 50, "orbit": 10, "drift": 0.08, "rise": 0, "roll": 0, "shake": 0.005},
+             "intro": {/* a wide shot */}, "until": 0.4,
+             "light": {"sun_elevation": 14, "sun_rotation": 120, "sun_strength": 2.2, "sun_color": [1, 0.72, 0.48]},
+             "actions": [{"id": "nail", "do": "move", "to": [x,y,z], "at": [0.15, 0.85]}]}],
+  "wear": 1, "wear_dist": 0.6, "wear_scale": 3
 }
 ```
+- **Variety** (user rule: no two consecutive beats look alike): `shot.preset` fills pitch/lens/orbit/roll defaults (SHOT_PRESETS in build.py and
+  src/blender/spec.ts; the shot's own keys win, `dist` stays explicit because it carries the unit scale). `framingRepeats(spec)` (spec.ts) lists
+  beats that repeat the previous framing; the bl-rivet test asserts none. `light` per beat switches the sun (time of day / mood) on the beat's first
+  frame. `shake` jitters the camera (vibration reads on mute). `intro` = establishing move inside the beat: the camera starts on the intro shot and
+  log-zooms into `shot` by fraction `until` (bl-rivet: whole airliner -> the wing panel in 1.7 s).
+- **Wear pass** (anti toy look, on by default): every opaque PBR material gets ambient occlusion in creases/contacts (AO distance `wear_dist`, world
+  units) and roughness noise (+-0.12, `wear_scale`). Emissive, glass, crack and sky materials are skipped. `"wear": 0` turns it off.
 - **Camera**: per beat one shot (orbit around `target`: yaw 0 = from -Y, pitch up, `dist`). Inside a beat it keeps moving (`drift` dolly-in fraction,
   `orbit` degrees, `rise`). Between beats it flies over the boundary: `glide` (0.9 s smootherstep, ref C) or `whip` (0.32 s, motion-blurred, refs A/E).
   Depth of field follows the target (`fstop`). Clip range follows the shot scale.
@@ -103,7 +114,9 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 | phone.json | F: phone on a stand with a screenshot, dark desk, lamp, velvet rope, croissant, drawer of cables (4 s glide) | 4 s | | |
 
 End-to-end test episode: `bl-rivet` (12 beats, 37.5 s, hand-written fix_chain script, style.format 3d, cutSec 0): spec in
-`episodes/bl-rivet/blender/spec.json` (hand-tuned from rivet.json), clips `episodes/bl-rivet/blender/beat-01..12.mp4` + `assets/stock-cache/blender-bl-rivet-NN.mp4`.
+`episodes/bl-rivet/blender/spec.json` (hand-tuned from rivet.json; mute-story pass: the work panel sits in a cutaway bay carved into the
+airliner's left wing (`bay` box with `carve: "plane"`, plane rolled 5.16 deg so the wing top is flat at z = 0.3), so every close-up has the wing,
+fuselage windows or sky behind it; opens on the whole plane and zooms in, ends by pulling back out), clips `episodes/bl-rivet/blender/beat-01..12.mp4` + `assets/stock-cache/blender-bl-rivet-NN.mp4`.
 
 Render speed (M1 Pro 16 GB, 1080x1920, 16 samples, motion blur, measured): bl-rivet 37.5 s in ~17 min (~1.1 s/frame = ~27 s per video
 second); phone 2.5 s/frame, cabin 1.9 s/frame, bunker 3.1 s/frame (mountain + 320 trees). `--preview` (540x960, 8 samples): bl-rivet in 4.5 min.

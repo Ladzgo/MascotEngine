@@ -65,6 +65,11 @@ export const SpecAction = z.object({
 
 /** shot presets build.py fills in (SHOT_PRESETS there; the beat's own keys win): one per framing, so beats can differ */
 export const SHOT_PRESETS = ['wide', 'medium', 'close', 'macro', 'overhead', 'low', 'section', 'dutch'] as const;
+/** the framing part of each preset (same numbers as build.py SHOT_PRESETS) */
+const PRESET_VIEW: Record<(typeof SHOT_PRESETS)[number], {yaw?: number; pitch: number; lens: number}> = {
+  wide: {pitch: 18, lens: 28}, medium: {pitch: 12, lens: 50}, close: {pitch: 8, lens: 85}, macro: {pitch: 3, lens: 100},
+  overhead: {pitch: 72, lens: 35}, low: {pitch: -14, lens: 35}, section: {yaw: 0, pitch: 1, lens: 85}, dutch: {pitch: 10, lens: 40},
+};
 
 export const Shot = z.object({
   preset: z.enum(SHOT_PRESETS).optional(),
@@ -119,7 +124,8 @@ export type Spec = z.infer<typeof Spec>;
 export function framingRepeats(s: Pick<Spec, 'beats'>): number[] {
   const out: number[] = [];
   for (let i = 1; i < s.beats.length; i++) {
-    const a = s.beats[i - 1].shot, b = s.beats[i].shot;
+    const view = (x: z.infer<typeof Shot>) => ({...(x.preset ? PRESET_VIEW[x.preset] : {}), ...x});
+    const a = view(s.beats[i - 1].shot), b = view(s.beats[i].shot);
     const same = a.preset && a.preset === b.preset ? true
       : Math.max(a.dist, b.dist) / Math.min(a.dist, b.dist) < 1.4 && Math.abs((a.yaw ?? 0) - (b.yaw ?? 0)) < 15
         && Math.abs((a.pitch ?? 10) - (b.pitch ?? 10)) < 10 && Math.abs((a.lens ?? 35) - (b.lens ?? 35)) < 15;
