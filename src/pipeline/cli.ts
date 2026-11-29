@@ -77,6 +77,13 @@ async function main() {
     }
     case 'render': {
       const {render} = await import('./render.js');
+      if (rest.includes('--final') && !rest.includes('--force')) {
+        const {sentenceBlock} = await import('../draft/meaning.js');
+        const ep = loadEpisode(id);
+        let v; try { v = JSON.parse(fs.readFileSync(`${episodeDir(ep.id)}sentence.json`, 'utf8')); } catch { /* no verdict yet */ }
+        const why = sentenceBlock(v, ep.scenes.map(s => s.narration));
+        if (why) { console.error(`render --final refused: ${why}. Rewrite the script or pass --force.`); process.exit(1); }
+      }
       await render(id, rest.includes('--final') ? 'final' : 'preview');
       break;
     }
@@ -89,7 +96,7 @@ async function main() {
       const {make3d, STEPS} = await import('./make3d.js');
       const from = flag('from');
       if (from !== undefined && !STEPS.includes(from as never)) throw new Error(`--from must be one of: ${STEPS.join(', ')}`);
-      make3d(id, {topic: typeof flag('topic') === 'string' ? String(flag('topic')) : undefined, engine: typeof flag('engine') === 'string' ? String(flag('engine')) : undefined, from: from as never, plan: rest.includes('--plan')});
+      make3d(id, {topic: typeof flag('topic') === 'string' ? String(flag('topic')) : undefined, engine: typeof flag('engine') === 'string' ? String(flag('engine')) : undefined, from: from as never, plan: rest.includes('--plan'), force: rest.includes('--force')});
       break;
     }
     case 'blender': case 'qa': { // Studio stages: run the 3D render / QA script with this process's exit code

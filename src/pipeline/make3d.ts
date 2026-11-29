@@ -1,5 +1,5 @@
 // One command for a 3D Short: draft -> tts -> direct -> blender -> render --final -> qa.
-// `npm run make3d -- <id> [--topic "<text>"] [--engine <tts>] [--from <step>] [--plan]`
+// `npm run make3d -- <id> [--topic "<text>"] [--engine <tts>] [--from <step>] [--plan] [--force]`
 // Resumable: a step is skipped when all its outputs exist and none is older than its newest input. Fails fast on the first error.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +20,7 @@ export function isFresh(outputs: string[], inputs: string[], mtime: (p: string) 
   return Math.min(...(outs as number[])) >= Math.max(0, ...ins);
 }
 
-export function steps3d(id: string, o: {topic?: string; engine?: string} = {}): Step[] {
+export function steps3d(id: string, o: {topic?: string; engine?: string; force?: boolean} = {}): Step[] {
   const d = path.join(ROOT, 'episodes', id), b = path.join(d, 'build');
   const ep = path.join(d, 'episode.json'), timings = path.join(b, 'timings.json'), decisions = path.join(b, 'decisions.json');
   const scenes = (() => { try { return (JSON.parse(fs.readFileSync(ep, 'utf8')).scenes as unknown[]).length; } catch { return 0; } })();
@@ -33,7 +33,7 @@ export function steps3d(id: string, o: {topic?: string; engine?: string} = {}): 
     {name: 'direct', inputs: [ep, timings], outputs: [decisions], cmd: [...cli('direct'), '--final']},
     // a later --preview run re-cuts the beats at 50 %: blender-preview.mp4 newer than blender-final.mp4 makes this step stale again
     {name: 'blender', inputs: [decisions, path.join(d, 'blender', 'spec.json'), path.join(b, 'blender-preview.mp4')], outputs: [path.join(b, 'blender-final.mp4'), ...beats], cmd: ['tsx', 'src/blender/cli.ts', id]},
-    {name: 'render', inputs: [ep, decisions, path.join(d, 'stock.json'), ...beats], outputs: [final], cmd: [...cli('render'), '--final']},
+    {name: 'render', inputs: [ep, decisions, path.join(d, 'stock.json'), ...beats], outputs: [final], cmd: [...cli('render'), '--final', ...(o.force ? ['--force'] : [])]}, // refuses a failed one-sentence verdict unless --force
     {name: 'qa', inputs: [final], outputs: [path.join(b, 'qa.json')], cmd: ['tsx', 'scripts/qa/qa.ts', id]},
   ];
 }
@@ -63,7 +63,7 @@ function is3d(id: string): boolean {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'episodes', id, 'episode.json'), 'utf8')).style?.format === '3d'; } catch { return false; }
 }
 
-export function make3d(id: string, o: {topic?: string; engine?: string; from?: StepName; plan?: boolean} = {}): void {
+export function make3d(id: string, o: {topic?: string; engine?: string; from?: StepName; plan?: boolean; force?: boolean} = {}): void {
   const plan = planRun(steps3d(id, o), o.from);
   for (const {step, run} of plan) {
     // re-read the steps after each run: beat count comes from episode.json, which draft may have just written

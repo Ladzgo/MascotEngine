@@ -17,7 +17,9 @@ Runs on `episodes/<id>/build/<id>-final.mp4` (else `-preview.mp4`), needs `decis
 
 Known limit: the frame checks are heuristics (gradient density), not OCR; a transition wipe sampled mid-frame can trip the margin check, re-run or look at the frame. Silent (`--engine silent`) episodes have no speech, so pause and caption checks are not meaningful.
 
-## Meaning first: one-sentence + mute test (`npx tsx scripts/qa/meaning.ts <id> [--sentence-only|--mute-only] [--force]`)
+## Meaning first: one-sentence + mute test (`npm run qa:meaning -- <id> [--sentence-only|--mute-only] [--force]`)
+
+Render gate: `render --final` (and the render step of `make3d`) refuses when `sentence.json` says `ok: false` for the current script hash; `--force` overrides. No verdict or a stale one does not block.
 
 Also run at the end of `npm run qa` (`--no-meaning` skips). Both checks skip (SKIP, never FAIL) without an LLM, Ollama, a vision model or a render, so CI stays green. Code: `src/draft/meaning.ts` (prompts + parsers, tested in `meaning.test.ts`), `scripts/qa/meaning.ts` (frames, caching, CLI).
 

@@ -1,6 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {muteJudge, oneSentence, parseMute, parseSentence, scriptHash, sentenceCount} from './meaning.js';
+import {muteJudge, oneSentence, parseMute, parseSentence, scriptHash, sentenceBlock, sentenceCount} from './meaning.js';
+
+test('sentenceBlock refuses only a failed verdict for the current script', () => {
+  const lines = ['a', 'b'], hash = scriptHash(lines);
+  assert.match(sentenceBlock({ok: false, hash, why: 'tangent'}, lines)!, /tangent/);
+  assert.equal(sentenceBlock({ok: false, hash: 'old'}, lines), null);
+  assert.equal(sentenceBlock({ok: true, hash}, lines), null);
+  assert.equal(sentenceBlock(undefined, lines), null);
+});
 
 const mk = (t: string) => ({messages: {async create() { return {content: [{type: 'text', text: t}]}; }}});
 

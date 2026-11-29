@@ -11,7 +11,11 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 /** Changes whenever a narration line changes: a stored verdict for an older script is stale. */
 export const scriptHash = (lines: string[]) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex').slice(0, 12);
 
-export type SentenceVerdict = {ok: boolean; summary: string; hookQuestion: string; answersHook: boolean; oneTakeaway: boolean; why: string; hash: string};
+/** Render gate: a reason to refuse when a stored verdict failed for exactly this script (stale or missing verdicts never block). */
+export const sentenceBlock = (v: {ok?: boolean; hash?: string; why?: string} | undefined, lines: string[]): string | null =>
+  v?.ok === false && v.hash === scriptHash(lines) ? `one-sentence check failed for this script: ${v.why || 'no single takeaway'}` : null;
+
+export type SentenceVerdict ={ok: boolean; summary: string; hookQuestion: string; answersHook: boolean; oneTakeaway: boolean; why: string; hash: string};
 /** Sentences in a summary ("Rivets hold planes. They are strong." = 2); decimals and abbreviations like "U.S." are not breaks. */
 export const sentenceCount = (s: string) => s.trim() ? s.trim().split(/(?<=[a-z0-9)"'][.!?])\s+(?=[A-Z])/).length : 0;
 /** Pure: model JSON -> verdict. Passes only with one non-empty sentence that answers the hook and is the single takeaway. */
