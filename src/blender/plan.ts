@@ -21,7 +21,55 @@ export const PROPS = {
   port: {w: 40, h: 20, mat: 'paint_white', asset: 'port'}, bed: {w: 2.1, h: 0.9, mat: 'paint_white', asset: 'bed'}, helicopter: {w: 10, h: 3.5, mat: 'paint_white', asset: 'helicopter'},
   suitcase: {w: 0.5, h: 0.6, mat: 'paint_white', asset: 'suitcase'}, bike: {w: 1.2, h: 0.75, mat: 'paint_white'}, splash: {w: 3, h: 3, mat: 'paint_white'}, crowd: {w: 6, h: 1.8, mat: 'paint_white'},
   gauge: {w: 0.5, h: 0.5, mat: 'chrome'}, sign: {w: 3, h: 0.6, mat: 'paint_white'}, phone: {w: 0.08, h: 0.16, mat: 'dark_metal'}, card: {w: 0.14, h: 0.2, mat: 'paint_white'},
+  // everyday / historical (world medieval_kitchen): procedural PBR parts (build.py) and CC0 Poly Haven models
+  meat: {w: 0.3, h: 0.1, mat: 'meat'}, ham: {w: 0.45, h: 0.18, mat: 'meat'}, bread: {w: 0.28, h: 0.15, mat: 'pastry'}, coins: {w: 0.12, h: 0.06, mat: 'gold'},
+  pile: {w: 0.18, h: 0.06, mat: 'rubber'}, sack: {w: 0.32, h: 0.42, mat: 'burlap'}, jar: {w: 0.18, h: 0.28, mat: 'terracotta'}, map: {w: 0.7, h: 0.01, mat: 'parchment'},
+  balance: {w: 1.0, h: 1.2, mat: 'brass'} /* a merchant's floor scale: a sack fits its pan */, book: {w: 0.4, h: 0.04, mat: 'leather'}, fire: {w: 0.7, h: 0.6, mat: 'hot'},
+  table: {w: 1.13, h: 0.8, mat: 'wood', asset: 'table'}, long_table: {w: 2.26, h: 0.8, mat: 'wood'} /* two village tables end to end (the painted one read blue) */, crate: {w: 0.8, h: 0.35, mat: 'wood', asset: 'crate'},
+  pot: {w: 0.3, h: 0.29, mat: 'brass', asset: 'brass_pot'}, goblet: {w: 0.1, h: 0.2, mat: 'brass', asset: 'goblet'}, candle: {w: 0.1, h: 0.22, mat: 'wood', asset: 'candle'},
+  candelabra: {w: 0.45, h: 0.5, mat: 'brass', asset: 'candelabra'}, lantern: {w: 0.25, h: 0.5, mat: 'wood', asset: 'lantern'}, chest: {w: 0.45, h: 0.3, mat: 'wood', asset: 'chest'},
+  cask: {w: 0.75, h: 0.87, mat: 'wood', asset: 'cask'}, basket: {w: 0.38, h: 0.22, mat: 'wood', asset: 'basket'}, bowl: {w: 0.3, h: 0.09, mat: 'wood', asset: 'bowl'},
+  plate: {w: 0.27, h: 0.04, mat: 'wood', asset: 'plate'}, board: {w: 0.45, h: 0.04, mat: 'wood', asset: 'board'}, jug: {w: 0.25, h: 0.21, mat: 'wood', asset: 'jug'},
+  bucket: {w: 0.3, h: 0.3, mat: 'wood', asset: 'bucket'}, stool: {w: 0.45, h: 0.44, mat: 'wood', asset: 'stool'}, apple: {w: 0.09, h: 0.085, mat: 'wood', asset: 'apple'},
+  onion: {w: 0.09, h: 0.086, mat: 'wood', asset: 'onion'}, ship: {w: 0.4, h: 0.4, mat: 'wood', asset: 'ship'}, books: {w: 0.55, h: 0.24, mat: 'wood', asset: 'books'},
 } as const;
+const PRIMITIVES = new Set(['box', 'cylinder', 'sphere', 'sheet', 'panel', 'asset']);
+/** One world per video (user, 2026-11-30): one stage, one palette, one light mood; variety comes from the camera and which corner is in frame.
+ *  kit = the only prop kinds the planner may use in that world. Comedy plans (hero) are exempt: they jump locations by design. */
+export const WORLDS = {
+  medieval_kitchen: {stage: 'kitchen', about: 'a medieval stone kitchen with a hearth, a market corner and a long hall table: food, spices, trade, coins, books',
+    kit: ['meat', 'ham', 'bread', 'coins', 'pile', 'sack', 'jar', 'map', 'balance', 'book', 'fire', 'pot', 'table', 'long_table', 'crate', 'goblet', 'candle', 'candelabra', 'lantern',
+      'chest', 'cask', 'basket', 'bowl', 'plate', 'board', 'jug', 'bucket', 'stool', 'apple', 'onion', 'ship', 'books']},
+  workshop: {stage: 'workshop', about: 'a wooden workbench: small mechanical parts and hand tools',
+    kit: ['nail', 'screw', 'nut', 'rivet', 'hammer', 'torch', 'rivet_gun', 'wrench', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'drawer', 'arrow', 'barrel', 'beam', 'gauge', 'crate', 'smoke']},
+  hangar: {stage: 'hangar', about: 'an aircraft hangar: airliners, skin panels, rivets, tools',
+    kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring']},
+  street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
+    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door']},
+  mountain: {stage: 'mountain', about: 'rocky mountain terrain with a forest: cabins, smoke, bunker doors',
+    kit: ['mountain', 'tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall']},
+  bunker: {stage: 'cave', about: 'a rock tunnel / bunker interior: blast doors, springs, pipes, crates',
+    kit: ['door', 'building', 'spring', 'pipe', 'box', 'crate', 'beam', 'barrel', 'person', 'arrow', 'wall', 'gauge', 'cylinder']},
+  studio: {stage: 'studio', about: 'a clean product-shot studio: abstract demos of technical parts',
+    kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft']},
+} as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
+export type World = keyof typeof WORLDS;
+/** the light mood of a world: one key light for the whole video */
+const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_strength: number; sun_color: [number, number, number]}> = {
+  medieval_kitchen: {sun_elevation: 30, sun_rotation: 200, sun_strength: 0.6, sun_color: [0.75, 0.82, 1]},  // dim cool window light; the hearth fire is the key
+  workshop: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.9, 0.78]}, hangar: {sun_elevation: 55, sun_rotation: 215, sun_strength: 2.5, sun_color: [1, 0.97, 0.93]},
+  street: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]}, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
+  bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
+};
+/** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
+const NOUNS: Partial<Record<string, RegExp>> = {
+  meat: /\bmeat\b|\bcuts?\b|\bsteak|\bbeef\b|\bpork\b/, ham: /\bham\b|\bhams\b/, bread: /\bbread\b|\bloaf|\bloaves/, coins: /\bcoins?\b|\bmoney\b|\bgold\b|\bsilver\b/,
+  pile: /\bpeppercorns?\b|\bsalt\b|\bcloves?\b|\bcinnamon\b|\bspices?\b/, sack: /\bsacks?\b|\bbags?\b/, jar: /\bjars?\b|\bspices?\b/, map: /\bmaps?\b|\broute\b/,
+  balance: /\bscales?\b|\bbalance\b|\bweighs?\b/, book: /\bbooks?\b/, books: /\bbooks\b|\blibrary\b/, fire: /\bfire\b|\bhearth\b|\bflames?\b|\bsmok/, pot: /\bpots?\b|\bcauldron/,
+  long_table: /\bbanquet|\blong table|\bfeast/, table: /\btables?\b/, goblet: /\bgoblets?\b|\bcups?\b|\bwine\b/, candle: /\bcandles?\b/, chest: /\bchests?\b|\bspice box|\bbox\b/,
+  cask: /\bbarrels?\b|\bcasks?\b/, plate: /\bplates?\b|\bdish/, ship: /\bships?\b|\bsea\b|\bvoyage/, person: /\bperson\b|\bworkers?\b|\bman\b|\bwoman\b/,
+};
+const noun = (kind: string) => NOUNS[kind] ?? new RegExp(`\\b${kind.replace(/_/g, ' ')}s?\\b`);
 export type PropKind = keyof typeof PROPS;
 /** PBR variants per kind when the plan names no material: picked by the prop id, so two pipes (or two videos' pipes) differ */
 export const MAT_VARIANTS: Partial<Record<PropKind, string[]>> = {
@@ -33,7 +81,7 @@ export function matVariant(kind: PropKind, pid: string): string {
   const v = MAT_VARIANTS[kind];
   return v ? v[[...pid].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % v.length] : PROPS[kind].mat;
 }
-export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water'] as const;
+export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
   'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle'] as const;
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
@@ -60,6 +108,8 @@ const id = z.string().regex(/^[a-z][a-z0-9_]{0,23}$/);
 export const Plan = z.object({
   /** comedy track: one recurring stylised character (asset, default 'human') who appears in the lines that have "hero"; toon look */
   hero: z.object({asset: z.string().optional()}).optional(),
+  /** the one themed world of the whole video (WORLDS): its stage for every set, its kit for every prop, its light mood */
+  world: z.enum(Object.keys(WORLDS) as [World, ...World[]]).optional(),
   sets: z.array(z.object({id, stage: z.enum(STAGES).catch('studio')})).min(1).max(24),
   props: z.array(z.object({
     id, kind: z.enum(Object.keys(PROPS) as [PropKind, ...PropKind[]]), set: z.string(),
@@ -98,7 +148,7 @@ Every backfire needs its OWN kind of gag - never the same one twice within 4 lin
 
 /** Few-shot: plans in this vocabulary for the two hand-tuned episodes (episodes/bl-rivet, bl-window: their specs were hand-written from these). */
 const EXAMPLE_RIVET = {
-  sets: [{id: 'wing', stage: 'hangar'}, {id: 'bench', stage: 'workshop'}],
+  world: 'hangar', sets: [{id: 'wing', stage: 'hangar'}, {id: 'bench', stage: 'hangar'}],
   props: [{id: 'plane', kind: 'airplane', set: 'wing'}, {id: 'skin', kind: 'sheet', set: 'bench'}, {id: 'nail', kind: 'nail', set: 'bench', place: 'in:skin'},
     {id: 'hammer', kind: 'hammer', set: 'bench'}, {id: 'rivet', kind: 'rivet', set: 'bench', place: 'in:skin'}, {id: 'gun', kind: 'rivet_gun', set: 'bench'}],
   beats: [{i: 1, focus: 'plane', shot: 'wide', action: 'none'}, {i: 2, focus: 'hammer', target: 'nail', shot: 'close', action: 'hit', actor: 'hand'},
@@ -106,8 +156,16 @@ const EXAMPLE_RIVET = {
     {i: 5, focus: 'gun', target: 'rivet', shot: 'medium', action: 'hit', actor: 'hand'}, {i: 6, focus: 'rivet', shot: 'section', action: 'squash'},
     {i: 7, focus: 'plane', shot: 'low', action: 'none'}],
 };
+const EXAMPLE_BREAD = {
+  world: 'medieval_kitchen', sets: [{id: 'hearth', stage: 'kitchen'}, {id: 'table', stage: 'kitchen'}],
+  props: [{id: 'fire', kind: 'fire', set: 'hearth'}, {id: 'pot', kind: 'pot', set: 'hearth'}, {id: 'bench', kind: 'table', set: 'table'},
+    {id: 'loaf', kind: 'bread', set: 'table', place: 'on:bench'}, {id: 'board', kind: 'board', set: 'table', place: 'on:bench'}, {id: 'coins', kind: 'coins', set: 'table', place: 'on:bench'},
+    {id: 'sack_flour', kind: 'sack', set: 'hearth'}],
+  beats: [{i: 1, focus: 'loaf', shot: 'close', action: 'none'}, {i: 2, focus: 'fire', shot: 'medium', action: 'glow'}, {i: 3, focus: 'sack_flour', shot: 'low', action: 'none'},
+    {i: 4, focus: 'loaf', shot: 'macro', action: 'crack'}, {i: 5, focus: 'coins', shot: 'overhead', action: 'grow'}, {i: 6, focus: 'bench', shot: 'wide', action: 'none'}],
+};
 const EXAMPLE = {
-  sets: [{id: 'flight', stage: 'sky'}, {id: 'lab', stage: 'studio'}, {id: 'gate', stage: 'runway'}],
+  world: 'hangar', sets: [{id: 'flight', stage: 'hangar'}, {id: 'lab', stage: 'hangar'}, {id: 'gate', stage: 'hangar'}],
   props: [{id: 'jet', kind: 'airplane', set: 'gate'}, {id: 'comet', kind: 'airplane', set: 'flight'},
     {id: 'panel_sq', kind: 'panel', set: 'lab', shape: 'square'}, {id: 'panel_rd', kind: 'panel', set: 'lab', shape: 'round', place: 'on:panel_sq'}],
   beats: [{i: 1, focus: 'jet', shot: 'wide', action: 'none'}, {i: 2, focus: 'jet', shot: 'close', action: 'arrows'},
@@ -116,10 +174,16 @@ const EXAMPLE = {
 };
 
 export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string): string {
-  return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short (9:16) rendered in Blender. Each "set" is a place on a stage; the camera flies between sets.
-For the numbered narration lines choose the sets and props once, then for EVERY line: the prop on screen ("focus"), a shot, an action and who does it, so a viewer with the sound off sees exactly what the line (and its MUST SHOW note) says.
-Stages: studio (clean product-shot backdrop: abstract demos, panels, parts), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor).
-Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
+  const comedy = shape === 'backfire_chain';
+  const worlds = comedy ? '' : `ONE WORLD for the whole video: put "world": one of ${Object.keys(WORLDS).join(', ')} at the top. Worlds:
+${Object.entries(WORLDS).map(([k, w]) => `- ${k} (stage ${w.stage}): ${w.about}. Props ONLY from: ${w.kit.join(', ')}`).join('\n')}
+Every set uses that world's stage: the sets are corners of the SAME place (the hearth, the shelf, the table, the door), one palette, one light, one mood. Variety comes from the camera (shot, which corner is in frame), never from changing the place.
+Props must belong to the world and to the line: when a MUST SHOW note names a thing the kit has (meat, coins, map, scale, sack, jar, book, fire...), that line's focus (or "also") IS that prop. The same hero props recur across lines (the same pepper sack, the same table, the same coins): plan 6-14 props, not one per line. People are not in the historical kit: show what a person does through the objects (a lifted cloth = the cut "lift", a weighing = "tilt" on the balance).
+`;
+  return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short (9:16) rendered in Blender. Each "set" is a corner of the video's one place.
+${worlds}For the numbered narration lines choose the sets and props once, then for EVERY line (one beat per line, "i" = the line number): the prop on screen ("focus"), a shot, an action and who does it, so a viewer with the sound off sees exactly what the line (and its MUST SHOW note) says.
+Stages: studio (clean product-shot backdrop: abstract demos, panels, parts), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor), kitchen (medieval stone kitchen with a burning hearth).
+Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Historical props: meat (a raw cut; id with "spoiled" = grey), ham (cured, with bone), pile (a heap of grains: id with pepper/salt/cinnamon picks the colour), sack (burlap sack, id with "pepper" = full of peppercorns), map (parchment with a dotted trade route India -> Europe; "grow" = it unrolls), balance (beam scale: the first prop placed "on:" it sits in the sinking pan), coins (a gold stack; "grow" = it stacks up), chest (a small box with a lid; "open"), fire (open fire), long_table (banquet table). Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
@@ -127,10 +191,11 @@ Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
-Rules: one set per real place (usually 2-5 sets; never more than 2 lines in a row in the same set: cut to another place, a second bench, a cutaway); compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
+Rules: ${comedy ? 'one set per real place (never more than 2 lines in a row in the same set);' : 'one world, 1-3 sets (corners of it);'} compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
 Output ONLY JSON in this form. Two examples from OTHER episodes (copy the form, not their sets or props):
 "Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
-"Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}`;
+"Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}${comedy ? '' : `
+"Why was medieval bread so hard?" ${JSON.stringify(EXAMPLE_BREAD)}`}`;
 }
 
 /** Verb in the line -> action / hero pose: the LLM often leaves a line static ("the nail backs out" with action none, "you sprint" idle).
@@ -154,7 +219,7 @@ export const VERB_ACTIONS: [RegExp, Action][] = [
   [/\bopens?\b|\bswings? open/, 'open'],
   [/\bpush|\bpressure|\bblast|\bexplod|\bpuffs?\b|\bblows? out/, 'arrows'],
   [/\bstress|\bforces? (run|flow)|\bflows?\b|\bload (runs|spreads)/, 'flow'],
-  [/\bshak|\bvibrat|\brattl|\bwobbl|\bjitter|\btrembl|\bbuzz/, 'shake'],
+  [/\bshak(?!es? (his|her|their|its) head)|\bvibrat|\brattl|\bwobbl|\bjitter|\btrembl|\bbuzz/, 'shake'],
   [/\bappears?\b|\bpops? up|\bshows? up|\bemerg/, 'appear'],
   [/\bvanish|\bdisappear/, 'vanish'],
   [/\bgrows?\b|\bbuilds? up/, 'grow'],
@@ -197,6 +262,25 @@ const beatProp = (b: Plan['beats'][number]) => b.focus === 'hero' && b.hero ? b.
 export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []): string[] {
   const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
   for (let i = 1; i <= lines.length; i++) if (!plan.beats.some(b => b.i === i)) err.push(`line ${i} has no beat: answer one beat per narration line`);
+  // one world per video (comedy excepted): one stage, props from its kit, and the line's MUST SHOW thing on screen
+  const kindOf = new Map(plan.props.map(p => [p.id, p.kind as string]));
+  if (!plan.hero) {
+    const w = plan.world && WORLDS[plan.world];
+    if (!w) err.push(`no "world": pick ONE of ${Object.keys(WORLDS).join(', ')} for the whole video`);
+    else {
+      const stages = [...new Set(plan.sets.map(s => s.stage))];
+      if (stages.some(s => s !== w.stage)) err.push(`world ${plan.world}: every set must use stage ${w.stage} (got ${stages.join(', ')}): one place, one mood`);
+      for (const p of plan.props) if (!(w.kit as readonly string[]).includes(p.kind)) err.push(`prop ${p.id}: kind ${p.kind} is not in the ${plan.world} kit (${w.kit.join(', ')})`);
+    }
+    const kit = (w?.kit ?? Object.keys(PROPS)) as readonly string[];
+    for (const b of plan.beats) {
+      const shown = [b.focus, b.target, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x)).map(x => kindOf.get(x)!);
+      const see = (lines[b.i - 1]?.see ?? '').toLowerCase(), named = see ? kit.filter(k => !PRIMITIVES.has(k) && noun(k).test(see)) : [];
+      if (named.length && !shown.some(k => named.includes(k))) err.push(`line ${b.i}: MUST SHOW names ${named.join('/')} but the line shows ${shown.join(', ') || 'nothing'}: focus that prop`);
+      const stage = plan.sets.find(s => s.id === set.get(b.focus))?.stage;
+      if (shown.length && shown.every(k => PRIMITIVES.has(k)) && (stage === 'studio' || named.length)) err.push(`line ${b.i}: only primitive shapes (${shown.join(', ')})${stage === 'studio' ? ' on a void' : ''}: show the real thing`);
+    }
+  }
   for (const p of plan.props) {
     if (!plan.sets.some(s => s.id === p.set)) err.push(`prop ${p.id}: unknown set ${p.set}`);
     const base = p.place?.match(/^(on|in|under):(.+)$/)?.[2];
@@ -209,17 +293,21 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
     else if (!set.has(beatProp(b))) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
     if (['hit', 'swap'].includes(b.action) && !(b.target && set.get(b.target) === set.get(b.focus))) err.push(`line ${b.i}: ${b.action} needs "target", a prop of the same set`);
   }
-  // variety rule (user): every line a different shot, and no place holds the camera for more than 2 lines in a row
+  // variety rule (user): every line a different shot; comedy only: no place holds the camera for more than 2 lines in a row
+  // (realistic plans stay in their one world: the camera, not the place, changes)
   plan.beats.forEach((b, k) => {
     const p = plan.beats[k - 1], s = set.get(beatProp(b));
     if (p && b.shot === p.shot && b.shot !== 'section') err.push(`line ${b.i}: shot ${b.shot} repeats line ${p.i}: pick another shot`);
     if (b.hero?.gag && plan.beats.slice(Math.max(0, k - 3), k).some(q => q.hero?.gag === b.hero!.gag)) err.push(`line ${b.i}: gag ${b.hero.gag} was used 3 lines ago or less: pick another gag`);
-    if (k >= 2 && s && plan.beats.slice(k - 2, k).every(q => set.get(beatProp(q)) === s)) err.push(`line ${b.i}: third line in a row in set ${s}: move one line to another set (a second place / a cutaway)`);
+    if (plan.hero && k >= 2 && s && plan.beats.slice(k - 2, k).every(q => set.get(beatProp(q)) === s)) err.push(`line ${b.i}: third line in a row in set ${s}: move one line to another set (a second place / a cutaway)`);
   });
   return err;
 }
 
 const r = (x: number) => Math.round(x * 1000) / 1000;
+/** build.py balance_ends: (x, z) of the beam ends of a balance of height L tilted `tilt` degrees (+ = the -X pan sinks) */
+const BALANCE_TILT = 12;
+export const balanceEnds = (L: number, tilt: number): [number, number][] => { const h = L * 0.42, a = tilt * Math.PI / 180; return [[-h * Math.cos(a), L * 0.95 - h * Math.sin(a)], [h * Math.cos(a), L * 0.95 + h * Math.sin(a)]]; };
 type V3 = [number, number, number];
 /** a worker's clip per action (Quaternius rigs in scripts/blender/assets.json) */
 const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_SwordSlash'], lift: ['person', 'PickUp'], walk: ['man', 'Man_Walk'], roll: ['man', 'Man_Walk'], shake: ['person', 'RecieveHit'], tilt: ['person', 'PickUp']};
@@ -245,6 +333,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k);
   let sets = plan.sets.filter((s, k) => plan.sets.findIndex(q => q.id === s.id) === k);
   for (const p of props) if (!sets.some(s => s.id === p.set)) p.set = sets[0].id;
+  const world = !plan.hero && plan.world ? plan.world : undefined;
+  if (world) sets = sets.map(s => ({...s, stage: WORLDS[world].stage})); // one place, one mood
   const focused = new Set(plan.beats.map(b => props.find(p => p.id === beatProp(b))?.set ?? props[0].set));
   sets = sets.filter(s => focused.has(s.id)); // a set no line looks at is not built
   for (const p of props.splice(0)) if (focused.has(p.set)) props.push(p);
@@ -261,20 +351,29 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   let y = 0, prevW = 0;
   for (const s of sets) {
     const rel = (p: Plan['props'][number]) => { const m = p.place?.match(/^(on|in|under):(.+)$/); return m && byId.has(m[2]) && m[2] !== p.id ? {how: m[1], base: m[2]} : null; };
-    const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !rel(p) || rel(byId.get(rel(p)!.base)!));
+    // depth of a stack (a sack on a balance on a table = 2); a cycle or a base in another set = Infinity -> stands in the row
+    const depth = (p: Plan['props'][number], seen: string[] = []): number => { const m = rel(p); if (!m) return 0; const b = byId.get(m.base)!; return seen.includes(p.id) || b.set !== p.set ? Infinity : 1 + depth(b, [...seen, p.id]); };
+    const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !Number.isFinite(depth(p)) || !rel(p));
     let x = 0; const xs: Record<string, number> = {};
     for (const p of row) { const w = PROPS[p.kind].w * 1.4; xs[p.id] = x + w / 2; x += w; }
-    const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 1.4)), plan.hero ? 6 : 0); // the character needs room to act
+    const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 1.4)), plan.hero ? 6 : 0, world === 'medieval_kitchen' ? 4 : 0); // the character needs room to act; a kitchen needs room for its hearth
     y -= prevW ? 15 * (prevW + W) : 0; prevW = W; stageW[s.id] = W; setY[s.id] = y;
     const tallest = Math.max(0, ...mine.filter(p => p.place !== 'air').map(p => PROPS[p.kind].h));  // 'air' clears the set's tallest prop
     for (const p of row) pos[p.id] = [r(xs[p.id] - x / 2), y, p.place === 'air' ? r(Math.max(6, tallest + 4) + PROPS[p.kind].h) : 0];
-    const stacked = mine.filter(q => !row.includes(q)).sort((a, b) => Number(rel(b)!.how === 'under') - Number(rel(a)!.how === 'under'));
+    const stacked = mine.filter(q => !row.includes(q)).sort((a, b) => Number(rel(b)!.how === 'under') - Number(rel(a)!.how === 'under') || depth(a) - depth(b));
     for (const p of stacked) {  // under: first (it lifts the base), then on: / in: (one level is enough)
       const {how, base} = rel(p)!, bp = pos[base], bh = byId.get(base)!.kind === 'shaft' ? 0 : P(base).h;
       if (how === 'under') { // a spring under a building: sized to the base (giant springs), the base rides on top
         grow[p.id] = Math.max(1, (bh * 0.15) / PROPS[p.kind].h); pos[p.id] = [bp[0], bp[1], bp[2]]; bp[2] = r(bp[2] + PROPS[p.kind].h * grow[p.id]); continue;
       }
       const h = PROPS[p.kind].h, big = ['mountain', 'building', 'cabin', 'box'].includes(byId.get(base)!.kind) && h < bh;
+      if (how === 'on') { // several things on one table stand side by side; on a balance the first one sits in the sinking pan
+        const sib = stacked.filter(q => rel(q)!.how === 'on' && rel(q)!.base === base), j = sib.indexOf(p), bw = P(base).w;
+        if (byId.get(base)!.kind === 'balance') { const [ex, ez] = balanceEnds(bh, BALANCE_TILT)[j === 0 ? 0 : 1]; pos[p.id] = [r(bp[0] + ex + (j > 1 ? (j - 1.5) * 0.06 : 0)), bp[1], r(bp[2] + ez - bh * 0.45 + bh * 0.0125)]; continue; }
+        const ws = sib.map(q => PROPS[q.kind].w), tot = ws.reduce((a, b) => a + b, 0), gap = Math.max(0, (bw * 0.9 - tot) / sib.length), k = Math.min(1, bw * 0.95 / tot);
+        const x0 = ws.slice(0, j).reduce((a, b) => a + b + gap, 0) + ws[j] / 2 - (tot + gap * (sib.length - 1)) / 2; // side by side by width (overlap only when they cannot fit)
+        pos[p.id] = [r(bp[0] + x0 * k), bp[1], r(bp[2] + bh)]; continue;
+      }
       if (how === 'in' && big && !section.has(s.id)) { pos[p.id] = [r(bp[0] + P(base).w * 0.3), r(bp[1] - P(base).w * 0.6), bp[2]]; continue; } // inside an opaque thing without a cutaway = invisible: stand in front
       pos[p.id] = [bp[0], bp[1], r(how === 'on' ? bp[2] + bh : big ? bp[2] + bh * 0.05 : bp[2] + bh - h * 0.7)];
     }
@@ -341,7 +440,23 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         if (p.text) objects.push({id: `${p.id}_text`, part: 'text', text: p.text, radius: r(w * (ph_ ? 0.2 : 0.16)), color: ph_ ? [1, 1, 1] : [0.95, 0.8, 0.3], loc: [px, r(py - w * 0.09), r(pz + h * (ph_ ? 0.62 : 0.5))]});
         break;
       }
-      default: if ('asset' in PROPS[p.kind]) objects.push({...base, part: 'asset', asset: (PROPS[p.kind] as {asset: string}).asset, material: undefined, ...(p.turn ? {rot: [0, 0, p.turn]} : {})});
+      // historical kit: the id names the content ("pepper_sack", "salt_pile", "spoiled_meat")
+      case 'meat': case 'ham': {
+        const bad = /spoil|rott|grey|gray|bad/.test(p.id);
+        objects.push({...base, part: 'meat', material: 'meat', radius: r(w / 2 / (p.kind === 'ham' ? 1.6 : 1)), ...(p.kind === 'ham' ? {bone: true, color: [0.5, 0.16, 0.1] as V3} : {}), ...(bad ? {color: [0.33, 0.3, 0.22] as V3} : {})}); break;
+      }
+      case 'long_table': objects.push({...base, part: 'asset', asset: 'table', height: h, material: undefined, loc: [r(px - w / 4), py, pz]}, {id: `${p.id}_2`, part: 'asset', asset: 'table', height: h, loc: [r(px + w / 4), py, pz]}); break;
+      case 'bread': objects.push({...base, part: 'bread', material: 'pastry', radius: r(w / 2.5)}); break;
+      case 'coins': objects.push({...base, part: 'coins', material: 'gold', radius: 0.018, count: 14}); break;
+      case 'pile': objects.push({...base, part: 'pile', radius: w / 2, length: h, thickness: /salt/.test(p.id) ? 0.0028 : 0.0045, material: /salt/.test(p.id) ? 'paint_white' : 'rubber',
+        color: p.color ?? (/salt/.test(p.id) ? [0.92, 0.92, 0.9] : /cinnamon|clove|nutmeg/.test(p.id) ? [0.42, 0.2, 0.09] : /saffron/.test(p.id) ? [0.85, 0.3, 0.05] : [0.06, 0.045, 0.03])}); break;
+      case 'sack': objects.push({...base, part: 'sack', material: 'burlap', radius: w / 2, length: h, ...(/pepper|spice|corn/.test(p.id) ? {fill: [0.06, 0.045, 0.03] as V3} : /salt|flour|grain/.test(p.id) ? {fill: [0.9, 0.88, 0.82] as V3} : {})}); break;
+      case 'jar': objects.push({...base, part: 'jar', material: 'terracotta', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
+      case 'map': objects.push({...base, part: 'map', material: 'parchment', size: [w, r(w * 0.68)]}); break;
+      case 'balance': objects.push({...base, part: 'balance', material: 'brass', length: h, tilt: props.some(q => q.place === `on:${p.id}`) ? BALANCE_TILT : 0}); break;
+      case 'book': objects.push({...base, part: 'book', material: 'leather', size: [w, r(w * 0.7)]}); break;
+      case 'fire': objects.push({...base, part: 'fire', material: undefined, radius: r(w / 2)}, {id: `${p.id}_light`, part: 'light', kind: 'point', energy: 400, color: [1, 0.5, 0.18], loc: at(h)}); break;
+      default: if ('asset' in PROPS[p.kind]) objects.push({...base, part: 'asset', asset: (PROPS[p.kind] as {asset: string}).asset, height: h, material: undefined, ...(p.turn ? {rot: [0, 0, p.turn]} : {})});
     }
   }
   const obj = (oid: string) => objects.find(x => x.id === oid);
@@ -526,8 +641,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const shot: Shot = pb.shot === prevShot ? SHOT_ALT[pb.shot] : pb.shot; // variety rule: never the same shot twice in a row
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * 0.45) : 0); // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
-    const f = FILL[shot], dist = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
+      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
+    const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
+    // kitchen = a closed room (build.py kitchen_dims: half width max(5, 1.2 W), open front at y = -8): the camera stays inside its walls
+    const half = Math.max(5, stageW[fp.set] * 1.2) - 0.6, ya = Math.abs(f.yaw) * Math.PI / 180, pc = Math.cos(f.pitch * Math.PI / 180);
+    const dist = world === 'medieval_kitchen' ? Math.min(dist0, half / Math.max(0.05, Math.sin(ya)) / pc, 7.4 / Math.cos(ya) / pc, (3.0 - 0.3) / Math.max(0.05, Math.sin(Math.max(0, f.pitch) * Math.PI / 180))) : dist0;
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
@@ -546,19 +664,23 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // variety rule: a beat that repeats the previous framing swings to the other side and changes distance
   for (let pass = 0; pass < 3; pass++) for (const n of framingRepeats({beats: out})) {
     const sh = out[n - 1].shot; sh.yaw = -(sh.yaw ?? 0) + (pass + 1) * 25; sh.dist = r(sh.dist * (pass % 2 ? 0.6 : 1.6)); delete sh.preset;
+    if (world === 'medieval_kitchen') sh.dist = Math.min(sh.dist, 4.5); // still inside the room
   }
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
-  const looks = hero ? [LIGHTS[0], LIGHTS[1], LIGHTS[3]] : LIGHTS, sunK = hero ? 4 : outdoor ? 5 : 2.5; // toon: no dark back light
-  out.forEach((b, k) => { const l = looks[k % looks.length]; b.light = {...l, sun_strength: r(l.sun_strength * sunK), sun_color: [...l.sun_color]}; });
-  const world = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
+  // one light mood for the whole video (user, 2026-11-30: the per-beat light switch read as unrelated places); beats differ by camera only
+  const sceneWorld = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
     : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {})}; // default haze washes terrain out
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
   if (hero) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,
       gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, objects, beats: out});
+  if (world === 'medieval_kitchen') return Spec.parse({fps: 24, size: [1080, 1920], fstop: 4, wear_dist: 0.04, // firelit interior: warm, dark corners (world fog read as bokeh speckles)
+    world: {look: 'AgX - Medium High Contrast', ...MOOD[world], sun_angle: 3, ground: 'none', sky_strength: 0.04, gradient: [[0.01, 0.01, 0.012], [0.03, 0.03, 0.035]] as [V3, V3], reflect: 'aircraft_workshop', reflect_strength: 0.25},
+    objects, beats: out});
+  const mood = world ? MOOD[world] : undefined;
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
     // outdoors: a low warm late-afternoon sun with long shadows (ref A's golden look), not a flat noon
     world: {look: 'AgX - Medium High Contrast', sun_elevation: outdoor ? 24 : 35, sun_rotation: 140, sun_strength: outdoor ? 5 : 2.5, sun_angle: 3,
-      ...(outdoor ? {sun_color: [1, 0.86, 0.68] as V3} : {}), reflect: 'aircraft_workshop', ...world},
+      ...(outdoor ? {sun_color: [1, 0.86, 0.68] as V3} : {}), ...(mood ?? {}), reflect: 'aircraft_workshop', ...sceneWorld},
     ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
 }

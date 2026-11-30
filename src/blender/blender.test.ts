@@ -65,20 +65,42 @@ test('blender: compilePlan puts every set on its own stage, frames the focus, ke
   assert.deepEqual(framingRepeats(same), []);
 });
 
-test('blender: variety rule - no shot preset or light twice in a row, lint flags repeated shots and 3 lines in one set', () => {
+test('blender: variety rule - no shot preset twice in a row, one light for the whole video, lint flags repeated shots', () => {
   const plan = Plan.parse({sets: [{id: 'a', stage: 'studio'}, {id: 'b', stage: 'street'}], props: [{id: 'box', kind: 'box', set: 'a'}, {id: 'pipe', kind: 'pipe', set: 'b'}],
     beats: [...[1, 2, 3, 4].map(i => ({i, focus: 'box', shot: 'close', action: 'none'})), {i: 5, focus: 'pipe', shot: 'section', action: 'none'}, {i: 6, focus: 'pipe', shot: 'section', action: 'none'}]});
   const lint = lintPlan(plan);
   assert.ok(lint.some(e => /line 2: shot close repeats/.test(e)) && !lint.some(e => /line 6: shot/.test(e))); // two cutaways in a row are fine
-  assert.ok(lint.some(e => /line 3: third line in a row in set a/.test(e)) && !lint.some(e => /line 5: third/.test(e)));
+  assert.ok(!lint.some(e => /third line in a row/.test(e))); // realistic plans stay in one world (comedy keeps the rule)
+  assert.ok(lint.some(e => /no "world"/.test(e)));
   const s = compilePlan(plan, [0, 1, 2, 3, 4, 5].map(k => ({start: k * 2, end: k * 2 + 2, text: `line ${k + 1}`})), MATERIALS);
   for (let k = 1; k < s.beats.length; k++) {
     const [a, b] = [s.beats[k - 1], s.beats[k]];
     if (b.shot.preset !== 'section') assert.notEqual(b.shot.preset ?? `free${k}`, a.shot.preset, `beat ${k + 1} repeats the shot`);
-    assert.notDeepEqual(b.light, a.light, `beat ${k + 1} repeats the light`);
+    assert.deepEqual(b.light, a.light, `beat ${k + 1} changes the light mood`);
   }
   assert.deepEqual(s.beats.slice(0, 4).map(b => b.shot.preset), ['close', 'macro', 'close', 'macro']);
   assert.deepEqual(framingRepeats(s), []);
+});
+
+test('blender: one world per video - lint rejects a second environment, props outside the kit, boxes for a named thing; compile keeps one mood', () => {
+  const lines = [{see: 'a map unrolls on the table'}, {see: 'a balance scale: a pepper sack outweighs a pile of coins and a ham'}, {see: 'the hearth fire crackles'}];
+  const good = Plan.parse({world: 'medieval_kitchen', sets: [{id: 'hearth', stage: 'kitchen'}, {id: 'table', stage: 'kitchen'}],
+    props: [{id: 'fire', kind: 'fire', set: 'hearth'}, {id: 'bench', kind: 'table', set: 'table'}, {id: 'map', kind: 'map', set: 'table', place: 'on:bench'},
+      {id: 'scale', kind: 'balance', set: 'table', place: 'on:bench'}, {id: 'pepper_sack', kind: 'sack', set: 'table', place: 'on:scale'}, {id: 'coins', kind: 'coins', set: 'table', place: 'on:scale'}],
+    beats: [{i: 1, focus: 'map', shot: 'overhead', action: 'grow'}, {i: 2, focus: 'scale', shot: 'close', action: 'none'}, {i: 3, focus: 'fire', shot: 'medium', action: 'none'}]});
+  assert.deepEqual(lintPlan(good, lines), []);
+  const mixed = Plan.parse({...good, sets: [{id: 'hearth', stage: 'kitchen'}, {id: 'table', stage: 'studio'}]});
+  assert.ok(lintPlan(mixed, lines).some(e => /every set must use stage kitchen/.test(e)));
+  const boxes = Plan.parse({...good, props: [...good.props, {id: 'cube', kind: 'box', set: 'table'}], beats: good.beats.map(b => b.i === 2 ? {...b, focus: 'cube'} : b)});
+  const err = lintPlan(boxes, lines);
+  assert.ok(err.some(e => /prop cube: kind box is not in the medieval_kitchen kit/.test(e)));
+  assert.ok(err.some(e => /line 2: MUST SHOW names .*balance/.test(e)) && err.some(e => /line 2: only primitive shapes/.test(e)));
+  const s = compilePlan(mixed, lines.map((l, k) => ({start: k * 2, end: k * 2 + 2, text: `line ${k + 1}`, see: l.see})), MATERIALS);
+  assert.deepEqual([...new Set(s.objects.filter(o => o.part === 'stage').map(o => o.preset))], ['kitchen']); // compile repairs it to one place
+  assert.ok(s.beats.every(b => !b.light) && s.world?.look === 'AgX - Medium High Contrast'); // one light mood for the whole video
+  assert.ok(s.beats.every(b => b.shot.dist <= 7.5)); // closed room: the camera stays inside its walls
+  const sack = s.objects.find(o => o.id === 'pepper_sack')!, coins = s.objects.find(o => o.id === 'coins')!, bal = s.objects.find(o => o.id === 'scale')!;
+  assert.ok(sack.fill && bal.tilt === 12 && sack.loc![2] < coins.loc![2] && sack.loc![0] < coins.loc![0]); // the sack sits in the sinking -X pan
 });
 
 test('blender: the line verb fills a static action / idle pose (verb -> action table)', () => {

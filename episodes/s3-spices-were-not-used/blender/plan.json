@@ -1,0 +1,43 @@
+{
+  "world": "medieval_kitchen",
+  "sets": [
+    {"id": "kitchen", "stage": "kitchen"},
+    {"id": "market", "stage": "kitchen"},
+    {"id": "hall", "stage": "kitchen"}
+  ],
+  "props": [
+    {"id": "bench", "kind": "table", "set": "kitchen"},
+    {"id": "board", "kind": "board", "set": "kitchen", "place": "on:bench"},
+    {"id": "spoiled_meat", "kind": "meat", "set": "kitchen", "place": "on:board"},
+    {"id": "salt_pile", "kind": "pile", "set": "kitchen", "place": "on:bench"},
+    {"id": "fresh_meat", "kind": "meat", "set": "kitchen", "place": "on:bench"},
+    {"id": "cask", "kind": "cask", "set": "kitchen"},
+    {"id": "pepper_jar", "kind": "jar", "set": "kitchen", "place": "on:cask", "color": [0.12, 0.1, 0.09]},
+    {"id": "trade_table", "kind": "table", "set": "market"},
+    {"id": "map", "kind": "map", "set": "market", "place": "on:trade_table"},
+    {"id": "coin_stack", "kind": "coins", "set": "market", "place": "on:trade_table"},
+    {"id": "scale", "kind": "balance", "set": "market"},
+    {"id": "pepper_sack", "kind": "sack", "set": "market", "place": "on:scale"},
+    {"id": "ham", "kind": "ham", "set": "market", "place": "on:scale"},
+    {"id": "feast_table", "kind": "long_table", "set": "hall"},
+    {"id": "candelabra", "kind": "candelabra", "set": "hall", "place": "on:feast_table"},
+    {"id": "goblet", "kind": "goblet", "set": "hall", "place": "on:feast_table"},
+    {"id": "spice_box", "kind": "chest", "set": "hall", "place": "on:feast_table"},
+    {"id": "bread", "kind": "bread", "set": "hall", "place": "on:feast_table"},
+    {"id": "book", "kind": "book", "set": "hall", "place": "on:feast_table"},
+    {"id": "cinnamon_pile", "kind": "pile", "set": "hall", "place": "on:feast_table"}
+  ],
+  "beats": [
+    {"i": 1, "focus": "spoiled_meat", "shot": "wide", "action": "none"},
+    {"i": 2, "focus": "pepper_jar", "shot": "close", "action": "swell"},
+    {"i": 3, "focus": "map", "shot": "overhead", "action": "grow"},
+    {"i": 4, "focus": "coin_stack", "shot": "close", "action": "grow"},
+    {"i": 5, "focus": "scale", "shot": "medium", "action": "none", "also": [{"id": "pepper_sack", "action": "none"}]},
+    {"i": 6, "focus": "spoiled_meat", "shot": "overhead", "action": "none"},
+    {"i": 7, "focus": "fresh_meat", "shot": "medium", "action": "drop"},
+    {"i": 8, "focus": "salt_pile", "shot": "close", "action": "grow", "also": [{"id": "fresh_meat", "action": "none"}]},
+    {"i": 9, "focus": "spice_box", "shot": "medium", "action": "lift"},
+    {"i": 10, "focus": "book", "shot": "close", "action": "none", "also": [{"id": "cinnamon_pile", "action": "none"}]},
+    {"i": 11, "focus": "feast_table", "shot": "wide", "action": "none"}
+  ]
+}
