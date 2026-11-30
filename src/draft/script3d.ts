@@ -57,7 +57,8 @@ const stems = (t: string) => (t.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(
 /** The 3 staging lines a chain needs ("Now cut a square hole..."); more unquoted lines = claims dodging the source. */
 export const MAX_UNQUOTED = 4;
 /** Pure: every line between the hook and the payoff carries a quote found word for word in the fetched article text, about what the line says. */
-export function quoteErrors(lines: Line3d[], pages: Page[]): string[] {
+/** `maxBare`: commentary lines that only say what the footage shows need no quote, so it allows more (src/draft/commentary.ts). */
+export function quoteErrors(lines: Line3d[], pages: Page[], maxBare = MAX_UNQUOTED): string[] {
   if (!pages.length) return []; // no article fetched: there is nothing to match against (facts are empty too)
   const src = pages.map(p => qnorm(p.text)), e: string[] = [];
   let bare = 0;
@@ -67,7 +68,7 @@ export function quoteErrors(lines: Line3d[], pages: Page[]): string[] {
     const dirs = directions(l.say);
     if (l.quote === '-') {
       if (dirs.length) e.push(`line ${n} claims a direction or size (${dirs.join(', ')}) with no quote: quote the source sentence that states it, or drop the direction.`);
-      else if (++bare > MAX_UNQUOTED) e.push(`line ${n} has no quote: back its claim with words copied exactly from a fact, or cut it (max ${MAX_UNQUOTED} unquoted staging lines).`);
+      else if (++bare > maxBare) e.push(`line ${n} has no quote: back its claim with words copied exactly from a fact, or cut it (max ${maxBare} unquoted staging lines).`);
       return;
     }
     const q = qnorm(l.quote), say = new Set(stems(l.say)), qd = new Set(directions(l.quote));

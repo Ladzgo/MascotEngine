@@ -20,9 +20,11 @@ export const isoSec = (d: string) => { const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\
 export function rankSources(items: any[]): Source[] {
   return items.map((v, i) => {
     const title = String(v.snippet?.title ?? ''), durSec = isoSec(v.contentDetails?.duration), views = Number(v.statistics?.viewCount ?? 0);
-    const raw = /time ?lapse|in action|footage|operation|operating|walk|tour|onboard|close ?up|b-?roll|creative commons|copyright.free/i.test(title) ? 1 : 0;
-    const narrated = /#shorts|explained|how .* works?|\bwhy\b|top \d+|facts|documentary/i.test(title) ? 1 : 0;
-    const score = Math.round((Math.log10(views + 10) + raw - narrated + (v.contentDetails?.definition === 'hd' ? 0.5 : 0) - i * 0.08) * 100) / 100;
+    const raw = /time ?lapse|high.speed|in action|footage|operation|operating|going through|using|walk|tour|onboard|close ?up|b-?roll|creative commons|copyright.free/i.test(title) ? 1 : 0;
+    const narrated = /#shorts|explained|how .* works?|\bwhy\b|top \d+|facts|documentary|vlog|episode \d/i.test(title) ? 1 : 0;
+    // a long vlog is mostly talking and waiting: 40 s - 4 min clips hold the whole action densely (and describe in minutes, not an hour)
+    const long = Math.max(0, (durSec - 240) / 240);
+    const score = Math.round((Math.log10(views + 10) + raw - narrated - long + (v.contentDetails?.definition === 'hd' ? 0.5 : 0) - i * 0.05) * 100) / 100;
     return {videoId: String(v.id), url: `https://www.youtube.com/watch?v=${v.id}`, title, channel: String(v.snippet?.channelTitle ?? ''), channelUrl: `https://www.youtube.com/channel/${v.snippet?.channelId ?? ''}`, license: CC_LICENSE, durSec, views, score,
       ok: v.status?.license === 'creativeCommon' && v.contentDetails?.projection !== '360' && !/\b360\b|\bvr\b/i.test(title) && durSec >= 20 && durSec <= 900};
   }).filter(s => s.ok).map(({ok: _, ...s}) => s).sort((a, b) => b.score - a.score);
@@ -45,7 +47,7 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
 
 /** Second licence check straight from the video page (trust boundary: never download a video that is not CC BY), then download the first
  *  `maxSec` seconds, video only (the source audio is never used). Returns the local file. */
-export function download(src: Source, maxSec = 480): string {
+export function download(src: Source, maxSec = 300): string {
   if (!/^[A-Za-z0-9_-]{11}$/.test(src.videoId)) throw new Error(`bad video id ${src.videoId}`);
   const dir = path.join(MEDIA, src.videoId);
   const have = fs.existsSync(dir) && fs.readdirSync(dir).find(f => /^src\.(mp4|webm|mkv)$/.test(f));

@@ -60,7 +60,7 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
   try {
     for (let i = list.shots.length; i < ps.length; i++) {
       const [a, b] = ps[i];
-      const pngs = [0.2, 0.8].map((p, k) => { const f = path.join(tmp, `${i}-${k}.png`); run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', (a + (b - a) * p).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=512:-2', f]); return f; }).filter(f => fs.existsSync(f));
+      const pngs = [0.2, 0.8].map((p, k) => { const f = path.join(tmp, `${i}-${k}.png`); run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', (a + (b - a) * p).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=384:-2', f]); return f; }).filter(f => fs.existsSync(f));
       let d: Omit<Shot, 'n' | 'start' | 'end'> = {desc: '(not described)', x: 0.5, text: false, quality: 0};
       for (let k = 0; k < 2; k++) try { d = await describe(model, pngs); break; } catch (e) { o.log?.(`shot ${i + 1}: ${(e as Error).message.slice(0, 80)}`); }
       list.shots.push({n: i + 1, start: a, end: b, ...d});

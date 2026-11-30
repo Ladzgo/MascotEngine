@@ -5,7 +5,7 @@
 import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 import {Episode} from '../schema.js';
 import {researchFacts, type Fact, type Page} from './facts.js';
-import {claimErrors, localErrors, moreFacts, quoteErrors, totalWords, MAX_UNQUOTED, MIN_WORDS, type Line3d} from './script3d.js';
+import {claimErrors, localErrors, moreFacts, quoteErrors, totalWords, MIN_WORDS, type Line3d} from './script3d.js';
 import {muteJudge, oneSentence, type MuteVerdict, type SentenceVerdict} from './meaning.js';
 import type {Shot} from '../commentary/shots.js';
 
@@ -15,7 +15,9 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' 
 const wc = (t: string) => t.split(/\s+/).filter(Boolean).length;
 /** Kokoro am_fenrir at the Short pace speaks ~3.4 words a second (205 wpm). */
 export const WPS = 3.4;
-export const usable = (s: Shot) => !s.text && s.quality >= 4 && !!s.desc && s.desc !== '(not described)';
+/** Lines that only say what the footage shows ("He just dug a trench") need no quote: ref B is half such lines. */
+export const MAX_BARE = 6;
+export const usable =(s: Shot) => !s.text && s.quality >= 4 && !!s.desc && s.desc !== '(not described)';
 
 export const parseLinesCm = (j: any): LineCm[] => (Array.isArray(j?.lines) ? j.lines : []).map((l: any) => ({say: str(l?.say), shots: (Array.isArray(l?.shots) ? l.shots : [l?.shot]).map(Number).filter((n: number) => Number.isInteger(n)), fact: str(l?.fact).toUpperCase() || '-', quote: str(l?.quote).replace(/^["“]|["”]$/g, '') || '-'})).filter((l: LineCm) => l.say);
 
@@ -52,8 +54,22 @@ Rules:
 - 9 to 13 lines, ${MIN_WORDS} to 130 words in total. Each line ONE spoken sentence of 4 to 14 words, punchy spoken English ("Watch the gates.", "Here's the trick."), no textbook or filler words.
 - Line 1 is the hook: a question of max 12 words about what the viewer sees. The last line answers it in plain words.
 - Every line is anchored to 1-3 shots ("shots": [S-numbers]) that SHOW what the line says, in story order; every shot at most once in the whole video; the shots of a line must last at least as long as the line takes to say (~${WPS} words per second). A line that names an action ("the water rushes in", "the gates swing open") needs a shot whose description shows exactly that.
-- Facts only from the list: each line between the first and the last that claims a fact cites its F-id and a "quote" COPIED WORD FOR WORD from that fact (4-20 words, only what the line claims); the line itself stays short spoken words. Lines that only describe the footage use fact "-" and quote "-" (max ${MAX_UNQUOTED}). Never claim a direction, size or number the quote does not state. Never name a place, person or brand the footage and facts do not.
+- Facts only from the list: each line between the first and the last that claims a fact cites its F-id and a "quote" COPIED WORD FOR WORD from that fact (4-20 words, only what the line claims); the line itself stays short spoken words. Lines that only describe the footage use fact "-" and quote "-" (max ${MAX_BARE}). Never claim a direction, size or number the quote does not state. Never name a place, person or brand the footage and facts do not.
 Output ONLY JSON: {"title": "4-8 words", "lines": [{"say": "...", "shots": [3, 4], "fact": "F1 or -", "quote": "exact words or -"}]}`;
+
+/** All gates on one script (the writer's rounds, and `npm run commentary -- --check <id>` on a hand-edited one). */
+export async function checkLines(client: Client, lines: LineCm[], shots: Shot[], facts: Fact[], pages: Page[], o: {judge?: string; runs?: number; log?: (m: string) => void} = {}): Promise<{issues: string[]; sentence: SentenceVerdict; mute: MuteVerdict}> {
+  const judge = o.judge ?? STAGE_MODELS.judge, l3 = lines.map(as3d), issues = [...localErrors(l3, facts), ...quoteErrors(l3, pages, MAX_BARE), ...claimErrors(l3, pages), ...shotErrors(lines, shots)];
+  let sentence: SentenceVerdict = {ok: false, summary: '', hookQuestion: '', answersHook: false, oneTakeaway: false, why: 'not checked', hash: ''}, mute: MuteVerdict = {score: 0, ok: false, story: '', invisible: [], why: 'not checked'};
+  try {
+    sentence = await oneSentence(client, lines.map(l => l.say), {model: judge});
+    if (!sentence.ok) issues.push(`one-sentence check: ${sentence.why}`);
+    // mute test on the script: what a muted viewer sees per line (its shots' descriptions) against what is said
+    mute = await muteJudge(client, lines.map(l => lineShots(l, shots)), lines.map(l => l.say), {model: judge, runs: o.runs ?? 1, log: o.log});
+    if (!mute.ok) issues.push(`mute test ${mute.score}/10: lines ${mute.invisible.join(', ') || '?'} say something their shots do not show (${mute.why}); re-anchor them to shots that show it or say what the shots show.`);
+  } catch (e) { issues.push(`checks failed to run (${(e as Error).message.slice(0, 80)})`); }
+  return {issues, sentence, mute};
+}
 
 export async function writeCommentary(client: Client, topic: string, shots: Shot[], o: {model?: string; judge?: string; rounds?: number; log?: (m: string) => void} = {}): Promise<DraftCm> {
   const model = o.model ?? STAGE_MODELS.draft, judge = o.judge ?? STAGE_MODELS.judge, log = o.log ?? (() => {});
@@ -69,15 +85,7 @@ export async function writeCommentary(client: Client, topic: string, shots: Shot
     let out = '', lines: LineCm[] = [], title = '';
     try { out = String((await client.messages.create({model, max_tokens: 6000, system: SYSTEM, messages})).content.filter(c => c.type === 'text').map(c => c.text ?? '').join('')); const j = extractJson(out) as any; lines = parseLinesCm(j); title = str(j?.title); } catch (e) { log(`round ${r}: call/JSON failed (${(e as Error).message.slice(0, 80)})`); }
     if (!lines.length) { messages.push({role: 'assistant', content: out.slice(0, 3000) || '(empty)'}, {role: 'user', content: 'Output only the JSON object.'}); continue; }
-    const l3 = lines.map(as3d), issues = [...localErrors(l3, facts), ...quoteErrors(l3, pages), ...claimErrors(l3, pages), ...shotErrors(lines, shots)];
-    let sentence: SentenceVerdict = {ok: false, summary: '', hookQuestion: '', answersHook: false, oneTakeaway: false, why: 'not checked', hash: ''}, mute: MuteVerdict = {score: 0, ok: false, story: '', invisible: [], why: 'not checked'};
-    try {
-      sentence = await oneSentence(client, lines.map(l => l.say), {model: judge});
-      if (!sentence.ok) issues.push(`one-sentence check: ${sentence.why}`);
-      // mute test on the script: what a muted viewer sees per line (its shots' descriptions) against what is said
-      mute = await muteJudge(client, lines.map(l => lineShots(l, shots)), lines.map(l => l.say), {model: judge, runs: 1, log});
-      if (!mute.ok) issues.push(`mute test ${mute.score}/10: lines ${mute.invisible.join(', ') || '?'} say something their shots do not show (${mute.why}); re-anchor them to shots that show it or say what the shots show.`);
-    } catch (e) { issues.push(`checks failed to run (${(e as Error).message.slice(0, 80)})`); }
+    const {issues, sentence, mute} = await checkLines(client, lines, shots, facts, pages, {judge, log});
     log(`round ${r}: mute ${mute.score}/10, one-sentence ${sentence.ok ? 'PASS' : 'FAIL'}, ${issues.length} issue(s)${issues.length ? `\n  - ${issues.join('\n  - ')}` : ''}`);
     const d: Best = {lines, sentence, mute, issues, rounds: r, title};
     if (!best || rank(d) < rank(best)) best = d;
