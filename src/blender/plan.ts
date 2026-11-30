@@ -83,7 +83,7 @@ export function matVariant(kind: PropKind, pid: string): string {
 }
 export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
-  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle'] as const;
+  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
 export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working'} as const;
 const HERO_STATES = ['spiral_eyes', 'headband', 'wet'] as const;
@@ -183,11 +183,11 @@ Props must belong to the world and to the line: when a MUST SHOW note names a th
   return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short (9:16) rendered in Blender. Each "set" is a corner of the video's one place.
 ${worlds}For the numbered narration lines choose the sets and props once, then for EVERY line (one beat per line, "i" = the line number): the prop on screen ("focus"), a shot, an action and who does it, so a viewer with the sound off sees exactly what the line (and its MUST SHOW note) says.
 Stages: studio (clean product-shot backdrop: abstract demos, panels, parts), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor), kitchen (medieval stone kitchen with a burning hearth).
-Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Historical props: meat (a raw cut; id with "spoiled" = grey), ham (cured, with bone), pile (a heap of grains: id with pepper/salt/cinnamon picks the colour), sack (burlap sack, id with "pepper" = full of peppercorns), map (parchment with a dotted trade route India -> Europe; "grow" = it unrolls), balance (beam scale: the first prop placed "on:" it sits in the sinking pan), coins (a gold stack; "grow" = it stacks up), chest (a small box with a lid; "open"), fire (open fire), long_table (banquet table). Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
+Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Historical props: meat (a raw cut; id with "spoiled" = grey), ham (cured, with bone), pile (a heap of grains: id with pepper/salt/cinnamon picks the colour), sack (burlap sack, id with "pepper" = full of peppercorns), map (parchment with a dotted trade route India -> Europe; "grow" = it unrolls), balance (beam scale: the first prop placed "on:" it sits in the sinking pan), coins (a gold stack; "grow" = it stacks up), chest (a small iron-bound box: "lift" shows it off), fire (open fire), long_table (banquet table). Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
-Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks.
+Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
@@ -443,7 +443,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       // historical kit: the id names the content ("pepper_sack", "salt_pile", "spoiled_meat")
       case 'meat': case 'ham': {
         const bad = /spoil|rott|grey|gray|bad/.test(p.id);
-        objects.push({...base, part: 'meat', material: 'meat', radius: r(w / 2 / (p.kind === 'ham' ? 1.6 : 1)), ...(p.kind === 'ham' ? {bone: true, color: [0.5, 0.16, 0.1] as V3} : {}), ...(bad ? {color: [0.33, 0.3, 0.22] as V3} : {})}); break;
+        objects.push({...base, part: 'meat', material: 'meat', radius: r(w / 2 / (p.kind === 'ham' ? 1.6 : 1)), ...(p.kind === 'ham' ? {bone: true, color: [0.5, 0.16, 0.1] as V3} : {}), ...(bad ? {color: [0.11, 0.1, 0.05] as V3} : {})}); break; // spoiled: grey-green-brown, dull
       }
       case 'long_table': objects.push({...base, part: 'asset', asset: 'table', height: h, material: undefined, loc: [r(px - w / 4), py, pz]}, {id: `${p.id}_2`, part: 'asset', asset: 'table', height: h, loc: [r(px + w / 4), py, pz]}); break;
       case 'bread': objects.push({...base, part: 'bread', material: 'pastry', radius: r(w / 2.5)}); break;
@@ -500,7 +500,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const tz = op ? top(oid) : fz + h;
       switch (a) {
         case 'appear': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'appear', at: [0.12, 0.45]}); break;
-        case 'grow': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'grow', axis: 'z', at: [0.12, 0.6]}); break;
+        case 'grow': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'grow', axis: op?.kind === 'map' ? 'x' : 'z', at: [0.12, 0.6]}); break; // a map unrolls sideways
         case 'drop': acts.push({id: oid, do: 'show', at: [0.08, 0.1]}, {id: oid, do: 'move', to: loc, at: [0.1, 0.4]}); break;
         case 'vanish': acts.push({id: oid, do: 'vanish', at: [0.15, 0.5]}, {id: oid, do: 'hide', at: [0.5, 0.52]}); break;
         case 'hide': acts.push({id: oid, do: 'hide', at: [0.8, 0.85]}); break;

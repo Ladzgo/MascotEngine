@@ -216,7 +216,7 @@ def make_material(kind, color=None):
         m, nt, b = principled(kind, c or (0.08, 0.08, 0.085), 0.85, 0.7); noise_mix(nt, b, (0.05, 0.05, 0.055), c or (0.12, 0.115, 0.11), 60, 6, (0.6, 0.85), 0.35)
     # everyday / historical scenes (medieval_kitchen world): organic, cloth, paper, precious metal; stone + flagstone get photo sets
     elif kind == 'meat':  # raw muscle: dark red with thin cream fat veins (a narrow ramp band, linear mixing read as pink soap), wet sheen, fibre bump
-        cc = c or (0.36, 0.035, 0.03); m, nt, b = principled(kind, cc, 0.0, 0.3, Subsurface_Weight=0.2); L = nt.links.new
+        cc = c or (0.36, 0.035, 0.03); m, nt, b = principled(kind, cc, 0.0, 0.6 if c else 0.3, Subsurface_Weight=0.2); L = nt.links.new  # a tinted (spoiled/cured) cut is dull
         n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = 3.5; n_.inputs['Detail'].default_value = 10; n_.inputs['Distortion'].default_value = 2.5
         L(tex_coord(nt, 1.0), n_.inputs['Vector']); rp = nt.nodes.new('ShaderNodeValToRGB'); els = rp.color_ramp.elements
         vein = (0.85, 0.75, 0.6) if not c else tuple(min(1, x * 1.6 + 0.12) for x in c)
@@ -229,7 +229,7 @@ def make_material(kind, color=None):
     elif kind == 'gold':
         m, nt, b = principled(kind, c or (1.0, 0.71, 0.29), 1.0, 0.22); noise_mix(nt, b, (0.85, 0.58, 0.22), c or (1.0, 0.76, 0.36), 30, 4, (0.15, 0.35), 0.05)
     elif kind == 'parchment': m, nt, b = principled(kind, c or (0.8, 0.67, 0.45), 0.0, 0.8); noise_mix(nt, b, (0.62, 0.47, 0.28), c or (0.86, 0.75, 0.55), 2.5, 8, None, 0.04)
-    elif kind == 'burlap': m, nt, b = principled(kind, c or (0.32, 0.23, 0.13), 0.0, 0.95); noise_mix(nt, b, (0.2, 0.14, 0.08), c or (0.36, 0.27, 0.16), 120, 3, None, 0.8)
+    elif kind == 'burlap': m, nt, b = principled(kind, c or (0.2, 0.14, 0.07), 0.0, 0.95); noise_mix(nt, b, (0.12, 0.08, 0.04), c or (0.24, 0.17, 0.09), 40, 3, None, 0.15)  # strong fine bump shaded as grey fuzz
     elif kind == 'terracotta': m, nt, b = principled(kind, c or (0.55, 0.26, 0.14), 0.0, 0.75); noise_mix(nt, b, (0.45, 0.2, 0.1), c or (0.62, 0.33, 0.19), 5, 6, (0.65, 0.85), 0.08)
     elif kind == 'leather': m, nt, b = principled(kind, c or (0.22, 0.1, 0.05), 0.0, 0.55); noise_mix(nt, b, (0.15, 0.07, 0.03), c or (0.3, 0.15, 0.07), 25, 6, (0.45, 0.7), 0.2)
     elif kind == 'stone': m, nt, b = principled(kind, c or (0.42, 0.38, 0.33), 0.0, 0.9); rock(nt, b, c)

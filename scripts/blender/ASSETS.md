@@ -42,7 +42,12 @@ Every entry below is CC0: no attribution required (credited anyway). Add only CC
 | helicopter | helicopter | kazuma | CC0 | https://poly.pizza/m/EQJ2MECUbx |
 | suitcase | suitcase | smallbigsquare | CC0 | https://poly.pizza/m/7DsKpns9FM |
 | tex_grass | PBR texture 1k (downloaded, not mapped: tiles visibly over km terrain) | Poly Haven | CC0 | https://polyhaven.com/a/aerial_grass_rock |
+| tex_stone / tex_flagstone | PBR textures 1k (kitchen stage walls / floor) | Poly Haven | CC0 | https://polyhaven.com/a/castle_wall_slates, https://polyhaven.com/a/monastery_stone_floor |
+| brass_pot, goblet, candle, candelabra, lantern, chest, cask, basket, bowl, plate, board, jug, bucket, stool, apple, onion, books, ship | glTF 1k (medieval_kitchen world kit) | Poly Haven | CC0 | https://polyhaven.com/a/<id in assets.json> |
 
+Tried and dropped: Poly Haven `painted_wooden_table` (read bright blue in a stone kitchen; long_table = two `table` end to end), `dining_table`
+(gingham cloth); Kenney/Quaternius low-poly food (ham, steak, bread) from poly.pizza: CC0 but flat cartoon shading clashes with the Poly Haven
+PBR props, so meat/ham/bread/coins/sack/map/balance/book/fire/jar are procedural PBR parts in build.py.
 Tried and dropped: Poly Haven `fir_tree_01` (465 MB at 1k, too heavy to scatter; the procedural `tree` part is used for forests).
 Kenney.nl blocks scripted downloads (HTTP 403); Quaternius packs are taken from their poly.pizza mirror (CC0, direct GLB).
 Sketchfab needs an account token for downloads: not used yet (a free account token would open CC-BY/CC0 models there).

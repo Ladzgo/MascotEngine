@@ -28,7 +28,7 @@
     {"id": "cinnamon_pile", "kind": "pile", "set": "hall", "place": "on:feast_table"}
   ],
   "beats": [
-    {"i": 1, "focus": "spoiled_meat", "shot": "wide", "action": "none"},
+    {"i": 1, "focus": "spoiled_meat", "shot": "wide", "action": "still"},
     {"i": 2, "focus": "pepper_jar", "shot": "close", "action": "swell"},
     {"i": 3, "focus": "map", "shot": "overhead", "action": "grow"},
     {"i": 4, "focus": "coin_stack", "shot": "close", "action": "grow"},
@@ -37,7 +37,7 @@
     {"i": 7, "focus": "fresh_meat", "shot": "medium", "action": "drop"},
     {"i": 8, "focus": "salt_pile", "shot": "close", "action": "grow", "also": [{"id": "fresh_meat", "action": "none"}]},
     {"i": 9, "focus": "spice_box", "shot": "medium", "action": "lift"},
-    {"i": 10, "focus": "book", "shot": "close", "action": "none", "also": [{"id": "cinnamon_pile", "action": "none"}]},
+    {"i": 10, "focus": "book", "shot": "close", "action": "still", "also": [{"id": "cinnamon_pile", "action": "none"}]},
     {"i": 11, "focus": "feast_table", "shot": "wide", "action": "none"}
   ]
 }

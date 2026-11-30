@@ -171,6 +171,28 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 - **Cross-sections**: big parts (box/plane/mountain/tube/building) are cut in the shader (free per frame: the inside back faces are drawn as one flat
   cap); small parts get a live Manifold boolean (a true solid cap face in front of hole walls).
 
+## One world per video (2026-11-30, user: "elements make no sense, no unified mood")
+- Root causes of the s3-spices "boxes on a grey void" render: the vocabulary had no food / trade / kitchen props (the planner could only say
+  box / device / sheet), the lint did not check that every line has a beat (9 beats for 11 lines), `studio` = a grey cyclorama, a new place +
+  a new light every beat, and the planner could silently fall back to the local 7B (the log line "local LLM" was hardcoded, so which model
+  planned it is unknown). Now `planEnv()` requires a cloud provider and sets `LLM_NO_LOCAL=1` (`BLENDER_PLAN_LOCAL=1` forces local).
+- `plan.world` (WORLDS in plan.ts): `medieval_kitchen`, `workshop`, `hangar`, `street`, `mountain`, `bunker`, `studio`. A world = one stage for
+  every set (sets are corners of the same place), a prop kit (the only kinds allowed), one light mood (MOOD) for the whole video. Beats differ
+  by camera only; the per-beat light switch is gone; the "3rd line in one set" rule is comedy-only. Comedy (hero) plans are exempt.
+- `lintPlan(plan, lines)`: no world / a 2nd stage / a prop outside the kit / a MUST SHOW noun (NOUNS: "scale" -> balance, "coins", "map"...)
+  that is not the line's focus/also/target / a beat of only primitive shapes = errors sent back to the LLM. Action `still` = static on purpose
+  (a `none` gets the narration verb: "lifts a cloth" lifted the meat, "open book" spun the book).
+- `medieval_kitchen`: closed stone `kitchen` stage (flagstone floor, castle-stone walls on three sides, plank ceiling + beams, hearth with a
+  fire and a flickering point light, window, shelf of clay jars; camera distance capped to stay inside); props meat / ham (spoiled = id
+  "spoiled"), bread, coins, pile (pepper / salt / cinnamon by id), sack (id "pepper" = full), jar, map (dotted route India -> Europe, grows
+  sideways = unrolls), balance (first prop "on:" it sits in the sinking pan), book, fire + Poly Haven pot, goblet, candle(abra), lantern,
+  chest, cask, basket, bowl, plate, board, jug, bucket, stool, apple, onion, books, ship, table, long_table (two tables). Stacks nest
+  (sack on balance) and things on one table stand side by side by width.
+- s3-spices stills (preview, hand plan `episodes/s3-spices-were-not-used/blender/plan.json`): one warm stone kitchen in every beat; chest,
+  goblets, cask, coins, brass scale, hearth read well. Weak: meat cuts look like smooth stones, the map is pale and simple, the salt heap looks
+  like beads, the pepper jar is a plain clay pot (nothing says "pepper"), the wide hall shot makes the table tiny, no people (the low-poly
+  Quaternius figures clash with the PBR room, so the cook / noble / physician lines are told with objects only).
+
 ## Comedy track (ref G, docs/REF-G-COMEDY.md): same planner, same renderer
 A plan with `"hero": {"asset": "human"}` (style.shape `backfire_chain` tells the LLM; hand-written: `episodes/cg-flight/blender/plan.json`,
 then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` spec:
