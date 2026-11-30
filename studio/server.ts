@@ -31,7 +31,8 @@ import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusB
 import {testPixabayKey, setApiCacheDir, type StockHit} from '../src/stock/providers.js';
 import {PROVIDERS, rank, prepVideo, readStock, creditLines, CACHE_DIR, type StockRecord} from '../src/stock/index.js';
 import crypto from 'node:crypto';
-import {ensureOllama, llmSetupState, ollamaReachable, pickModel, testProvider} from '../src/llm/llm.js';
+import {ensureOllama, llmSetupState, ollamaReachable, pickModel, testProvider, chat as llmChat, STAGE_MODELS} from '../src/llm/llm.js';
+import {Brief, Deck, factsCheck, generateDeck, ingest, rewriteSlide, type Sources} from '../src/deck/deck.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const EPISODES = `${ROOT}episodes/`;
@@ -1065,6 +1066,40 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       if (!p[2] && m === 'GET') return json(res, 200, {id: job.id, episode: job.episode, status: job.status, current: job.current, done: job.done, progress: job.progress, error: job.error});
     }
     if (p[0] === 'renderbox' && m === 'GET') return json(res, 200, await renderBoxStatus()); // PC render box (src/blender/renderbox.ts)
+    // Deck Studio (src/deck/deck.ts): data/decks/<id>/{deck,sources}.json
+    if (p[0] === 'decks') {
+      const DECKS = `${ROOT}data/decks/`, deckDir = (id: string) => { if (!ID_RE.test(id)) throw new HttpError(400, 'Bad deck id.'); return `${DECKS}${id}/`; };
+      const load = (id: string) => { const d = readJson<Deck>(`${deckDir(id)}deck.json`); if (!d) throw new HttpError(404, 'Deck not found.'); return d; };
+      const sources = (id: string) => readJson<Sources>(`${deckDir(id)}sources.json`) ?? {texts: [], tables: []};
+      const save = (d: Deck) => { fs.mkdirSync(deckDir(d.id), {recursive: true}); fs.writeFileSync(`${deckDir(d.id)}deck.json`, JSON.stringify(d, null, 2)); return d; };
+      const ask = (o: Parameters<typeof llmChat>[0]) => llmChat(o);
+      if (!p[1] && m === 'GET') return json(res, 200, fs.existsSync(DECKS) ? fs.readdirSync(DECKS).flatMap(id => { const d = ID_RE.test(id) ? readJson<Deck>(`${DECKS}${id}/deck.json`) : null; return d ? [{id, title: d.title, slides: d.slides.length, theme: d.brief.theme, updatedAt: d.updatedAt}] : []; }).sort((a, b) => b.updatedAt - a.updatedAt) : []);
+      if (!p[1] && m === 'POST') {
+        const b = await body(req);
+        const brief = (() => { try { return Brief.parse(b.brief); } catch (e) { throw new HttpError(400, `brief: ${(e as Error).message.slice(0, 200)}`); } })();
+        const files = Array.isArray(b.files) ? b.files.filter((f): f is {name: string; text: string} => !!f && typeof f.name === 'string' && typeof f.text === 'string').slice(0, 20) : [];
+        const src = ingest(files), id = `${brief.topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'deck'}-${Date.now().toString(36)}`;
+        const deck = await generateDeck(id, brief, src, ask, STAGE_MODELS.draft);
+        fs.mkdirSync(deckDir(id), {recursive: true}); fs.writeFileSync(`${deckDir(id)}sources.json`, JSON.stringify(src));
+        return json(res, 200, save(deck));
+      }
+      if (p[1] && !p[2] && m === 'GET') return json(res, 200, {...load(p[1]), sources: (() => { const s = sources(p[1]); return {texts: s.texts.map(t => t.name), tables: s.tables.map(t => ({name: t.name, columns: t.columns, rows: t.rows.length}))}; })()});
+      if (p[1] && !p[2] && m === 'PUT') { // live edits from the editor: numbers re-checked against the data on every save
+        const cur = load(p[1]), b = await body(req), src = sources(p[1]);
+        const next = (() => { try { return Deck.parse({...cur, ...b, id: cur.id, createdAt: cur.createdAt, updatedAt: Date.now()}); } catch (e) { throw new HttpError(400, (e as Error).message.slice(0, 300)); } })();
+        next.slides = next.slides.map(s => ({...s, problems: [...(s.problems ?? []).filter(x => x.startsWith('chart:')), ...factsCheck(s, src, s.chart?.data?.values ?? [])]}));
+        return json(res, 200, save(next));
+      }
+      if (p[1] && !p[2] && m === 'DELETE') { load(p[1]); fs.rmSync(deckDir(p[1]), {recursive: true, force: true}); return json(res, 200, {ok: true}); }
+      if (p[1] && p[2] === 'slides' && /^\d+$/.test(p[3] ?? '') && p[4] === 'rewrite' && m === 'POST') {
+        const d = load(p[1]), i = Number(p[3]), b = await body(req);
+        if (i >= d.slides.length) throw new HttpError(404, 'No such slide.');
+        const instruction = typeof b.instruction === 'string' && b.instruction.trim() ? b.instruction.slice(0, 500) : 'Make it sharper and more convincing.';
+        const slide = await rewriteSlide(d, i, instruction, sources(p[1]), ask, STAGE_MODELS.draft);
+        d.slides[i] = slide; d.updatedAt = Date.now();
+        return json(res, 200, save(d));
+      }
+    }
     // designed narrator voices (data/voices/<name>.json, docs/TTS.md): list for the channel voice picker, and each reference take to preview
     if (p[0] === 'voices' && p[1] === 'designed' && m === 'GET') {
       const dir = `${ROOT}data/voices/`, names = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^[a-z0-9-]+\.json$/.test(f)).map(f => f.slice(0, -5)) : [];

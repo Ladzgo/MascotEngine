@@ -54,6 +54,13 @@ Rules stay: free only, English videos, one step = one commit + short report, onl
 - **Export:** PDF (print CSS), PPTX (pptxgenjs, MIT), and **deck → narrated video** through the engine (voice + Remotion), so a deck also becomes a Short or a 16:9 explainer.
 - Facts gate: every number on a slide must come from the uploaded data (marked with its source cell/line).
 
+### B1b. Video editor with partial re-render (user 2026-11-30, every format)
+- Timeline in the Studio: beats, captions, pop-up elements (kinetic type, arrows, stickers, lower thirds), SFX, music as layers.
+- Select an element → change text/position/timing/style, or delete it; select a beat → swap clip, new prompt, new voice line.
+- **Only the touched seconds re-render**: segment cache keyed by the inputs hash of each beat range; the final is spliced from cached segments (ffmpeg concat, cut on keyframes / re-encode just the edge GOPs), audio re-mixed for the whole track (cheap).
+- Works for 3d (Blender beat clip + Remotion overlay), commentary and stock alike, because all share the engine's beat timeline.
+- Gates re-run only for the changed beats.
+
 ### B2. More useful tools (ordered)
 1. **Brand kit per channel**: logo, colours, fonts, intro/outro sting, caption style → videos + decks + thumbnails.
 2. **Docs → video**: the same upload as decks → an explainer Short (script with sources from your data).
@@ -70,7 +77,7 @@ Rules stay: free only, English videos, one step = one commit + short report, onl
 1. Engine gates + `make` (lane A, running) · 3D no-fallback/one-world (lane C, running) · Studio shows gates (main).
 2. Storyboard approval gate (A1.4).
 3. Deck Studio MVP: upload → customise → generate → live edit → PDF (main).
-4. Quality ledger + golden check (A1.5).
+4. Video editor with partial re-render (B1b) · quality ledger + golden check (A1.5).
 5. Script gates A2 · voice finish A3 · assembly A6 (agents, one at a time per lane).
 6. Deck: PPTX export, deck → video, brand kit.
 7. Docs → video, reference match, hook lab, per-beat fix, asset browser, dashboards, clipper, publishing.

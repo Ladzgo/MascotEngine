@@ -6,7 +6,7 @@ import {t} from './i18n';
 
 /** Four destinations in one bar (user 2026-11-30: the menu + places + tab row was confusing). Views of a destination are a small switch in the page. */
 export const PLACES: {id: string; label: string; pages: {page: Page; label: string}[]}[] = [
-  {id: 'create', label: 'Create', pages: [{page: 'today', label: 'Start'}, {page: 'new', label: 'New video'}, {page: 'clipper', label: 'Clips'}]},
+  {id: 'create', label: 'Create', pages: [{page: 'today', label: 'Start'}, {page: 'new', label: 'New video'}, {page: 'clipper', label: 'Clips'}, {page: 'decks', label: 'Decks'}]},
   {id: 'ideas', label: 'Ideas', pages: [{page: 'ideas', label: 'Ideas'}]},
   {id: 'library', label: 'Library', pages: [{page: 'library', label: 'Tapes'}, {page: 'pipeline', label: 'Pipeline'}, {page: 'queue', label: 'Queue'}]},
   {id: 'channels', label: 'Channels', pages: [{page: 'channels', label: 'Channels'}, {page: 'calendar', label: 'Calendar'}, {page: 'analytics', label: 'Analytics'}]},
