@@ -65,6 +65,22 @@ test('blender: compilePlan puts every set on its own stage, frames the focus, ke
   assert.deepEqual(framingRepeats(same), []);
 });
 
+test('blender: variety rule - no shot preset or light twice in a row, lint flags repeated shots and 3 lines in one set', () => {
+  const plan = Plan.parse({sets: [{id: 'a', stage: 'studio'}, {id: 'b', stage: 'street'}], props: [{id: 'box', kind: 'box', set: 'a'}, {id: 'pipe', kind: 'pipe', set: 'b'}],
+    beats: [...[1, 2, 3, 4].map(i => ({i, focus: 'box', shot: 'close', action: 'none'})), {i: 5, focus: 'pipe', shot: 'section', action: 'none'}, {i: 6, focus: 'pipe', shot: 'section', action: 'none'}]});
+  const lint = lintPlan(plan);
+  assert.ok(lint.some(e => /line 2: shot close repeats/.test(e)) && !lint.some(e => /line 6: shot/.test(e))); // two cutaways in a row are fine
+  assert.ok(lint.some(e => /line 3: third line in a row in set a/.test(e)) && !lint.some(e => /line 5: third/.test(e)));
+  const s = compilePlan(plan, [0, 1, 2, 3, 4, 5].map(k => ({start: k * 2, end: k * 2 + 2, text: `line ${k + 1}`})), MATERIALS);
+  for (let k = 1; k < s.beats.length; k++) {
+    const [a, b] = [s.beats[k - 1], s.beats[k]];
+    if (b.shot.preset !== 'section') assert.notEqual(b.shot.preset ?? `free${k}`, a.shot.preset, `beat ${k + 1} repeats the shot`);
+    assert.notDeepEqual(b.light, a.light, `beat ${k + 1} repeats the light`);
+  }
+  assert.deepEqual(s.beats.slice(0, 4).map(b => b.shot.preset), ['close', 'macro', 'close', 'macro']);
+  assert.deepEqual(framingRepeats(s), []);
+});
+
 test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, toon look', () => {
   const plan = Plan.parse({hero: {}, sets: [{id: 'home', stage: 'room'}, {id: 'river', stage: 'water'}, {id: 'sky', stage: 'water'}],
     props: [{id: 'bed', kind: 'bed', set: 'home'}, {id: 'phone', kind: 'phone', set: 'home', text: '7:20'}, {id: 'kerb', kind: 'box', set: 'river'},

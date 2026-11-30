@@ -111,7 +111,7 @@ Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low 
 Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
-Rules: one set per real place (usually 1-3 sets); compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
+Rules: one set per real place (usually 2-5 sets; never more than 2 lines in a row in the same set: cut to another place, a second bench, a cutaway); compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
 Output ONLY JSON in this form. Two examples from OTHER episodes (copy the form, not their sets or props):
 "Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
 "Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}`;
@@ -135,6 +135,12 @@ export function lintPlan(plan: Plan): string[] {
     else if (!set.has(beatProp(b))) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
     if (['hit', 'swap'].includes(b.action) && !(b.target && set.get(b.target) === set.get(b.focus))) err.push(`line ${b.i}: ${b.action} needs "target", a prop of the same set`);
   }
+  // variety rule (user): every line a different shot, and no place holds the camera for more than 2 lines in a row
+  plan.beats.forEach((b, k) => {
+    const p = plan.beats[k - 1], s = set.get(beatProp(b));
+    if (p && b.shot === p.shot && b.shot !== 'section') err.push(`line ${b.i}: shot ${b.shot} repeats line ${p.i}: pick another shot`);
+    if (k >= 2 && s && plan.beats.slice(k - 2, k).every(q => set.get(beatProp(q)) === s)) err.push(`line ${b.i}: third line in a row in set ${s}: move one line to another set (a second place / a cutaway)`);
+  });
   return err;
 }
 
@@ -149,6 +155,15 @@ const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number
   macro: {lens: 100, frac: 1.4, yaw: -10, pitch: 6}, overhead: {lens: 35, frac: 0.6, yaw: -10, pitch: 70}, low: {lens: 35, frac: 0.5, yaw: -30, pitch: -10},
   section: {lens: 85, frac: 0.75, yaw: 0, pitch: 2}, dutch: {lens: 40, frac: 0.55, yaw: 25, pitch: 10},
 };
+/** a line that repeats the previous line's shot gets this one instead (section stays: the cutaway is the point; its yaw swings below) */
+const SHOT_ALT: Record<Shot, Shot> = {wide: 'low', medium: 'dutch', close: 'macro', macro: 'close', overhead: 'medium', low: 'medium', section: 'section', dutch: 'medium'};
+/** per-beat key light, cycled so no two beats in a row share one (user: every beat a different light); strength x the world's sun */
+export const LIGHTS = [
+  {sun_elevation: 24, sun_rotation: 140, sun_strength: 1, sun_color: [1, 0.86, 0.68]},   // warm late afternoon from the front left
+  {sun_elevation: 55, sun_rotation: 215, sun_strength: 1.1, sun_color: [1, 0.97, 0.93]}, // high white noon from the right
+  {sun_elevation: 12, sun_rotation: 330, sun_strength: 0.8, sun_color: [1, 0.68, 0.42]}, // low back light: rims, long shadows towards the camera
+  {sun_elevation: 35, sun_rotation: 70, sun_strength: 0.7, sun_color: [0.8, 0.88, 1]},   // cool overcast side light
+] as const;
 
 /** Plan + beat timing -> a validated build.py spec without framing repeats. */
 export function compilePlan(plan: Plan, beats: {start: number; end: number; text: string}[], materials: readonly string[], o: {cutSec?: number} = {}): Spec {
@@ -273,7 +288,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   };
   // ---- beats
   const out: SpecBeat[] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
-  let sectionOn = false, prevFocus = '';
+  let sectionOn = false, prevFocus = '', prevShot = '';
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
     const pb = plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)];
@@ -407,19 +422,20 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
     // camera: size of what must read, framing per shot, never under the floor
     const tool = pb.action === 'hit' && !!pb.target && byId.has(pb.target) && 'tool' in P(focus) && pb.actor !== 'person';
-    const worker = pb.actor === 'person' && w > 5 && pb.shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
+    const shot: Shot = pb.shot === prevShot ? SHOT_ALT[pb.shot] : pb.shot; // variety rule: never the same shot twice in a row
+    const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      pb.shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * 0.45) : 0); // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
-    const f = FILL[pb.shot], dist = subj * f.lens / (20.25 * (pb.shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
+      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * 0.45) : 0); // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
+    const f = FILL[shot], dist = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set always whips (a glide would show the empty space between islands)
       move: prevFocus && (byId.get(prevFocus)!.set !== fp.set || (o.cutSec !== 0 && prevFocus !== focus)) ? 'whip' : 'glide',
       // a hit frames the hand, the tool and the target
-      shot: {preset: pb.shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
       ...(acts.length ? {actions: acts} : {})});
-    prevFocus = focus;
+    prevFocus = focus; prevShot = shot;
   }
   // a dropping prop starts above its spot; hidden ones (and their effects) start invisible
   for (const x of objects) if (hidden.has(x.id)) {
@@ -431,6 +447,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const sh = out[n - 1].shot; sh.yaw = -(sh.yaw ?? 0) + (pass + 1) * 25; sh.dist = r(sh.dist * (pass % 2 ? 0.6 : 1.6)); delete sh.preset;
   }
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
+  const looks = hero ? [LIGHTS[0], LIGHTS[1], LIGHTS[3]] : LIGHTS, sunK = hero ? 4 : outdoor ? 5 : 2.5; // toon: no dark back light
+  out.forEach((b, k) => { const l = looks[k % looks.length]; b.light = {...l, sun_strength: r(l.sun_strength * sunK), sun_color: [...l.sun_color]}; });
   const world = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
     : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {})}; // default haze washes terrain out
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));

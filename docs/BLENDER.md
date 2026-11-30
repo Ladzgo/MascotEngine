@@ -97,6 +97,10 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   beats that repeat the previous framing; the bl-rivet test asserts none. `light` per beat switches the sun (time of day / mood) on the beat's first
   frame. `shake` jitters the camera (vibration reads on mute). `intro` = establishing move inside the beat: the camera starts on the intro shot and
   log-zooms into `shot` by fraction `until` (bl-rivet: whole airliner -> the wing panel in 1.7 s).
+  Planner variety rule (2026-11-30): `lintPlan` rejects a line that repeats the previous line's shot (two `section` lines in a row are allowed)
+  and a third line in a row in the same set (sent back to the LLM on the retry); `compilePlan` still swaps a repeated shot (`SHOT_ALT`: close ->
+  macro, wide -> low, ...) and gives every beat a key light from `LIGHTS` (warm afternoon / white noon / low back light / cool side, strength x
+  the world sun; toon skips the back light), cycled so no two beats in a row share one.
 - **Wear pass** (anti toy look, on by default): every opaque PBR material gets ambient occlusion in creases/contacts (AO distance `wear_dist`, world
   units), roughness noise (+-0.12, `wear_scale`) and low-frequency grime (colour x 0.78..1). Emissive, glass, crack and sky materials are skipped.
   `"wear": 0` turns it off (measured on bl-rivet beat 1: RMSE 2.5 % between wear 0 and 1 - subtle; bevels and the reflection HDRI matter more).
