@@ -184,7 +184,7 @@ async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages
   let res: Response | undefined;
   for (const model of models) {
     // LLM_REASONING_EFFORT=low cuts gpt-oss reasoning tokens, which count against Groq's 200k tokens/day per model
-    const mk = (jsonMode: boolean, max: number) => JSON.stringify({model, temperature: 0.6, max_tokens: max, ...(jsonMode ? {response_format: {type: 'json_object'}} : {}), ...(env.LLM_REASONING_EFFORT && /gpt-oss/.test(model) ? {reasoning_effort: env.LLM_REASONING_EFFORT} : {}), messages: [{role: 'system', content: system}, ...messages]});
+    const mk = (jsonMode: boolean, max: number) => JSON.stringify({model, temperature: Number(env.LLM_TEMPERATURE ?? 0.6), max_tokens: max, ...(jsonMode ? {response_format: {type: 'json_object'}} : {}), ...(env.LLM_REASONING_EFFORT && /gpt-oss/.test(model) ? {reasoning_effort: env.LLM_REASONING_EFFORT} : {}), messages: [{role: 'system', content: system}, ...messages]});
     let body = mk(json, 4096), relaxed = false;
     // Groq's free tier allows ~8k tokens per MINUTE per model: most 429s clear in seconds (retry-after), only a "per day" one means the quota is spent
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -218,7 +218,7 @@ async function viaOllamaUnlocked(system: string, messages: ChatMsg[], json: bool
   try {
     res = await fetch(`${host}/api/chat`, {
       method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(ollamaTimeoutMs(model, env)),
-      body: JSON.stringify({model, stream: true, keep_alive: env.OLLAMA_KEEP_ALIVE || '30s', ...(json ? {format: 'json'} : {}), options: {temperature: 0.6, num_ctx: 8192}, messages: [{role: 'system', content: system}, ...messages]}),
+      body: JSON.stringify({model, stream: true, keep_alive: env.OLLAMA_KEEP_ALIVE || '30s', ...(json ? {format: 'json'} : {}), options: {temperature: Number(env.LLM_TEMPERATURE ?? 0.6), num_ctx: 8192}, messages: [{role: 'system', content: system}, ...messages]}),
     });
   } catch (e) {
     if ((e as Error).name === 'TimeoutError') throw new Error(`Ollama model "${model}" took longer than ${ollamaTimeoutMs(model, env) / 1000}s for one answer (set LLM_TIMEOUT_MS to allow more).`);

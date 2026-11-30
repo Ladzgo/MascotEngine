@@ -1,10 +1,10 @@
 {
   "ok": true,
-  "summary": "Boat is lifted using water pressure and weight shifts.",
-  "hookQuestion": "How do you lift a boat uphill using nothing but water?",
+  "summary": "Water fills a sealed chamber, buoying the boat upward until it reaches the higher water level.",
+  "hookQuestion": "How can a boat be lifted uphill using only water?",
   "answersHook": true,
   "oneTakeaway": true,
-  "why": "Clear sequence of steps to lift boat using water pressure.",
+  "why": "Clear step-by-step causal chain from gate opening to final exit explains the mechanism.",
   "hash": "bb95b9277cba",
-  "at": "2026-11-30T04:46:13.837Z"
+  "at": "2026-11-30T09:44:44.449Z"
 }

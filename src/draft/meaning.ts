@@ -50,15 +50,20 @@ export function parseMute(j: any, nLines: number): MuteVerdict {
  *  a failed call waits and retries (`retries`, `waitMs`) instead of being skipped, so a rate limit cannot swap in a different judge. */
 export async function muteJudge(client: Client, shots: string[], lines: string[], o: {model?: string; runs?: number; retries?: number; waitMs?: number; log?: (m: string) => void} = {}): Promise<MuteVerdict & {model: string; scores: number[]}> {
   const model = o.model ?? STAGE_MODELS.judge, runs: MuteVerdict[] = [];
-  for (let r = 0; r < (o.runs ?? 3); r++) {
-    for (let k = 0; ; k++) {
-      try { runs.push(await muteOnce(client, model, shots, lines)); break; } catch (e) {
-        if (k >= (o.retries ?? 3)) throw e;
-        o.log?.(`mute judge ${model}: ${(e as Error).message.slice(0, 80)}; retry in ${((o.waitMs ?? 30000) * (k + 1)) / 1000} s`);
-        await new Promise(res => setTimeout(res, (o.waitMs ?? 30000) * (k + 1)));
+  // at the default 0.6 the same script scored 4,4,4 then 7,4,7 (cm-canallock): a judge samples at temperature 0 (LLM_TEMPERATURE overrides)
+  const savedT = process.env.LLM_TEMPERATURE;
+  process.env.LLM_TEMPERATURE ??= '0';
+  try {
+    for (let r = 0; r < (o.runs ?? 3); r++) {
+      for (let k = 0; ; k++) {
+        try { runs.push(await muteOnce(client, model, shots, lines)); break; } catch (e) {
+          if (k >= (o.retries ?? 3)) throw e;
+          o.log?.(`mute judge ${model}: ${(e as Error).message.slice(0, 80)}; retry in ${((o.waitMs ?? 30000) * (k + 1)) / 1000} s`);
+          await new Promise(res => setTimeout(res, (o.waitMs ?? 30000) * (k + 1)));
+        }
       }
     }
-  }
+  } finally { if (savedT === undefined) delete process.env.LLM_TEMPERATURE; else process.env.LLM_TEMPERATURE = savedT; }
   const sorted = [...runs].sort((a, b) => a.score - b.score), mid = sorted[Math.floor((sorted.length - 1) / 2)];
   o.log?.(`mute judge ${model}: scores ${runs.map(x => x.score).join(', ')} -> median ${mid.score}`);
   return {...mid, model, scores: runs.map(x => x.score)};

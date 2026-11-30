@@ -118,25 +118,21 @@
     }
   ],
   "mute": {
-    "score": 5,
-    "ok": false,
-    "story": "A canal boat is lifted using the force of water through a series of gates and locks, with people manually operating the system.",
+    "score": 7,
+    "ok": true,
+    "story": "A group of people manually operate a canal lock, pushing heavy gates and beams to guide a blue narrowboat through a stone chamber. As water flows and levels change, the boat rises and exits the lock, moving forward along the canal.",
     "invisible": [
-      2,
-      3,
-      8,
-      10
+      5,
+      11
     ],
-    "why": "Main story visible but some actions and steps are not shown, such as lifting the beam and opening the gates.",
-    "hash": "bb95b9277cba",
+    "why": "Visuals show the mechanical process of the lock clearly, but the specific action of winding a paddle and the time duration are not depicted.",
     "model": "openai/gpt-oss-120b",
     "scores": [
-      4,
-      5,
+      7,
+      7,
       7
-    ]
+    ],
+    "hash": "bb95b9277cba"
   },
-  "openIssues": [
-    "mute test 5/10: lines 2, 3, 8, 10 say something their shots do not show (Main story visible but some actions and steps are not shown, such as lifting the beam and opening the gates.); re-anchor them to shots that show it or say what the shots show."
-  ]
+  "openIssues": []
 }
