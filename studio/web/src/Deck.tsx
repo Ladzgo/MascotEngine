@@ -166,6 +166,7 @@ function Editor({id}: {id: string}) {
         <button className="btn sm" onClick={undo} disabled={!hist.current.length} title="Undo (⌘Z)">Undo</button>
         <button className="btn sm" onClick={() => window.print()}>Export PDF</button>
         <a className="btn sm" href={`/api/decks/${d.id}/pptx`} download>Export PPTX</a>
+        <button className="btn sm" disabled={busy} title="Narrated 9:16 explainer from these slides (numbers carried over); opens it in the editor" onClick={async () => { setBusy(true); try { const r = await fetch(`/api/decks/${d.id}/video`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({format: 'short'})}), j = await r.json(); if (!r.ok) throw new Error(j.error ?? 'Failed'); location.hash = `#/ep/${j.episode}/script`; } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>Make video</button>
         <button className="btn sm primary" onClick={() => { setPresent(true); void document.documentElement.requestFullscreen?.().catch(() => {}); }}>Present</button>
       </div>
       {err && <div className="alert" role="alert"><span>{err}</span><button className="btn ghost sm" onClick={() => setErr(null)}>Dismiss</button></div>}

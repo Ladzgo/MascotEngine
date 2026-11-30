@@ -37,6 +37,7 @@ import crypto from 'node:crypto';
 import {ensureOllama, llmSetupState, ollamaReachable, pickModel, testProvider, chat as llmChat, STAGE_MODELS} from '../src/llm/llm.js';
 import {Brief, Deck, factsCheck, generateDeck, ingest, rewriteSlide, type Sources} from '../src/deck/deck.js';
 import {deckPptx} from '../src/deck/pptx.js';
+import {narrate, toEpisode} from '../src/deck/toVideo.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const EPISODES = `${ROOT}episodes/`;
@@ -1104,6 +1105,14 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         const next = (() => { try { return Deck.parse({...cur, ...b, id: cur.id, createdAt: cur.createdAt, updatedAt: Date.now()}); } catch (e) { throw new HttpError(400, (e as Error).message.slice(0, 300)); } })();
         next.slides = next.slides.map(s => ({...s, problems: [...(s.problems ?? []).filter(x => x.startsWith('chart:')), ...factsCheck(s, src, s.chart?.data?.values ?? [])]}));
         return json(res, 200, save(next));
+      }
+      if (p[1] && p[2] === 'video' && m === 'POST') { // deck -> narrated explainer episode; voice/render via the normal workspace
+        const d = load(p[1]), b = await body(req), format = b.format === 'wide' ? 'wide' : 'short';
+        const base = `deck-${d.id.replace(/-[a-z0-9]+$/, '').slice(0, 40)}`.replace(/-+$/, '');
+        let eid = base; for (let k = 2; fs.existsSync(`${EPISODES}${eid}`); k++) eid = `${base}-${k}`;
+        const ep = toEpisode(d, await narrate(d, ask, STAGE_MODELS.draft), {id: eid, format, channel: typeof b.channel === 'string' && ID_RE.test(b.channel) ? b.channel : undefined});
+        fs.mkdirSync(`${EPISODES}${eid}`, {recursive: true}); fs.writeFileSync(`${EPISODES}${eid}/episode.json`, `${JSON.stringify(ep, null, 2)}\n`);
+        return json(res, 200, {episode: eid});
       }
       if (p[1] && p[2] === 'pptx' && m === 'GET') {
         const d = load(p[1]), buf = await deckPptx(d);
