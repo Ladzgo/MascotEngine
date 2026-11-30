@@ -35,6 +35,7 @@ import {PROVIDERS, rank, prepVideo, readStock, creditLines, CACHE_DIR, type Stoc
 import crypto from 'node:crypto';
 import {ensureOllama, llmSetupState, ollamaReachable, pickModel, testProvider, chat as llmChat, STAGE_MODELS} from '../src/llm/llm.js';
 import {Brief, Deck, factsCheck, generateDeck, ingest, rewriteSlide, type Sources} from '../src/deck/deck.js';
+import {deckPptx} from '../src/deck/pptx.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const EPISODES = `${ROOT}episodes/`;
@@ -1102,6 +1103,11 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         const next = (() => { try { return Deck.parse({...cur, ...b, id: cur.id, createdAt: cur.createdAt, updatedAt: Date.now()}); } catch (e) { throw new HttpError(400, (e as Error).message.slice(0, 300)); } })();
         next.slides = next.slides.map(s => ({...s, problems: [...(s.problems ?? []).filter(x => x.startsWith('chart:')), ...factsCheck(s, src, s.chart?.data?.values ?? [])]}));
         return json(res, 200, save(next));
+      }
+      if (p[1] && p[2] === 'pptx' && m === 'GET') {
+        const d = load(p[1]), buf = await deckPptx(d);
+        res.writeHead(200, {'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'Content-Disposition': `attachment; filename="${d.id}.pptx"`, 'Content-Length': buf.length});
+        res.end(buf); return true;
       }
       if (p[1] && !p[2] && m === 'DELETE') { load(p[1]); fs.rmSync(deckDir(p[1]), {recursive: true, force: true}); return json(res, 200, {ok: true}); }
       if (p[1] && p[2] === 'slides' && /^\d+$/.test(p[3] ?? '') && p[4] === 'rewrite' && m === 'POST') {

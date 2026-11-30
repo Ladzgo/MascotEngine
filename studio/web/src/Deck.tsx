@@ -165,6 +165,7 @@ function Editor({id}: {id: string}) {
         <select className="input sm" value={th} aria-label="Theme" onChange={e => commit({...d, brief: {...d.brief, theme: e.target.value as Theme}})}>{THEMES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         <button className="btn sm" onClick={undo} disabled={!hist.current.length} title="Undo (⌘Z)">Undo</button>
         <button className="btn sm" onClick={() => window.print()}>Export PDF</button>
+        <a className="btn sm" href={`/api/decks/${d.id}/pptx`} download>Export PPTX</a>
         <button className="btn sm primary" onClick={() => { setPresent(true); void document.documentElement.requestFullscreen?.().catch(() => {}); }}>Present</button>
       </div>
       {err && <div className="alert" role="alert"><span>{err}</span><button className="btn ghost sm" onClick={() => setErr(null)}>Dismiss</button></div>}
