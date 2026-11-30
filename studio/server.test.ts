@@ -248,3 +248,34 @@ test('stock swap API: lists beats, rejects unknown scene / short query / hits th
     assert.equal((await fetch(`${BASE}/api/stock-cache/..%2Fpackage.json`)).status === 200, false);
   } finally { await new Promise(r => setTimeout(r, 500)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-stock')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
 });
+
+test('commentary sources API: candidates + picked mix with licence/credit/shots, approve/reject per clip, frame 404 without a download', async () => {
+  const id = `zz-src-${process.pid}`, dir = `${ROOT}episodes/${id}/`, post = (u: string, b: object) => fetch(`${BASE}${u}`, {method: 'POST', headers: J, body: JSON.stringify(b)});
+  const src = (videoId: string) => ({videoId, url: `https://www.youtube.com/watch?v=${videoId}`, title: `T ${videoId}`, channel: `C ${videoId}`, channelUrl: '', license: 'CC BY 3.0 (YouTube Creative Commons)', durSec: 100, views: 1, score: 1});
+  try {
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(`${dir}source.json`, JSON.stringify([src('zzzzzzzzzz1')]));
+    fs.writeFileSync(`${dir}candidates.json`, JSON.stringify([src('zzzzzzzzzz1'), src('zzzzzzzzzz2')]));
+    fs.writeFileSync(`${dir}shotlist.json`, JSON.stringify({videoId: 'mix', shots: [{n: 1, start: 2, end: 4, desc: 'a funnel', x: 0.5, text: false, quality: 7, motion: 20, v: 'zzzzzzzzzz1'}]}));
+    const g = await (await fetch(`${BASE}/api/episodes/${id}/sources`)).json() as {sources: {videoId: string; picked: boolean; credit: string; shots: {n: number}[]; frames: number[]; review: string | null}[]};
+    assert.deepEqual(g.sources.map(s => [s.videoId, s.picked, s.shots.length]), [['zzzzzzzzzz1', true, 1], ['zzzzzzzzzz2', false, 0]]);
+    assert.match(g.sources[0].credit, /"T zzzzzzzzzz1" by C zzzzzzzzzz1, CC BY 3\.0/);
+    assert.deepEqual(g.sources[0].frames, [3]); assert.deepEqual(g.sources[1].frames, [25, 50, 75]);
+    assert.deepEqual((await (await post(`/api/episodes/${id}/sources/zzzzzzzzzz2`, {review: 'rejected'})).json() as {reviews: object}).reviews, {zzzzzzzzzz2: 'rejected'});
+    assert.equal((await post(`/api/episodes/${id}/sources/zzzzzzzzzz2`, {review: 'maybe'})).status, 422);
+    assert.equal((await post(`/api/episodes/${id}/sources/zzzzzzzzzz9`, {review: 'approved'})).status, 404);
+    assert.equal(JSON.parse(fs.readFileSync(`${dir}source-review.json`, 'utf8')).zzzzzzzzzz2, 'rejected');
+    await post(`/api/episodes/${id}/sources/zzzzzzzzzz2`, {review: null});
+    assert.deepEqual(JSON.parse(fs.readFileSync(`${dir}source-review.json`, 'utf8')), {});
+    assert.equal((await fetch(`${BASE}/api/episodes/${id}/sources/zzzzzzzzzz1/frame?t=3`)).status, 404);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('designed voices: list for the picker, each reference take served, unknown names are 404', async () => {
+  const r = await (await fetch(`${BASE}/api/voices/designed`)).json() as {voices: {id: string; name: string; design: string}[]};
+  assert.ok(r.voices.some(v => v.id === 'qwen:storyteller' && v.design));
+  const wav = await fetch(`${BASE}/api/voices/designed/storyteller`);
+  assert.equal(wav.status, 200);
+  assert.equal((await fetch(`${BASE}/api/voices/designed/nope`)).status, 404);
+  assert.equal((await fetch(`${BASE}/api/voices/designed/..%2Fsecret`)).status, 404);
+});

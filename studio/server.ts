@@ -22,6 +22,7 @@ import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
+import {listSources, setReview, sourceFrame, VIDEO_ID} from '../src/commentary/review.js';
 import {scriptHash} from '../src/draft/meaning.js';
 import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusBody, NewEpisodeBody, NotesBody, QueueBody, RegenerateBody, SettingsBody, LlmProviderBody, StockKeyBody, ThumbBody, ChannelBody, DraftBody, GenerateBody, IdeasGenerateBody, MakeBody, parseBody, PresetBody, StatusBody} from './schemas.js';
 import {testPixabayKey, setApiCacheDir, type StockHit} from '../src/stock/providers.js';
@@ -838,6 +839,17 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         const hooks = Array.isArray(meta.hooks) ? (meta.hooks as unknown[]).filter((h): h is string => typeof h === 'string').slice(0, 6) : [];
         return json(res, 200, {format: ep0.style?.format ?? null, lines, hooks, shots: shotlist?.map(x => ({n: x.n, start: x.start, end: x.end, desc: x.desc ?? ''})) ?? null, checks: lineChecks(ep0.style?.format, say, lines, shotlist?.map(x => x.n))});
       }
+      if (p[2] === 'sources') { // commentary source browser: candidate clips + licence/credit/peek/shots, approve/reject per clip, frames
+        if (p.length === 3 && m === 'GET') return json(res, 200, {sources: listSources(d)});
+        const vid = p[3] ?? '';
+        if (!VIDEO_ID.test(vid) || !listSources(d).some(s => s.videoId === vid)) return json(res, 404, {error: 'Unknown source clip.'});
+        if (p.length === 4 && m === 'POST') {
+          const v = (await body(req)).review;
+          if (v !== 'approved' && v !== 'rejected' && v !== null) throw new HttpError(422, 'review must be "approved", "rejected" or null.');
+          return json(res, 200, {reviews: setReview(d, vid, v)});
+        }
+        if (p[4] === 'frame' && p.length === 5 && m === 'GET') { const f = sourceFrame(vid, Number(url.searchParams.get('t'))); if (!f) return json(res, 404, {error: 'No frame (source not downloaded or bad t).'}); return sendFile(req, res, f); }
+      }
       if (p[2] === 'stock') { // per-beat "Swap image": search licensed hits, pick one (uses the src/stock providers; only hits returned by our own search can be downloaded)
         const epFile = `${d}episode.json`, ep0 = Episode.parse(readJson(epFile)), sceneNo = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n >= ep0.scenes.length) throw new HttpError(422, 'Unknown scene.'); return n; };
         const env = {...process.env, ...readEnv()} as Record<string, string | undefined>;
@@ -1035,6 +1047,14 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         const was = job.status; job.status = 'cancelled'; job.current = null; if (was === 'running') job.child?.kill(); emit(job); if (was === 'queued') pump(); return json(res, 200, {ok: true});
       }
       if (!p[2] && m === 'GET') return json(res, 200, {id: job.id, episode: job.episode, status: job.status, current: job.current, done: job.done, progress: job.progress, error: job.error});
+    }
+    // designed narrator voices (data/voices/<name>.json, docs/TTS.md): list for the channel voice picker, and each reference take to preview
+    if (p[0] === 'voices' && p[1] === 'designed' && m === 'GET') {
+      const dir = `${ROOT}data/voices/`, names = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^[a-z0-9-]+\.json$/.test(f)).map(f => f.slice(0, -5)) : [];
+      if (!p[2]) return json(res, 200, {voices: names.map(n => { const c = readJson<{design?: string}>(`${dir}${n}.json`); return {id: `qwen:${n}`, name: n, design: c?.design ?? ''}; })});
+      if (!names.includes(p[2])) throw new HttpError(404, 'Unknown voice.');
+      const ref = readJson<{ref?: string}>(`${dir}${p[2]}.json`)?.ref;
+      return sendFile(req, res, path.join(dir, path.normalize(ref ?? '').replace(/^(\.\.[/\\])+/, '')));
     }
     if (p[0] === 'voices' && m === 'GET') return json(res, 200, {lang: url.searchParams.get('lang') ?? 'en', engines: voiceEngines(url.searchParams.get('lang') ?? 'en')});
     if (p[0] === 'voice-preview') {

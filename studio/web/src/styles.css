@@ -519,3 +519,12 @@ a.link:hover, .hint a:hover, .empty-box a:not(.btn):hover { background-size: 100
 .nv > section.nv-step:last-of-type { background: var(--raise); border: 1px solid var(--line-2); border-radius: 18px; padding: var(--s4) var(--s5); }
 .nv-tl li.done .nv-dot { background: none; color: var(--ok); } .nv-tl li:not(.done):not(.now) .nv-dot { background: none; }
 .nv-tl li.now .nv-dot { box-shadow: none; color: var(--accent-text); animation: blink 1s steps(2) infinite; }
+
+/* voice picker (channel / episode style) */
+.voice-pick ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.voice-pick li { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.vp { flex: 1; display: grid; gap: 2px; text-align: left; background: none; border: 0; color: var(--text); padding: 10px 0; cursor: pointer; }
+.vp b { font: 500 var(--t-sm) var(--sans); text-transform: capitalize; } .vp small { font-size: var(--t-xs); color: var(--muted); }
+.vp[aria-checked='true'] { box-shadow: inset 2px 0 0 var(--accent); padding-left: 10px; }
+.vp-play { flex: none; width: 40px; background: none; border: 0; color: var(--text-2); cursor: pointer; font-size: 12px; }
+.vp-play:hover { color: var(--accent-text); }
