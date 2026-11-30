@@ -53,4 +53,5 @@ Read-only and cheap (no ffmpeg, no LLM). To run: spawn `npm run make -- <id> [--
 
 ## Done
 - `6140be9` blender gates: one world for comedy too, lint errors never rendered, kept plan must pass today's lint.
+- lane A: src/engine (gates.ts, checks.ts, tracks.ts, make.ts), `npm run make`, make3d alias, `render --final` checks the visuals gate live (cg-flight is refused: 3 flat beats + plan lint).
 - `837e53a` studio/lanes.ts: Mac/PC lane lock, RAM guard, stage ETA (to be wired into the queue).

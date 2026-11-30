@@ -84,6 +84,13 @@ async function main() {
         const why = sentenceBlock(v, ep.scenes.map(s => s.narration));
         if (why) { console.error(`render --final refused: ${why}. Rewrite the script or pass --force.`); process.exit(1); }
       }
+      if (rest.includes('--final')) { // engine v2 visuals gate, checked now (the Studio queue renders without make): blank, frozen, short clips or a lint-failing 3D plan never reach a final
+        const {visualsCheck} = await import('../engine/checks.js'), {writeGate} = await import('../engine/gates.js'), {trackOf} = await import('../engine/tracks.js');
+        const dir = episodeDir(id), c = visualsCheck(dir, {track: trackOf(loadEpisode(id).style?.format)});
+        const g = writeGate(dir, 'visuals', {...c, force: rest.includes('--force')});
+        if (!g.ok && !g.forced) { console.error(`render --final refused: visuals gate failed (build/gates.json):\n${g.problems.map(p => `  - ${p}`).join('\n')}\nFix the clips or pass --force.`); process.exit(1); }
+        if (g.forced) console.warn(`render --final: visuals gate FORCED past ${g.problems.length} problem(s)`);
+      }
       await render(id, rest.includes('--final') ? 'final' : 'preview');
       break;
     }
