@@ -95,6 +95,8 @@ export const SpecObject = z.object({
   bone: z.boolean().optional(),
   fill: rgb.optional(),
   tilt: z.number().optional(),
+  /** secondary motion: rides on that object's location through a damped spring (trails a start, swings past a stop, leans with the lag) */
+  follow: z.string().optional(),
 });
 
 export const SpecAction = z.object({
@@ -111,6 +113,10 @@ export const SpecAction = z.object({
   /** loosen: max tilt in degrees of the precessing wobble (default 4) */
   wobble: z.number().nonnegative().optional(),
   anim: z.string().optional(),
+  /** move/rotate/scale/squash/appear/grow/open: "weight" = anticipation (back off by `antic`) -> action -> overshoot (`over`) -> settle */
+  ease: z.enum(['weight']).optional(),
+  antic: z.number().nonnegative().optional(),
+  over: z.number().nonnegative().optional(),
 });
 
 /** shot presets build.py fills in (SHOT_PRESETS there; the beat's own keys win): one per framing, so beats can differ */
@@ -169,7 +175,7 @@ export const Spec = z.object({
   if (ids.size !== s.objects.length) ctx.addIssue({code: 'custom', message: 'duplicate object id'});
   for (const o of s.objects) for (const p of o.props ?? []) ids.add(`${o.id}_${p}`);
   if (s.section) ids.add('section');
-  for (const o of s.objects) for (const k of ['parent', 'carve', 'holds'] as const) if (o[k] && !ids.has(o[k]!)) ctx.addIssue({code: 'custom', message: `${o.id}.${k}: unknown id ${o[k]}`});
+  for (const o of s.objects) for (const k of ['parent', 'carve', 'holds', 'follow'] as const) if (o[k] && !ids.has(o[k]!)) ctx.addIssue({code: 'custom', message: `${o.id}.${k}: unknown id ${o[k]}`});
   s.objects.forEach((o, i) => { if (o.holds && s.objects.findIndex(x => x.id === o.holds) > i) ctx.addIssue({code: 'custom', message: `${o.id}: the held tool ${o.holds} must come first`}); });
   s.beats.forEach((b, i) => {
     if (b.end <= b.start) ctx.addIssue({code: 'custom', message: `beat ${i + 1}: end <= start`});

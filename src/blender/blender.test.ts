@@ -218,6 +218,16 @@ test('blender: comedy prompt - every example is one world on one stage, the come
   assert.ok(at[1] < fans[1] - 2, `${at} vs ${fans}`);
 });
 
+test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {
+  const p = structuredClone(EXAMPLE_COMEDY) as unknown as Plan;
+  p.beats[2].hero!.gag = 'squash'; p.props.push({id: 'cask', kind: 'barrel', set: 'crossing', place: 'on:bus'});
+  const s = compilePlan(Plan.parse(p), p.beats.map((_, k) => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  for (const k of [2, 4]) for (const a of s.beats[k].actions!.filter(a => a.id === 'hero' && !['place', 'play', 'show'].includes(a.do))) assert.ok(a.at![1] <= 0.8 + 1e-9, `beat ${k + 1} ${a.do} ${a.at}`);
+  assert.equal(s.beats[2].actions!.find(a => a.do === 'squash')!.ease, 'weight');
+  assert.equal(s.beats[5].actions!.find(a => a.id === 'bus' && a.do === 'move')!.ease, 'weight');
+  assert.equal(s.objects.find(o => o.id === 'cask')!.follow, 'bus');
+});
+
 test('blender: every PROPS model is in the asset catalog', async () => {
   const {catalog} = await import('./assets.js');
   const names = new Set(catalog().map(a => a.name));

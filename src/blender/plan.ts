@@ -564,28 +564,28 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const size = op ? Math.max(PROPS[op.kind].w, PROPS[op.kind].h) : w;
       const tz = op ? top(oid) : fz + h;
       switch (a) {
-        case 'appear': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'appear', at: [0.12, 0.45]}); break;
+        case 'appear': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'appear', at: [0.12, 0.45], ease: 'weight'}); break;
         case 'grow': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'grow', axis: op?.kind === 'map' || op?.kind === 'arrow' ? 'x' : 'z', at: [0.12, 0.6]}); break; // a map unrolls sideways, an arrow extends
         case 'drop': acts.push({id: oid, do: 'show', at: [0.08, 0.1]}, {id: oid, do: 'move', to: loc, at: [0.1, 0.4]}); break;
         case 'vanish': acts.push({id: oid, do: 'vanish', at: [0.15, 0.5]}, {id: oid, do: 'hide', at: [0.5, 0.52]}); break;
         case 'hide': acts.push({id: oid, do: 'hide', at: [0.8, 0.85]}); break;
         case 'fall': acts.push({id: oid, do: 'move', by: [0, 0, r(-Math.max(ph * 6, 1.5))], at: [0.2, 0.8]}, {id: oid, do: 'rotate', by: [35, 0, 0], at: [0.2, 0.8]}); break;
-        case 'lift': acts.push({id: oid, do: 'move', by: [0, 0, r(Math.max(ph, size * 0.6))], at: [0.15, 0.7]}); break;
+        case 'lift': acts.push({id: oid, do: 'move', by: [0, 0, r(Math.max(ph, size * 0.6))], at: [0.15, 0.7], ease: 'weight'}); break;
         case 'slide_out': acts.push({id: oid, do: 'loosen', by: [0, 0, r(ph * 0.7)], turns: 0.4, wobble: 6, amount: r(ph * 0.03), at: [0.1, 0.9]}); break;
         case 'spin': acts.push({id: oid, do: 'spin', turns: 2, at: [0.1, 0.9]}); break;
         case 'unscrew': acts.push({id: oid, do: 'loosen', turns: -3, by: [0, 0, r(ph * 0.5)], wobble: 3, amount: r(ph * 0.015), at: [0.1, 0.9]}); break;
-        case 'squash': acts.push({id: oid, do: 'squash', amount: 0.4, at: [0.2, 0.8]}); break;
+        case 'squash': acts.push({id: oid, do: 'squash', amount: 0.4, at: [0.2, 0.8], ease: 'weight'}); break;
         case 'glow': acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
         case 'cool': acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
-        case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85]}); break;
-        case 'tilt': acts.push({id: oid, do: 'rotate', by: [0, 70, 0], at: [0.15, 0.7]}); break;
+        case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85], ease: 'weight'}); break;
+        case 'tilt': acts.push({id: oid, do: 'rotate', by: [0, 70, 0], at: [0.15, 0.7], ease: 'weight'}); break;
         case 'roll': { // tips onto its side (axis along Y), rolls along +X on its radius; framed on its path, later lines find it there
           const by: V3 = [r(size * 4), 0, r(op ? PROPS[op.kind].w / 2 : size / 2)];
           acts.push({id: oid, do: 'rotate', by: [90, 0, 0], at: [0.05, 0.2]}, {id: oid, do: 'move', by, at: [0.2, 0.9]}, {id: oid, do: 'spin', axis: 'y', turns: 2, at: [0.2, 0.9]});
           if (pos[oid]) pos[oid] = [r(pos[oid][0] + by[0]), pos[oid][1], pos[oid][2]]; break;
         }
         case 'pulse': for (const [u0, u1, s] of [[0.1, 0.3, 1.15], [0.3, 0.5, 1], [0.5, 0.7, 1.15], [0.7, 0.9, 1]] as const) acts.push({id: oid, do: 'scale', to: s, at: [u0, u1]}); break;
-        case 'swell': acts.push({id: oid, do: 'scale', to: 1.15, at: [0.15, 0.7]}); break;
+        case 'swell': acts.push({id: oid, do: 'scale', to: 1.15, at: [0.15, 0.7], ease: 'weight'}); break;
         case 'shake': {
           acts.push({id: oid, do: 'shake', amount: r(size * 0.02), at: [0.08, 0.92]});
           objects.push({id: fxId, part: 'shakelines', material: 'paint_white', radius: r(size * 0.7), thickness: r(size * 0.025), loc: [loc[0], loc[1], r(loc[2] + ph / 2)], hidden: true});
@@ -626,7 +626,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'walk': acts.push({id: oid, do: 'move', by: [r(size * 2), 0, 0], at: [0.1, 0.9]}); break;
         case 'drive': case 'fly': { // vehicles: along +X (fly also climbs); a hero on/in/under it rides along; later lines find it where it stopped
           const by: V3 = a === 'fly' ? [r(size * 1.2), 0, r(size * 0.3)] : [r(size * 1.5), 0, 0];
-          acts.push({id: oid, do: 'move', by, at: [0.1, 0.9]}); rideBy[oid] = by; if (pos[oid]) pos[oid] = [r(pos[oid][0] + by[0]), pos[oid][1], r(pos[oid][2] + by[2])]; break;
+          acts.push({id: oid, do: 'move', by, at: [0.1, 0.9], ease: 'weight'}); rideBy[oid] = by; if (pos[oid]) pos[oid] = [r(pos[oid][0] + by[0]), pos[oid][1], r(pos[oid][2] + by[2])]; break;
         }
         case 'splash': {
           if (heroFocus && oid === focus) { heroSplash = true; break; } // splashes where the hero lands (below)
@@ -634,7 +634,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           objects.push({id: fxId, part: 'splash', radius: r(sz * 0.4), length: r(sz), loc: [loc[0], loc[1], loc[2]], hidden: true});
           acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'appear', at: [0.12, 0.4]}, {id: fxId, do: 'hide', at: [0.95, 0.97]}); break;
         }
-        case 'needle': if (obj(`${oid}_needle`)) acts.push({id: `${oid}_needle`, do: 'rotate', to: [0, 110, 0], at: [0.15, 0.7]}); break;
+        case 'needle': if (obj(`${oid}_needle`)) acts.push({id: `${oid}_needle`, do: 'rotate', to: [0, 110, 0], at: [0.15, 0.7], ease: 'weight', antic: 0.05}); break;
         default: break;
       }
     };
@@ -661,7 +661,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (hb.arc) {
         const half = (u: number): V3 => [r(go[0] / 2), r(go[1] / 2), r(go[2] / 2 + u)];
         acts.push({id: 'hero', do: 'move', by: half(hb.arc), at: [0.05, 0.45]}, {id: 'hero', do: 'move', by: half(-hb.arc), at: [0.45, 0.85]});
-      } else if (go.some(v => v)) acts.push({id: 'hero', do: 'move', by: go, at: ride ? [0.1, 0.9] : [0.05, 0.95]});
+      } else if (go.some(v => v)) acts.push({id: 'hero', do: 'move', by: go, at: ride ? [0.1, 0.9] : [0.05, 0.95], ...(ride ? {ease: 'weight' as const} : {})}); // rides the vehicle's weighted move
       const end: V3 = [r(start[0] + go[0]), r(start[1] + go[1]), r(start[2] + go[2])];
       if (heroSplash) {
         const fxId = `hero_splash${k + 1}`;
@@ -671,9 +671,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       // cartoon gags (ref G: every attempt backfires in a different way), all from existing parts / actions
       const gfx = `hero_${hb.gag}${k + 1}`, head: V3 = [end[0], end[1], r(end[2] + 1.62)]; // round the head: a ring above it left a close shot's frame
       switch (hb.gag) {
-        case 'squash': acts.push({id: 'hero', do: 'squash', amount: 0.65, at: [0.35, 0.42]}, {id: 'hero', do: 'scale', to: 1, at: [0.85, 0.97]}); break; // pancake, pops back
+        case 'squash': acts.push({id: 'hero', do: 'squash', amount: 0.65, at: [0.2, 0.5], ease: 'weight'}, {id: 'hero', do: 'scale', to: 1, at: [0.85, 0.97], ease: 'weight', antic: 0}); break; // pancake (stretches up first), pops back with a wobble
         case 'spin': acts.push({id: 'hero', do: 'spin', turns: 4, at: [0.1, 0.85]}); break;
-        case 'launch': acts.push({id: 'hero', do: 'move', by: [0, 0, 14], at: [0.4, 0.75]}); end[2] = r(end[2] + 14); break; // shot out of the top of the frame
+        case 'launch': acts.push({id: 'hero', do: 'squash', amount: 0.3, at: [0.25, 0.4], ease: 'weight', antic: 0, over: 0}, {id: 'hero', do: 'scale', to: [0.8, 0.8, 1.4], at: [0.4, 0.5]}, {id: 'hero', do: 'move', by: [0, 0, 14], at: [0.4, 0.75]}, {id: 'hero', do: 'scale', to: 1, at: [0.9, 0.92]}); // crouch (anticipation), stretch as he shoots up end[2] = r(end[2] + 14); break; // shot out of the top of the frame
         case 'shiver':
           acts.push({id: 'hero', do: 'shake', amount: 0.05, axis: 'x', at: [0.08, 0.92]});
           objects.push({id: gfx, part: 'shakelines', material: 'paint_white', radius: 0.7, thickness: 0.03, loc: [end[0], end[1], r(end[2] + 1.1)], hidden: true});
@@ -691,9 +691,13 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'tumble': // head over heels: one flip in the air
           acts.push({id: 'hero', do: 'move', by: [0, 0, 0.9], at: [0.15, 0.45]}, {id: 'hero', do: 'move', by: [0, 0, -0.9], at: [0.45, 0.75]}, {id: 'hero', do: 'rotate', by: [0, 360, 0], at: [0.15, 0.75]}); break;
         case 'stretch': // yanked like rubber: tall and thin, then snaps back
-          acts.push({id: 'hero', do: 'scale', to: [0.7, 0.7, 1.6], at: [0.2, 0.4]}, {id: 'hero', do: 'scale', to: [1, 1, 1], at: [0.75, 0.88]}); break;
+          acts.push({id: 'hero', do: 'scale', to: [0.7, 0.7, 1.6], at: [0.2, 0.4], ease: 'weight'}, {id: 'hero', do: 'scale', to: [1, 1, 1], at: [0.75, 0.88], ease: 'weight', antic: 0, over: 0.2}); break;
         default: break;
       }
+      // reaction hold: the gag lands >= 0.4 s before the line ends and he freezes in it (the payoff reads; a gag still moving at the cut is lost)
+      const holdU = Math.max(0.5, 1 - 0.4 / Math.max(0.1, beats[k].end - beats[k].start));
+      const moves = acts.filter(x => x.id === 'hero' && !['show', 'hide', 'play', 'place'].includes(x.do)), last = Math.max(0, ...moves.map(x => x.at![1]));
+      if (!ride && last > holdU) for (const x of moves) x.at = [r(x.at![0] * holdU / last), r(x.at![1] * holdU / last)];
       heroPos = end;
       if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = hb.gag === 'stretch' ? 2.9 : hb.gag === 'bounce' ? 3.0 : hb.gag === 'tumble' ? 2.8 : 1.8; /* a stretched / bouncing hero needs the headroom */ /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
     }
@@ -729,6 +733,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
       ...(acts.length ? {actions: acts} : {})});
     prevFocus = focus; prevShot = shot;
+  }
+  // secondary motion: a prop standing on a prop that moves rides on it with lag (trails the start, swings past the stop, settles)
+  const moved = (oid: string, dos: string[]) => out.some(b => b.actions?.some(a => a.id === oid && dos.includes(a.do)));
+  for (const p of props) {
+    const base = p.place?.startsWith('on:') ? p.place.slice(3) : '';
+    if (base && moved(base, ['move']) && !moved(p.id, ['move', 'rotate', 'spin', 'loosen', 'shake'])) obj(p.id)!.follow = base;
   }
   // a dropping prop starts above its spot; hidden ones (and their effects) start invisible
   for (const x of objects) if (hidden.has(x.id)) {

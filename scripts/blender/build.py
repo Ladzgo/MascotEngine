@@ -1568,7 +1568,7 @@ for b in spec['beats']:
             continue
         paths = ACTION_PATHS.get(do, ('location', 'rotation_euler', 'scale'))
         if do == 'spin' and 'by' not in a: paths = ('rotation_euler',)
-        key_state(oid, f0, paths)
+        key_state(oid, f0, paths); s0 = [Vector(st['loc']), Vector(st['rot']), Vector(st['scale'])]
         if do == 'move': st['loc'] = Vector(a['to']) if 'to' in a else st['loc'] + Vector(a['by'])
         elif do == 'rotate': st['rot'] = Vector([math.radians(x) for x in a['to']]) if 'to' in a else st['rot'] + Vector([math.radians(x) for x in a['by']])
         elif do == 'scale': v = a['to']; st['scale'] = Vector(v if isinstance(v, list) else [v] * 3)
@@ -1579,13 +1579,18 @@ for b in spec['beats']:
             k = a.get('amount', 0.5); s = Vector(st['scale']); st['scale'] = Vector((s.x * (1 + k), s.y * (1 + k), s.z * (1 - k)))
         elif do == 'grow':  # from nothing along one axis (crack, weld bead)
             i = AXIS[a.get('axis', 'x')]; s = Vector(st['scale']); s0 = Vector(s); s0[i] = 0.001
-            st['scale'] = s0; key_state(oid, f0, paths); st['scale'] = s
+            st['scale'] = s0; key_state(oid, f0, paths); st['scale'] = s; s0 = [Vector(st['loc']), Vector(st['rot']), Vector(s0)]
         elif do == 'appear':
-            s = Vector(st['scale']); st['scale'] = s * 0.001; key_state(oid, f0, paths); st['scale'] = s
+            s = Vector(st['scale']); st['scale'] = s * 0.001; key_state(oid, f0, paths); st['scale'] = s; s0[2] = s * 0.001
         elif do == 'vanish': st['scale'] = Vector(st['scale']) * 0.001
         elif do == 'open':  # door swing about its hinge (local Z)
             r = Vector(st['rot']); r[2] += math.radians(a.get('amount', -100)); st['rot'] = r
         else: raise SystemExit(f'unknown action {do}')
+        if a.get('ease') == 'weight':  # anticipation -> action -> overshoot -> settle, baked per frame (motion.weighted)
+            s1 = [Vector(st['loc']), Vector(st['rot']), Vector(st['scale'])]
+            for k, w_ in enumerate(motion.weighted(f1 - f0 + 1, 0 if do in ('appear', 'grow') else a.get('antic', 0.12), a.get('over', 0.12))):
+                st['loc'], st['rot'], st['scale'] = (x.lerp(y, w_) for x, y in zip(s0, s1)); key_state(oid, f0 + k, paths)
+            continue
         key_state(oid, f1, paths)
 
 def action_fcurves(act):  # Blender < 4.4: act.fcurves; 4.4+/5.x layered actions: per strip channelbags
@@ -1600,6 +1605,21 @@ for oid, f in SNAPS:
             if abs(k_.co.x - f) < 0.5: k_.interpolation = 'CONSTANT'
             if abs(k_.co.x - f) < 0.5 or abs(k_.co.x - f - 1) < 0.5: k_.handle_left_type = k_.handle_right_type = 'VECTOR'
         fc.update()  # recompute the handle positions for the new types
+
+# secondary motion: an object with `follow: <id>` rides on that object's location through a damped spring (motion.follow): it trails a
+# start, swings past a stop and leans with the lag (top back while it is left behind), then settles. Its own move/rotate actions are replaced.
+for o in spec['objects']:
+    t_ob = OBJ.get(o.get('follow', ''))
+    if not t_ob or not t_ob.animation_data or not t_ob.animation_data.action: continue
+    fcs = {fc.array_index: fc for fc in action_fcurves(t_ob.animation_data.action) if fc.data_path == 'location'}
+    if not fcs: continue
+    fr = range(1, sec(spec['beats'][-1]['end']) + 1)
+    sp = [motion.follow([fcs[i].evaluate(f) - fcs[i].evaluate(1) for f in fr]) if i in fcs else [(0.0, 0.0)] * len(fr) for i in range(3)]
+    st = STATE[o['id']]; base, r0 = Vector(st['loc']), Vector(st['rot']); h_ = max(0.05, OBJ[o['id']].dimensions.z)
+    for k, f in enumerate(fr):
+        st['loc'] = base + Vector([sp[i][k][0] for i in range(3)])
+        st['rot'] = r0 + Vector((-math.atan(0.5 * sp[1][k][1] / h_), math.atan(0.5 * sp[0][k][1] / h_), 0))  # full lag angle tipped it 45 deg
+        key_state(o['id'], f, ('location', 'rotation_euler'))
 
 
 # ---------------------------------------------------------------- camera: one continuous path, baked per frame

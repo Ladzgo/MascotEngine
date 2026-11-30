@@ -241,6 +241,18 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   crowd member cut into him). Tried and dropped (not visibly better): splash as glass (read as chrome) or half-transmissive spray (noisy,
   same white tubes): the crown geometry (18 thick jets) is the problem, not the material.
 
+## Animation with weight (A4 #18, 2026-11-30)
+- Action `ease: "weight"` (move / rotate / scale / squash / appear / grow / open): baked per frame from `motion.weighted`: anticipation
+  (backs off by `antic`, default 0.12, in the first 20 %), a fast action overshooting by `over` (0.12) at 65 %, a damped settle onto the
+  target. appear / grow skip the anticipation. The planner uses it on lift, tilt, open, appear, swell, squash, drive (the riding hero
+  gets the same curve), the gauge needle, and the squash / stretch / launch gags (launch = crouch, then stretched as he shoots up).
+- Reaction hold: a hero line's gag actions are squeezed so they end >= 0.4 s before the line ends (he freezes in the payoff).
+- Secondary motion: object `follow: <id>` rides on that object's location through a damped spring (`motion.follow`): it trails the
+  start, swings past the stop, and leans with the lag (half the lag angle about its origin). The planner sets it on a prop `on:` a prop
+  that moves (a barrel on the bus leans back as it pulls off, forward when it stops).
+- Stills (EXAMPLE_COMEDY variant, preview): squash = stretched up -> blurred squash -> pancake hold -> pop; the barrel on the bus leans.
+  Open: the car still drives through the crowd placed in its path.
+
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |
 |---|---|---|---|---|

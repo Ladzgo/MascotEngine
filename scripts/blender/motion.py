@@ -31,7 +31,36 @@ def loosen(n, turns=0.0, wobble=4.0, amount=0.0, seed=7):
     return out
 
 
+def weighted(n, antic=0.12, over=0.12):
+    """Fractions 0..1 for n frames of an action with weight: anticipation (backs off by `antic` in the first 20 %), a fast action that
+    overshoots by `over` at 65 %, then a damped settle onto exactly 1 (one swing back under the target). weighted(n)[-1] == 1."""
+    out = []
+    for f in range(n):
+        p = f / max(1, n - 1)
+        if p < 0.2: v = -antic * smooth(p / 0.2)
+        elif p < 0.65: v = -antic + (1 + over + antic) * smooth((p - 0.2) / 0.45)
+        else: q = (p - 0.65) / 0.35; v = 1 + over * (1 - q) ** 2 * math.cos(3 * math.pi * q)
+        out.append(v)
+    out[-1] = 1.0
+    return out
+
+
+def follow(xs, stiff=0.18, damp=0.72):
+    """Secondary motion: a damped spring chasing the per-frame values `xs` (one axis). Returns (position, lag) per frame; lag =
+    position - target, the follow-through a lagging prop shows (it trails a start, swings past a stop, then settles)."""
+    p, v, out = xs[0], 0.0, []
+    for x in xs:
+        v = (v + (x - p) * stiff) * damp; p += v; out.append((p, p - x))
+    return out
+
+
 if __name__ == '__main__':
+    w = weighted(25)
+    assert w[0] == 0 and w[-1] == 1 and min(w) < -0.1 and max(w) > 1.1, 'anticipates, overshoots, lands on 1'
+    assert min(w[18:]) < 1 < max(w[14:]), 'settles with a swing back'
+    assert min(weighted(20, antic=0)) >= 0, 'no anticipation when antic=0 (a pop from nothing)'
+    xs = [0.0] * 5 + [1.0] * 40; fo = follow(xs)
+    assert fo[5][1] < -0.5 and max(p for p, _ in fo) > 1.0 and abs(fo[-1][0] - 1) < 0.02, 'lags the start, swings past the stop, settles'
     cs = [creep(i / 100) for i in range(101)]
     assert cs[0] == 0 and abs(cs[-1] - 1) < 1e-9 and all(b >= a - 1e-12 for a, b in zip(cs, cs[1:])), 'creep monotone 0..1'
     assert cs[30] < 0.3 and cs[70] < 0.7, 'creep starts slow'
