@@ -133,7 +133,7 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   adds its own key (warm, front-left high), rim (cool, back-right) and fill area lights scaled by w^2, `light` multiplies them):
   studio (seamless cyclorama, `color`), workshop (wooden bench, pegboard wall with holes, shelf with bins), hangar (concrete floor, safety
   lines, corrugated wall, trusses, lamp strips), runway (asphalt strip, dashes, edge lights, grass), street (deep asphalt road, lane dashes,
-  kerbs, sidewalks, facades, street lamps), mountain (fractal terrain rising to a rocky ridge, pines), cave (rock floor under a rock arch open
+  kerbs, sidewalks, a row of `building` children with window grids, street lamps), mountain (fractal terrain rising to a rocky ridge, pines), cave (rock floor under a rock arch open
   towards the camera, ceiling lamps). `holes: [[x, y, r, square]]` cut the floor slab (a separate clean box: a boolean on the whole set mesh
   deletes the road). A stage with `cut: true` is cut by the section in the shader (cutaway of a shaft in the street).
 - **Materials**: aluminium, steel, chrome, dark_metal, brass, copper, paint_white, paint_blue, primer (green zinc chromate), section (beige cut),
@@ -169,4 +169,11 @@ second); phone 2.5 s/frame, cabin 1.9 s/frame, bunker 3.1 s/frame (mountain + 32
 - Lighting: Eevee with sky + sun + screen-space GI reads clean but flatter than the refs (no baked GI, weaker contact shadows); volumetric smoke is a
   soft column, not a billowing pyrocumulus.
 - Camera: one continuous path with glides/whips works; the refs' hand-tuned framing per shot is better than our per-shot-type defaults.
-- LLM-planned scenes are generic (props on a row); the hand-written demo specs show the ceiling. Best results: let the LLM plan, then edit spec.json.
+- LLM-planned scenes (planner v2, 2026-11-30): every set now stands on a stage with its own light rig, tools have a hand or a worker, effects
+  (crack, flow, arrows, sparks, shake) are automatic. Tested on bl-manhole / bl-bunker stills: staging and grounding are usable, but the model
+  still makes semantic slips (a "ruler" as a phone, a building stacked on a building, a swap that hides the cover it needs later) and cannot
+  express multi-step choreography (cover turned on edge over the hole, caliper rotating). Best results: plan, fix plan.json by hand,
+  `--recompile`, check `--preview` stills, then edit spec.json for the hero beats.
+- Readability lessons from the mute judge (bl-window v1 scored 1/10): emissive lines + bloom read as "neon"; a crack stretched in Z stands up like
+  a black figure ("a person runs along neon lines"); white panels floating in the sky read as abstract shapes. Matte coloured lines with
+  arrowheads on a lit grey panel on a studio stage, and a surface crack (`depth: 1`), read as what they are.

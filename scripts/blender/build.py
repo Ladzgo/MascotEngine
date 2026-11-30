@@ -111,6 +111,15 @@ def stripes(nt, b, c_panel, c_glass, bands):
     fr = nt.nodes.new('ShaderNodeMath'); fr.operation = 'FRACT'; nt.links.new(mul.outputs[0], fr.inputs[0])
     st = nt.nodes.new('ShaderNodeMath'); st.operation = 'GREATER_THAN'; st.inputs[1].default_value = 0.45
     nt.links.new(fr.outputs[0], st.inputs[0])
+    # window columns (generated X and Y both run 0..1 across the faces): glass only between the piers -> a grid of windows, not stripes
+    for ax in ('X', 'Y'):
+        cm = nt.nodes.new('ShaderNodeMath'); cm.operation = 'MULTIPLY'; cm.inputs[1].default_value = bands * 1.3; nt.links.new(sep.outputs[ax], cm.inputs[0])
+        cf = nt.nodes.new('ShaderNodeMath'); cf.operation = 'FRACT'; nt.links.new(cm.outputs[0], cf.inputs[0])
+        cg = nt.nodes.new('ShaderNodeMath'); cg.operation = 'GREATER_THAN'; cg.inputs[1].default_value = 0.22; nt.links.new(cf.outputs[0], cg.inputs[0])
+        if ax == 'X': gx = cg
+        else:
+            mx_ = nt.nodes.new('ShaderNodeMath'); mx_.operation = 'MAXIMUM'; nt.links.new(gx.outputs[0], mx_.inputs[0]); nt.links.new(cg.outputs[0], mx_.inputs[1])  # the face's varying axis wins
+    an = nt.nodes.new('ShaderNodeMath'); an.operation = 'MINIMUM'; nt.links.new(st.outputs[0], an.inputs[0]); nt.links.new(mx_.outputs[0], an.inputs[1]); st = an
     mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
     ms(mix.inputs, 'A').default_value, ms(mix.inputs, 'B').default_value = (*c_panel, 1), (*c_glass, 1)
     nt.links.new(st.outputs[0], mix.inputs['Factor']); nt.links.new(ms(mix.outputs, 'Result'), b.inputs['Base Color'])
@@ -417,7 +426,8 @@ def stage_mesh(mb, o, s):
         rr = random.Random(3)
         for i in range(-6, 7):
             bw = w * rr.uniform(0.5, 0.8); bh = w * rr.uniform(0.8, 2.2); x = i * w * 0.7
-            mb.box(mat('facade', rr.choice(((0.75, 0.7, 0.62), (0.55, 0.36, 0.28), (0.82, 0.8, 0.76), (0.4, 0.42, 0.45)))), [bw, w * 0.6, bh], T(x, d + w * 0.3, bh / 2))
+            STAGE_EXTRA.setdefault(o['id'], []).append({'id': f"{o['id']}_bld{i}", 'part': 'building', 'size': [bw, w * 0.6, bh], 'loc': [x, d + w * 0.3, 0],  # own object: own window grid
+                'color': rr.choice(((0.75, 0.7, 0.62), (0.55, 0.36, 0.28), (0.82, 0.8, 0.76), (0.4, 0.42, 0.45)))})
         for i in range(-3, 4):
             x = i * w * 1.1 + w * 0.3; mb.cyl(mat('dark_metal'), w * 0.008, w * 0.5, T(x, d * 0.85, w * 0.25), segs=12)
             mb.box(mat('dark_metal'), [w * 0.1, w * 0.02, w * 0.012], T(x - w * 0.05, d * 0.85, w * 0.5)); mb.box(mat('lamp'), [w * 0.06, w * 0.016, w * 0.004], T(x - w * 0.07, d * 0.85, w * 0.493))
@@ -439,6 +449,7 @@ def stage_mesh(mb, o, s):
 
 # key / rim / fill area lights per stage preset: (energy per w^2 for key, rim, fill; key colour; rim colour)
 STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that gets holes
+STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
 STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
                'hangar': (18, 30, 5, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'street': (15, 30, 5, (1, 0.88, 0.7), (0.6, 0.72, 1)), 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
@@ -995,6 +1006,8 @@ for o in spec['objects']:
                 co_ = bpy.data.objects.new(f"{o['id']}_hole{k_}", cm_.finish(f"{o['id']}_hole{k_}")); scene.collection.objects.link(co_); co_.parent = fl; co_.hide_render = co_.hide_viewport = True
                 bo = fl.modifiers.new(f'hole{k_}', 'BOOLEAN'); bo.object = co_; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
             OBJ[o['id'] + '_floor'] = fl
+        for ex in STAGE_EXTRA.get(o['id'], []):  # set dressing that needs its own object (facades: window grid per building)
+            eo = bpy.data.objects.new(ex['id'], part_mesh(ex)); scene.collection.objects.link(eo); eo.parent = ob; eo.location = ex['loc']
     if ob.type == 'MESH':
         if o['part'] == 'mountain':
             tx = bpy.data.textures.new(o['id'] + '_n', 'CLOUDS'); tx.noise_scale = o.get('noise', 0.25) * max(o.get('size', [1, 1, 1])); tx.noise_depth = 6
