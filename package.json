@@ -44,7 +44,8 @@
     "blender": "tsx src/blender/cli.ts",
     "blender:assets": "tsx src/blender/assets.ts",
     "make3d": "tsx src/pipeline/cli.ts make3d",
-    "script3d": "tsx src/draft/script3d.ts"
+    "script3d": "tsx src/draft/script3d.ts",
+    "topics:yt": "tsx src/draft/ytTopics.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",

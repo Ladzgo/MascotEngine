@@ -1,0 +1,12 @@
+{
+  "id": "how-it-works",
+  "name": "How It's Built",
+  "description": "30-45 second 3D Shorts: why everyday machines and structures are shaped the way they are, shown as one problem and its fix.",
+  "niche": "engineering and everyday mechanisms (why X is shaped like that, how Y works), 3D animated",
+  "audience": "Curious scrollers of any age; no background knowledge assumed",
+  "tone": "Punchy, plain spoken, one real event or number, every claim true and sourced.",
+  "language": "en",
+  "bannedTopics": [],
+  "postingPerWeek": 3,
+  "createdAt": "2026-11-30T12:00:00.000Z"
+}

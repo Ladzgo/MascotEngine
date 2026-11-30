@@ -55,7 +55,7 @@ export const qnorm = (t: string) => ` ${t.toLowerCase().replace(/[^a-z0-9]+/g, '
 const STOP = new Set(['that', 'this', 'with', 'when', 'then', 'they', 'them', 'from', 'your', 'just', 'there', 'their', 'have', 'what', 'into', 'each', 'every', 'more', 'than', 'would', 'could', 'will', 'were', 'does', 'only', 'same', 'like', 'now']);
 const stems = (t: string) => (t.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !STOP.has(w)).map(w => w.slice(0, 5));
 /** The 3 staging lines a chain needs ("Now cut a square hole..."); more unquoted lines = claims dodging the source. */
-export const MAX_UNQUOTED = 3;
+export const MAX_UNQUOTED = 4;
 /** Pure: every line between the hook and the payoff carries a quote found word for word in the fetched article text, about what the line says. */
 export function quoteErrors(lines: Line3d[], pages: Page[]): string[] {
   if (!pages.length) return []; // no article fetched: there is nothing to match against (facts are empty too)
@@ -74,6 +74,8 @@ export function quoteErrors(lines: Line3d[], pages: Page[]): string[] {
     if (wc(q) < 4) e.push(`line ${n}: quote "${l.quote.slice(0, 60)}" is too short; copy 4+ words exactly from a fact.`);
     else if (!src.some(s => s.includes(q))) e.push(`line ${n}: quote "${l.quote.slice(0, 70)}" is not in the source text word for word: copy it exactly, or rewrite the line to say only what a fact says.`);
     else if (!stems(l.quote).some(w => say.has(w))) e.push(`line ${n}: its quote is about something else than the line says.`);
+    // quote-backed lines drifted into reading the article aloud ("On curves, the wheelset becomes self-steering because of this coning")
+    else if (stems(l.say).length >= 5 && stems(l.say).filter(w => !stems(l.quote).includes(w)).length <= 1) e.push(`line ${n} reads the article aloud: keep the claim, but say it in your own short spoken words (the quote is only the evidence).`);
     else if (dirs.some(d => !qd.has(d))) e.push(`line ${n} claims ${dirs.filter(d => !qd.has(d)).join(', ')} but its quote does not state that: the direction is not in the source, drop it or quote the sentence that says it.`);
   });
   return e;
@@ -94,7 +96,7 @@ const TEXTBOOK = /\b(simultaneously|effective radius|laterally|lateral|in order 
 export const fillerHits = (t: string) => [...new Set([...slopHits(t), ...(t.match(TEXTBOOK) ?? []).map(m => m.toLowerCase())])];
 
 /** (b2) Punch: one concrete real event/record/name from the articles (verified verbatim) + a 3-second hook built on it. */
-export async function findPunch(client: Client, model: string, plan: Plan, pages: Page[]): Promise<Punch | null> {
+export async function findPunch(client: Client, model: string, plan: Plan, pages: Page[], o: {verify?: string; log?: (m: string) => void} = {}): Promise<Punch | null> {
   const kw = stems(`${plan.question} ${plan.answer}`);
   const cand = pages.flatMap(p => sentencesOf(p.text)).filter(s => /\b(1[5-9]\d\d|20[0-2]\d)\b|disaster|crash|collaps|fail|accident|killed|died|record|first|famous|explo|derail|broke|sank|fire|tested|largest|heaviest|fastest/i.test(s));
   const ranked = [...cand.filter(s => stems(s).some(w => kw.includes(w))), ...cand.filter(s => !stems(s).some(w => kw.includes(w)))].join('\n').slice(0, 4500);
@@ -106,6 +108,12 @@ Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", 
   const h = hooks[Number(out?.best)] ?? hooks[0];
   let event = str(out?.event), quote = str(out?.quote).replace(/^["“]|["”]$/g, '');
   if (quote && !pages.some(p => qnorm(p.text).includes(qnorm(quote)))) event = quote = ''; // a model-invented event is worse than none
+  // the writer happily blamed Eschede (a cracked wheel tyre) on wheel coning: a second model must confirm the causal link from the quote alone
+  if (event && o.verify) {
+    const v = extractJson(await ask(client, o.verify, `Does the quoted source sentence show that this real event was caused by the exact problem that the answer's mechanism solves (or that the mechanism prevented it)? A different failure of the same object does not count. Output ONLY JSON: {"linked": true|false, "why": "max 20 words"}`,
+      [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}\nEvent: ${event}\nQuote: "${quote}"`}], 1500)) as any;
+    if (v?.linked !== true) { o.log?.(`punch: dropped "${event}" (${str(v?.why) || 'not linked to the mechanism'})`); return null; }
+  }
   if (!event && !h) return null;
   return {event, quote, hook: h?.line ?? '', hookSee: h?.see ?? '', formula: h?.formula ?? ''};
 }
@@ -203,14 +211,14 @@ export async function write3d(client: Client, topic: string, o: {model?: string;
   const pages: Page[] = [];
   const facts = await researchFacts(client, `${topic}: ${plan.question}`, {model: STAGE_MODELS.facts, mechanism: true, log, pages});
   let punch: Punch | null = null;
-  try { punch = await findPunch(client, model, plan, pages); } catch (e) { log(`punch: failed (${(e as Error).message.slice(0, 80)})`); }
+  try { punch = await findPunch(client, model, plan, pages, {verify: adv, log}); } catch (e) { log(`punch: failed (${(e as Error).message.slice(0, 80)})`); }
   log(`punch: ${punch?.event || '(no real event)'} | hook [${punch?.formula || '-'}]: ${punch?.hook || '-'}`);
   // the punch sentence is a fact like the others, so the writer can cite and quote it
   if (punch?.quote && !facts.some(f => f.quote && qnorm(f.quote).includes(qnorm(punch!.quote)))) facts.push({text: punch.quote, quote: punch.quote, numbers: spokenNumbers(punch.quote), source: pages.find(p => qnorm(p.text).includes(qnorm(punch!.quote)))?.url ?? '', title: 'punch'});
   const punchNote = punch ? `${punch.event ? `\nReal event (the punch; use it as proof where the problem shows, like the Comet in the reference, and tie the last line back to it): ${punch.event}` : ''}${punch.hook ? `\nHook for line 1 (keep it, or make it tighter; max 12 words, a question): ${punch.hook}\nHook see: ${punch.hookSee}` : ''}` : '';
   const steps = await outline(client, model, plan, facts, punchNote);
   log(`outline:\n  ${steps.join('\n  ')}`);
-  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one. The last line answers it in the viewer's terms ("That's why..."). Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (4-25 words) that says what the line claims; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
+  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one. The last line answers it in the viewer's terms ("That's why..."). Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (only the 4-20 words that say what the line claims, not the whole sentence); the quote is the evidence, the line itself stays short spoken words, never the article's wording; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
 ${SEE_RULES}
 Reference (another topic; copy rhythm, chain logic and see style, never its facts):
 ${EXAMPLE}

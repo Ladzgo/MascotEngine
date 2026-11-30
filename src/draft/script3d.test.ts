@@ -14,11 +14,12 @@ test('quoteErrors: a quote must be in the article word for word and about the li
     say('Pushed over, the wheel rolls on a bigger circle.', 'F1', 'it presents a BIGGER circumference to the rail'), say('That is why.')];
   assert.deepEqual(quoteErrors(lines, pages), []);
   assert.deepEqual(quoteErrors(lines, []), [], 'no article fetched: nothing to match');
-  const bad = quoteErrors([lines[0], say('The cone grows outward.', 'F1', 'the tread radius increases outward from the flange'), say('Wheels weigh tons.', 'F1', 'keeping the train aligned centrally on the track'), say('Fine.', 'F1', 'conical'), ...Array.from({length: 4}, () => say('Now picture it.')), lines[3]], pages).join('\n');
+  const bad = quoteErrors([lines[0], say('The cone grows outward.', 'F1', 'the tread radius increases outward from the flange'), say('Wheels weigh tons.', 'F1', 'keeping the train aligned centrally on the track'), say('Fine.', 'F1', 'conical'), ...Array.from({length: 5}, () => say('Now picture it.')), lines[3]], pages).join('\n');
   assert.match(bad, /line 2: quote .* is not in the source text/);
   assert.match(bad, /line 3: its quote is about something else/);
   assert.match(bad, /line 4: quote "conical" is too short/);
-  assert.match(bad, /line 8 has no quote/, 'the 4th unquoted staging line is one too many');
+  assert.match(bad, /line 9 has no quote/, 'the 5th unquoted staging line is one too many');
+  assert.match(quoteErrors([lines[0], say('On curves, the wheelset becomes self-steering because of this coning.', 'F1', 'On curves, the wheelset becomes "self-steering" because of this coning'), lines[3]], pages).join(), /reads the article aloud/);
 });
 
 // regression: gpt-oss-120b wrote this twice (s3-trainwheel before c97cb03), its judge passed it, and every free model asked blind got the

@@ -1,0 +1,209 @@
+{
+  "generatedAt": "2026-11-30T02:18:58.737Z",
+  "ideas": [
+    {
+      "id": "how-do-parallel-robotic-grippers-function",
+      "title": "How do parallel robotic grippers function?",
+      "angle": "Opposing fingers use geometry to grip.",
+      "hook": "How do parallel robotic grippers function?",
+      "whyInteresting": "YouTube signal: \"​How Parallel Robotic Grippers Work 🤖 | Mechanical Engineering #Shorts\" 1.4M views on a 1,330-sub channel (1052.8x); 1 outperforming Short(s). youtube.com/shorts/vkKkO8mjqA4",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: parallel robotic gripper"
+      ],
+      "device": "3d",
+      "wiki": "parallel robotic gripper",
+      "score": 90.7,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-does-a-motorcycle-kick-start-work",
+      "title": "How does a motorcycle kick-start work?",
+      "angle": "Manual crank turns crankshaft to start engine.",
+      "hook": "How does a motorcycle kick-start work?",
+      "whyInteresting": "YouTube signal: \"How a Motorcycle Kick-Start Engine Works | 3D Cutaway Animation #Shorts\" 0.9M views on a 575-sub channel (877.7x); 1 outperforming Short(s). youtube.com/shorts/A11PbPta3Yk",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: motorcycle kick-start mechanism"
+      ],
+      "device": "3d",
+      "wiki": "motorcycle kick-start mechanism",
+      "score": 88.3,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-does-a-steam-locomotive-operate",
+      "title": "How does a steam locomotive operate?",
+      "angle": "Steam expands to drive pistons and wheels.",
+      "hook": "How does a steam locomotive operate?",
+      "whyInteresting": "YouTube signal: \"How a Steam Locomotive Actually Works #howthingswork #engineering #3danimation#shorts\" 1.2M views on a 1,860-sub channel (627x); 1 outperforming Short(s). youtube.com/shorts/3xoC_6DCePQ",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: steam locomotive"
+      ],
+      "device": "3d",
+      "wiki": "steam locomotive",
+      "score": 83.9,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-are-cranes-lowered-from-skyscrapers",
+      "title": "How are cranes lowered from skyscrapers?",
+      "angle": "Cables and winches lower the crane.",
+      "hook": "How are cranes lowered from skyscrapers?",
+      "whyInteresting": "YouTube signal: \"How Do They Get Cranes Down From Skyscrapers? #Shorts\" 2.8M views on a 6,080-sub channel (456.4x); 1 outperforming Short(s). youtube.com/shorts/DqAHLQfEk_s",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: construction crane"
+      ],
+      "device": "3d",
+      "wiki": "construction crane",
+      "score": 79.8,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "why-don-t-straight-pipelines-work",
+      "title": "Why don't straight pipelines work?",
+      "angle": "Bending stress causes buckling under pressure.",
+      "hook": "Why don't straight pipelines work?",
+      "whyInteresting": "YouTube signal: \"Why Straight Pipelines Dont Work\" 4.0M views on a 9,610-sub channel (412.3x); 1 outperforming Short(s). youtube.com/shorts/pW9a7QB9Vls",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: pipeline"
+      ],
+      "device": "3d",
+      "wiki": "pipeline",
+      "score": 78.5,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-does-a-wooden-speaker-work",
+      "title": "How does a wooden speaker work?",
+      "angle": "Wood resonator amplifies vibrations from mechanical input.",
+      "hook": "How does a wooden speaker work?",
+      "whyInteresting": "YouTube signal: \"How Does This Wooden Speaker Work Without Electricity? 🦣🎶🤯 #shorts\" 2.2M views on a 13,500-sub channel (166.7x); 1 outperforming Short(s). youtube.com/shorts/coCryom8kSg",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: wooden speaker"
+      ],
+      "device": "3d",
+      "wiki": "wooden speaker",
+      "score": 66.7,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-is-a-skyscraper-actually-built",
+      "title": "How is a skyscraper actually built?",
+      "angle": "Steel frame and elevators support vertical loads.",
+      "hook": "How is a skyscraper actually built?",
+      "whyInteresting": "YouTube signal: \"How A Skyscraper Is Actually Built #engineering #shorts #3danimation\" 0.9M views on a 6,130-sub channel (142.1x); 1 outperforming Short(s). youtube.com/shorts/MtMV-i28meI",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: skyscraper"
+      ],
+      "device": "3d",
+      "wiki": "skyscraper",
+      "score": 64.7,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-does-a-fan-become-a-jet-engine",
+      "title": "How does a fan become a jet engine?",
+      "angle": "Compress air and accelerate exhaust for thrust.",
+      "hook": "How does a fan become a jet engine?",
+      "whyInteresting": "YouTube signal: \"How a Fan Becomes a Jet Engine #shorts\" 5.7M views on a 60,000-sub channel (94.5x); 1 outperforming Short(s). youtube.com/shorts/-u3uyR8zrjk",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: fan/jet engine"
+      ],
+      "device": "3d",
+      "wiki": "fan/jet engine",
+      "score": 59.4,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "why-does-the-f-47-lack-a-tail",
+      "title": "Why does the F-47 lack a tail?",
+      "angle": "Tail-less design provides stability via wing sweep.",
+      "hook": "Why does the F-47 lack a tail?",
+      "whyInteresting": "YouTube signal: \"Why the F-47 Has No Tail | Boeing F-47 #shorts\" 3.5M views on a 5,830-sub channel (599.8x); 1 outperforming Short(s). youtube.com/shorts/s9XO5mZBE-g",
+      "format": "explainer",
+      "difficulty": 2,
+      "needsSources": [
+        "Wikipedia: F-47 aircraft"
+      ],
+      "device": "3d",
+      "wiki": "F-47 aircraft",
+      "score": 55.6,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-does-a-truck-broom-become-a-sweeper",
+      "title": "How does a truck broom become a sweeper?",
+      "angle": "Rotating brush dislodges debris for collection.",
+      "hook": "How does a truck broom become a sweeper?",
+      "whyInteresting": "YouTube signal: \"How a Broom on a Truck Becomes a Street Sweeper 🧹\" 0.4M views on a 6,570-sub channel (53.6x); 1 outperforming Short(s). youtube.com/shorts/wtOwRadIeBk",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: street sweeper"
+      ],
+      "device": "3d",
+      "wiki": "street sweeper",
+      "score": 52.1,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "why-did-this-house-survive-the-flood",
+      "title": "Why did this house survive the flood?",
+      "angle": "Elevated foundation and waterproof barriers.",
+      "hook": "Why did this house survive the flood?",
+      "whyInteresting": "YouTube signal: \"​Why THIS House Survived the Deadly Nepal Flood 🤯 #shorts\" 0.7M views on a 2,050-sub channel (350.8x); 1 outperforming Short(s). youtube.com/shorts/AI_eZOmRFYY",
+      "format": "explainer",
+      "difficulty": 2,
+      "needsSources": [
+        "Wikipedia: flood-resistant house"
+      ],
+      "device": "3d",
+      "wiki": "flood-resistant house",
+      "score": 50.9,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    },
+    {
+      "id": "how-does-a-4-stroke-engine-work",
+      "title": "How does a 4-stroke engine work?",
+      "angle": "Intake, compression, power, exhaust strokes cycle.",
+      "hook": "How does a 4-stroke engine work?",
+      "whyInteresting": "YouTube signal: \"How Does a 4-Stroke Engine Work?\" 4.2M views on a 95,200-sub channel (44.2x); 1 outperforming Short(s). youtube.com/shorts/q8zIX46E__I",
+      "format": "explainer",
+      "difficulty": 1,
+      "needsSources": [
+        "Wikipedia: 4-stroke engine"
+      ],
+      "device": "3d",
+      "wiki": "4-stroke engine",
+      "score": 49.7,
+      "status": "new",
+      "createdAt": "2026-11-30T02:18:58.696Z"
+    }
+  ]
+}
