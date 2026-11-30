@@ -119,14 +119,13 @@ export function App() {
       default: page = Workspace && route.ep
         ? <Boundary name="Episode"><Suspense fallback={<Loading />}><Workspace key={route.ep} id={route.ep} step={route.step} scene={route.scene} onRoute={onRoute} /></Suspense></Boundary> : null;
     }
-    body = <main className="main" id="main" tabIndex={-1}>{err && <div className="alert" role="alert"><Alert size={18} /><span>{err}</span><button className="btn ghost sm" onClick={() => setErr(null)}>Dismiss</button></div>}<Suspense fallback={<Loading />}><Boundary name={pageName}>{page}</Boundary></Suspense></main>;
+    body = <main className="main" id="main" tabIndex={-1}>{err && <div className="alert" role="alert"><Alert size={18} /><span>{err}</span><button className="btn ghost sm" onClick={() => setErr(null)}>Dismiss</button></div>}<SubNav route={route} epTitle={ep?.title} /><Suspense fallback={<Loading />}><Boundary name={pageName}>{page}</Boundary></Suspense></main>;
   }
 
   return (
     <div className="app" key={lang}>
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <TopBar route={route} chans={chans} jobs={jobs} onPalette={openPalette} />
-      <SubNav route={route} epTitle={ep?.title} />
       {body}
       <Palette open={pal} onClose={() => setPal(false)} eps={eps} chans={chans} ch={route.ch} onHelp={() => setHelp(true)} />
       <ShortcutSheet open={help} onClose={() => setHelp(false)} />

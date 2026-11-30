@@ -98,10 +98,10 @@ function useModalLite(pop: React.RefObject<HTMLElement | null>, open: boolean, c
 export function TopBar({route, chans, jobs, onPalette}: {route: Route; chans: ChannelRow[]; jobs: Jobs; onPalette: () => void}) {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   return (
-    <header className="top">
+    <header className={`top${jobs.running || jobs.drafting ? ' busy' : ''}`}>
       <Rail route={route} chans={chans} rec={!!(jobs.running || jobs.drafting)} />
       <button type="button" className="pal-btn" onClick={onPalette} aria-keyshortcuts="Control+K Meta+K" aria-label="Search and commands">
-        <Search size={14} /><span className="pal-ph">{t('Search')}</span><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
+        <Search size={14} /><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
       <a className="btn primary sm new-btn" href={hashFor({page: 'new', ch: route.ch})}><Plus size={14} />{t('New video')}</a>
       <JobsChip jobs={jobs} />

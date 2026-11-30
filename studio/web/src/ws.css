@@ -116,7 +116,7 @@
 @media (min-width: 1280px) {
   .ws-body[data-step='voice'], .ws-body[data-step='visuals'] { grid-template-columns: 300px minmax(0, 1fr) 340px; }
   .ws-body[data-step='voice'] > .ws-main, .ws-body[data-step='visuals'] > .ws-main { display: contents; }
-  .ws-body[data-step='voice'] .board, .ws-body[data-step='visuals'] .board { grid-column: 1; grid-row: 1; border-top: 0; padding-top: 0; position: sticky; top: 52px; max-height: calc(100vh - var(--top-h) - var(--sub-h) - 80px); overflow: auto; }
+  .ws-body[data-step='voice'] .board, .ws-body[data-step='visuals'] .board { grid-column: 1; grid-row: 1; border-top: 0; padding-top: 0; position: sticky; top: 52px; max-height: calc(100vh - var(--top-h) - 120px); overflow: auto; }
   .ws-body[data-step='voice'] .player, .ws-body[data-step='visuals'] .player { grid-column: 2; grid-row: 1; }
   .ws-body[data-step='voice'] .ws-side, .ws-body[data-step='visuals'] .ws-side { grid-column: 3; grid-row: 1; }
   .ws-body[data-step='voice'] .strip, .ws-body[data-step='visuals'] .strip { flex-direction: column; flex-wrap: nowrap; }
