@@ -173,3 +173,17 @@
 .hl-top .lo{color:#d9482a}
 .hl-line{margin:0;font-size:15px;font-weight:600}
 .hl-list p{margin:0}
+/* Thumbnail lab */
+.tl{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.tl-frames{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tl-frames button{flex:none;width:64px;padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:none;cursor:pointer}
+.tl-frames button.on{border-color:var(--ep,#2e6fdb)}
+.tl-frames img{width:100%;display:block}
+.tl-main{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.tl-main canvas{width:min(100%,420px);height:auto;border-radius:8px;background:#000}
+.tl-main canvas.tall{width:min(100%,220px)}
+.tl-ctl{display:flex;flex-direction:column;gap:8px;flex:1;min-width:200px}
+.tl-ctl label{display:flex;flex-direction:column;gap:3px}
+.tl-ctl .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tl-start{margin-top:8px}
+.tl-ctl input[type=color]{width:44px;height:30px;padding:0;flex:none}

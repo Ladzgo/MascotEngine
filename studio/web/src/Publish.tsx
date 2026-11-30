@@ -1,3 +1,4 @@
+import {ThumbLab} from './ThumbLab';
 import React, {useEffect, useRef, useState} from 'react';
 import {api, mmss, type PublishPack, type Settings} from './api';
 import {Alert, Check, Copy, Send} from './icons';
@@ -55,7 +56,8 @@ export function Publish({epId, cfg, hasVideo, onStatus}: {epId: string; cfg: Set
       {!hasVideo && !pack && <p className="hint">{tr('Chapters are most accurate after the voice step has run.')}</p>}
       <section className="pk"><div className="pk-h"><h3>{tr('Thumbnail')}</h3><button className="btn sm" disabled={thumbBusy} onClick={() => void makeThumb()}>{thumbBusy ? tr('Rendering…') : tr('Make thumbnail (free)')}</button></div>
         {!thumbMissing && <img key={thumbV} className="thumb-img" alt={tr('Thumbnail preview')} src={`/api/episodes/${epId}/media/thumbnail.png?v=${thumbV}`} onError={() => setThumbMissing(true)} style={{maxWidth: '100%', width: 480, borderRadius: 8, border: '2px solid var(--ink)'}} />}
-        {thumbMissing && <p className="muted small">{tr('No thumbnail yet. It uses the first thumbnail text from the pack, or the title.')}</p>}</section>
+        {thumbMissing && <p className="muted small">{tr('No thumbnail yet. It uses the first thumbnail text from the pack, or the title.')}</p>}
+        <ThumbLab epId={epId} texts={pack?.thumbnailText ?? []} onSaved={() => { setThumbMissing(false); setThumbV(Date.now()); }} /></section>
       {err && <p className="err-text pre" role="alert"><Alert size={13} /> {err} <button type="button" className="btn sm" onClick={() => void make()} disabled={busy}>{tr('Try again')}</button></p>}
       {pack && (
         <>

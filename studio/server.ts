@@ -981,6 +981,29 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         }
         if (m === 'DELETE') { const pid = packKids.get(id); if (pid && pid > 0) { killGroup(pid); packKids.set(id, -1); } return json(res, 200, {ok: true}); }
       }
+      if (p[2] === 'frames' && p.length === 3 && m === 'GET') { // thumbnail lab: one candidate frame per beat (middle) from the final, else the preview
+        const fin = [`${d}build/${id}-final.mp4`, `${d}build/${id}-preview.mp4`, `${d}build/final.mp4`, `${d}build/preview.mp4`].find(f => fs.existsSync(f));
+        if (!fin) throw new HttpError(409, 'Render the video first: frames come from the final (or preview) render.');
+        const dec = readJson<{scenes: {startSec: number; durSec: number}[]}>(`${d}build/decisions.json`)?.scenes ?? [];
+        const ts = dec.length ? dec.map(x => x.startSec + x.durSec * 0.55) : [1, 3, 5, 8, 12, 16];
+        const fd = `${d}build/frames/`; fs.mkdirSync(fd, {recursive: true});
+        const mt = fs.statSync(fin).mtimeMs, out: {file: string; t: number; detail: number}[] = [];
+        for (const [i, t] of ts.slice(0, 24).entries()) {
+          const f = `${fd}f-${String(i + 1).padStart(2, '0')}.jpg`;
+          const clean = `${d}blender/beat-${String(i + 1).padStart(2, '0')}.mp4`, useClean = fs.existsSync(clean); // 3d: the Blender beat clip has no captions burned in
+          const src = useClean ? clean : fin, at = useClean ? (dec[i]?.durSec ?? 2) * 0.55 : t;
+          if (!fs.existsSync(f) || fs.statSync(f).mtimeMs < Math.max(mt, fs.statSync(src).mtimeMs)) spawnSync('ffmpeg', ['-y', '-v', 'error', '-ss', at.toFixed(2), '-i', src, '-frames:v', '1', '-q:v', '3', f]);
+          if (fs.existsSync(f)) out.push({file: path.basename(f), t: +t.toFixed(2), detail: fs.statSync(f).size}); // shortcut: jpeg size as a detail/sharpness proxy; a blur metric if picks look soft
+        }
+        const top = Math.max(1, ...out.map(o => o.detail));
+        return json(res, 200, out.map(o => ({...o, detail: +(o.detail / top).toFixed(2)})));
+      }
+      if (p[2] === 'frames' && p[3] && m === 'GET') { sendFile(req, res, `${d}build/frames/${path.basename(p[3])}`); return true; }
+      if (p[2] === 'thumbnail-png' && m === 'PUT') { // thumbnail lab: the composited PNG from the browser
+        const buf = await readRaw(req, 8 * 1024 * 1024);
+        if (buf.subarray(1, 4).toString() !== 'PNG') throw new HttpError(415, 'Expected a PNG.');
+        fs.mkdirSync(`${d}build`, {recursive: true}); fs.writeFileSync(`${d}build/thumbnail.png`, buf); return json(res, 200, {ok: true, at: Date.now()});
+      }
       if (p[2] === 'thumbnail' && p.length === 3 && m === 'POST') {
         const b = await body(req, ThumbBody);
         const text = typeof b.text === 'string' ? b.text.trim().replace(/[\r\n]+/g, ' ').slice(0, 60) : '';
