@@ -219,8 +219,9 @@ const Callout: React.FC<{text: string; t: number; at: number; x: number; y: numb
 
 /** Sub-shot framings [zoom, x shift (share of width), y shift (share of height)]: tight punch-in, wide pull-back, off-centre left/right. */
 export const SUB_FRAMES: [number, number, number][] = [[1, 0.05, -0.01], [1.04, 0, -0.02], [1, -0.05, -0.01], [0.97, 0, -0.01]]; // gentle, and never downwards: a bigger punch-in cut the hero off, a lower one ran it into the captions
-/** An own Blender clip (src/blender cutClips -> stock-cache/blender-<id>-NN.mp4). */
-export const is3d = (file?: string) => !!file && /^stock-cache\/blender-/.test(file);
+/** A clip that IS the beat, already edited and 9:16: an own Blender clip (src/blender cutClips -> stock-cache/blender-<id>-NN.mp4) or a
+ *  commentary beat cut from its anchored source shots (src/commentary/cli.ts -> stock-cache/cm-<id>-NN.mp4). Played full-frame, hard cuts. */
+export const is3d = (file?: string) => !!file && /^stock-cache\/(blender|cm)-/.test(file);
 /** How many sub-shots a beat of `dur` seconds gets (one per started 2.4 s: footage-commentary Shorts cut every 1.3-2.5 s, VISUAL-BAR reference set 2). */
 export const subShots = (dur: number, cutSec?: number) => Math.max(1, Math.ceil(dur / Math.max(1, cutSec || 2.4))); // cutSec = Episode.style.cutSec (0/absent = 2.4)
 /** 9:16 footage sub-shots k >= 1: a tighter crop on another part of the picture [scale, transform-origin]; a clip also jumps to a later segment. Never the same frame twice in a row. */
@@ -385,7 +386,9 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   const plan = planIn ?? planEpisode([sceneIn], [words], [dur], {wide: !tall})[0];
   const scene0 = plan.noStock ? ({...sceneIn, stockFile: undefined} as Scene) : sceneIn; // weak clip dropped (wideStockDrop / footage-led < 7)
   // own 3D clip (docs/BLENDER.md): it IS the beat, cut to the beat's length; full-frame, no move/crop/grade/trim, nothing drawn over it (captions stay)
-  if (is3d(scene0.stockFile)) return <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}><OffthreadVideo src={staticFile(scene0.stockFile!)} muted style={{position: 'absolute', inset: 0, width: w, height: h, objectFit: 'cover'}} /></div>;
+  // a commentary clip carries its CC BY credit ("Source: <channel>", refs B/D top-left); own 3D renders have none
+  if (is3d(scene0.stockFile)) return <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}><OffthreadVideo src={staticFile(scene0.stockFile!)} muted style={{position: 'absolute', inset: 0, width: w, height: h, objectFit: 'cover'}} />
+    {tall && credits?.[scene0.stockFile!] && <div style={{position: 'absolute', left: w * 0.045, top: h * 0.075, maxWidth: w * 0.6, fontFamily: SANS, fontWeight: 600, fontSize: w * 0.022, color: 'rgba(255,255,255,0.75)', textShadow: '0 1px 3px rgba(0,0,0,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>Source: {credits[scene0.stockFile!]}</div>}</div>;
   const recrop = !scene0.stockFile && !!plan.reuse && !is3d(plan.reuse), scene = recrop ? ({...scene0, stockFile: plan.reuse} as Scene) : scene0; // footage-led: the nearest strongclip, re-cropped
   // a repeated clip must read as a new shot: a tight crop on another part of a photo, a later segment of a video (static, small enough that the QA zoom probes stay in frame)
   const rn = recrop ? plan.reuseN ?? 1 : 0, rc = rn ? `scale(${rn % 2 ? -1.35 : 1.3}, ${rn % 2 ? 1.35 : 1.3}) translate(${[1, -1, 0][rn % 3] * w * 0.02}px, ${[-1, 0, 1][(rn + index) % 3] * h * 0.02}px)` : ''; // mirrored on odd repeats

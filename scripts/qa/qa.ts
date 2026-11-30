@@ -6,7 +6,7 @@ import {SCORE_FAIL_BELOW, scoreScript} from '../../src/draft/score.js';
 import {buildPhrases} from '../../src/fx/captions.js';
 import {activeRmsDb} from '../../src/pipeline/audio.js';
 import {spoken} from '../../src/pipeline/speech.js';
-import {medianShot, visualChanges, zoomRows} from './zoom.js';
+import {median, medianShot, visualChanges, zoomRows} from './zoom.js';
 import {isFootageLed} from '../../src/fullbleed/episodePlan.js';
 import {frameZoomRows} from './zoomFrames.js';
 
@@ -31,6 +31,8 @@ const run = (bin: string, args: string[], opts: {raw?: boolean} = {}) => {
   const r = spawnSync(bin, args, {maxBuffer: 1 << 28});
   return {code: r.status, out: r.stdout, err: String(r.stderr)};
 };
+/** Hard cuts (s) in a video: ffmpeg scene score > 0.3, the threshold the refs were measured with (docs/VISUAL-BAR.md). */
+const sceneCuts = (file: string) => [...run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-an', '-vf', "scale=320:-2,select='gt(scene,0.3)',showinfo", '-f', 'null', '-']).err.matchAll(/pts_time:([0-9.]+)/g)].map(m => +m[1]);
 
 /** Silence segments from ffmpeg silencedetect stderr. */
 export function parseSilence(log: string): {start: number; end: number}[] {
@@ -146,12 +148,15 @@ export function qa(id: string, fileArg?: string) {
   const [wLo, wHi] = short ? LIMITS.shortWpm : [140, 180];
   add('speaking pace', wpm >= wLo && wpm <= wHi, `${wpm.toFixed(0)} wpm`, `${wLo}..${wHi} wpm`);
   // a visual change = every shot the renderer plans inside a scene (src/fullbleed/shots.ts), or one per scene for the paper look
-  const changes = ep.look === 'fullbleed' ? visualChanges(ep.id).reduce((a, n) => a + n, 0) : ep.scenes.length; // what the renderer shows: planned shots and sub-shot cuts
+  // commentary: the cuts are inside the real footage, so they are measured on the render the way the refs were (ffmpeg scene > 0.3)
+  const commentary = ep.style?.format === 'commentary', cuts = commentary ? sceneCuts(file) : [];
+  const changes = commentary ? cuts.length + 1 : ep.look === 'fullbleed' ? visualChanges(ep.id).reduce((a, n) => a + n, 0) : ep.scenes.length; // what the renderer shows: planned shots and sub-shot cuts
   const perChange = dur / Math.max(1, changes), cap = short ? LIMITS.shortChange : LIMITS.wideChange;
   // a 3D Short is one camera that never stops moving (refs C/E: no cuts at all): change rate and cut rhythm are footage rules
   const threeD = ep.style?.format === '3d';
   if (!threeD) add('visual change rate', perChange <= cap, `a new visual every ${perChange.toFixed(1)} s (${changes} changes)`, `<= ${cap} s`);
-  if (!threeD && short && ep.look === 'fullbleed' && footageLedShort(dir, ep.scenes.length)) { const m = medianShot(ep.id); add('cut rhythm (footage)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s`, `<= ${LIMITS.footageShot} s (refs B/D)`); }
+  if (commentary) { const m = median([...cuts, dur].map((t, i) => t - ([0, ...cuts][i]))); add('cut rhythm (commentary)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s (${cuts.length} cuts, render)`, `<= ${LIMITS.footageShot} s (refs B 1.3 s, D 3.5 s)`); }
+  else if (!threeD && short && ep.look === 'fullbleed' && footageLedShort(dir, ep.scenes.length)) { const m = medianShot(ep.id); add('cut rhythm (footage)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s`, `<= ${LIMITS.footageShot} s (refs B/D)`); }
   const longest = Math.max(...dec.scenes.map((d: any) => d.durSec)), longCap = short ? 5 : 12;
   add('longest scene', longest <= longCap, `${longest.toFixed(1)} s`, `<= ${longCap} s`);
   const edge = edgeSilence((run('ffmpeg', ['-hide_banner', '-nostats', '-i', voice, '-vn', '-af', 'silencedetect=n=-38dB:d=0.1', '-f', 'null', '-']).err), vdur);
@@ -203,7 +208,8 @@ if (process.argv[1]?.endsWith('qa.ts')) {
   try {
     const r = qa(id, fi > 0 ? process.argv[fi + 1] : undefined);
     // 3D: the Blender camera is the only camera (clips play unzoomed), and the marker colours collide with deep-blue sky (bl-window beat 8 failed)
-    const is3d = loadEpisode(id).style?.format === '3d';
+    // commentary clips play unzoomed the same way (the source camera is the only camera)
+    const is3d = ['3d', 'commentary'].includes(loadEpisode(id).style?.format ?? '');
     if (r.checks.some(c => c.name === 'camera zoom') && !process.argv.includes('--no-frames') && !is3d) { // the same bar measured on rendered frames (~30 s: one bundle + 2 stills per sub-shot)
       const z = await frameZoomRows(id), over = z.filter(x => x.over.length);
       r.checks.push({name: 'camera zoom (frames)', ok: !over.length, value: over.length ? over.slice(0, 3).map(x => `beat ${x.beat} ${x.kind}: ${x.over.join(', ')}`).join('; ') : `max move ${(Math.max(...z.map(x => x.move)) * 100).toFixed(1)}%, max cut ${(Math.max(...z.map(x => x.cut)) * 100).toFixed(1)}%, one layer at a time`, limit: 'clip 0%, photo <= 4.5%, push <= 6%, cut <= 5%'});

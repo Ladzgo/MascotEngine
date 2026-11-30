@@ -1,0 +1,47 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {isoSec, rankSources} from './source.js';
+import {pieces} from './shots.js';
+import {crop916, segmentsFor} from './cli.js';
+import {shotErrors, parseLinesCm} from '../draft/commentary.js';
+
+test('isoSec parses YouTube durations', () => {
+  assert.equal(isoSec('PT1M5S'), 65);
+  assert.equal(isoSec('PT1H'), 3600);
+  assert.equal(isoSec('bad'), 0);
+});
+
+test('rankSources keeps only CC, flat, 20 s - 15 min videos and prefers raw footage', () => {
+  const v = (id: string, title: string, o: any = {}) => ({id, snippet: {title, channelTitle: 'c', channelId: 'x'}, contentDetails: {duration: 'PT2M', definition: 'hd', ...o.cd}, statistics: {viewCount: '1000'}, status: {license: o.lic ?? 'creativeCommon'}});
+  const r = rankSources([v('a', 'Canal lock explained #shorts'), v('b', 'Canal lock time lapse'), v('c', 'Lock', {lic: 'youtube'}), v('d', 'Lock 360', {}), v('e', 'Long', {cd: {duration: 'PT1H'}}), v('f', 'VR tour', {cd: {projection: '360'}})]);
+  assert.deepEqual(r.map(s => s.videoId), ['b', 'a']);
+  assert.match(r[0].license, /CC BY/);
+});
+
+test('pieces merges short shots and splits long ones', () => {
+  assert.deepEqual(pieces([0.5, 4, 11], 12), [[0, 4], [4, 7.5], [7.5, 11], [11, 12]]);
+  assert.equal(pieces(Array.from({length: 99}, (_, i) => i * 1.5 + 1.5), 150, 10).length, 10);
+});
+
+test('crop916 centres the 9:16 window on the subject and stays inside the frame', () => {
+  assert.equal(crop916(1920, 1080, 0.5), 'crop=606:1080:657:0');
+  assert.equal(crop916(1920, 1080, 0), 'crop=606:1080:0:0');
+  assert.equal(crop916(1920, 1080, 1), 'crop=606:1080:1314:0');
+  assert.equal(crop916(1080, 1920, 0.2), 'crop=1080:1920:0:0');
+});
+
+test('segmentsFor splits a beat evenly over its shots', () => {
+  const s = (n: number, start: number) => ({n, start, end: start + 2, desc: 'd', x: 0.4, text: false, quality: 8});
+  assert.deepEqual(segmentsFor([s(1, 3), s(2, 10)], 3), [{start: 3, len: 1.5, x: 0.4}, {start: 10, len: 1.5, x: 0.4}]);
+});
+
+test('shotErrors: missing, unusable, reused shots and too little footage', () => {
+  const shots = [1, 2, 3].map(n => ({n, start: n, end: n + 1.5, desc: 'boat in a lock', x: 0.5, text: n === 3, quality: 8}));
+  const lines = parseLinesCm({lines: [{say: 'Why does the boat rise up here?', shots: [1]}, {say: 'Water pours in from below.', shots: [1, 9]}, {say: 'The gates open slowly now.', shots: [3]}, {say: 'one two three four five six seven eight nine ten eleven twelve', shots: [2]}]});
+  const e = shotErrors(lines, shots).join('\n');
+  assert.match(e, /line 2: shot 1 is already used/);
+  assert.match(e, /line 2: shot 9 does not exist/);
+  assert.match(e, /line 3: shot 3 is not usable \(burned-in text\)/);
+  assert.match(e, /line 4: its shots last 1\.5 s/);
+  assert.doesNotMatch(e, /^line 1/m);
+});

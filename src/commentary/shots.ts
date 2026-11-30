@@ -1,0 +1,72 @@
+// Commentary format, step 3: the source video -> shot list. ffmpeg finds the cuts, long shots are split into ~3.5 s pieces (a lock filling
+// is one long take but several actions), and the local vision model (qwen3-vl under withOllamaLock) describes each piece from 2 frames.
+// episodes/<id>/shotlist.json, written after every shot so a stopped run resumes.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {withOllamaLock} from '../llm/ollamaLock.js';
+import {resolveVlm} from '../stock/index.js';
+
+/** start/end in source seconds; x = subject centre (0 left - 1 right) for the 9:16 crop; text = burned-in captions/titles (never used). */
+export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number};
+export type ShotList = {videoId: string; file: string; w: number; h: number; shots: Shot[]};
+
+const run = (cmd: string, args: string[]) => spawnSync(cmd, args, {encoding: 'utf8', maxBuffer: 64 << 20, timeout: 600000});
+export const probe = (f: string) => { const [w, h, d] = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'default=nw=1:nk=1', f]).stdout.trim().split('\n').map(Number); return {w, h, dur: d}; };
+
+/** Scene cuts (s) found by ffmpeg (scene score > 0.3, the threshold the refs were measured with). */
+export function cutsOf(file: string): number[] {
+  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-an', '-vf', "scale=320:-2,select='gt(scene,0.3)',showinfo", '-f', 'null', '-']);
+  return [...r.stderr.matchAll(/pts_time:([0-9.]+)/g)].map(m => +m[1]);
+}
+
+/** Pure: cut times -> pieces of 1-5 s (shorter ones merged into the one before, longer ones split evenly), at most `max`, spread over the video. */
+export function pieces(cuts: number[], dur: number, max = 36): [number, number][] {
+  const bounds = [0, ...cuts.filter(t => t > 0 && t < dur), dur], out: [number, number][] = [];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    const [a, b] = [bounds[i], bounds[i + 1]];
+    if (b - a < 1) { if (out.length) out[out.length - 1][1] = b; else bounds[i + 1] = a; continue; } // a flash frame joins its neighbour
+    const k = Math.max(1, Math.round((b - a) / 3.5));
+    for (let j = 0; j < k; j++) out.push([a + ((b - a) * j) / k, a + ((b - a) * (j + 1)) / k]);
+  }
+  const r = (x: number) => Math.round(x * 100) / 100;
+  const keep = out.length <= max ? out : Array.from({length: max}, (_, i) => out[Math.floor((i * out.length) / max)]);
+  return keep.map(([a, b]) => [r(a), r(b)]);
+}
+
+const host = () => (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+async function describe(model: string, pngs: string[]): Promise<Omit<Shot, 'n' | 'start' | 'end'>> {
+  const prompt = `These ${pngs.length} frames are the start and end of ONE shot of a real video, in order. In at most 30 words describe concretely: where we are, the main objects or people, and what visibly HAPPENS or changes (moving, filling, opening, turning). Only what is visible, no guessing.
+Also: "x" = horizontal centre of the main subject, 0 = left edge, 1 = right edge; "text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting the shot is (blurry, dark, shaky, nothing happening = low).
+Reply with JSON only: {"shot": "...", "x": 0.5, "text": false, "quality": 7}`;
+  const res = await withOllamaLock('commentary-shots', () => fetch(`${host()}/api/chat`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(240000),
+    body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: prompt, images: pngs.map(p => fs.readFileSync(p).toString('base64'))}]})}));
+  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
+  const j = JSON.parse(String(((await res.json()) as any).message?.content ?? '{}'));
+  const x = Number(j.x);
+  return {desc: String(j.shot ?? '').trim(), x: Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5, text: j.text === true, quality: Math.min(10, Math.max(0, Math.round(Number(j.quality) || 0)))};
+}
+
+export async function shotList(file: string, videoId: string, out: string, o: {log?: (m: string) => void; max?: number} = {}): Promise<ShotList> {
+  const {w, h, dur} = probe(file);
+  let list: ShotList = {videoId, file: path.relative(path.dirname(out), file), w, h, shots: []};
+  try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (c.videoId === videoId) list = {...c, w, h}; } catch { /* first run */ }
+  const ps = pieces(cutsOf(file), dur, o.max);
+  if (list.shots.length >= ps.length) return list;
+  const model = await resolveVlm();
+  if (!model) throw new Error('no vision model: start Ollama and `ollama pull qwen3-vl:8b-instruct`');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-shots-'));
+  try {
+    for (let i = list.shots.length; i < ps.length; i++) {
+      const [a, b] = ps[i];
+      const pngs = [0.2, 0.8].map((p, k) => { const f = path.join(tmp, `${i}-${k}.png`); run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', (a + (b - a) * p).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=512:-2', f]); return f; }).filter(f => fs.existsSync(f));
+      let d: Omit<Shot, 'n' | 'start' | 'end'> = {desc: '(not described)', x: 0.5, text: false, quality: 0};
+      for (let k = 0; k < 2; k++) try { d = await describe(model, pngs); break; } catch (e) { o.log?.(`shot ${i + 1}: ${(e as Error).message.slice(0, 80)}`); }
+      list.shots.push({n: i + 1, start: a, end: b, ...d});
+      o.log?.(`shot ${i + 1}/${ps.length} ${a.toFixed(1)}-${b.toFixed(1)} s q${d.quality}${d.text ? ' TEXT' : ''}: ${d.desc}`);
+      fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`);
+    }
+  } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
+  return list;
+}
