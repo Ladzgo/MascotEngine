@@ -166,7 +166,8 @@ test('blender: comedy track (hero): one rigged character teleports between sets,
   const hero = s.objects.filter(o => o.id === 'hero');
   assert.equal(hero.length, 1);
   assert.deepEqual(hero[0].props, ['wet', 'headband']);
-  assert.equal(hero[0].anim, 'Jump');
+  assert.equal(hero[0].asset, 'man'); // the recoloured stylised hero, not the white mannequin
+  assert.equal(hero[0].anim, 'Man_Jump'); // per-rig clip name ('Jump' also matched Man_RunningJump)
   const acts = s.beats.map(b => b.actions ?? []);
   assert.ok(acts[1].some(a => a.id === 'hero' && a.do === 'place' && a.to)); // teleport to the river set (instant, no drift)
   assert.equal(acts.flat().filter(a => a.id === 'hero_wet' && a.do === 'show').length, 1); // shown once, kept
@@ -175,7 +176,7 @@ test('blender: comedy track (hero): one rigged character teleports between sets,
   const flyHeli = acts[2].find(a => a.id === 'heli' && a.do === 'move')!, flyHero = acts[2].find(a => a.id === 'hero' && a.do === 'move' && a.by)!;
   assert.deepEqual(flyHero.by, flyHeli.by); // hanging under the helicopter: rides along
   assert.ok(s.objects.some(o => o.part === 'text' && o.text === '7:20')); // lock-screen insert
-  assert.ok(acts[2].some(a => a.id === 'hero' && a.do === 'play' && a.anim === 'Jump'));
+  assert.ok(acts[2].some(a => a.id === 'hero' && a.do === 'play' && a.anim === 'Man_Jump'));
   assert.ok(lintPlan(Plan.parse({...plan, beats: [{i: 1, focus: 'hero', shot: 'wide', action: 'none'}]})).some(e => /needs "hero"/.test(e)));
 });
 

@@ -1260,6 +1260,10 @@ def nla_play(arm, name, frame):
         or next((a for a in bpy.data.actions if name.lower() in a.name.lower() and a.name in ARM_ACTIONS.get(arm.name, [])), None)
     if not act: print('no clip', name, 'on', arm.name, ARM_ACTIONS.get(arm.name)); return
     ad = arm.animation_data or arm.animation_data_create(); ad.action = None
+    for t_ in ad.nla_tracks:  # earlier clips stop where this one has blended in: a clip that keys only some bones (Man_Idle) let the looping Death clip below show through
+        for s_ in t_.strips:
+            n_ = max(1.0, s_.action_frame_end - s_.action_frame_start)
+            if s_.frame_end > frame + 4: s_.repeat = max(0.05, (frame + 4 - s_.frame_start) / n_)
     tr = ad.nla_tracks.new(); st = tr.strips.new(act.name, int(frame), act)
     st.repeat = max(1.0, (sec(spec['beats'][-1]['end']) + 24 - frame) / max(1.0, act.frame_range[1] - act.frame_range[0]))
     st.blend_in = 4 if frame > 1 else 0
@@ -1278,6 +1282,11 @@ def load_asset(o):
     if a.get('keep'):  # catalog "keep": a regex of object names to use (Poly Haven ships variants side by side: two hydrants)
         for x in [x for x in new if not re.search(a['keep'], x.name)]: bpy.data.objects.remove(x)
         new = [x for x in bpy.data.objects if x not in before_o]
+    for x in new if a.get('recolor') else []:  # catalog "recolor": {material name: rgb} (the comedy hero's blue t-shirt)
+        for sl in getattr(x, 'material_slots', []):
+            col_ = a['recolor'].get(sl.material.name.split('.')[0]) if sl.material else None
+            b_ = next((n for n in sl.material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if col_ else None
+            if b_: b_.inputs['Base Color'].default_value = (*col_, 1)
     coll = bpy.data.collections.new(o['id'] + '_asset')
     for x in new:
         for c in list(x.users_collection): c.objects.unlink(x)

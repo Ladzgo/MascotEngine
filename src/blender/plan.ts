@@ -88,7 +88,12 @@ export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'moun
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
   'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
-export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working'} as const;
+export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working', sit: 'Sitting', clap: 'Clapping'} as const;
+/** the comedy hero (ref G: stylised, blue t-shirt): Quaternius 'man' recoloured in assets.json (face, hair, clothes); the plain 'human' mannequin read as a test dummy */
+export const HERO_ASSET = 'man';
+/** clip names that differ per rig (the matcher takes the first clip ending with the name: 'Jump' also hit Man_RunningJump); a missing clip keeps the last pose */
+const RIG_CLIPS: Record<string, Partial<Record<keyof typeof HERO_POSES, string>>> = {man: {jump: 'Man_Jump', work: 'Man_SwordSlash', idle: 'Man_Idle'}};
+export const heroClip = (asset: string, pose: keyof typeof HERO_POSES) => RIG_CLIPS[asset]?.[pose] ?? HERO_POSES[pose];
 const HERO_STATES = ['spiral_eyes', 'headband', 'wet'] as const;
 const HeroBeat = z.object({
   pose: z.enum(Object.keys(HERO_POSES) as [keyof typeof HERO_POSES, ...(keyof typeof HERO_POSES)[]]).catch('idle'),
@@ -487,11 +492,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const obj = (oid: string) => objects.find(x => x.id === oid);
   const top = (pid: string) => pos[pid][2] + (P(pid) === PROPS.airplane ? 6 : P(pid).h);
   // ---- the recurring character (comedy track): one rigged asset that every hero line moves and poses
-  const hero = plan.hero, rideBy: Record<string, V3> = {}, heroStates = new Set<string>();
+  const hero = plan.hero, rideBy: Record<string, V3> = {}, heroStates = new Set<string>(), heroAsset = hero?.asset ?? HERO_ASSET;
   let heroPos: V3 | undefined, heroTurn = 0, heroPose = '';
   if (hero) {
     const states = [...new Set(plan.beats.flatMap(b => b.hero?.state ?? []))];
-    objects.push({id: 'hero', part: 'asset', asset: hero.asset ?? 'human', anim: 'Idle', loc: [0, 0, 0], ...(states.length ? {props: states} : {})});
+    objects.push({id: 'hero', part: 'asset', asset: heroAsset, anim: heroClip(heroAsset, 'idle'), loc: [0, 0, 0], ...(states.length ? {props: states} : {})});
   }
   const heroAt = (hb: NonNullable<Plan['beats'][number]['hero']>, at: Record<string, V3>): V3 => {
     const [px, py, pz] = at[hb.near], {w: pw} = P(hb.near);
@@ -611,11 +616,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // keeps every state prop once added, rides a vehicle he is on/in/under
     if (heroOn) {
       const hb = pb.hero!, start = heroAt(hb, pos0), heroObj = obj('hero')!;
-      if (!heroPos) { heroObj.loc = start; heroObj.anim = HERO_POSES[hb.pose]; heroPose = hb.pose; heroTurn = hb.turn ?? 0; if (heroTurn) heroObj.rot = [0, 0, heroTurn]; }
+      if (!heroPos) { heroObj.loc = start; heroObj.anim = heroClip(heroAsset, hb.pose); heroPose = hb.pose; heroTurn = hb.turn ?? 0; if (heroTurn) heroObj.rot = [0, 0, heroTurn]; }
       else if (start.some((v, j) => Math.abs(v - heroPos![j]) > 1e-3) || (hb.turn ?? 0) !== heroTurn) {
         heroTurn = hb.turn ?? 0; acts.push({id: 'hero', do: 'place', to: start, rot: [0, 0, heroTurn], at: [0, 0.01]});
       }
-      if (hb.pose !== heroPose) { heroPose = hb.pose; acts.push({id: 'hero', do: 'play', anim: HERO_POSES[hb.pose], at: [0.01, 0.03]}); }
+      if (hb.pose !== heroPose) { heroPose = hb.pose; acts.push({id: 'hero', do: 'play', anim: heroClip(heroAsset, hb.pose), at: [0.01, 0.03]}); }
       for (const s of hb.state ?? []) if (!heroStates.has(s)) { heroStates.add(s); acts.push({id: `hero_${s}`, do: 'show', at: [0, 0.02]}); }
       const ride = ['on', 'in', 'hang'].includes(hb.how ?? '') ? rideBy[hb.near] : undefined, g = hb.go ?? [0, 0, 0];
       const go: V3 = [r(g[0] + (ride?.[0] ?? 0)), r(g[1] + (ride?.[1] ?? 0)), r(g[2] + (ride?.[2] ?? 0))];
@@ -641,7 +646,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           acts.push({id: gfx, do: 'show', at: [0.08, 0.1]}, {id: gfx, do: 'shake', amount: 0.05, at: [0.1, 0.9]}, {id: gfx, do: 'hide', at: [0.95, 0.97]}); break;
         case 'boom': // blast: a big spark burst + a ring of arrows flying out, he is blown off his feet
           objects.push({id: gfx, part: 'sparks', radius: 1.6, count: 90, loc: [end[0], end[1], r(end[2] + 0.9)], hidden: true});
-          acts.push({id: gfx, do: 'show', at: [0.1, 0.12]}, {id: gfx, do: 'spin', turns: 2, at: [0.12, 0.6]}, {id: gfx, do: 'hide', at: [0.6, 0.62]}, {id: 'hero', do: 'play', anim: HERO_POSES.fall, at: [0.12, 0.14]});
+          acts.push({id: gfx, do: 'show', at: [0.1, 0.12]}, {id: gfx, do: 'spin', turns: 2, at: [0.12, 0.6]}, {id: gfx, do: 'hide', at: [0.6, 0.62]}, {id: 'hero', do: 'play', anim: heroClip(heroAsset, 'fall'), at: [0.12, 0.14]});
           heroPose = 'fall'; break;
         case 'dizzy': // stars circling his head: a small spark ring spinning above him for the whole line
           objects.push({id: gfx, part: 'sparks', radius: 0.35, count: 10, loc: head, hidden: true});
@@ -656,7 +661,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         default: break;
       }
       heroPos = end;
-      if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = hb.gag === 'stretch' ? 2.9 : hb.gag === 'bounce' ? 3.0 : 1.8; /* a stretched / bouncing hero needs the headroom */ /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
+      if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = hb.gag === 'stretch' ? 2.9 : hb.gag === 'bounce' ? 3.0 : hb.gag === 'tumble' ? 2.8 : 1.8; /* a stretched / bouncing hero needs the headroom */ /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
     }
     // the agent: a gloved hand on the tool, or a worker on the set
     if (pb.actor === 'hand' && P(focus) && 'tool' in P(focus) && !objects.some(x => x.holds === focus)) objects.push({id: `${focus}_hand`, part: 'hand', holds: focus, length: r(h * 0.8)});
@@ -671,7 +676,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
     // camera: size of what must read, framing per shot, never under the floor
     const tool = pb.action === 'hit' && !!pb.target && byId.has(pb.target) && 'tool' in P(focus) && pb.actor !== 'person';
-    const shot: Shot = pb.shot === prevShot ? SHOT_ALT[pb.shot] : pb.shot; // variety rule: never the same shot twice in a row
+    const shot0: Shot = pb.shot === prevShot ? SHOT_ALT[pb.shot] : pb.shot; // variety rule: never the same shot twice in a row
+    // whole-body gags (flip, hops, stretch) read only on a full figure: medium (dutch when medium was the last one); wide made him a dot, close cut him off
+    const shot: Shot = heroFocus && ['tumble', 'bounce', 'stretch'].includes(pb.hero?.gag ?? '') && !['medium', 'dutch'].includes(shot0) ? (prevShot === 'medium' ? 'dutch' : 'medium') : shot0;
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
@@ -679,7 +686,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // kitchen = a closed room (build.py kitchen_dims: half width max(5, 1.2 W), open front at y = -8): the camera stays inside its walls
     const half = Math.max(5, stageW[fp.set] * 1.2) - 0.6, ya = Math.abs(f.yaw) * Math.PI / 180, pc = Math.cos(f.pitch * Math.PI / 180);
     const dist = world === 'medieval_kitchen' ? Math.min(dist0, half / Math.max(0.05, Math.sin(ya)) / pc, 7.4 / Math.cos(ya) / pc, (3.0 - 0.3) / Math.max(0.05, Math.sin(Math.max(0, f.pitch) * Math.PI / 180))) : dist0;
-    const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
+    const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroFocus ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set always whips (a glide would show the empty space between islands)

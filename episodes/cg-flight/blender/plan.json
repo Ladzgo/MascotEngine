@@ -1,5 +1,5 @@
 {
-  "hero": {"asset": "human"},
+  "hero": {},
   "sets": [
     {"id": "bedroom", "stage": "room"}, {"id": "house", "stage": "street"}, {"id": "garden", "stage": "street"}, {"id": "hill", "stage": "street"},
     {"id": "river", "stage": "water"}, {"id": "river2", "stage": "water"}, {"id": "ferryset", "stage": "water"}, {"id": "harbour", "stage": "water"},
