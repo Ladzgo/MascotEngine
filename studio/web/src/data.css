@@ -36,7 +36,6 @@
 @media (prefers-reduced-motion: reduce) { .d-bar i { transition: none; } }
 
 /* Pipeline as a tape transport: five stages side by side, hairline lanes, no boxes (user 2026-11-30: no card-in-card kanban) */
-.page.wide { max-width: 1440px; }
 .tp-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line-2); position: relative; }
 .tp-col { display: flex; flex-direction: column; min-width: 0; padding: var(--s4) var(--s4) var(--s5); border-left: 1px solid var(--line); animation: swap-in .8s var(--ease) both; animation-delay: calc(var(--i) * 60ms); }
 .tp-col:first-child { border-left: 0; padding-left: 0; }
@@ -51,7 +50,6 @@
 .tp-row:hover { padding-left: 8px; } .tp-row:hover::after { opacity: 1; transform: none; }
 .tp-row:focus-visible { outline-offset: 2px; }
 .tp-t { font-weight: 500; font-size: var(--t-md); line-height: 1.3; padding-right: 18px; }
-.tp-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font: 500 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: -.02em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tp-stale { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); } .tp-stale i { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 .tp-sched { color: var(--accent-text); }
 .tp-empty { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) 0; color: var(--muted); font-size: var(--t-sm); }
