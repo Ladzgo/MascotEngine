@@ -146,4 +146,6 @@ test('toFiles writes the bl-window format with sources from cited facts', () => 
   assert.equal(ep.scenes.length, ok.length);
   assert.match(lines.lines.at(-1)!.source, /^https:\/\/en\.wikipedia\.org\/wiki\/De_Havilland_Comet \(/);
   assert.equal(lines.lines[0].source, '-');
+  const withHooks = toFiles('s3-x', {...d, punch: {event: '', quote: '', hook: 'Why round?', hookSee: '', formula: '', hooks: ['Why round?', 'Not a question.', 'Why did 1954 change windows?']}}, 'm').lines.hooks;
+  assert.deepEqual(withHooks, ok[0].say.endsWith('?') ? [ok[0].say, 'Why round?', 'Why did 1954 change windows?'] : ['Why round?', 'Why did 1954 change windows?']);
 });

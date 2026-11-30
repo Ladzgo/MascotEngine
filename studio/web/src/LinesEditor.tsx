@@ -45,6 +45,7 @@ export function LinesEditor({id, scenes, sel, onSel, onText, meaning}: {id: stri
               <div className="se-gut"><span className="n num">{i + 1}</span><span className={`small num ${w < 3 || w > 16 ? 'err-text' : 'muted'}`}>{w} w</span></div>
               <div className="ln-fields">
                 <label className="field"><span>Say</span><textarea rows={2} className="se-area" value={sc.narration} onChange={e => onText(i, e.target.value)} /></label>
+                {i === 0 && (d.hooks?.length ?? 0) > 1 && <div className="small" role="group" aria-label="Hook variants"><span className="muted">Hook variants: </span>{d.hooks!.map((h, k) => <button key={k} type="button" className="btn ghost sm" aria-pressed={h === sc.narration} onClick={() => onText(0, h)}>{h}</button>)}</div>}
                 <label className="field"><span>See (what the camera shows)</span><textarea rows={2} value={l.see ?? ''} onChange={e => set(i, {see: e.target.value})} /></label>
                 {cm ? <div className="two">
                   <label className="field"><span>Quote (- = descriptive)</span><input value={l.quote ?? ''} onChange={e => set(i, {quote: e.target.value})} /></label>

@@ -17,7 +17,7 @@ import {oneSentence, type SentenceVerdict} from './meaning.js';
 export type Line3d = {say: string; see: string; fact: string; quote: string};
 export type Plan = {question: string; answer: string; title: string};
 /** The one concrete real event/record/name the hook and payoff are built around (bl-window's 1954 Comet). */
-export type Punch = {event: string; quote: string; hook: string; hookSee: string; formula: string};
+export type Punch = {event: string; quote: string; hook: string; hookSee: string; formula: string; /** all 3 formula hooks (the user may pick another) */ hooks?: string[]};
 type Msg = {role: 'user' | 'assistant'; content: string};
 const text = (r: {content: Array<{type: string; text?: string}>}) => r.content.filter(c => c.type === 'text').map(c => c.text ?? '').join('');
 const str = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
@@ -162,7 +162,7 @@ Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", 
     if (v?.linked !== true) { o.log?.(`punch: dropped "${event}" (${str(v?.why) || 'not linked to the mechanism'})`); return null; }
   }
   if (!event && !h) return null;
-  return {event, quote, hook: h?.line ?? '', hookSee: h?.see ?? '', formula: h?.formula ?? ''};
+  return {event, quote, hook: h?.line ?? '', hookSee: h?.see ?? '', formula: h?.formula ?? '', hooks: hooks.map((x: {line: string}) => x.line)};
 }
 
 /** Pure: the fact step keeps only 2-6 facts, too few quotes for 11-13 quoted lines (the expand step ran out of "unused" quotes), so the
@@ -342,7 +342,7 @@ export async function write3d(client: Client, topic: string, o: {model?: string;
   const punchNote = punch ? `${punch.event ? `\nReal event (the punch; use it as proof where the problem shows, like the Comet in the reference, and tie the last line back to it): ${punch.event}` : ''}${punch.hook ? `\nHook for line 1 (keep it, or make it tighter; max 12 words, a question): ${punch.hook}\nHook see: ${punch.hookSee}` : ''}` : '';
   const steps = await outline(client, model, plan, facts, punchNote);
   log(`outline:\n  ${steps.join('\n  ')}`);
-  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one, but a name (a building, vehicle, person, event) only together with what a fact says about THAT name (never give one example another one's device or shape), otherwise keep it generic. The last line answers it in the viewer's terms ("That's why..."). Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (only the 4-20 words that say what the line claims, not the whole sentence); the quote is the evidence, the line itself stays short spoken words, never the article's wording; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
+  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one, but a name (a building, vehicle, person, event) only together with what a fact says about THAT name (never give one example another one's device or shape), otherwise keep it generic. The last line answers it in the viewer's terms ("That's why..."). One of the last 3 lines is the twist a viewer would retell: the surprising consequence, the "but here's the catch", or the real event, from a fact, never a summary of earlier lines. Talk, don't recite: contractions (it's, that's, you'd), "watch", "now", "here's", and never a sentence a textbook would print. Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (only the 4-20 words that say what the line claims, not the whole sentence); the quote is the evidence, the line itself stays short spoken words, never the article's wording; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
 ${SEE_RULES}
 Reference (another topic; copy rhythm, chain logic and see style, never its facts):
 ${EXAMPLE}
@@ -385,13 +385,15 @@ Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "qu
 /** Draft -> the hand-written file format (episode.json + lines.json); sentence.json via the meaning.ts verdict. */
 /** Generated 3D Shorts belong to the 3D channel (channels/how-it-works), not 'default'. */
 export const CHANNEL_3D = 'how-it-works';
+/** Pure: hook alternatives for lines.json `hooks` (Studio offers them for line 1): the script's own line 1 first, questions of max 12 words, unique. */
+export const hookChoices = (line1: string, alts: string[] = []): string[] => [...new Set([line1, ...alts].map(str))].filter(h => h && /\?$/.test(h) && wc(h) <= 12).slice(0, 4);
 export function toFiles(id: string, d: Draft3d, model: string, channel = CHANNEL_3D) {
   const fact = (l: Line3d) => d.facts[+(/^F(\d+)$/.exec(l.fact)?.[1] ?? 0) - 1];
   const ep = Episode.parse({id, title: d.plan.title || d.plan.question, channel, series: 'how-things-work', seed: 0,
     sources: [...new Set(d.lines.map(l => fact(l)?.source).filter((s): s is string => !!s))], disclaimer: false, format: 'short', look: 'fullbleed',
     style: {format: '3d', shape: 'fix_chain', cutSec: 0}, scenes: d.lines.map(l => ({type: 'talk', narration: l.say, emotion: 'explaining', emphasis: []}))});
   const lines = {note: `Generated by src/draft/script3d.ts (writer ${model}, ${d.rounds} round(s), ${d.issues.length} open issue(s)). Per line: what must VISIBLY happen (mute test) and the source of its claim.`,
-    question: d.plan.question, answer: d.plan.answer, punch: d.punch, outline: d.steps, openIssues: d.issues,
+    question: d.plan.question, answer: d.plan.answer, punch: d.punch, hooks: hookChoices(d.lines[0]?.say ?? '', d.punch?.hooks), outline: d.steps, openIssues: d.issues,
     lines: d.lines.map((l, i) => { const f = fact(l); return {n: i + 1, see: l.see, source: f ? `${f.source} (${f.text.slice(0, 160)})` : '-', quote: l.quote}; })};
   return {ep, lines};
 }

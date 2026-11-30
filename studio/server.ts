@@ -819,7 +819,8 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
           if (Array.isArray(b.say)) say = (b.say as unknown[]).map(v => String(v ?? '')); // dry run: check unsaved narration
           if (url.searchParams.get('dry') !== '1') fs.writeFileSync(`${d}lines.json`, `${JSON.stringify({...meta, lines}, null, 2)}\n`);
         }
-        return json(res, 200, {format: ep0.style?.format ?? null, lines, shots: shotlist?.map(x => ({n: x.n, start: x.start, end: x.end, desc: x.desc ?? ''})) ?? null, checks: lineChecks(ep0.style?.format, say, lines, shotlist?.map(x => x.n))});
+        const hooks = Array.isArray(meta.hooks) ? (meta.hooks as unknown[]).filter((h): h is string => typeof h === 'string').slice(0, 6) : [];
+        return json(res, 200, {format: ep0.style?.format ?? null, lines, hooks, shots: shotlist?.map(x => ({n: x.n, start: x.start, end: x.end, desc: x.desc ?? ''})) ?? null, checks: lineChecks(ep0.style?.format, say, lines, shotlist?.map(x => x.n))});
       }
       if (p[2] === 'stock') { // per-beat "Swap image": search licensed hits, pick one (uses the src/stock providers; only hits returned by our own search can be downloaded)
         const epFile = `${d}episode.json`, ep0 = Episode.parse(readJson(epFile)), sceneNo = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n >= ep0.scenes.length) throw new HttpError(422, 'Unknown scene.'); return n; };

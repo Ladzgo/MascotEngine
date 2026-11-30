@@ -17,7 +17,7 @@ export type EpisodeData = {episode: EpisodeDoc; decisions: Decisions | null; var
 export type Meaning = {sentence: {ok: boolean; summary: string; why: string; stale: boolean; hookQuestion?: string; answersHook?: boolean; oneTakeaway?: boolean; at?: string} | null; mute: {ok: boolean; score: number; story: string; invisible: number[]; why: string; stale: boolean; scores?: number[]; model?: string} | null; openIssues?: string[]};
 /** 3D/commentary line editor (lines.json): what the camera shows per line, its source (3d) or quote + source shots (commentary). */
 export type LineMeta = {n?: number; see?: string; source?: string; quote?: string; shots?: number[]};
-export type LinesData = {format: string | null; lines: LineMeta[]; shots: {n: number; start: number; end: number; desc: string}[] | null; checks: {lines: string[][]; all: string[]}};
+export type LinesData = {format: string | null; lines: LineMeta[]; hooks?: string[]; shots: {n: number; start: number; end: number; desc: string}[] | null; checks: {lines: string[][]; all: string[]}};
 export type SceneAudio = {file: string; size: number; source: 'generated' | 'recording'} | null;
 export type DraftStatus = {id: string; state: 'running' | 'done' | 'error'; progress: {done: number; total: number; label: string}; error?: string; warning?: string; jobId?: string; startedAt: number; topic: string};
 export type Stage = 'voice' | 'direct' | 'preview' | 'final' | 'shorts';
