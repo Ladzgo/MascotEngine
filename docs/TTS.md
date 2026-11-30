@@ -59,3 +59,18 @@ Decision: `am_fenrir` is the `auto` English default (`VOICES.kokoro.en` in src/p
 
 ## Groq Orpheus (canopylabs/orpheus-v1-english), 2026-11-28: blocked, not wired
 Groq lists `canopylabs/orpheus-v1-english` (OpenAI-style `POST /openai/v1/audio/speech`, voices such as troy/austin/daniel, free tier) for this key, but every request answers HTTP 400 `model_terms_required`: the org admin has to accept the model terms once at https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english. An agent cannot do that, so there is no A/B against `am_fenrir` yet and no engine adapter (none is written before a listening test shows it is clearly better). After accepting: `curl https://api.groq.com/openai/v1/audio/speech -H "Authorization: Bearer $GROQ_API_KEY" -H 'Content-Type: application/json' -d '{"model":"canopylabs/orpheus-v1-english","voice":"troy","input":"...","response_format":"wav"}' -o orpheus.wav`, then measure it like the bake-off above. Note it is online (script text goes to Groq) and the free tier has a daily audio quota, so it could only be an opt-in engine with Kokoro as the fallback. `am_fenrir` stays the default.
+
+## 3D sound design (2026-11-30): sound on what visibly happens
+Refs A/C/E put a sound on every visible action (hammer hits, metal clinks, whooshes on camera whips, cracks) over a quiet bed. For `style.format: '3d'` the mix (`mixAudio`, src/pipeline/audio.ts) reads `episodes/<id>/blender/spec.json` and `actionCues` (src/director/sfx3d.ts) turns each beat's actions into cues at `startSec + at * durSec` of the decisions timeline (at mix time, because make3d writes the spec after `direct`):
+
+| Spec action | Cue | Source |
+|---|---|---|
+| hammer move/rotate ending together with another object's move (the stroke; the raise is silent) | `clank` | Kenney CC0 `scifi-impact-metal` samples, synth fallback |
+| move of a nail/screw/nut/washer/rivet (not under a hammer) | `clink` at its end | Kenney CC0 `rpg-metal-click/latch`, synth fallback |
+| shake of `shakelines` / `rivet_gun` | `rattle` for the shake's length | synth (irregular metal taps) |
+| spin of a nut/screw | `ratchet` for the spin | synth (thread clicks) |
+| sparks moving/spinning; `cool` | `hiss` (weld crackle; quench max 0.25 of the beat) | synth |
+| grow of a `crack`; any `squash` | `crack`; `clank` | synth |
+| beat `move: "whip"` (not beat 1) | `whoosh` | synth |
+
+Same kind within 0.15 s merges, clinks under a rattle are dropped. Gains (`SFX_GAIN`) keep every new cue's active RMS 8+ dB under a real narration (`npx tsx scripts/qa/sfxAudit.ts episodes/<id>/build/voice.wav`), and the voice sidechain ducks the SFX bus further; the music bed stays at -18 dB, ducked. Measured on bl-rivet (its voice and spec re-mixed in a scratch copy, nothing of the episode touched): **-14.4 LUFS integrated, true peak -1.7 dBTP, voice minus SFX 10.7 dB** (`scripts/audio-check.sh`), the hammer clank lands on the frame the hammer meets the nail (2.27 s).

@@ -132,7 +132,9 @@ export function claimErrors(lines: Line3d[], pages: Page[]): string[] {
     for (const n of ns) {
       const re = new RegExp(`\\b${n.replace(/ /g, '\\s+')}\\b`, 'i'), about = sents.filter(s => re.test(s));
       if (!about.length) e.push(`line ${i + 1} names "${n}", which no source sentence mentions: drop the name (say it generically) or use a named example from the facts.`);
-      else if (claim.length && !about.some(s => cstems(s).some(w => claim.includes(w)))) e.push(`line ${i + 1} says something about "${n}" (${claim.join(', ')}) that no source sentence about ${n} states: the detail may belong to another ${/tower|building/i.test(n) ? 'building' : 'example'}; say only what the source says about ${n}, or drop the name.`);
+      // half the line's content words must sit in ONE sentence about the name: "Eschede crash started with this wheel shape" shares only
+      // crash + wheel (2 of 5) with "Failure of this type of wheel was one of the causes leading to the Eschede ... crash"
+      else if (claim.length && !about.some(s => { const ss = new Set(cstems(s)); return claim.filter(w => ss.has(w)).length >= Math.ceil(claim.length / 2); })) e.push(`line ${i + 1} says something about "${n}" (${claim.join(', ')}) that no source sentence about ${n} states: the detail may belong to another ${/tower|building/i.test(n) ? 'building' : 'example'}; say only what the source says about ${n}, or drop the name.`);
     }
   });
   return e;
@@ -267,7 +269,9 @@ Output ONLY JSON: {"lines": [{"slot": 1, "say": "<spoken line>", "see": "<visibl
     const ins: Insert[] = [], drop: string[] = [];
     got.slice(0, p.need).forEach((l, j) => {
       const s = Number.isInteger(slotOf[j]) && slotOf[j] >= 1 && slotOf[j] <= p.need ? slotOf[j] - 1 : j;
-      const errs = l.quote === '-' ? ['no quote'] : usedQuotes.has(qnorm(l.quote)) ? ['quote already used'] : [...lineErrors(l, 2, facts), ...quoteErrors([cur[0], l, cur.at(-1)!], pages)];
+      // a bridge line that brings in a new name ("Citigroup Center was among the first...") is a tangent, not a step
+      const fresh = names(l.say).filter(nm => !cur.some(c => c.say.includes(nm)));
+      const errs = l.quote === '-' ? ['no quote'] : usedQuotes.has(qnorm(l.quote)) ? ['quote already used'] : fresh.length ? [`new name ${fresh[0]} (tangent)`] : [...lineErrors(l, 2, facts), ...quoteErrors([cur[0], l, cur.at(-1)!], pages)];
       if (errs.length) drop.push(`"${l.say}": ${errs[0]}`); else { ins.push({after: p.after[s], line: l}); usedQuotes.add(qnorm(l.quote)); }
     });
     cur = mergeInserts(cur, ins);
@@ -364,10 +368,12 @@ Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "qu
     // a passing one-sentence check outranks a few line issues: it is the render gate
     // a physics error or a quote not in the source is worse than a long line
     // too short is as bad as an unsourced claim: a 64-word draft with few issues beat a 90-word one before
-    const rank = (d: {issues: string[]; sentence: SentenceVerdict}) => d.issues.reduce((s, x) => s + (/physics check|not in the source|claim not supported|words in total|no source sentence/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5);
-    if (!best || rank({issues, sentence}) < rank(best)) best = {lines, sentence, issues, rounds: r};
+    // and a rewrite that collapsed to 5 lines / 38 words must never win on a lower issue count: 1 point per missing 3 words
+    const rank = (d: {issues: string[]; sentence: SentenceVerdict; lines: Line3d[]}) => d.issues.reduce((s, x) => s + (/physics check|not in the source|claim not supported|words in total|no source sentence/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5) + Math.max(0, MIN_WORDS - totalWords(d.lines)) / 3;
+    if (!best || rank({issues, sentence, lines}) < rank(best)) best = {lines, sentence, issues, rounds: r};
     if (!issues.length) break;
-    messages.push({role: 'assistant', content: JSON.stringify({lines})}, {role: 'user', content: `Fix these problems and output the FULL JSON again (keep the lines that have no problem):\n- ${issues.join('\n- ')}`});
+    // always fix the best draft so far: s3-trainwheel-v3 round 3 rewrote a collapsed 4-line reply into an even worse one
+    messages.push({role: 'assistant', content: JSON.stringify({lines: best.lines})}, {role: 'user', content: `Fix these problems and output the FULL JSON again, ALL ${best.lines.length}+ lines (keep the lines that have no problem word for word):\n- ${best.issues.join('\n- ')}`});
   }
   if (!best) throw new Error('script3d: no usable draft');
   return {plan, facts, steps, punch, ...best};

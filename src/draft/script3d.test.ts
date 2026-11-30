@@ -52,6 +52,10 @@ test('claimErrors: a named building in the hook must come with what the source s
   assert.deepEqual(claimErrors(hook('Why do tall towers hide a giant swinging ball?'), tmdPages), [], 'generic hook: nothing to check');
   assert.match(claimErrors(hook('Why did the Empire State Building sway?'), tmdPages).join(), /names "Empire State Building", which no source sentence mentions/);
   assert.deepEqual(claimErrors([say('Why?'), say("Hancock Tower got a ball.", 'F1', 'John Hancock Tower in Boston (1976)'), say('Done.')], tmdPages), [], 'quoted lines are left to quoteErrors');
+  // s3-trainwheel-v3 punch hook: Eschede was a cracked wheel tyre, not coning; the article sentence shares only crash + wheel
+  const eschede = [{title: 'Train wheel', url: 'u', text: 'Failure of this type of wheel was one of the causes leading to the Eschede high-speed train crash.'}];
+  assert.match(claimErrors(hook('The Eschede crash started with this wheel shape. Why is it conical?'), eschede).join(), /says something about "Eschede"/);
+  assert.deepEqual(claimErrors(hook('Why did a wheel failure cause the Eschede crash?'), eschede), []);
 });
 
 test('expandPlan spreads the missing lines over the middle; mergeInserts keeps every old line in order', () => {
