@@ -5,6 +5,7 @@ import {Alert, Play} from './icons';
 import {ImportScript} from './ImportScript';
 import {Inspector} from './Inspector';
 import {Player} from './Player';
+import {EnginePanel} from './EnginePanel';
 import {Publish} from './Publish';
 import {ScriptEditor} from './ScriptEditor';
 import {LinesEditor} from './LinesEditor';
@@ -285,6 +286,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
                 <button role="radio" tabIndex={mode === 'preview' ? 0 : -1} aria-checked={mode === 'preview'} onClick={() => setMode('preview')} disabled={!!blocked}>Preview only</button>
               </div>
               {player}
+              <EnginePanel id={id} busy={!!blocked} onMake={() => void generate(['make'])} />
               {!st.final && !st.preview && !blocked && <p className="muted">Nothing rendered yet. Use the button above to render, or press {mod}+Enter.</p>}
             </div>
             <aside className="ws-side">{insp('report')}</aside>

@@ -1,0 +1,71 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {call} from './api';
+
+// Engine v2 (docs/ENGINE.md): each stage's gate + the storyboard approval grid. Read-only state; the run itself is the 'make' job.
+type Gate = {ok: boolean; at: string; forced?: boolean; problems: string[]};
+type StageState = {name: string; run: boolean; gate: Gate | null; block: string | null};
+type Card = {beat: number; still: string | null; approved: boolean | null; note: string};
+
+export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMake: () => void}) {
+  const [st, setSt] = useState<StageState[] | null>(null);
+  const [board, setBoard] = useState<Card[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [v, setV] = useState(0);
+  const load = useCallback(() => {
+    call<{stages: StageState[]}>(`/api/episodes/${id}/engine`).then(r => setSt(r.stages)).catch(e => setErr(e.message));
+    call<{beats: Card[]} | null>(`/api/episodes/${id}/storyboard`).then(r => { setBoard(r?.beats ?? null); setV(Date.now()); }).catch(() => setBoard(null));
+  }, [id]);
+  useEffect(() => { load(); }, [load, busy]); // busy flips when a run ends: refresh the gates
+  const review = async (beat: number | 'all', approved: boolean) => {
+    const note = approved ? '' : prompt('What is wrong with this beat?') ?? '';
+    if (!approved && !note.trim()) return;
+    try { const b = await call<{beats: Card[]}>(`/api/episodes/${id}/storyboard`, {method: 'POST', body: JSON.stringify({beat, approved, note})}); setBoard(b.beats); setErr(null); load(); } catch (e) { setErr((e as Error).message); }
+  };
+  const label = (s: StageState) => !s.gate ? 'not run' : s.block ? 'blocked' : s.gate.forced ? 'forced' : 'ok';
+  const open = board?.filter(c => c.approved !== true).length ?? 0;
+  return (
+    <section className="panel eng" aria-label="Engine gates">
+      <div className="eng-head">
+        <h2>Engine</h2>
+        <span className="grow" />
+        <button type="button" className="btn primary" onClick={onMake} disabled={busy} title="Runs every stage; stops at the first failed gate">{busy ? 'Working…' : 'Make video'}</button>
+      </div>
+      {err && <p className="warn" role="alert">{err}</p>}
+      <ol className="eng-stages">
+        {st?.map(s => (
+          <li key={s.name} className={`eng-st ${label(s).replace(' ', '-')}`} title={s.block ?? s.gate?.problems.join('\n') ?? ''}>
+            <b>{s.name}</b><span>{label(s)}{s.run && s.gate ? ' · will rerun' : ''}</span>
+          </li>
+        ))}
+      </ol>
+      {st?.filter(s => s.gate && (s.block || s.gate.forced)).map(s => (
+        <details key={s.name} className="eng-prob" open={!!s.block}>
+          <summary>{s.name}: {s.block ?? 'passed with --force'}</summary>
+          <ul>{s.gate?.problems.slice(0, 12).map((p, i) => <li key={i}>{p}</li>)}</ul>
+        </details>
+      ))}
+      {board && (
+        <div className="eng-sb">
+          <div className="eng-head">
+            <h3>Storyboard {open ? `· ${open} to review` : '· all approved'}</h3>
+            <span className="grow" />
+            {open > 0 && <button type="button" className="btn ghost" onClick={() => void review('all', true)}>Approve all</button>}
+          </div>
+          <div className="eng-grid">
+            {board.map(c => (
+              <figure key={c.beat} className={`eng-card ${c.approved === true ? 'ok' : c.approved === false ? 'no' : ''}`}>
+                {c.still ? <img src={`/api/episodes/${id}/storyboard/${c.still.split('/').pop()}?v=${v}`} alt={`Beat ${c.beat}`} loading="lazy" /> : <div className="eng-none">no clip</div>}
+                <figcaption>
+                  <span>#{c.beat}</span>
+                  <button type="button" aria-label={`Approve beat ${c.beat}`} aria-pressed={c.approved === true} onClick={() => void review(c.beat, true)}>✓</button>
+                  <button type="button" aria-label={`Reject beat ${c.beat}`} aria-pressed={c.approved === false} onClick={() => void review(c.beat, false)}>✕</button>
+                </figcaption>
+                {c.note && <small>{c.note}</small>}
+              </figure>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

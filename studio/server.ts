@@ -22,6 +22,8 @@ import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
 import {acquire, etaMs, laneOf, release} from './lanes.js';
+import {engineState} from '../src/engine/make.js';
+import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {fit3d} from '../src/draft/formatFit.js';
 import {renderBoxStatus} from '../src/blender/renderbox.js';
@@ -98,7 +100,7 @@ function episodeSummary(id: string) {
 }
 
 // ---------- jobs (one pipeline run at a time) ----------
-type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check';
+type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check' | 'make';
 type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>; stageMs?: Record<string, number>; waiting?: string; stageAt?: number};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
@@ -122,6 +124,7 @@ const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean})
   final: id => ['render', id, '--final'],
   qa: id => ['qa', id],
   shorts: id => ['shorts', id],
+  make: (id, o) => ['make', id, '--engine', o.engine], // engine v2: every stage gated; stops at the first failed gate (storyboard waits for approval)
   // LLM verdicts from the line editor (Groq quota; a spent one falls back to the local judge, marked provisional): own scripts, not pipeline/cli.ts
   check: id => readJson<{style?: {format?: string}}>(`${epDir(id)}episode.json`)?.style?.format === 'commentary' ? ['src/commentary/cli.ts', '--check', id] : ['scripts/qa/meaning.ts', id],
 };
@@ -179,7 +182,7 @@ function pump() {
 function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
   const d = epDir(id);
   if (!fs.existsSync(`${d}episode.json`)) throw new HttpError(404, 'Episode not found.');
-  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts, check.');
+  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts, check, make.');
   const stages = withFormatStages(b.stages as Stage[], readJson<{style?: {format?: string}}>(`${d}episode.json`)?.style?.format);
   // rate limit: bounded queue, and no second identical run for the same episode while one is waiting
   const active = [...jobs.values()].filter(j => j.status === 'queued' || j.status === 'running');
@@ -566,6 +569,16 @@ async function episodeDataApi(req: http.IncomingMessage, res: http.ServerRespons
     fs.mkdirSync(`${EPISODES}_trash/`, {recursive: true});
     fs.renameSync(d, `${EPISODES}_trash/${id}-${Date.now()}`);
     json(res, 200, {ok: true}); return true;
+  }
+  if (p[2] === 'engine' && p.length === 3 && m === 'GET') { json(res, 200, engineState(id)); return true; }
+  if (p[2] === 'storyboard') {
+    if (p.length === 3 && m === 'GET') { json(res, 200, listStoryboard(id)); return true; }
+    if (p.length === 4 && m === 'GET') { sendFile(req, res, `${d}build/storyboard/${path.basename(p[3])}`); return true; }
+    if (p.length === 3 && m === 'POST') {
+      const b = await body(req, z.object({beat: z.union([z.number().int().positive(), z.literal('all')]), approved: z.boolean(), note: z.string().max(500).default('')}));
+      try { json(res, 200, reviewBeat(id, b.beat, b.approved, b.note)); } catch (e) { throw new HttpError(422, (e as Error).message); }
+      return true;
+    }
   }
   if (p[2] === 'status' && p.length === 3) {
     if (m === 'GET') { json(res, 200, readStatus(id)); return true; }
