@@ -274,7 +274,10 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
     }
     const kit = (w?.kit ?? Object.keys(PROPS)) as readonly string[];
     for (const b of plan.beats) {
-      const shown = [b.focus, b.target, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x)).map(x => kindOf.get(x)!);
+      const ids = [b.focus, b.target, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x));
+      // what stands on/in the shown props (or carries them) is in frame too (the shaft under its cover); a worker actor is a person on screen
+      const linked = plan.props.filter(p => ids.some(i => p.place?.endsWith(`:${i}`) || plan.props.find(q => q.id === i)?.place?.endsWith(`:${p.id}`))).map(p => p.kind as string);
+      const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
       const see = (lines[b.i - 1]?.see ?? '').toLowerCase(), named = see ? kit.filter(k => !PRIMITIVES.has(k) && noun(k).test(see)) : [];
       if (named.length && !shown.some(k => named.includes(k))) err.push(`line ${b.i}: MUST SHOW names ${named.join('/')} but the line shows ${shown.join(', ') || 'nothing'}: focus that prop`);
       const stage = plan.sets.find(s => s.id === set.get(b.focus))?.stage;

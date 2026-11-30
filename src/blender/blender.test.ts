@@ -89,6 +89,10 @@ test('blender: one world per video - lint rejects a second environment, props ou
       {id: 'scale', kind: 'balance', set: 'table', place: 'on:bench'}, {id: 'pepper_sack', kind: 'sack', set: 'table', place: 'on:scale'}, {id: 'coins', kind: 'coins', set: 'table', place: 'on:scale'}],
     beats: [{i: 1, focus: 'map', shot: 'overhead', action: 'grow'}, {i: 2, focus: 'scale', shot: 'close', action: 'none'}, {i: 3, focus: 'fire', shot: 'medium', action: 'none'}]});
   assert.deepEqual(lintPlan(good, lines), []);
+  // a worker actor counts as the person, the shaft under the shown cover counts as in frame (cloud plan of bl-manhole)
+  const street = Plan.parse({world: 'street', sets: [{id: 's', stage: 'street'}], props: [{id: 'hole', kind: 'shaft', set: 's'}, {id: 'lid', kind: 'manhole', set: 's', place: 'on:hole'}],
+    beats: [{i: 1, focus: 'lid', shot: 'close', action: 'lift', actor: 'person'}, {i: 2, focus: 'lid', shot: 'low', action: 'fall'}]});
+  assert.deepEqual(lintPlan(street, [{see: 'A worker lifts the cover'}, {see: 'it drops through the hole into the shaft'}]), []);
   const mixed = Plan.parse({...good, sets: [{id: 'hearth', stage: 'kitchen'}, {id: 'table', stage: 'studio'}]});
   assert.ok(lintPlan(mixed, lines).some(e => /every set must use stage kitchen/.test(e)));
   const boxes = Plan.parse({...good, props: [...good.props, {id: 'cube', kind: 'box', set: 'table'}], beats: good.beats.map(b => b.i === 2 ? {...b, focus: 'cube'} : b)});
