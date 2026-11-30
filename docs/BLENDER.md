@@ -265,6 +265,14 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - Motion blur: the shutter opens to 1.0 for +-0.2 s around a whip (0.5 otherwise, `shutter`).
 - Stills (EXAMPLE_COMEDY variant): phone pops in + push-in with a soft street behind, wide orbit sharp, whip frame smeared.
 
+## PBR variation per world kit (A4 #19, 2026-11-30)
+- `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the
+  fallback): bunker = rust / painted steel / galvanized, studio = clean white / matte alu / chrome, hangar = painted steel / galvanized,
+  workshop = wood / brass / copper, street = painted steel / rust / yellow plastic, brick / plaster walls.
+- build.py, every textured / worn material: the object-space texture coordinates get a per-object offset (Object Info random) and the
+  colour a small per-object hue / saturation / value shift. Stills (bunker, 5 barrels, A/B): before the three rust barrels showed the
+  same stain at the same spot; now each has its own pattern and tone.
+
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |
 |---|---|---|---|---|

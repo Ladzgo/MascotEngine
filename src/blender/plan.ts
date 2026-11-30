@@ -80,8 +80,22 @@ export const MAT_VARIANTS: Partial<Record<PropKind, string[]>> = {
   panel: ['aluminium', 'matte_alu', 'primer', 'painted_steel'], nut: ['chrome', 'galvanized', 'brass'], screw: ['chrome', 'galvanized', 'brass', 'steel'],
   nail: ['steel', 'galvanized'], drawer: ['dark_wood', 'wood'],
 };
-export function matVariant(kind: PropKind, pid: string): string {
-  const v = MAT_VARIANTS[kind];
+/** a world's own PBR palette for its generic kit props (overrides MAT_VARIANTS): rusty bunker, clean studio, painted hangar */
+export const WORLD_MATS: Partial<Record<World, Partial<Record<PropKind, string[]>>>> = {
+  street: {barrel: ['painted_steel', 'rust', 'plastic_yellow'], pipe: ['rust', 'galvanized', 'painted_steel'], wall: ['brick', 'plaster', 'concrete'],
+    beam: ['rust', 'painted_steel'], door: ['painted_steel', 'dark_wood', 'steel']},
+  hangar: {barrel: ['painted_steel', 'galvanized'], box: ['painted_steel', 'corrugated'], cylinder: ['painted_steel', 'galvanized', 'steel'],
+    pipe: ['galvanized', 'steel'], door: ['painted_steel', 'corrugated'], beam: ['painted_steel', 'galvanized'], wall: ['corrugated', 'concrete']},
+  workshop: {box: ['wood', 'dark_wood'], cylinder: ['steel', 'brass', 'copper'], pipe: ['copper', 'steel', 'brass'], barrel: ['painted_steel', 'rust'],
+    sheet: ['steel', 'galvanized', 'copper'], beam: ['dark_wood', 'steel'], drawer: ['dark_wood', 'wood']},
+  bunker: {door: ['steel', 'painted_steel', 'rust'], pipe: ['rust', 'galvanized', 'painted_steel'], box: ['corrugated', 'painted_steel', 'rust'],
+    barrel: ['rust', 'painted_steel'], beam: ['rust', 'painted_steel'], wall: ['concrete', 'stone'], cylinder: ['rust', 'painted_steel', 'galvanized']},
+  mountain: {wall: ['stone', 'dark_wood'], door: ['rust', 'steel'], pipe: ['rust', 'galvanized']},
+  studio: {box: ['paint_white', 'matte_alu'], cylinder: ['chrome', 'matte_alu', 'paint_blue'], pipe: ['chrome', 'steel'], barrel: ['paint_white', 'plastic_yellow'],
+    sheet: ['aluminium', 'matte_alu'], door: ['matte_alu', 'steel']},
+};
+export function matVariant(kind: PropKind, pid: string, world?: World): string {
+  const v = (world && WORLD_MATS[world]?.[kind]) || MAT_VARIANTS[kind];
   return v ? v[[...pid].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % v.length] : PROPS[kind].mat;
 }
 export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen'] as const;
@@ -432,7 +446,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // ---- objects
   const objects: SpecObject[] = [];
   for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(section.has(s.id) && ['street', 'hangar', 'workshop', 'runway'].includes(s.stage) ? {cut: true} : {})}); // solid floors only: a cut terrain surface shows sky
-  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : matVariant(p.kind, p.id)) as SpecObject['material'];
+  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : matVariant(p.kind, p.id, world)) as SpecObject['material'];
   for (const p of props) {
     const {w, h} = PROPS[p.kind], [px, py, pz] = pos[p.id];
     const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {}), ...(grow[p.id] ? {scale: r(grow[p.id])} : {})};

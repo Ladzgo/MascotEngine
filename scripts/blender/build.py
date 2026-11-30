@@ -81,7 +81,10 @@ def principled(name, color=(0.8, 0.8, 0.8), metallic=0.0, rough=0.5, **kw):
 def tex_coord(nt, scale=1.0):
     tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping')
     mp.inputs['Scale'].default_value = (scale, scale, scale)
-    nt.links.new(tc.outputs['Object'], mp.inputs['Vector']); return mp.outputs['Vector']
+    # per-object offset (Object Info random): five barrels of one material showed the same rust stain at the same spot
+    oi = nt.nodes.new('ShaderNodeObjectInfo'); vm = nt.nodes.new('ShaderNodeVectorMath'); vm.operation = 'MULTIPLY_ADD'
+    nt.links.new(oi.outputs['Random'], vm.inputs[0]); vm.inputs[1].default_value = (13.7, 29.3, 41.9); nt.links.new(tc.outputs['Object'], vm.inputs[2])
+    nt.links.new(vm.outputs['Vector'], mp.inputs['Vector']); return mp.outputs['Vector']
 
 def noise_mix(nt, b, c1, c2, scale, detail=6, rough_range=None, bump=0.0, voronoi=False):
     v = tex_coord(nt, scale)
@@ -1507,7 +1510,12 @@ for m in list(bpy.data.materials) if WEAR else []:
     gr.inputs['To Min'].default_value = 1 - 0.22 * WEAR; nt.links.new(gn.outputs['Fac'], gr.inputs['Value'])
     mg = nt.nodes.new('ShaderNodeMix'); mg.data_type = 'RGBA'; mg.blend_type = 'MULTIPLY'; mg.inputs['Factor'].default_value = 1.0
     nt.links.new(ms(mx.outputs, 'Result'), ms(mg.inputs, 'A')); nt.links.new(gr.outputs['Result'], ms(mg.inputs, 'B'))
-    nt.links.new(ms(mg.outputs, 'Result'), bc)
+    # per-object variation: Object Info random shifts hue / saturation / value a little, so two barrels (or facades) of one material differ
+    oi = nt.nodes.new('ShaderNodeObjectInfo'); hs = nt.nodes.new('ShaderNodeHueSaturation')
+    for sock, lo_, hi_ in (('Hue', 0.485, 0.515), ('Saturation', 0.85, 1.12), ('Value', 0.86, 1.06)):
+        mp = nt.nodes.new('ShaderNodeMapRange'); mp.inputs['To Min'].default_value, mp.inputs['To Max'].default_value = lo_, hi_
+        nt.links.new(oi.outputs['Random'], mp.inputs['Value']); nt.links.new(mp.outputs['Result'], hs.inputs[sock])
+    nt.links.new(ms(mg.outputs, 'Result'), hs.inputs['Color']); nt.links.new(hs.outputs['Color'], bc)
     rg = b.inputs['Roughness']
     if not rg.is_linked:
         r0 = rg.default_value; rr = nt.nodes.new('ShaderNodeMapRange')

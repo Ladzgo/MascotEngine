@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, framingRepeats} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
@@ -152,6 +152,9 @@ test('blender: PBR variants - same kind, different ids get different materials; 
   assert.ok(mats.size >= 2);
   for (const v of Object.values(MAT_VARIANTS).flat()) assert.ok((MATERIALS as readonly string[]).includes(v!), v);
   assert.equal(matVariant('rivet', 'x'), 'aluminium'); // kinds without variants keep their default
+  for (const v of Object.values(WORLD_MATS).flatMap(k => Object.values(k).flat())) assert.ok((MATERIALS as readonly string[]).includes(v!), v);
+  const bunker = new Set(['b1', 'b2', 'b3', 'b4'].map(id => matVariant('barrel', id, 'bunker'))), studio = new Set(['b1', 'b2', 'b3', 'b4'].map(id => matVariant('barrel', id, 'studio')));
+  assert.ok([...bunker].every(m => ['rust', 'painted_steel'].includes(m)) && ![...studio].includes('rust'), `${[...bunker]} / ${[...studio]}`);
 });
 
 test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, lit by its world', () => {
