@@ -76,8 +76,8 @@ const f32 = (file: string): Float32Array => { // any audio file -> mono 44.1k fl
 export const neuralPost = () => `highpass=f=70,aecho=0.9:0.9:23|41:0.10|0.06,${TRIM_AF}`; // a function: tts.ts and neural.ts import each other
 
 /** Synthesise `text` (already spoken-form) as clause segments joined with pauses -> mono 44.1k wav at `outWav`. Used by scenes and by voice-test. */
-export function renderSpeech(engine: NeuralName, text: string, lang: string, outWav: string, o: {seed?: number; emphasis?: string[]; pace?: number; voice?: string} = {}): void {
-  const segs = segmentize(spoken(text, lang), {lang, seed: o.seed, emphasis: o.emphasis});
+export function renderSpeech(engine: NeuralName, text: string, lang: string, outWav: string, o: {seed?: number; emphasis?: string[]; pace?: number; voice?: string; whole?: boolean} = {}): void {
+  const segs = o.whole ? [{text: spoken(text, lang), speed: 1, pauseMs: 0}] : segmentize(spoken(text, lang), {lang, seed: o.seed, emphasis: o.emphasis});
   const tmp = `${outWav}.parts`;
   fs.mkdirSync(tmp, {recursive: true});
   const ext = engine === 'edge' ? 'mp3' : 'wav';
@@ -108,6 +108,41 @@ function mapSpoken(narration: string, lang: string, rec: RelWord[]): RelWord[] {
   return toks.map((w, i) => { const g = rec.slice(k, k + counts[i]); k += counts[i]; return {w, start: g[0].start, end: g[g.length - 1].end}; });
 }
 
+/** Split consecutive scenes into groups of at most `max` narration chars (a longer scene stands alone). */
+export const sceneGroups = (lens: number[], max = 300): number[][] => lens.reduce<number[][]>((gs, n, i) => {
+  const g = gs.at(-1);
+  if (g && g.reduce((a, j) => a + lens[j], 0) + n <= max) g.push(i); else gs.push([i]);
+  return gs;
+}, []);
+
+/** Chatterbox restarts its melody on every call (user A/B 2026-11-30: per-sentence takes sounded AI, the paragraph take M1 did not), so
+ *  consecutive scenes are voiced in one take (~300 chars, under its ~40 s limit) and cut apart midway between the aligner's words.
+ *  Fills each scene's audio cache; a group that fails falls back to the per-scene path in synthesize. */
+function voiceTogether(ep: Episode, outDir: string, L: string, lang: string, aligner: NonNullable<ReturnType<typeof detectAligner>>, voice: string, pace: number, keyOf: (i: number) => string): void {
+  for (const g of sceneGroups(ep.scenes.map(s => s.narration.length))) {
+    const files = g.map(i => `${outDir}audio/scene-${i + 1}.mp3`);
+    if (g.every((i, k) => cacheGet(files[k], keyOf(i)))) continue;
+    const base = `${outDir}audio/group-${g[0] + 1}`, narr = g.map(i => ep.scenes[i].narration);
+    try {
+      renderSpeech('chatterbox', narr.join(' '), L, `${base}.wav`, {pace, voice, whole: true});
+      const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', `${base}.wav`, '-af', neuralPost(), '-ar', '44100', `${base}.post.wav`], {encoding: 'utf8'});
+      if (c.status !== 0) throw new Error((c.stderr || '').slice(0, 200));
+      const rel = mapSpoken(narr.join(' '), L, runAligner(aligner, `${base}.post.wav`, lang)), total = probeDuration(`${base}.post.wav`);
+      const counts = narr.map(n => n.split(/\s+/).filter(Boolean).length);
+      if (rel.length !== counts.reduce((a, b) => a + b, 0)) throw new Error('aligner words do not match the narration');
+      const parts = counts.map((n, k) => rel.slice(counts.slice(0, k).reduce((a, b) => a + b, 0)).slice(0, n));
+      const cuts = [0, ...parts.slice(1).map((p, k) => (parts[k].at(-1)!.end + p[0].start) / 2), total];
+      g.forEach((i, k) => {
+        const e = spawnSync('ffmpeg', ['-y', '-v', 'error', '-ss', String(cuts[k]), '-to', String(cuts[k + 1]), '-i', `${base}.post.wav`, '-codec:a', 'libmp3lame', '-q:a', '3', files[k]], {encoding: 'utf8'});
+        if (e.status !== 0) throw new Error((e.stderr || '').slice(0, 200));
+        cachePut(files[k], {key: keyOf(i), dur: probeDuration(files[k]), rel: parts[k].map(w => ({w: w.w, start: w.start - cuts[k], end: w.end - cuts[k]}))});
+      });
+      console.log(`scenes ${g[0] + 1}-${g.at(-1)! + 1}: voiced in one chatterbox take`);
+    } catch (e) { console.warn(`chatterbox group ${g[0] + 1}: ${(e as Error).message.slice(0, 160)}; voicing these scenes one by one`); }
+    for (const f of ['wav', 'post.wav']) fs.rmSync(`${base}.${f}`, {force: true});
+  }
+}
+
 export class NeuralTTS implements TTSAdapter {
   constructor(public name: NeuralName) {}
   async synthesize(ep: Episode, outDir: string): Promise<Timings> {
@@ -118,10 +153,15 @@ export class NeuralTTS implements TTSAdapter {
     const aligner = detectAligner(), lang = aligner === 'whisper-cli' ? alignLang(ep) : L, voice = styleVoice(this.name, ep.style?.voice) ?? neuralVoice(this.name, L);
     let t = LEAD_IN;
     const scenes: SceneTiming[] = [], short = ep.format === 'short', pace = ep.style?.wpm ? paceFor(ep.style.wpm) : short ? SHORT_PACE : 1, gap = short ? SHORT_GAP : SCENE_GAP;
+    const keyOf = (index: number) => {
+      const s = ep.scenes[index];
+      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${rateOf(voice)}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
+      return audioKey(this.name, voice + JSON.stringify(this.name === 'chatterbox' ? chatterboxVoice(voice) ?? '' : ''), this.name === 'chatterbox' ? 'neural5w' : 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs);
+    };
+    if (this.name === 'chatterbox' && aligner && lang) voiceTogether(ep, outDir, L, lang, aligner, voice, pace, keyOf);
     for (const [index, s] of ep.scenes.entries()) {
       const file = `${outDir}audio/scene-${index + 1}.mp3`, wav = `${outDir}audio/scene-${index + 1}.wav`;
-      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${rateOf(voice)}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
-      const key = audioKey(this.name, voice + JSON.stringify(this.name === 'chatterbox' ? chatterboxVoice(voice) ?? '' : ''), 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs), cached = cacheGet(file, key);
+      const key = keyOf(index), cached = cacheGet(file, key);
       let dur: number, rel: RelWord[];
       if (cached) { dur = cached.dur; rel = cached.rel; console.log(`scene ${index + 1}: audio cached`); } else {
         renderSpeech(this.name, s.narration, L, wav, {seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : [], pace, voice});
