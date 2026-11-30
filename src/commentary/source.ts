@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const CACHE = path.join(ROOT, 'data/commentary-search.json');
@@ -12,7 +13,7 @@ export const MEDIA = path.join(ROOT, 'assets/stock-cache/commentary');
 export const CC_LICENSE = 'CC BY 3.0 (YouTube Creative Commons)';
 
 /** cropX: hand-set subject centre (0-1) for the whole video in source.json, e.g. to keep a picture-in-picture inset out of the 9:16 window. */
-export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number; cropX?: number};
+export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number; cropX?: number; definition?: string};
 
 /** ISO 8601 duration (PT1H2M3S) -> seconds. */
 export const isoSec = (d: string) => { const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d ?? '') ?? []; return (+(m[1] ?? 0)) * 3600 + (+(m[2] ?? 0)) * 60 + (+(m[3] ?? 0)); };
@@ -31,7 +32,7 @@ export function rankSources(items: any[]): Source[] {
     // a long vlog is mostly talking and waiting: 40 s - 4 min clips hold the whole action densely (and describe in minutes, not an hour)
     const long = Math.max(0, (durSec - 240) / 240);
     const score = Math.round((Math.log10(views + 10) + raw + striking + outlier - narrated - long + (v.contentDetails?.definition === 'hd' ? 0.5 : 0) - i * 0.05) * 100) / 100;
-    return {videoId: String(v.id), url: `https://www.youtube.com/watch?v=${v.id}`, title, channel: String(v.snippet?.channelTitle ?? ''), channelUrl: `https://www.youtube.com/channel/${v.snippet?.channelId ?? ''}`, license: CC_LICENSE, durSec, views, score,
+    return {videoId: String(v.id), url: `https://www.youtube.com/watch?v=${v.id}`, title, channel: String(v.snippet?.channelTitle ?? ''), channelUrl: `https://www.youtube.com/channel/${v.snippet?.channelId ?? ''}`, license: CC_LICENSE, durSec, views, score, definition: String(v.contentDetails?.definition ?? ''),
       ok: v.status?.license === 'creativeCommon' && v.contentDetails?.projection !== '360' && !/\b360\b|\bvr\b/i.test(title) && durSec >= 20 && durSec <= 900};
   }).filter(s => s.ok).map(({ok: _, ...s}) => s).sort((a, b) => b.score - a.score);
 }
@@ -54,6 +55,38 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
   o.log?.(`source: ${ids.length} CC results for "${query}"`);
   return rankSources(cache[query].items);
 }
+
+/** Pure: hard rejects before any download: talking heads, slideshows and compilations of other people's clips, below-HD video. */
+export const rejectReason = (s: Source): string => /podcast|interview|lecture|webinar|slideshow|slide show|presentation|reaction|compilation|top \d+|lyrics|music video|news\b|reupload/i.test(s.title) ? 'talking head / slideshow / compilation title'
+  : s.definition === 'sd' ? 'below HD' : '';
+
+/** Pure: final rank = YouTube rank (views, outlier, raw-footage words) + the LLM's "would a scroller stop?" 0-10, weighted like 2 orders of views. */
+export const discoverRank = (s: Source, stop: number | undefined) => Math.round((s.score + ((stop ?? 5) - 5) * 0.4) * 100) / 100;
+
+/** Many varied queries instead of one literal one (user, 2026-11-30: "I've never seen this" footage): an LLM turns the topic into 6 searches
+ *  for spectacle (odd machines, extreme engineering, rare processes, nature oddities), every CC result is pooled, hard rejects dropped, and one
+ *  more call scores each title 0-10 for "would a scroller stop for this?". ~6 x 101 quota units (of 10 000 a day), cached 30 days per query. */
+export async function discoverSources(key: string, topic: string, client: Client, o: {model?: string; log?: (m: string) => void} = {}): Promise<Source[]> {
+  const ask = async (system: string, user: string) => extractJson(String((await client.messages.create({model: o.model ?? STAGE_MODELS.check, max_tokens: 3000, system, messages: [{role: 'user', content: user}]})).content.map(c => c.text ?? '').join(''))) as any;
+  let queries: string[] = [];
+  try {
+    const j = await ask('You find raw, visually stunning Creative Commons footage on YouTube for a 30 s "look what happens here" Short. Turn the topic into 6 short YouTube searches (2-5 words each), each a different angle: the process in action, the biggest/most extreme version, a rare or old-school way of doing it, a close-up/slow-motion view, a surprising place it happens, the machine that does it. Words people put in titles of raw footage ("in action", "close up", "time lapse", "process"), never "explained", "documentary" or "how to". Output ONLY JSON: {"queries": ["..."]}', `Topic: ${topic}`);
+    queries = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2).slice(0, 6);
+  } catch (e) { o.log?.(`discover: query step failed (${(e as Error).message.slice(0, 80)})`); }
+  const pool = new Map<string, Source>();
+  for (const q of [topic, ...queries]) for (const s of await searchSources(key, q, {log: o.log}).catch(() => [] as Source[])) if (!pool.has(s.videoId)) pool.set(s.videoId, s);
+  const cands = [...pool.values()].filter(s => { const r = rejectReason(s); if (r) o.log?.(`discover: reject "${s.title.slice(0, 60)}" (${r})`); return !r; }).sort((a, b) => b.score - a.score).slice(0, 30);
+  let stop: Record<string, number> = {};
+  try {
+    const j = await ask('You judge raw footage for a vertical Short by its YouTube title and channel. For each video: would a viewer scrolling past STOP for this ("I have never seen this")? 9-10 = rare spectacle (giant or strange machine, molten metal, extreme scale, a process almost nobody has seen), 5 = ordinary but clear, 0-2 = talking head, slideshow, product ad, gameplay, static camera on nothing. Output ONLY JSON: {"scores": {"<id>": 0-10}}', cands.map(s => `${s.videoId}: ${s.title} | ${s.channel} | ${Math.round(s.durSec)} s`).join('\n'));
+    stop = Object.fromEntries(Object.entries(j?.scores ?? {}).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number))) as Record<string, number>;
+  } catch (e) { o.log?.(`discover: stop score failed (${(e as Error).message.slice(0, 80)})`); }
+  o.log?.(`discover: ${queries.length} queries (${queries.join(' | ')}), ${pool.size} CC videos, ${cands.length} kept`);
+  return cands.map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
+}
+
+/** Pure: after the shot list, a static tripod / slideshow source is dropped: median motion of the shots under 6 (ffmpeg YDIF, a static wide ~6, a pour ~25). */
+export const tooStatic = (motions: number[]) => { const m = [...motions].sort((a, b) => a - b)[Math.floor(motions.length / 2)] ?? 0; return motions.length > 0 && m < 6; };
 
 /** Second licence check straight from the video page (trust boundary: never download a video that is not CC BY), then download the first
  *  `maxSec` seconds, video only (the source audio is never used). Returns the local file. */

@@ -39,6 +39,25 @@ test('segmentsFor splits a beat evenly over its shots', () => {
   assert.equal(crop916(1920, 1080, 0.5, 1.25), 'crop=486:864:717:108');
 });
 
+import {bestStarts} from './cli.js';
+test('bestStarts cuts on motion: the busiest non-overlapping windows, in time order, null when they do not fit', () => {
+  const p = [0, 0, 0, 9, 9, 9, 0, 0, 0, 0, 5, 5, 5, 0]; // 6 fps
+  assert.deepEqual(bestStarts(p, 10, 0.5, 2), [10.5, 11.67]); // windows of 3 frames at index 3 (9s) and 10 (5s)
+  assert.equal(bestStarts(p, 0, 1.5, 3), null);
+});
+
+import {rejectReason, discoverRank, tooStatic} from './source.js';
+test('discovery: hard rejects, the scroll-stop score, static sources', () => {
+  const s = {videoId: 'a', url: '', title: 'Molten aluminium pour', channel: 'c', channelUrl: '', license: '', durSec: 60, views: 1, score: 5, definition: 'hd'};
+  assert.equal(rejectReason(s), '');
+  assert.match(rejectReason({...s, title: 'Foundry podcast ep 3'}), /talking head/);
+  assert.equal(rejectReason({...s, definition: 'sd'}), 'below HD');
+  assert.equal(discoverRank(s, 10), 7);
+  assert.equal(discoverRank(s, undefined), 5);
+  assert.equal(tooStatic([2, 3, 4, 30]), true);
+  assert.equal(tooStatic([8, 20, 25]), false);
+});
+
 test('rankSources: a small channel with many views (outlier) and a striking title rank higher', () => {
   const v = (id: string, title: string, subs: number) => ({id, snippet: {title, channelTitle: 'c', channelId: id}, contentDetails: {duration: 'PT2M', definition: 'hd'}, statistics: {viewCount: '100000'}, status: {license: 'creativeCommon'}, _subs: subs});
   assert.deepEqual(rankSources([v('big', 'Steel mill', 5e6), v('small', 'Steel mill', 2000), v('hot', 'Molten steel pour', 5e6)]).map(s => s.videoId), ['small', 'hot', 'big']);

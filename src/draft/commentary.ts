@@ -46,7 +46,7 @@ export function shotErrors(lines: LineCm[], shots: Shot[]): string[] {
 
 /** The checks in script3d expect a `see`; here the picture is the anchored shot, checked by shotErrors and the mute test instead. */
 const as3d = (l: LineCm): Line3d => ({say: l.say, see: 'the anchored real footage shot plays here', fact: l.fact, quote: l.quote});
-const shotText = (shots: Shot[]) => shots.filter(usable).map(s => `S${s.n} (${(s.end - s.start).toFixed(1)} s): ${s.desc}`).join('\n');
+const shotText = (shots: Shot[]) => shots.filter(usable).map(s => `S${s.n} (${(s.end - s.start).toFixed(1)} s${s.motion !== undefined ? `, motion ${Math.round(s.motion)}` : ''}): ${s.desc}`).join('\n');
 const factList = (facts: Fact[]) => facts.map((f, i) => `F${i + 1}: ${f.quote || f.text}`).join('\n');
 /** What a muted viewer sees during line i: its shots' vision descriptions. */
 export const lineShots = (l: LineCm, shots: Shot[]) => l.shots.map(k => shots.find(s => s.n === k)?.desc ?? '(missing shot)').join(' / ');
@@ -55,10 +55,11 @@ const SYSTEM = `You write the narration of a 25-40 second vertical Short that co
 Shape (pick what fits the footage):
 - "question" (ref: "Why do people in Norway grow grass on their roofs? Wouldn't that make them too heavy? Surprisingly, ... The layer of soil acts as natural insulation ..."): line 1 asks the question the footage raises, then the surprising answer, 2-4 facts, a short closer that answers line 1.
 - "this guy" (ref: "This guy discovered the ultimate cheat code for backyard farming. He just dug a simple trench, lined it ... Here is why it's pure genius. ..."): describes what happens on screen step by step, then why it is clever.
+Story first: hook (the most striking moment, line 1) -> setup (where we are, what they are trying to do) -> escalation (each step harder, hotter, bigger or riskier than the last) -> payoff or twist (the surprising why) -> the answer. Every line follows from the line before (so / but / then / that's why), and a viewer can retell the whole Short in one sentence.
 Voice: a friend pointing at the screen, not a textbook. Present tense, short words, "this", "watch", "here's the trick", "and that's the genius part". Never a definition line ("A lock is a device that..."), never "In this video", never filler (ensures, utilizes, various, process of).
 Rules:
 - 9 to 13 lines, ${MIN_WORDS} to 130 words in total. Each line ONE spoken sentence of 4 to 14 words.
-- Line 1 is the hook: a question of max 12 words about what the viewer sees, anchored to the single most STRIKING shot (biggest action or the end result), even if it comes late in the footage: the first second decides if people stay.
+- Line 1 is the hook: a question of max 12 words about what the viewer sees, anchored to the single most STRIKING shot (biggest action or the end result; a high "motion" number means something is moving), even if it comes late in the footage: the first second decides if people stay.
 - After line 1 the shots follow the footage in source order (S-numbers rising), so a muted viewer still follows the story.
 - One line near the end is the twist or payoff: the surprising "why it works" or "but here's the catch" (from a fact), not a summary. The last line answers line 1 in plain words.
 - Every line is anchored to 1-3 shots ("shots": [S-numbers], 2 when you can: the edit cuts every ~1.2 s) that SHOW what the line says; every shot at most once in the whole video; the shots of a line must last at least as long as the line takes to say (~${WPS} words per second). A line that names an action ("the water rushes in", "the gates swing open") needs a shot whose description shows exactly that.

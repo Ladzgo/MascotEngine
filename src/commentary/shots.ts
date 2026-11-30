@@ -9,7 +9,14 @@ import {withOllamaLock} from '../llm/ollamaLock.js';
 import {resolveVlm} from '../stock/index.js';
 
 /** start/end in source seconds; x = subject centre (0 left - 1 right) for the 9:16 crop; text = burned-in captions/titles (never used). */
-export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number};
+export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number};
+
+/** Deterministic motion score of a time range (qwen3-vl's quality was 7 on every shot of two videos, so the hook shot is picked with this). */
+export function motionOf(file: string, a: number, b: number): number {
+  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-ss', a.toFixed(2), '-t', Math.max(0.5, b - a).toFixed(2), '-i', file, '-an', '-vf', 'fps=6,scale=160:-2,signalstats,metadata=print', '-f', 'null', '-']);
+  const d = [...r.stderr.matchAll(/YDIF=([0-9.]+)/g)].map(m => +m[1]).slice(1); // the first frame has no previous one
+  return d.length ? Math.round((d.reduce((s, x) => s + x, 0) / d.length) * 10) / 10 : 0;
+}
 export type ShotList = {videoId: string; file: string; w: number; h: number; shots: Shot[]};
 
 const run = (cmd: string, args: string[]) => spawnSync(cmd, args, {encoding: 'utf8', maxBuffer: 64 << 20, timeout: 600000});
@@ -53,7 +60,10 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
   let list: ShotList = {videoId, file: path.relative(path.dirname(out), file), w, h, shots: []};
   try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (c.videoId === videoId) list = {...c, w, h}; } catch { /* first run */ }
   const ps = pieces(cutsOf(file), dur, o.max);
-  if (list.shots.length >= ps.length) return list;
+  if (list.shots.length >= ps.length) { // older lists: add the motion score (ffmpeg only, ~1 s a shot)
+    if (list.shots.some(s => s.motion === undefined)) { list.shots = list.shots.map(s => ({...s, motion: s.motion ?? motionOf(file, s.start, s.end)})); fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`); }
+    return list;
+  }
   const model = await resolveVlm();
   if (!model) throw new Error('no vision model: start Ollama and `ollama pull qwen3-vl:8b-instruct`');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-shots-'));
@@ -63,7 +73,7 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
       const pngs = [0.2, 0.8].map((p, k) => { const f = path.join(tmp, `${i}-${k}.png`); run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', (a + (b - a) * p).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=384:-2', f]); return f; }).filter(f => fs.existsSync(f));
       let d: Omit<Shot, 'n' | 'start' | 'end'> = {desc: '(not described)', x: 0.5, text: false, quality: 0};
       for (let k = 0; k < 2; k++) try { d = await describe(model, pngs); break; } catch (e) { o.log?.(`shot ${i + 1}: ${(e as Error).message.slice(0, 80)}`); }
-      list.shots.push({n: i + 1, start: a, end: b, ...d});
+      list.shots.push({n: i + 1, start: a, end: b, ...d, motion: motionOf(file, a, b)});
       o.log?.(`shot ${i + 1}/${ps.length} ${a.toFixed(1)}-${b.toFixed(1)} s q${d.quality}${d.text ? ' TEXT' : ''}: ${d.desc}`);
       fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`);
     }

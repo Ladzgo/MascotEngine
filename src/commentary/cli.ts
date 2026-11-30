@@ -5,8 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {download, searchSources, type Source} from './source.js';
-import {probe, shotList, type Shot, type ShotList} from './shots.js';
+import {discoverSources, download, rejectReason, searchSources, tooStatic, type Source} from './source.js';
+import {motionOf, probe, shotList, type Shot, type ShotList} from './shots.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const CACHE = path.join(ROOT, 'assets/stock-cache');
@@ -20,13 +20,34 @@ export function crop916(w: number, h: number, x: number, z = 1): string {
 
 /** Pure: a beat of `dur` s plays its k anchored shots for dur/k each. Ref B cuts every ~1.2 s, so a shot's share longer than `cut` is split
  *  into jump cuts from different moments of the shot (a short shot runs on into the footage after it), alternating wide and a 1.25x punch-in. */
-export function segmentsFor(shots: Shot[], dur: number, cut = Infinity): {start: number; len: number; x: number; z: number}[] {
+export function segmentsFor(shots: Shot[], dur: number, cut = Infinity, pick?: (s: Shot, len: number, m: number) => number[] | null): {start: number; len: number; x: number; z: number}[] {
   const per = dur / shots.length, out: {start: number; len: number; x: number; z: number}[] = [];
   for (const s of shots) {
     const m = Math.max(1, Math.round(per / cut)), len = per / m, step = m > 1 ? Math.max(len, (s.end - s.start - len) / (m - 1)) : 0;
-    for (let j = 0; j < m; j++) out.push({start: s.start + j * step, len, x: s.x, z: out.length % 2 ? 1.25 : 1});
+    const starts = pick?.(s, len, m) ?? Array.from({length: m}, (_, j) => s.start + j * step);
+    for (const start of starts) out.push({start, len, x: s.x, z: out.length % 2 ? 1.25 : 1});
   }
   return out;
+}
+
+/** Pure: cut on motion, no dead frames: the m non-overlapping windows of `len` s with the most luma change (profile = YDIF per frame at
+ *  `fps` from t0), in time order; null when the profile is too short for m windows (the caller spreads them evenly). */
+export function bestStarts(profile: number[], t0: number, len: number, m: number, fps = 6): number[] | null {
+  const w = Math.max(1, Math.round(len * fps)), means = profile.slice(0, Math.max(0, profile.length - w + 1)).map((_, i) => profile.slice(i, i + w).reduce((a, b) => a + b, 0) / w);
+  const taken: number[] = [];
+  for (let k = 0; k < m; k++) {
+    let best = -1;
+    means.forEach((v, i) => { if (!taken.some(t => Math.abs(t - i) < w) && (best < 0 || v > means[best])) best = i; });
+    if (best < 0) return null;
+    taken.push(best);
+  }
+  return taken.sort((a, b) => a - b).map(i => Math.round((t0 + i / fps) * 100) / 100);
+}
+
+/** YDIF per frame at 6 fps over [a, b] of the source (the first frame's 0 dropped). */
+function motionProfile(file: string, a: number, b: number): number[] {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', a.toFixed(2), '-t', (b - a).toFixed(2), '-i', file, '-an', '-vf', 'fps=6,scale=160:-2,signalstats,metadata=print', '-f', 'null', '-'], {encoding: 'utf8', maxBuffer: 1 << 26, timeout: 120000});
+  return [...r.stderr.matchAll(/YDIF=([0-9.]+)/g)].map(m => +m[1]).slice(1);
 }
 
 /** One 1080x1920 30 fps clip per beat (no audio) in assets/stock-cache/cm-<id>-NN.mp4 + stock.json records with the CC BY credit. */
@@ -37,7 +58,8 @@ export function cutClips(id: string, list: ShotList, src: Source, srcFile: strin
   dec.scenes.forEach((d: {durSec: number}, i: number) => {
     const shots = (meta.lines[i]?.shots ?? []).map((n: number) => list.shots.find(s => s.n === n)).filter(Boolean) as Shot[];
     if (!shots.length) throw new Error(`${id}: line ${i + 1} has no shot`);
-    const segs = segmentsFor(shots.map(s => ({...s, x: src.cropX ?? s.x})), d.durSec + 0.25, cut), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    const segs = segmentsFor(shots.map(s => ({...s, x: src.cropX ?? s.x})), d.durSec + 0.25, cut,
+      (s, len, m) => bestStarts(motionProfile(srcFile, s.start, Math.max(s.end, s.start + len * m)), s.start + 1 / 6, len, m)), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
     const args = ['-y', '-loglevel', 'error', ...segs.flatMap(s => ['-ss', s.start.toFixed(2), '-t', s.len.toFixed(2), '-i', srcFile])];
     const fc = segs.map((s, k) => `[${k}:v]${crop916(list.w, list.h, s.x, s.z)},scale=1080:1920,setsar=1,fps=30,setpts=PTS-STARTPTS[v${k}]`).join(';') + `;${segs.map((_, k) => `[v${k}]`).join('')}concat=n=${segs.length}:v=1:a=0[out]`;
     const r = spawnSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '[out]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', path.join(CACHE, name)], {encoding: 'utf8', timeout: 300000});
@@ -74,12 +96,16 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     const key = process.env.YOUTUBE_API_KEY?.trim();
     if (!key) throw new Error('YOUTUBE_API_KEY is missing in .env (free key, YouTube Data API v3)');
     const {usable} = await import('../draft/commentary.js');
-    const cands = await searchSources(key, o.query ?? topic, {log});
-    for (const c of cands.slice(0, 3)) { // a source with too few clear shots (burned-in text, dark, static) is skipped for the next one
+    // --query = one literal search; else many varied spectacle searches + an LLM "would a scroller stop?" score (discoverSources)
+    const cands = o.query ? (await searchSources(key, o.query, {log})).filter(s => !rejectReason(s)) : await discoverSources(key, topic, (await import('../llm/llm.js')).providerClient(), {log});
+    for (const c of cands.slice(0, 3)) { // a source with too few clear shots (burned-in text, dark) or a static camera is skipped for the next one
       log(`source: trying "${c.title}" by ${c.channel} (${Math.round(c.durSec)} s, ${c.views} views, score ${c.score})`);
       try { file = download(c); } catch (e) { log(`source: ${(e as Error).message.slice(0, 160)}`); continue; }
+      // cheap pre-check before minutes of vision: a static tripod / slideshow source has almost no luma change
+      const {dur} = probe(file), pre = [0.2, 0.4, 0.6, 0.8].map(p => motionOf(file, dur * p, dur * p + 3));
+      if (tooStatic(pre)) { log(`source: static footage (motion ${pre.join(', ')}), next`); continue; }
       console.log('DRAFT_PROGRESS 1/3 Listing the shots');
-      const l =await shotList(file, c.videoId, lf, {log});
+      const l = await shotList(file, c.videoId, lf, {log});
       if (l.shots.filter(usable).length >= 8) { src = c; list = l; break; }
       log(`source: only ${l.shots.filter(usable).length} usable shots, next`);
       fs.rmSync(lf, {force: true});
