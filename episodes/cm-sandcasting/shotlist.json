@@ -1,0 +1,368 @@
+{
+ "videoId": "SVVu_kdQtEY",
+ "file": "../../assets/stock-cache/commentary/SVVu_kdQtEY/src.mp4",
+ "w": 1920,
+ "h": 1080,
+ "shots": [
+  {
+   "n": 1,
+   "start": 0,
+   "end": 3.37,
+   "desc": "Workers in protective gear stand in a foundry workshop. One person moves slightly, adjusting stance near machinery.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 16.1
+  },
+  {
+   "n": 2,
+   "start": 6.74,
+   "end": 10.21,
+   "desc": "Worker in protective gear moves a yellow tool near a large industrial machine with 'DANGER HIGH VOLTAGE' sign. Another worker enters frame.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 26.1
+  },
+  {
+   "n": 3,
+   "start": 13.67,
+   "end": 17.14,
+   "desc": "Three workers in a workshop, two in silver coats, interact with machinery. One worker shifts position slightly.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 13.1
+  },
+  {
+   "n": 4,
+   "start": 24.08,
+   "end": 27.54,
+   "desc": "Glassblower in protective gear shapes glowing red molten glass on a metal stand, moving tools and adjusting position.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 26.9
+  },
+  {
+   "n": 5,
+   "start": 31.01,
+   "end": 34.48,
+   "desc": "Two workers in protective gear handle a glowing red metal object on a machine in a workshop. A third person walks into frame.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 26.3
+  },
+  {
+   "n": 6,
+   "start": 37.95,
+   "end": 41.41,
+   "desc": "Two workers in protective gear handle a glowing red crucible, lifting it over a metal mold in a factory setting.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 29.5
+  },
+  {
+   "n": 7,
+   "start": 48.35,
+   "end": 51.82,
+   "desc": "Three workers in protective gear handle a metal casting in a workshop. One worker moves slightly forward.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 6.3
+  },
+  {
+   "n": 8,
+   "start": 55.28,
+   "end": 58.75,
+   "desc": "Three workers in protective gear handle a large metal object in a factory workshop. One worker moves slightly forward.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 5.3
+  },
+  {
+   "n": 9,
+   "start": 62.22,
+   "end": 65.69,
+   "desc": "Three workers in a foundry, wearing helmets and coats, bend over a mold. One worker shifts position slightly.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 4.2
+  },
+  {
+   "n": 10,
+   "start": 72.62,
+   "end": 76.09,
+   "desc": "Three workers in protective gear handle a large metal object in a workshop. One worker moves a tool slightly.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 5.3
+  },
+  {
+   "n": 11,
+   "start": 79.55,
+   "end": 83.02,
+   "desc": "Three workers in a workshop; one in silver coat leans over a metal container, others stand nearby. No visible change between frames.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 5.4
+  },
+  {
+   "n": 12,
+   "start": 86.49,
+   "end": 90.26,
+   "desc": "Three workers in protective gear handle a glowing red molten metal container in a workshop. One worker bends to adjust it.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 20.6
+  },
+  {
+   "n": 13,
+   "start": 97.16,
+   "end": 100.95,
+   "desc": "Two workers in protective gear handle a molten metal ladle; one stirs, the other watches. A third worker observes.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 4.7
+  },
+  {
+   "n": 14,
+   "start": 104.75,
+   "end": 108.55,
+   "desc": "Two workers in protective gear handle a long metal rod over a furnace in a workshop. An observer watches. No visible change between frames.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 2.8
+  },
+  {
+   "n": 15,
+   "start": 115.84,
+   "end": 119.33,
+   "desc": "Two workers in protective gear handle a glowing red molten metal container on a stand. One worker adjusts a long rod.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 7.3
+  },
+  {
+   "n": 16,
+   "start": 122.82,
+   "end": 126.31,
+   "desc": "Two workers in protective gear handle a glowing red crucible on a stand in a workshop. One adjusts a hose, the other holds a tool.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 11.7
+  },
+  {
+   "n": 17,
+   "start": 129.8,
+   "end": 133.29,
+   "desc": "Workers in protective gear handle equipment in a workshop. One bends over, adjusting a long pipe.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 9.8
+  },
+  {
+   "n": 18,
+   "start": 140.27,
+   "end": 143.76,
+   "desc": "Worker in protective gear moves a glowing metal crucible on a long rod toward a mold on the floor.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 33.2
+  },
+  {
+   "n": 19,
+   "start": 147.25,
+   "end": 150.74,
+   "desc": "Two workers in a foundry pour molten metal from a crucible into a mold on a sand floor.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 25.4
+  },
+  {
+   "n": 20,
+   "start": 154.23,
+   "end": 157.72,
+   "desc": "Worker pours molten metal from a red crucible into a mold. Legs and crucible dominate frame.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 30.3
+  },
+  {
+   "n": 21,
+   "start": 164.71,
+   "end": 168.2,
+   "desc": "Person pours molten metal from a crucible into a mold on a workbench in a workshop.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 10.8
+  },
+  {
+   "n": 22,
+   "start": 171.69,
+   "end": 175.18,
+   "desc": "Person in protective gear pours molten metal from a crucible into a mold. Another person stands nearby.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 25.8
+  },
+  {
+   "n": 23,
+   "start": 178.67,
+   "end": 182.16,
+   "desc": "Person pours molten metal from a crucible into a mold on a sand bed in a workshop.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 29.6
+  },
+  {
+   "n": 24,
+   "start": 189.14,
+   "end": 192.63,
+   "desc": "Hot molten metal pours from a crucible into a mold on a sand-covered floor.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 21.4
+  },
+  {
+   "n": 25,
+   "start": 196.12,
+   "end": 199.61,
+   "desc": "Two workers in protective gear handle a molten metal ladle over sand molds in a workshop. One worker steps forward, partially obscuring the view.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 32.5
+  },
+  {
+   "n": 26,
+   "start": 206.76,
+   "end": 210.41,
+   "desc": "Liquid metal poured from a ladle into a sand mold. Metal stream flows steadily into the mold.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 21.7
+  },
+  {
+   "n": 27,
+   "start": 214.07,
+   "end": 217.72,
+   "desc": "Ladle pours molten metal into mold on sandy floor. Ladle lifts up, metal stops flowing.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 21.7
+  },
+  {
+   "n": 28,
+   "start": 221.38,
+   "end": 225.03,
+   "desc": "A crucible with molten metal is tilted, pouring liquid metal into a mold on a workshop floor.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 31
+  },
+  {
+   "n": 29,
+   "start": 232.34,
+   "end": 236,
+   "desc": "In a workshop, a worker in protective gear handles a large crucible on a stand while another person watches.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 34.6
+  },
+  {
+   "n": 30,
+   "start": 239.65,
+   "end": 243.31,
+   "desc": "Man in jeans holds small object over sand-covered floor near metal box. Two workers in white suits bend nearby.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 23.4
+  },
+  {
+   "n": 31,
+   "start": 246.92,
+   "end": 250.53,
+   "desc": "Close-up of a black box with four white discs and a dark bowl on sandy ground. Discs slightly shift position.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 29.5
+  },
+  {
+   "n": 32,
+   "start": 257.75,
+   "end": 261.37,
+   "desc": "Man crouches near sand mold; another person lifts crucible. Sand, molds, and tools on floor.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 17.8
+  },
+  {
+   "n": 33,
+   "start": 264.98,
+   "end": 268.59,
+   "desc": "Close-up of four white circular objects on a dark surface, with a black bowl nearby. Camera slightly shifts focus and angle.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 21.6
+  },
+  {
+   "n": 34,
+   "start": 272.2,
+   "end": 275.81,
+   "desc": "A silver coin rests on dark surface. A small dark speck moves slightly near coin.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 10.7
+  },
+  {
+   "n": 35,
+   "start": 283.03,
+   "end": 286.65,
+   "desc": "Sandy floor with tools and a wooden box. Sand texture changes slightly. No people visible.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 21.6
+  },
+  {
+   "n": 36,
+   "start": 290.26,
+   "end": 293.53,
+   "desc": "Two people in protective gear operate machinery. One adjusts a lever, the other holds a tool near a metal frame.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 26.5
+  }
+ ]
+}

@@ -61,7 +61,7 @@ export const rejectReason = (s: Source): string => /podcast|interview|lecture|we
   : s.definition === 'sd' ? 'below HD' : '';
 
 /** Pure: final rank = YouTube rank (views, outlier, raw-footage words) + the LLM's "would a scroller stop?" 0-10, weighted like 2 orders of views. */
-export const discoverRank = (s: Source, stop: number | undefined) => Math.round((s.score + ((stop ?? 5) - 5) * 0.4) * 100) / 100;
+export const discoverRank = (s: Source, stop: number | undefined) => Math.round((s.score + ((stop ?? 5) - 5) * 0.6) * 100) / 100;
 
 /** Many varied queries instead of one literal one (user, 2026-11-30: "I've never seen this" footage): an LLM turns the topic into 6 searches
  *  for spectacle (odd machines, extreme engineering, rare processes, nature oddities), every CC result is pooled, hard rejects dropped, and one
@@ -78,11 +78,12 @@ export async function discoverSources(key: string, topic: string, client: Client
   const cands = [...pool.values()].filter(s => { const r = rejectReason(s); if (r) o.log?.(`discover: reject "${s.title.slice(0, 60)}" (${r})`); return !r; }).sort((a, b) => b.score - a.score).slice(0, 30);
   let stop: Record<string, number> = {};
   try {
-    const j = await ask('You judge raw footage for a vertical Short by its YouTube title and channel. For each video: would a viewer scrolling past STOP for this ("I have never seen this")? 9-10 = rare spectacle (giant or strange machine, molten metal, extreme scale, a process almost nobody has seen), 5 = ordinary but clear, 0-2 = talking head, slideshow, product ad, gameplay, static camera on nothing. Output ONLY JSON: {"scores": {"<id>": 0-10}}', cands.map(s => `${s.videoId}: ${s.title} | ${s.channel} | ${Math.round(s.durSec)} s`).join('\n'));
+    const j = await ask(`You judge raw footage for a vertical Short about: "${topic}", by its YouTube title and channel. For each video: would a viewer scrolling past STOP for this ("I have never seen this")? 9-10 = rare real spectacle on this topic (giant or strange machine, molten metal, extreme scale, a process almost nobody has seen), 5 = on topic, ordinary but clear, 0 = not this topic (or not the same kind of real-world process), and 0 for video games, Minecraft, LEGO, animation/CGI, movies, music, talking heads, slideshows, product ads, static camera on nothing. Output ONLY JSON: {"scores": {"<id>": 0-10}}`, cands.map(s => `${s.videoId}: ${s.title} | ${s.channel} | ${Math.round(s.durSec)} s`).join('\n'));
     stop = Object.fromEntries(Object.entries(j?.scores ?? {}).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number))) as Record<string, number>;
   } catch (e) { o.log?.(`discover: stop score failed (${(e as Error).message.slice(0, 80)})`); }
   o.log?.(`discover: ${queries.length} queries (${queries.join(' | ')}), ${pool.size} CC videos, ${cands.length} kept`);
-  return cands.map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
+  // off topic / games / talking heads (stop < 3) are dropped outright: views alone put a 67M-view Chaplin clip on top of "building movers"
+  return cands.filter(s => !(stop[s.videoId] < 3)).map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
 }
 
 /** Pure: after the shot list, a static tripod / slideshow source is dropped: median motion of the shots under 6 (ffmpeg YDIF, a static wide ~6, a pour ~25). */

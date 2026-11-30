@@ -52,7 +52,7 @@ test('discovery: hard rejects, the scroll-stop score, static sources', () => {
   assert.equal(rejectReason(s), '');
   assert.match(rejectReason({...s, title: 'Foundry podcast ep 3'}), /talking head/);
   assert.equal(rejectReason({...s, definition: 'sd'}), 'below HD');
-  assert.equal(discoverRank(s, 10), 7);
+  assert.equal(discoverRank(s, 10), 8);
   assert.equal(discoverRank(s, undefined), 5);
   assert.equal(tooStatic([2, 3, 4, 30]), true);
   assert.equal(tooStatic([8, 20, 25]), false);

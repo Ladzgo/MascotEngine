@@ -1,0 +1,147 @@
+{
+  "note": "Hand-written 2026-11-30 (Groq day quota spent mid-run; the local fallback wrote 3-line scripts), story arc hook -> setup -> escalation -> twist (3D-printed mold, 650 degrees) -> answer, anchored to shotlist.json after checking the frames. Checked with npm run commentary -- --check cm-sandcasting. Per line: the source shots it plays and the quote behind its claim.",
+  "topic": "How does sand casting turn molten aluminium into a part",
+  "footage": {
+    "videoId": "SVVu_kdQtEY",
+    "url": "https://www.youtube.com/watch?v=SVVu_kdQtEY",
+    "title": "Pouring Molten Aluminum into a 3D Printed Sand Casting Mold",
+    "channel": "RamG360",
+    "channelUrl": "https://www.youtube.com/channel/UC3n4dbgxe4ouzbjAPzLw9NA",
+    "license": "CC BY 3.0 (YouTube Creative Commons)"
+  },
+  "hooks": [
+    "Why doesn't this box of sand melt under liquid metal?",
+    "Why are these guys pouring molten aluminium into sand?",
+    "How is this sand catching liquid metal without melting?"
+  ],
+  "lines": [
+    {
+      "n": 1,
+      "shots": [
+        28
+      ],
+      "quote": "-",
+      "see": "A crucible with molten metal is tilted, pouring liquid metal into a mold on a workshop floor."
+    },
+    {
+      "n": 2,
+      "shots": [
+        2,
+        3
+      ],
+      "quote": "-",
+      "see": "Worker in protective gear moves a yellow tool near a large industrial machine with 'DANGER HIGH VOLTAGE' sign. Another worker enters frame. / Three workers in a workshop, two in silver coats, interact with machinery. One worker shifts position slightly."
+    },
+    {
+      "n": 3,
+      "shots": [
+        6,
+        7
+      ],
+      "quote": "-",
+      "see": "Two workers in protective gear handle a glowing red crucible, lifting it over a metal mold in a factory setting. / Three workers in protective gear handle a metal casting in a workshop. One worker moves slightly forward."
+    },
+    {
+      "n": 4,
+      "shots": [
+        9,
+        11
+      ],
+      "quote": "instead of the sand mold being formed via packing sand around a pattern, it is 3D-printed",
+      "see": "Three workers in a foundry, wearing helmets and coats, bend over a mold. One worker shifts position slightly. / Three workers in a workshop; one in silver coat leans over a metal container, others stand nearby. No visible change between frames."
+    },
+    {
+      "n": 5,
+      "shots": [
+        12,
+        13
+      ],
+      "quote": "-",
+      "see": "Three workers in protective gear handle a glowing red molten metal container in a workshop. One worker bends to adjust it. / Two workers in protective gear handle a molten metal ladle; one stirs, the other watches. A third worker observes."
+    },
+    {
+      "n": 6,
+      "shots": [
+        15,
+        16
+      ],
+      "quote": "-",
+      "see": "Two workers in protective gear handle a glowing red molten metal container on a stand. One worker adjusts a long rod. / Two workers in protective gear handle a glowing red crucible on a stand in a workshop. One adjusts a hose, the other holds a tool."
+    },
+    {
+      "n": 7,
+      "shots": [
+        18,
+        19
+      ],
+      "quote": "the box containing the sand mold is then positioned for filling with molten metal",
+      "see": "Worker in protective gear moves a glowing metal crucible on a long rod toward a mold on the floor. / Two workers in a foundry pour molten metal from a crucible into a mold on a sand floor."
+    },
+    {
+      "n": 8,
+      "shots": [
+        20,
+        22
+      ],
+      "quote": "-",
+      "see": "Worker pours molten metal from a red crucible into a mold. Legs and crucible dominate frame. / Person in protective gear pours molten metal from a crucible into a mold. Another person stands nearby."
+    },
+    {
+      "n": 9,
+      "shots": [
+        23,
+        24
+      ],
+      "quote": "some sands only need to withstand 650 °C (1,202 °F) if casting aluminum alloys",
+      "see": "Person pours molten metal from a crucible into a mold on a sand bed in a workshop. / Hot molten metal pours from a crucible into a mold on a sand-covered floor."
+    },
+    {
+      "n": 10,
+      "shots": [
+        25,
+        26
+      ],
+      "quote": "-",
+      "see": "Two workers in protective gear handle a molten metal ladle over sand molds in a workshop. One worker steps forward, partially obscuring the view. / Liquid metal poured from a ladle into a sand mold. Metal stream flows steadily into the mold."
+    },
+    {
+      "n": 11,
+      "shots": [
+        31,
+        33
+      ],
+      "quote": "Break away the sand mold and remove the casting",
+      "see": "Close-up of a black box with four white discs and a dark bowl on sandy ground. Discs slightly shift position. / Close-up of four white circular objects on a dark surface, with a black bowl nearby. Camera slightly shifts focus and angle."
+    },
+    {
+      "n": 12,
+      "shots": [
+        34
+      ],
+      "quote": "-",
+      "see": "A silver coin rests on dark surface. A small dark speck moves slightly near coin."
+    }
+  ],
+  "mute": {
+    "score": 7,
+    "ok": true,
+    "story": "Workers in a foundry pour molten metal from a glowing crucible into a sand mold using a rod. The sand remains intact as the metal fills the cavity.",
+    "invisible": [
+      2,
+      4,
+      8,
+      9,
+      11,
+      12
+    ],
+    "why": "Shots show casting process but omit 3D‑printed mold, temperature explanation, sand breaking, and final parts, leaving gaps in the narrative.",
+    "model": "openai/gpt-oss-120b",
+    "scores": [
+      7,
+      7,
+      7
+    ],
+    "hash": "4b0d11f457cb"
+  },
+  "openIssues": []
+}

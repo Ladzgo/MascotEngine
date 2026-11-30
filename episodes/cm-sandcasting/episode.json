@@ -1,0 +1,29 @@
+{
+  "id": "cm-sandcasting",
+  "title": "Why sand can hold liquid metal",
+  "channel": "how-it-works",
+  "series": "how-things-work",
+  "seed": 0,
+  "format": "short",
+  "look": "fullbleed",
+  "disclaimer": false,
+  "sources": [
+    "https://en.wikipedia.org/wiki/Sand_casting",
+    "https://www.youtube.com/watch?v=SVVu_kdQtEY"
+  ],
+  "style": {"format": "commentary", "shape": "commentary", "captions": "word", "cutSec": 1.2},
+  "scenes": [
+    {"type": "talk", "narration": "Why doesn't this box of sand melt under liquid metal?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "This crew is about to cast aluminium in sand.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "First, the crucible comes out glowing red hot.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Here's the trick: this sand mold was 3D-printed.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Then one of them stirs the molten metal.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Now they lock the crucible into a long pouring rod.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Watch the liquid metal pour straight into the sand mold.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So why doesn't the sand just melt or crack?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Because for aluminium, the sand only has to survive 650 degrees.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The glowing stream keeps flowing until the mold is full.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Then the sand breaks away, and out come shiny metal parts.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "That's why a box of sand can hold liquid metal.", "emotion": "explaining", "emphasis": []}
+  ]
+}
