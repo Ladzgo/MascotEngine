@@ -94,6 +94,21 @@ function useModalLite(pop: React.RefObject<HTMLElement | null>, open: boolean, c
   }, [open, close, wrap, pop]);
 }
 
+/** PC render box (BLENDER_REMOTE): online / rendering with frame count and speed / offline; hidden when not set up. */
+type Box = {configured: boolean; host?: string; online?: boolean; busy?: boolean; frames?: number; perMin?: number};
+function RenderBoxChip() {
+  const [b, setB] = useState<Box | null>(null);
+  useEffect(() => {
+    let on = true;
+    const tick = () => { if (!document.hidden) fetch('/api/renderbox').then(r => r.json()).then(x => { if (on) setB(x); }).catch(() => {}); };
+    tick(); const i = setInterval(tick, 5000); return () => { on = false; clearInterval(i); };
+  }, []);
+  if (!b?.configured) return null;
+  const state = !b.online ? 'off' : b.busy ? 'run' : 'idle';
+  const text = state === 'off' ? 'offline' : state === 'run' ? `${b.frames ?? 0} fr${b.perMin ? ` · ${b.perMin}/min` : ''}` : 'idle';
+  return <span className={`chip box-chip ${state}`} role="status" title={`Render PC (${b.host}): ${state === 'off' ? 'not reachable, Blender runs on this Mac' : state === 'run' ? 'Blender is rendering' : 'ready'}`}><span className="dot" aria-hidden="true" />PC <b className="num">{text}</b></span>;
+}
+
 // ---- top bar: deck nav (places, timecode, channel), search, new video, jobs ----
 export function TopBar({route, chans, jobs, onPalette}: {route: Route; chans: ChannelRow[]; jobs: Jobs; onPalette: () => void}) {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -104,6 +119,7 @@ export function TopBar({route, chans, jobs, onPalette}: {route: Route; chans: Ch
         <Search size={14} /><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
       <a className="btn primary sm new-btn" href={hashFor({page: 'new', ch: route.ch})}><Plus size={14} />{t('New video')}</a>
+      <RenderBoxChip />
       <JobsChip jobs={jobs} />
     </header>
   );

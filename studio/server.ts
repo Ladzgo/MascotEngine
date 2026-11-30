@@ -23,6 +23,7 @@ import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {fit3d} from '../src/draft/formatFit.js';
+import {renderBoxStatus} from '../src/blender/renderbox.js';
 import {listSources, setReview, sourceFrame, VIDEO_ID} from '../src/commentary/review.js';
 import {scriptHash} from '../src/draft/meaning.js';
 import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusBody, NewEpisodeBody, NotesBody, QueueBody, RegenerateBody, SettingsBody, LlmProviderBody, StockKeyBody, ThumbBody, ChannelBody, DraftBody, GenerateBody, IdeasGenerateBody, MakeBody, parseBody, PresetBody, StatusBody} from './schemas.js';
@@ -1053,6 +1054,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       }
       if (!p[2] && m === 'GET') return json(res, 200, {id: job.id, episode: job.episode, status: job.status, current: job.current, done: job.done, progress: job.progress, error: job.error});
     }
+    if (p[0] === 'renderbox' && m === 'GET') return json(res, 200, await renderBoxStatus()); // PC render box (src/blender/renderbox.ts)
     // designed narrator voices (data/voices/<name>.json, docs/TTS.md): list for the channel voice picker, and each reference take to preview
     if (p[0] === 'voices' && p[1] === 'designed' && m === 'GET') {
       const dir = `${ROOT}data/voices/`, names = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^[a-z0-9-]+\.json$/.test(f)).map(f => f.slice(0, -5)) : [];

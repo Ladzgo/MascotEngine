@@ -539,3 +539,8 @@ a.link:hover, .hint a:hover, .empty-box a:not(.btn):hover { background-size: 100
 .vp[aria-checked='true'] { box-shadow: inset 2px 0 0 var(--accent); padding-left: 10px; }
 .vp-play { flex: none; width: 40px; background: none; border: 0; color: var(--text-2); cursor: pointer; font-size: 12px; }
 .vp-play:hover { color: var(--accent-text); }
+
+/* PC render box chip */
+.box-chip { cursor: default; } .box-chip.idle .dot { background: var(--accent); }
+.box-chip.run { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2)); } .box-chip.run .dot { background: var(--accent); animation: blink 1s steps(2) infinite; }
+.box-chip.off { color: var(--muted); } .box-chip.off .dot { background: var(--line-3); }
