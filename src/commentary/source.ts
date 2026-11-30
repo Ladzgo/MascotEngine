@@ -71,10 +71,27 @@ export const rejectReason = (s: Source, blocked = BLOCKED): string => /podcast|i
   // a mill reposts several clips a day; shortcut: 5000 is a guess from the two known mills, tune when a real footage channel trips it
   : (s.channelVideos ?? 0) > 5000 ? `channel has ${s.channelVideos} uploads (reupload mill?)` : '';
 
+/** What the vision model saw in 3 frames of a candidate (shots.ts peekVideo): real camera footage?, scroll-stop 0-10 for the topic, a watermark. */
+export type Peek = {real: boolean; stop: number; logo: string; what: string; model: string};
+/** Pure: the peeked candidates, rejects dropped (game/animation/slideshow, another channel's watermark, scroll-stop < 3), best first by what the
+ *  frames show (scroll-stop + real motion), the title-based score only breaks ties: "Watch Hot Steel Transform" was a lathe, "lava in water" Minecraft. */
+export function rankPeeked<T extends {src: Source; motion: number[]; peek: Peek}>(xs: T[], log?: (m: string) => void): T[] {
+  const med = (m: number[]) => [...m].sort((a, b) => a - b)[Math.floor(m.length / 2)] ?? 0;
+  const score = (x: T) => x.peek.stop + Math.min(30, med(x.motion)) / 10 + x.src.score * 0.05;
+  return xs.filter(x => {
+    const why = !x.peek.real ? `not real camera footage (${x.peek.what.slice(0, 60)})` : foreignLogo(x.peek.logo, x.src.channel) ? `another channel's watermark "${x.peek.logo}"` : x.peek.stop < 3 ? `scroll-stop ${x.peek.stop}/10 (${x.peek.what.slice(0, 60)})` : '';
+    if (why) log?.(`peek: drop "${x.src.title.slice(0, 50)}": ${why}`);
+    return !why;
+  }).sort((a, b) => score(b) - score(a));
+}
+
 /** Pure, after the shot list: other channels' watermarks / handles in the vision `logo` field, or a pile of unrelated scenes = not original footage. */
+const alnum = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Pure: a watermark / @handle that is not the uploading channel's own. */
+export const foreignLogo = (logo: string | undefined, channel: string) => { const l = alnum(logo ?? ''), own = alnum(channel); return !!l && !(own && l.includes(own)); };
+
 export function notOriginal(shots: {desc: string; logo?: string}[], channel: string): string {
-  const own = channel.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const foreign = shots.map(s => (s.logo ?? '').trim()).filter(l => l && !(own && l.toLowerCase().replace(/[^a-z0-9]/g, '').includes(own)));
+  const foreign = shots.map(s => (s.logo ?? '').trim()).filter(l => foreignLogo(l, channel));
   if (foreign.length >= Math.max(2, shots.length * 0.25)) return `other channels' watermarks in ${foreign.length} shots (${[...new Set(foreign)].slice(0, 3).join(', ')})`;
   // "lava in water #shorts" was Minecraft: the title-only scroll-stop score let it through, the frames do not
   const game = shots.filter(s => /minecraft|video ?game|game (?:interface|screen|hud)|pixelated|blocky|voxel|inventory (?:menu|screen)|animated|cartoon|cgi|3d render/i.test(s.desc)).length;

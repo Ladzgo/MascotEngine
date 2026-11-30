@@ -7,6 +7,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {withOllamaLock} from '../llm/ollamaLock.js';
 import {resolveVlm} from '../stock/index.js';
+import type {Peek} from './source.js';
 
 /** start/end in source seconds; x = subject centre (0 left - 1 right) for the 9:16 crop; text = burned-in captions/titles (never used). */
 export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** watermark / channel logo / @handle text the vision model read (original-footage check) */ logo?: string; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number};
@@ -43,14 +44,42 @@ export function pieces(cuts: number[], dur: number, max = 36): [number, number][
 }
 
 const host = () => (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+/** One JSON answer from the local vision model about some frames (withOllamaLock, keep_alive 30s). */
+async function askVlm(model: string, prompt: string, pngs: string[], who: string): Promise<any> {
+  const res = await withOllamaLock(who, () => fetch(`${host()}/api/chat`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(240000),
+    body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: prompt, images: pngs.map(p => fs.readFileSync(p).toString('base64'))}]})}));
+  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
+  return JSON.parse(String(((await res.json()) as any).message?.content ?? '{}'));
+}
+
+/** Before minutes of shot listing: 3 frames (25/50/75% of the downloaded part) -> one vision answer: real camera footage?, scroll-stop 0-10 for the
+ *  topic, watermark. Cached next to the download (peek.json, keyed by model + topic). `vision` replaces the model call (tests). */
+export async function peekVideo(file: string, topic: string, o: {vision?: (prompt: string, pngs: string[]) => Promise<any>; model?: string} = {}): Promise<Peek> {
+  const cf = path.join(path.dirname(file), 'peek.json'), model = o.model ?? (o.vision ? 'stub' : await resolveVlm());
+  if (!model) throw new Error('no vision model: start Ollama and `ollama pull qwen3-vl:8b-instruct`');
+  let cache: Record<string, Peek> = {};
+  try { cache = JSON.parse(fs.readFileSync(cf, 'utf8')); } catch { /* first peek */ }
+  const key = `${model}|${topic}`;
+  if (cache[key]) return cache[key];
+  const {dur} = probe(file), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-peek-'));
+  try {
+    const pngs = [0.25, 0.5, 0.75].map((p, k) => { const f = path.join(tmp, `${k}.png`); run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', ((dur || 0) * p).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=384:-2', f]); return f; }).filter(f => fs.existsSync(f));
+    const prompt = `These ${pngs.length} frames come from the start, middle and end of one YouTube video found for a vertical Short about: "${topic}".
+"real" = true only if it is real camera footage of the physical world (false for video games, Minecraft, animation, CGI, slideshows, title cards, screen recordings).
+"stop" 0-10 = would a viewer scrolling past STOP for these pictures on this topic ("I have never seen this"): 9-10 rare real spectacle (molten metal, giant machine, extreme nature), 5 on topic but ordinary, 0 not this topic.
+"logo" = the words of a watermark, channel logo or @handle in the picture, "" if none (ignore camera timestamps). "what" = what the frames show, max 15 words.
+Reply with JSON only: {"real": true, "stop": 5, "logo": "", "what": "..."}`;
+    const j = await (o.vision ? o.vision(prompt, pngs) : askVlm(model, prompt, pngs, 'commentary-peek'));
+    const p: Peek = {real: j?.real === true, stop: Math.min(10, Math.max(0, Math.round(Number(j?.stop) || 0))), logo: typeof j?.logo === 'string' ? j.logo.trim().slice(0, 40) : '', what: String(j?.what ?? '').trim().slice(0, 120), model};
+    cache[key] = p; fs.writeFileSync(cf, JSON.stringify(cache, null, 1));
+    return p;
+  } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
+}
 async function describe(model: string, pngs: string[]): Promise<Omit<Shot, 'n' | 'start' | 'end'>> {
   const prompt = `These ${pngs.length} frames are the start and end of ONE shot of a real video, in order. In at most 30 words describe concretely: where we are, the main objects or people, and what visibly HAPPENS or changes (moving, filling, opening, turning). Only what is visible, no guessing.
 Also: "x" = horizontal centre of the main subject, 0 = left edge, 1 = right edge; "text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting the shot is (blurry, dark, shaky, nothing happening = low); "logo" = the words of a watermark, channel logo or @handle in the picture (e.g. "@machinesdaily", "TikTok"), "" if none.
 Reply with JSON only: {"shot": "...", "x": 0.5, "text": false, "quality": 7, "logo": ""}`;
-  const res = await withOllamaLock('commentary-shots', () => fetch(`${host()}/api/chat`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(240000),
-    body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: prompt, images: pngs.map(p => fs.readFileSync(p).toString('base64'))}]})}));
-  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
-  const j = JSON.parse(String(((await res.json()) as any).message?.content ?? '{}'));
+  const j = await askVlm(model, prompt, pngs, 'commentary-shots');
   const x = Number(j.x);
   return {desc: String(j.shot ?? '').trim(), x: Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5, text: j.text === true, quality: Math.min(10, Math.max(0, Math.round(Number(j.quality) || 0))), ...(typeof j.logo === 'string' && j.logo.trim() ? {logo: j.logo.trim().slice(0, 40)} : {})};
 }

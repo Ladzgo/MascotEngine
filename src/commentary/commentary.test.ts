@@ -1,7 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isoSec, rankSources} from './source.js';
-import {pieces} from './shots.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {isoSec, rankSources, rankPeeked, type Peek} from './source.js';
+import {pieces, peekVideo} from './shots.js';
 import {crop916, segmentsFor} from './cli.js';
 import {shotErrors, parseLinesCm, checkLines} from '../draft/commentary.js';
 
@@ -63,6 +67,36 @@ test('discovery: hard rejects, the scroll-stop score, static sources', () => {
   assert.equal(discoverRank(s, undefined), 5);
   assert.equal(tooStatic([2, 3, 4, 30]), true);
   assert.equal(tooStatic([8, 20, 25]), false);
+});
+
+test('vision peek: rankPeeked picks by the frames, drops games, foreign watermarks, low scroll-stop', () => {
+  const src = (title: string, score = 5) => ({videoId: title, url: '', title, channel: 'Mill Co', channelUrl: '', license: '', durSec: 60, views: 1, score});
+  const pk = (o: Partial<Peek>): Peek => ({real: true, stop: 6, logo: '', what: 'x', model: 'stub', ...o});
+  const logs: string[] = [];
+  const r = rankPeeked([
+    {src: src('Hot Steel Transform', 9), motion: [10, 10, 10], peek: pk({stop: 2, what: 'a lathe turns a roll'})},
+    {src: src('lava in water', 8), motion: [20, 20, 20], peek: pk({real: false, what: 'Minecraft'})},
+    {src: src('reupload'), motion: [20, 20, 20], peek: pk({logo: '@machinesdaily'})},
+    {src: src('own logo'), motion: [12, 12, 12], peek: pk({stop: 7, logo: 'MILL CO'})},
+    {src: src('rebar mill', 1), motion: [25, 25, 25], peek: pk({stop: 9})},
+  ], m => logs.push(m));
+  assert.deepEqual(r.map(x => x.src.title), ['rebar mill', 'own logo']);
+  assert.equal(logs.length, 3);
+});
+
+test('peekVideo: stubbed vision, parsed and cached per model + topic', {skip: spawnSync('ffprobe', ['-version']).status !== 0}, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'peek-')), f = path.join(dir, 'src.mp4');
+  fs.writeFileSync(f, 'not a video');
+  let calls = 0;
+  const vision = async () => { calls++; return {real: true, stop: '12', logo: ' @x ', what: 'molten steel'}; };
+  try {
+    const p = await peekVideo(f, 'steel', {vision});
+    assert.deepEqual([p.real, p.stop, p.logo, p.what], [true, 10, '@x', 'molten steel']);
+    await peekVideo(f, 'steel', {vision});
+    assert.equal(calls, 1, 'second peek comes from peek.json');
+    await peekVideo(f, 'lava', {vision});
+    assert.equal(calls, 2, 'another topic is another stop score');
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
 test('original footage?: blocklist, listicle title, upload volume, foreign watermarks, unrelated shots', () => {

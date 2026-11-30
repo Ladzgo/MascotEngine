@@ -5,8 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {discoverSources, download, notOriginal, rejectReason, searchSources, tooStatic, type Source} from './source.js';
-import {motionOf, probe, shotList, type Shot, type ShotList} from './shots.js';
+import {discoverSources, download, notOriginal, rankPeeked, rejectReason, searchSources, tooStatic, type Source} from './source.js';
+import {motionOf, peekVideo, probe, shotList, type Shot, type ShotList} from './shots.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const CACHE = path.join(ROOT, 'assets/stock-cache');
@@ -101,15 +101,28 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     if (!key) throw new Error('YOUTUBE_API_KEY is missing in .env (free key, YouTube Data API v3)');
     const {usable} = await import('../draft/commentary.js');
     // --query = one literal search; else many varied spectacle searches + an LLM "would a scroller stop?" score (discoverSources)
-    const cands = o.query ? (await searchSources(key, o.query, {log})).filter(s => !rejectReason(s)) : await discoverSources(key, topic, (await import('../llm/llm.js')).providerClient(), {log});
-    for (const c of cands.slice(0, 3)) { // a source with too few clear shots (burned-in text, dark) or a static camera is skipped for the next one
+    // --source-only (no vision, Blender busy) stops after the downloads and keeps them in candidates.json; the next run peeks those
+    const cf = path.join(dir, 'candidates.json');
+    let cands: Source[] = [];
+    try { cands = JSON.parse(fs.readFileSync(cf, 'utf8')); log(`source: ${cands.length} candidates from candidates.json`); } catch { /* search */ }
+    if (!cands.length) cands = o.query ? (await searchSources(key, o.query, {log})).filter(s => !rejectReason(s)) : await discoverSources(key, topic, (await import('../llm/llm.js')).providerClient(), {log});
+    const pool: {src: Source; file: string; motion: number[]}[] = [];
+    for (const c of cands.slice(0, 8)) {
+      if (pool.length >= 3) break;
       log(`source: trying "${c.title}" by ${c.channel} (${Math.round(c.durSec)} s, ${c.views} views, score ${c.score})`);
-      try { file = download(c); } catch (e) { log(`source: ${(e as Error).message.slice(0, 160)}`); continue; }
-      // cheap pre-check before minutes of vision: a static tripod / slideshow source has almost no luma change
-      const {dur} = probe(file), pre = [0.2, 0.4, 0.6, 0.8].map(p => motionOf(file, dur * p, dur * p + 3));
+      let f = '';
+      try { f = download(c); } catch (e) { log(`source: ${(e as Error).message.slice(0, 160)}`); continue; }
+      // cheap pre-check before any vision: a static tripod / slideshow source has almost no luma change
+      const {dur} = probe(f), pre = [0.2, 0.4, 0.6, 0.8].map(p => motionOf(f, dur * p, dur * p + 3));
       if (tooStatic(pre)) { log(`source: static footage (motion ${pre.join(', ')}), next`); continue; }
-      // --source-only: pick without the vision shot list (Blender busy); the next run lists the shots and re-checks notOriginal
-      if (o.sourceOnly) { fs.writeFileSync(sf, `${JSON.stringify(c, null, 2)}\n`); console.log(`[commentary] source: ${c.url} "${c.title}" by ${c.channel} -> ${sf}`); return; }
+      pool.push({src: c, file: f, motion: pre});
+    }
+    if (o.sourceOnly) { fs.writeFileSync(cf, `${JSON.stringify(pool.map(p => p.src), null, 2)}\n`); console.log(`[commentary] ${pool.length} candidates -> ${cf}${pool.map(p => `\n  ${p.src.url} "${p.src.title}" by ${p.src.channel}`).join('')}`); return; }
+    // pick by what 3 frames show (vision peek), not by the title
+    const peeked = [];
+    for (const p of pool) { try { const pk = await peekVideo(p.file, topic); log(`peek: "${p.src.title.slice(0, 50)}": real ${pk.real}, stop ${pk.stop}${pk.logo ? `, logo "${pk.logo}"` : ''} (${pk.what})`); peeked.push({...p, peek: pk}); } catch (e) { log(`peek: ${(e as Error).message.slice(0, 100)}`); } }
+    for (const {src: c, file: f} of rankPeeked(peeked, log)) { // a source with too few clear shots (burned-in text, dark) is skipped for the next one
+      file = f;
       console.log('DRAFT_PROGRESS 1/3 Listing the shots');
       const l = await shotList(file, c.videoId, lf, {log});
       const copied = notOriginal(l.shots, c.channel);
