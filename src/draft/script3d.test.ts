@@ -1,14 +1,69 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {localErrors, parseJudge, parseLines, toFiles, type Draft3d} from './script3d.js';
-import type {Fact} from './facts.js';
+import {adversary, fillerHits, localErrors, parseAdversary, parseJudge, parseLines, quoteErrors, toFiles, type Draft3d, type Line3d} from './script3d.js';
+import {sourceSentence, type Fact} from './facts.js';
 
 const facts: Fact[] = [{text: 'The Comet was tested over 16,000 pressurisation cycles.', numbers: [16000], source: 'https://en.wikipedia.org/wiki/De_Havilland_Comet', title: 'De Havilland Comet'}];
-const say = (s: string, fact = '-') => ({say: s, see: 'panel flexes in and out, a crack grows', fact});
+const say = (s: string, fact = '-', quote = '-'): Line3d => ({say: s, see: 'panel flexes in and out, a crack grows', fact, quote});
+
+const WIKI = `== Wheel geometry and flange ==\nThe running surface ("tread" or "rim") of most train wheels is conical, which serves as the primary means of keeping the train aligned centrally on the track while in motion. On curves, the wheelset becomes "self-steering" because of this coning: when one wheel is pushed closer to the adjacent (outer) rail, it presents a bigger circumference to the rail than when centred on the track. It weighs 1.5 tonnes.`;
+const pages = [{title: 'Train wheel', url: 'https://en.wikipedia.org/wiki/Train_wheel', text: WIKI}];
+
+test('quoteErrors: a quote must be in the article word for word and about the line', () => {
+  const lines = [say('Why are train wheels cones?'), say('The tread of a train wheel is conical.', 'F1', 'The running surface ("tread" or "rim") of most train wheels is conical'),
+    say('Pushed over, the wheel rolls on a bigger circle.', 'F1', 'it presents a BIGGER circumference to the rail'), say('That is why.')];
+  assert.deepEqual(quoteErrors(lines, pages), []);
+  assert.deepEqual(quoteErrors(lines, []), [], 'no article fetched: nothing to match');
+  const bad = quoteErrors([lines[0], say('The cone grows outward.', 'F1', 'the tread radius increases outward from the flange'), say('Wheels weigh tons.', 'F1', 'keeping the train aligned centrally on the track'), say('Fine.', 'F1', 'conical'), ...Array.from({length: 4}, () => say('Now picture it.')), lines[3]], pages).join('\n');
+  assert.match(bad, /line 2: quote .* is not in the source text/);
+  assert.match(bad, /line 3: its quote is about something else/);
+  assert.match(bad, /line 4: quote "conical" is too short/);
+  assert.match(bad, /line 8 has no quote/, 'the 4th unquoted staging line is one too many');
+});
+
+// regression: gpt-oss-120b wrote this twice (s3-trainwheel before c97cb03), its judge passed it, and every free model asked blind got the
+// direction wrong 3 times in 4; the source never states which way the cone grows, so the direction check must flag line 6, not line 7
+test('the reversed train-wheel cone line is caught: its direction is not in its quote', () => {
+  const conical = 'The running surface ("tread" or "rim") of most train wheels is conical';
+  const script = [say('Why do train wheels look like tiny cones?'), say('If they were flat, both wheels would roll the same.'), say('The wheels are locked on one axle, so they spin together.'),
+    say("That's why the tread is made conical, increasing radius outward.", 'F1', conical),
+    say('When the set shifts toward the outer rail, that wheel gets a bigger circumference.', 'F1', 'when one wheel is pushed closer to the adjacent (outer) rail, it presents a bigger circumference'),
+    say("That's why train wheels are conical.")];
+  const e = quoteErrors(script, pages);
+  assert.equal(e.length, 1, e.join('\n'));
+  assert.match(e[0], /^line 4 claims bigger, outward but its quote does not state that/);
+  // dodging the quote does not help: a direction with quote "-" is flagged too
+  assert.match(quoteErrors(script.map((l, i) => i === 3 ? {...l, fact: '-', quote: '-'} : l), pages).join(), /line 4 claims a direction or size \(bigger, outward\) with no quote/);
+});
+
+test('sourceSentence picks the verbatim article sentence behind a paraphrase, decimals intact', () => {
+  assert.match(sourceSentence('Most train wheel treads are conical to keep the train centred.', WIKI), /^The running surface/);
+  assert.equal(sourceSentence('The wheel weighs 1.5 tonnes.', WIKI), 'It weighs 1.5 tonnes.');
+});
+
+test('fillerHits flags textbook register; localErrors caps the hook at 12 words', () => {
+  assert.deepEqual(fillerHits('This ensures the wheels simultaneously reduce wear.'), ['ensures', 'simultaneously', 'reduce wear']);
+  assert.deepEqual(fillerHits('The outer wheel has to slip.'), []);
+  assert.match(localErrors([say('Why on earth do all of these big heavy train wheels look like cones?'), ...ok.slice(1)], facts).join(), /hook\) has 14 words/);
+});
+
+test('parseAdversary needs wrong:true and a concrete reason', () => {
+  assert.deepEqual(parseAdversary({lines: [{n: 1, wrong: false}, {n: 6, wrong: true, why: 'the cone is widest at the flange, not outward', fix: 'widest next to the flange'}, {n: 7, wrong: true, why: 'no'}, {n: 40, wrong: true, why: 'out of range line'}]}, 11),
+    [{n: 6, why: 'physics check: the cone is widest at the flange, not outward (fix: widest next to the flange)'}]);
+});
+
+test('adversary sends the lines with see and quote to the given model', async () => {
+  let seen: any;
+  const client = {messages: {create: async (a: any) => { seen = a; return {content: [{type: 'text', text: '{"lines": [{"n": 2, "wrong": true, "why": "radius grows toward the flange, not outward"}]}'}]}; }}};
+  const r = await adversary(client, 'qwen/x', [say('Why cones?'), say('The tread grows outward.', 'F1', 'tread is conical')]);
+  assert.equal(seen.model, 'qwen/x');
+  assert.match(seen.messages[0].content, /2\. \[F1\] The tread grows outward\.\n {3}see: .*\n {3}quote: "tread is conical"/);
+  assert.equal(r[0].n, 2);
+});
 const ok = [say('Why do airplane windows have round corners?'), ...Array.from({length: 9}, (_, i) => say(`Step number line here ${'abcdefghi'[i]} happens and then it goes on.`)), say('It survived 16,000 cycles in the tank.', 'F1')];
 
 test('parseLines strips a "see:" prefix and defaults the fact', () => {
-  assert.deepEqual(parseLines({lines: [{say: ' Hi  there ', see: 'see: see: a crack', fact: ''}, {say: ''}]}), [{say: 'Hi there', see: 'a crack', fact: '-'}]);
+  assert.deepEqual(parseLines({lines: [{say: ' Hi  there ', see: 'see: see: a crack', fact: ''}, {say: ''}]}), [{say: 'Hi there', see: 'a crack', fact: '-', quote: '-'}]);
 });
 
 test('localErrors: clean script passes; numbers must be in the cited fact', () => {
@@ -29,7 +84,7 @@ test('parseJudge keeps real line numbers with a false flag, one per line', () =>
 });
 
 test('toFiles writes the bl-window format with sources from cited facts', () => {
-  const d: Draft3d = {plan: {question: 'Q?', answer: 'A.', title: 'T'}, facts, steps: ['s'], lines: ok, sentence: {ok: true, summary: '', hookQuestion: '', answersHook: true, oneTakeaway: true, why: '', hash: 'h'}, issues: [], rounds: 1};
+  const d: Draft3d = {plan: {question: 'Q?', answer: 'A.', title: 'T'}, facts, steps: ['s'], punch: null, lines: ok, sentence: {ok: true, summary: '', hookQuestion: '', answersHook: true, oneTakeaway: true, why: '', hash: 'h'}, issues: [], rounds: 1};
   const {ep, lines} = toFiles('s3-x', d, 'm');
   assert.equal(ep.style?.format, '3d');
   assert.deepEqual(ep.sources, [facts[0].source]);

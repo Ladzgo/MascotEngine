@@ -8,12 +8,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 import {Episode} from '../schema.js';
-import {researchFacts, type Fact} from './facts.js';
+import {researchFacts, sentencesOf, type Fact, type Page} from './facts.js';
+import {slopHits} from './critic.js';
 import {spokenNumbers} from './lint.js';
 import {oneSentence, type SentenceVerdict} from './meaning.js';
 
-export type Line3d = {say: string; see: string; fact: string};
+/** `quote`: words copied verbatim from the fetched Wikipedia text that back the line's claim ("-" for a pure staging line). */
+export type Line3d = {say: string; see: string; fact: string; quote: string};
 export type Plan = {question: string; answer: string; title: string};
+/** The one concrete real event/record/name the hook and payoff are built around (bl-window's 1954 Comet). */
+export type Punch = {event: string; quote: string; hook: string; hookSee: string; formula: string};
 type Msg = {role: 'user' | 'assistant'; content: string};
 const text = (r: {content: Array<{type: string; text?: string}>}) => r.content.filter(c => c.type === 'text').map(c => c.text ?? '').join('');
 const str = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
@@ -43,10 +47,71 @@ export async function pickPlan(client: Client, model: string, topic: string): Pr
   return p;
 }
 
-const factList = (facts: Fact[]) => facts.map((f, i) => `F${i + 1}: ${f.text}`).join('\n');
+// the verbatim article sentence, not the model's paraphrase: the writer copies its quote from here
+const factList = (facts: Fact[]) => facts.map((f, i) => `F${i + 1}: ${f.quote || f.text}`).join('\n');
+
+/** Quote matching ignores case, punctuation and spacing only; every word must be in the source in the same order. */
+export const qnorm = (t: string) => ` ${t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const STOP = new Set(['that', 'this', 'with', 'when', 'then', 'they', 'them', 'from', 'your', 'just', 'there', 'their', 'have', 'what', 'into', 'each', 'every', 'more', 'than', 'would', 'could', 'will', 'were', 'does', 'only', 'same', 'like', 'now']);
+const stems = (t: string) => (t.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !STOP.has(w)).map(w => w.slice(0, 5));
+/** The 3 staging lines a chain needs ("Now cut a square hole..."); more unquoted lines = claims dodging the source. */
+export const MAX_UNQUOTED = 3;
+/** Pure: every line between the hook and the payoff carries a quote found word for word in the fetched article text, about what the line says. */
+export function quoteErrors(lines: Line3d[], pages: Page[]): string[] {
+  if (!pages.length) return []; // no article fetched: there is nothing to match against (facts are empty too)
+  const src = pages.map(p => qnorm(p.text)), e: string[] = [];
+  let bare = 0;
+  lines.forEach((l, i) => {
+    const n = i + 1;
+    if (i === 0 || i === lines.length - 1) return; // the hook asks, the payoff restates; the claims sit in between
+    const dirs = directions(l.say);
+    if (l.quote === '-') {
+      if (dirs.length) e.push(`line ${n} claims a direction or size (${dirs.join(', ')}) with no quote: quote the source sentence that states it, or drop the direction.`);
+      else if (++bare > MAX_UNQUOTED) e.push(`line ${n} has no quote: back its claim with words copied exactly from a fact, or cut it (max ${MAX_UNQUOTED} unquoted staging lines).`);
+      return;
+    }
+    const q = qnorm(l.quote), say = new Set(stems(l.say)), qd = new Set(directions(l.quote));
+    if (wc(q) < 4) e.push(`line ${n}: quote "${l.quote.slice(0, 60)}" is too short; copy 4+ words exactly from a fact.`);
+    else if (!src.some(s => s.includes(q))) e.push(`line ${n}: quote "${l.quote.slice(0, 70)}" is not in the source text word for word: copy it exactly, or rewrite the line to say only what a fact says.`);
+    else if (!stems(l.quote).some(w => say.has(w))) e.push(`line ${n}: its quote is about something else than the line says.`);
+    else if (dirs.some(d => !qd.has(d))) e.push(`line ${n} claims ${dirs.filter(d => !qd.has(d)).join(', ')} but its quote does not state that: the direction is not in the source, drop it or quote the sentence that says it.`);
+  });
+  return e;
+}
+
+// Every free model (gpt-oss-120b/20b, qwen3.8-27b) answered "where is a train wheel's tread widest?" wrong 3 times in 4, so no model check can
+// be trusted with a direction. A direction/size/side word in a line must be backed by the same kind of word in its source quote.
+const DIRS: [string, RegExp][] = [
+  ['bigger', /\b(bigger|biggest|larger|largest|greater|wider|widest|increas\w*|grows?|growing|thicker|longer|higher|taller)\b/i],
+  ['smaller', /\b(smaller|smallest|narrower|narrowest|decreas\w*|shrinks?|shrinking|thinner|shorter|lower)\b/i],
+  ['outward', /\b(outwards?|outer|outside|away from)\b/i],
+  ['inward', /\b(inwards?|inner|inside|towards?|closer|nearer|next to|adjacent)\b/i],
+];
+export const directions = (t: string) => DIRS.filter(([, re]) => re.test(t)).map(([k]) => k);
+
+// filler and textbook register the hand-written bl-* scripts never use (slopHits covers the generic AI stock phrases)
+const TEXTBOOK = /\b(simultaneously|effective radius|laterally|lateral|in order to|plays? an? (?:key|crucial|vital|important) role|it is important|utili[sz]e[sd]?|thereby|furthermore|additionally|moreover|various|significantly|ensures?|allows? for|is known as|this means that|in conclusion|due to the fact|a variety of|optimal|enhanc\w*|facilitat\w*|mitigat\w*|reduces? wear|improves? (?:safety|efficiency|stability|performance)|in summary|essentially|basically)\b/gi;
+export const fillerHits = (t: string) => [...new Set([...slopHits(t), ...(t.match(TEXTBOOK) ?? []).map(m => m.toLowerCase())])];
+
+/** (b2) Punch: one concrete real event/record/name from the articles (verified verbatim) + a 3-second hook built on it. */
+export async function findPunch(client: Client, model: string, plan: Plan, pages: Page[]): Promise<Punch | null> {
+  const kw = stems(`${plan.question} ${plan.answer}`);
+  const cand = pages.flatMap(p => sentencesOf(p.text)).filter(s => /\b(1[5-9]\d\d|20[0-2]\d)\b|disaster|crash|collaps|fail|accident|killed|died|record|first|famous|explo|derail|broke|sank|fire|tested|largest|heaviest|fastest/i.test(s));
+  const ranked = [...cand.filter(s => stems(s).some(w => kw.includes(w))), ...cand.filter(s => !stems(s).some(w => kw.includes(w)))].join('\n').slice(0, 4500);
+  const out = extractJson(await ask(client, model, `You find the PUNCH of a 30-45 second 3D explainer Short: ONE concrete real event, record, number or name from the source sentences that makes the question dramatic AND is caused by (or proves) the mechanism in the answer, like "In 1954 a Comet jetliner broke apart" for rounded airplane windows. A famous failure or disaster beats a record, a record beats a dry number. Copy "quote" WORD FOR WORD from one sentence (8-30 words). Leave event and quote "" when no sentence is a real event tied to this mechanism; never stretch.
+Then write 3 hooks for the first 3 seconds, each from a different formula: "curiosity gap" (the reason is not what you think), "visual-first" (the dramatic action is on screen before a word; the line names it), "callout" (talks to the viewer: "you sit next to one every flight"). Every hook: ONE spoken line, max 12 words, specific (the event, a name, a year, a number) not vague, ends with a question mark (a short claim + "Why?" is fine), opens exactly the question the answer closes, no greetings or "in this video". "see" = the first frame, already in motion, works with the sound off. Pick the strongest.
+Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", "line": "...", "see": "..."}], "best": 0}`,
+  [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}\nSource sentences:\n${ranked || '(none)'}`}], 3000)) as any;
+  const hooks = (Array.isArray(out?.hooks) ? out.hooks : []).map((h: any) => ({formula: str(h?.formula), line: str(h?.line), see: str(h?.see)})).filter((h: {line: string}) => /\?$/.test(h.line) && wc(h.line) <= 12);
+  const h = hooks[Number(out?.best)] ?? hooks[0];
+  let event = str(out?.event), quote = str(out?.quote).replace(/^["“]|["”]$/g, '');
+  if (quote && !pages.some(p => qnorm(p.text).includes(qnorm(quote)))) event = quote = ''; // a model-invented event is worse than none
+  if (!event && !h) return null;
+  return {event, quote, hook: h?.line ?? '', hookSee: h?.see ?? '', formula: h?.formula ?? ''};
+}
 
 /** (c) Cause-and-effect outline: each step names the reason it follows from the step before. */
-export async function outline(client: Client, model: string, plan: Plan, facts: Fact[]): Promise<string[]> {
+export async function outline(client: Client, model: string, plan: Plan, facts: Fact[], punchNote = ''): Promise<string[]> {
   // the hand-written scripts that pass all share one arc: naive version -> it visibly fails -> why -> the fix -> why the fix works (bl-window square hole, bl-manhole square cover, bl-rivet nail)
   const j = extractJson(await ask(client, model, `You outline a 3D explainer Short as a chain of 6 to 9 steps from the question to the answer, built as a problem-and-fix story:
 1. the everyday physical situation the object lives in (what it has to survive or do);
@@ -55,19 +120,20 @@ export async function outline(client: Client, model: string, plan: Plan, facts: 
 4. the fix (the real design the question asks about) and why it removes exactly that problem;
 5. the payoff: back to the real object, answering the question.
 Each step happens BECAUSE of the step before ("so...", "but then...", "that means...") and says that reason. Every step adds something new: no restating, no generic benefits list ("also reduces wear"). Use only the facts below or certain common knowledge. Output ONLY JSON: {"steps": [{"step": "what happens, one sentence", "because": "why it follows from the previous step", "fact": "F-id or -"}]}`,
-    [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}\nFacts:\n${factList(facts) || '(none: only certain common knowledge, no numbers)'}`}], 3000)) as any;
+    [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}${punchNote}\nFacts:\n${factList(facts) || '(none: only certain common knowledge, no numbers)'}`}], 3000)) as any;
   const steps = (Array.isArray(j?.steps) ? j.steps : []).map((s: any) => `${str(s?.step)} (because: ${str(s?.because) || '-'}; ${str(s?.fact) || '-'})`).filter((s: string) => s.length > 20);
   if (steps.length < 4) throw new Error('script3d: outline too short');
   return steps;
 }
 
-export const parseLines = (j: any): Line3d[] => (Array.isArray(j?.lines) ? j.lines : []).map((l: any) => ({say: str(l?.say), see: str(l?.see).replace(/^(see:\s*)+/i, ''), fact: str(l?.fact).toUpperCase() || '-'})).filter((l: Line3d) => l.say);
+export const parseLines = (j: any): Line3d[] => (Array.isArray(j?.lines) ? j.lines : []).map((l: any) => ({say: str(l?.say), see: str(l?.see).replace(/^(see:\s*)+/i, ''), fact: str(l?.fact).toUpperCase() || '-', quote: str(l?.quote).replace(/^["“]|["”]$/g, '') || '-'})).filter((l: Line3d) => l.say);
 
 /** Pure checks: line count and length, the hook is the question, fact ids exist, every spoken number is in the cited fact. */
 export function localErrors(lines: Line3d[], facts: Fact[]): string[] {
   const e: string[] = [];
   if (lines.length < 9 || lines.length > 15) e.push(`${lines.length} lines; write 11 to 13 (split the problem and the fix into more steps, each its own picture).`);
   if (lines[0] && !/\?\s*$/.test(lines[0].say)) e.push('line 1 must be the question.');
+  if (lines[0] && wc(lines[0].say) > 12) e.push(`line 1 (the hook) has ${wc(lines[0].say)} words; max 12 to fit the first 3 seconds.`);
   const words = lines.reduce((s, l) => s + wc(l.say), 0);
   if (words < 85 || words > 140) e.push(`${words} words in total; the Short needs 90 to 130 (30-45 s): ${words < 85 ? 'show the problem in more steps' : 'cut tangents'}.`);
   lines.forEach((l, i) => {
@@ -77,7 +143,9 @@ export function localErrors(lines: Line3d[], facts: Fact[]): string[] {
     // the mute test reads pictures, not words: an on-screen label is the script admitting the action is not visible
     if (/\b(label|text|caption|title|reads|displays|words?)\b|\bsign\b/i.test(l.see)) e.push(`line ${n}: "see" relies on on-screen text; show the thing physically (size next to a bus, a counter is fine).`);
     if (l.fact !== '-' && !fact) e.push(`line ${n} cites ${l.fact}, which does not exist.`);
-    const bad = spokenNumbers(l.say).filter(x => x > 1 && !(fact && spokenNumbers(fact.text).includes(x)));
+    const filler = fillerHits(l.say);
+    if (filler.length) e.push(`line ${n}: filler/textbook wording "${filler.join('", "')}": say it the way you would tell a friend, or cut the line.`);
+    const bad = spokenNumbers(l.say).filter(x => x > 1 && !(fact && spokenNumbers(`${fact.text} ${fact.quote ?? ''}`).includes(x)));
     if (bad.length) e.push(`line ${n} says ${bad.join(', ')}, not in its cited fact: cite the fact that has it or drop the number.`);
   });
   return e;
@@ -97,52 +165,83 @@ export function parseJudge(j: any, nLines: number): JudgeIssue[] {
 /** (e) Truth + logic + renderability, one judge call over the whole script. */
 export async function judgeLines(client: Client, model: string, lines: Line3d[], facts: Fact[]): Promise<JudgeIssue[]> {
   const out = await ask(client, model, `You check a 3D explainer Short line by line before it is produced. For each line:
-- "true": line 1 (the question) is always true. Other lines: supported by the cited fact, or (fact "-") a setup/consequence any engineer would call certainly true. Check every concrete detail (which side is bigger, a direction, a date, a name, a cause) against the fact text: a detail the fact does not state that is not textbook-certain, or a wrong mechanism, is false.
+- "true": line 1 (the question) is always true. Other lines: supported by the cited fact AND its quote (the quote must say what the line claims, not just share a topic), or (fact "-") a staging line with no factual claim or a setup/consequence any engineer would call certainly true. Check every concrete detail (which side is bigger, a direction, a date, a name, a cause) against the fact text: a detail the fact does not state that is not textbook-certain, or a wrong mechanism, is false.
 - "follows": line 1 always true; later lines follow from the line before for a reason a viewer can see (a problem it causes, a fix it needs, a consequence) AND add something new. An unexplained jump, a tangent, a line that repeats an earlier one, or a generic add-on benefit is false.
 - "visible": the "see" is a concrete physical action a 3D animation can show and a muted viewer understands. ${SEE_RULES}
 Be strict. Output ONLY JSON: {"lines": [{"n": 1, "true": true|false, "follows": true|false, "visible": true|false, "why": "max 15 words, only when something is false"}]}`,
-    [{role: 'user', content: `FACTS:\n${factList(facts) || '(none)'}\n\nSCRIPT:\n${lines.map((l, i) => `${i + 1}. [${l.fact}] ${l.say}\n   see: ${l.see}`).join('\n')}`}], 6000);
+    [{role: 'user', content: `FACTS:\n${factList(facts) || '(none)'}\n\nSCRIPT:\n${scriptText(lines)}`}], 6000);
   return parseJudge(extractJson(out), lines.length);
 }
+const scriptText = (lines: Line3d[]) => lines.map((l, i) => `${i + 1}. [${l.fact}] ${l.say}\n   see: ${l.see}${l.quote && l.quote !== '-' ? `\n   quote: "${l.quote}"` : ''}`).join('\n');
 
-export type Draft3d = {plan: Plan; facts: Fact[]; steps: string[]; lines: Line3d[]; sentence: SentenceVerdict; issues: string[]; rounds: number};
+/** Pure: adversary JSON -> lines it calls physically wrong (needs a concrete reason; a bare flag is noise). */
+export function parseAdversary(j: any, nLines: number): JudgeIssue[] {
+  const out = new Map<number, string>();
+  for (const x of Array.isArray(j?.lines) ? j.lines : []) {
+    const n = Number(x?.n), why = str(x?.why);
+    if (Number.isInteger(n) && n >= 1 && n <= nLines && x?.wrong === true && why.length > 8 && !out.has(n)) out.set(n, `physics check: ${why.slice(0, 200)}${str(x?.fix) ? ` (fix: ${str(x.fix).slice(0, 120)})` : ''}`);
+  }
+  return [...out].map(([n, why]) => ({n, why}));
+}
 
-export async function write3d(client: Client, topic: string, o: {model?: string; judge?: string; rounds?: number; log?: (m: string) => void} = {}): Promise<Draft3d> {
-  const model = o.model ?? STAGE_MODELS.draft, judge = o.judge ?? STAGE_MODELS.judge, log = o.log ?? (() => {});
+/** (e2) Adversarial physics check on a DIFFERENT model than the judge (gpt-oss-120b judged "radius grows outward" true twice):
+ *  asked only "what is physically wrong or reversed here?". Any line it flags is rewritten, also when the judge passed it. */
+export async function adversary(client: Client, model: string, lines: Line3d[]): Promise<JudgeIssue[]> {
+  const out = await ask(client, model, `You are a sharp physicist and mechanical engineer. Another AI wrote this 3D explainer script, and such scripts often hide one subtle physics error: a reversed direction (bigger/smaller, inner/outer, toward/away from, up/down, wider/narrower), the wrong part doing the work, cause and effect swapped, tension vs compression, a wrong number, or a "see" picture that shows the physics the wrong way round.
+For EACH line ask: what is physically wrong or reversed here? First restate the line's physical claim precisely in "claim" (which part, which side, which direction: e.g. "outward" on a wheel means away from the flange, toward the outer edge), then write in "real" what is actually true, worked out from the real geometry and physics yourself, then compare. Flag "wrong": true when claim and real disagree on any concrete detail (direction, side, size, cause), and say what is wrong in "why" and the correct statement in "fix". Simplifications a physicist accepts in a 45-second Short, and lines with no physical claim, are fine. Do not flag style.
+Output ONLY JSON: {"lines": [{"n": 1, "claim": "...", "real": "...", "wrong": false, "why": "", "fix": ""}]}`,
+    [{role: 'user', content: `SCRIPT:\n${scriptText(lines)}`}], 6000);
+  return parseAdversary(extractJson(out), lines.length);
+}
+
+export type Draft3d = {plan: Plan; facts: Fact[]; steps: string[]; punch: Punch | null; lines: Line3d[]; sentence: SentenceVerdict; issues: string[]; rounds: number};
+
+export async function write3d(client: Client, topic: string, o: {model?: string; judge?: string; adversary?: string; rounds?: number; log?: (m: string) => void} = {}): Promise<Draft3d> {
+  const model = o.model ?? STAGE_MODELS.draft, judge = o.judge ?? STAGE_MODELS.judge, adv = o.adversary ?? STAGE_MODELS.adversary, log = o.log ?? (() => {});
   const plan = await pickPlan(client, model, topic);
   log(`plan: ${plan.question} -> ${plan.answer}`);
-  const facts = await researchFacts(client, `${topic}: ${plan.question}`, {model: STAGE_MODELS.facts, mechanism: true, log});
-  const steps = await outline(client, model, plan, facts);
+  const pages: Page[] = [];
+  const facts = await researchFacts(client, `${topic}: ${plan.question}`, {model: STAGE_MODELS.facts, mechanism: true, log, pages});
+  let punch: Punch | null = null;
+  try { punch = await findPunch(client, model, plan, pages); } catch (e) { log(`punch: failed (${(e as Error).message.slice(0, 80)})`); }
+  log(`punch: ${punch?.event || '(no real event)'} | hook [${punch?.formula || '-'}]: ${punch?.hook || '-'}`);
+  // the punch sentence is a fact like the others, so the writer can cite and quote it
+  if (punch?.quote && !facts.some(f => f.quote && qnorm(f.quote).includes(qnorm(punch!.quote)))) facts.push({text: punch.quote, quote: punch.quote, numbers: spokenNumbers(punch.quote), source: pages.find(p => qnorm(p.text).includes(qnorm(punch!.quote)))?.url ?? '', title: 'punch'});
+  const punchNote = punch ? `${punch.event ? `\nReal event (the punch; use it as proof where the problem shows, like the Comet in the reference, and tie the last line back to it): ${punch.event}` : ''}${punch.hook ? `\nHook for line 1 (keep it, or make it tighter; max 12 words, a question): ${punch.hook}\nHook see: ${punch.hookSee}` : ''}` : '';
+  const steps = await outline(client, model, plan, facts, punchNote);
   log(`outline:\n  ${steps.join('\n  ')}`);
-  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook words like "simultaneously", "effective radius", "lateral"), and follows from the line before as in the outline. Line 1 is the question. The last line answers it in the viewer's terms ("That's why..."). Use only the facts (cite the F-id a line's claim comes from, "-" for setup lines with no factual claim) and only their numbers.
+  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one. The last line answers it in the viewer's terms ("That's why..."). Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (4-25 words) that says what the line claims; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
 ${SEE_RULES}
 Reference (another topic; copy rhythm, chain logic and see style, never its facts):
 ${EXAMPLE}
-Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -"}]}`;
-  const messages: Msg[] = [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}\nFacts:\n${factList(facts) || '(none)'}\nOutline:\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`}];
-  let best: Omit<Draft3d, 'plan' | 'facts' | 'steps'> | undefined;
+Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "quote": "exact words from F1 or -"}]}`;
+  const messages: Msg[] = [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}${punchNote}\nFacts:\n${factList(facts) || '(none)'}\nOutline:\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`}];
+  let best: Omit<Draft3d, 'plan' | 'facts' | 'steps' | 'punch'> | undefined;
   const rounds = o.rounds ?? 3;
   for (let r = 1; r <= rounds; r++) {
     let out = '', lines: Line3d[] = [];
     try { out = await ask(client, model, system, messages, 6000); lines = parseLines(extractJson(out)); } catch (e) { log(`round ${r}: call/JSON failed (${(e as Error).message.slice(0, 80)})`); }
     if (!lines.length) { messages.push({role: 'assistant', content: out.slice(0, 3000) || '(empty)'}, {role: 'user', content: 'Output only the JSON object.'}); continue; }
-    const issues = localErrors(lines, facts);
+    const issues = [...localErrors(lines, facts), ...quoteErrors(lines, pages)];
     let sentence: SentenceVerdict | undefined;
     try {
       for (const x of await judgeLines(client, judge, lines, facts)) issues.push(`line ${x.n}: ${x.why}`);
+      // the adversary's flags count even where the judge passed the line: disagreement on physics means rewrite
+      for (const x of await adversary(client, adv, lines)) issues.push(`line ${x.n}: ${x.why}`);
       sentence = await oneSentence(client, lines.map(l => l.say), {model: judge});
       if (!sentence.ok) issues.push(`one-sentence check: ${sentence.why}`);
     } catch (e) { issues.push(`checks failed to run (${(e as Error).message.slice(0, 80)})`); }
     sentence ??= {ok: false, summary: '', hookQuestion: '', answersHook: false, oneTakeaway: false, why: 'not checked', hash: ''};
     log(`round ${r}: ${issues.length} issue(s)${issues.length ? `\n  - ${issues.join('\n  - ')}` : ''}`);
     // a passing one-sentence check outranks a few line issues: it is the render gate
-    const rank = (d: {issues: string[]; sentence: SentenceVerdict}) => d.issues.length + (d.sentence.ok ? 0 : 5);
+    // a physics error or a quote not in the source is worse than a long line
+    const rank = (d: {issues: string[]; sentence: SentenceVerdict}) => d.issues.reduce((s, x) => s + (/physics check|not in the source|claim not supported/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5);
     if (!best || rank({issues, sentence}) < rank(best)) best = {lines, sentence, issues, rounds: r};
     if (!issues.length) break;
     messages.push({role: 'assistant', content: JSON.stringify({lines})}, {role: 'user', content: `Fix these problems and output the FULL JSON again (keep the lines that have no problem):\n- ${issues.join('\n- ')}`});
   }
   if (!best) throw new Error('script3d: no usable draft');
-  return {plan, facts, steps, ...best};
+  return {plan, facts, steps, punch, ...best};
 }
 
 /** Draft -> the hand-written file format (episode.json + lines.json); sentence.json via the meaning.ts verdict. */
@@ -152,8 +251,8 @@ export function toFiles(id: string, d: Draft3d, model: string) {
     sources: [...new Set(d.lines.map(l => fact(l)?.source).filter((s): s is string => !!s))], disclaimer: false, format: 'short', look: 'fullbleed',
     style: {format: '3d', shape: 'fix_chain', cutSec: 0}, scenes: d.lines.map(l => ({type: 'talk', narration: l.say, emotion: 'explaining', emphasis: []}))});
   const lines = {note: `Generated by src/draft/script3d.ts (writer ${model}, ${d.rounds} round(s), ${d.issues.length} open issue(s)). Per line: what must VISIBLY happen (mute test) and the source of its claim.`,
-    question: d.plan.question, answer: d.plan.answer, outline: d.steps, openIssues: d.issues,
-    lines: d.lines.map((l, i) => { const f = fact(l); return {n: i + 1, see: l.see, source: f ? `${f.source} (${f.text.slice(0, 160)})` : '-'}; })};
+    question: d.plan.question, answer: d.plan.answer, punch: d.punch, outline: d.steps, openIssues: d.issues,
+    lines: d.lines.map((l, i) => { const f = fact(l); return {n: i + 1, see: l.see, source: f ? `${f.source} (${f.text.slice(0, 160)})` : '-', quote: l.quote}; })};
   return {ep, lines};
 }
 
@@ -161,20 +260,29 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   try { process.loadEnvFile(); } catch { /* .env optional */ }
   const {parseArgs} = await import('node:util');
   const {providerClient} = await import('../llm/llm.js');
-  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, model: {type: 'string'}, judge: {type: 'string'}, rounds: {type: 'string'}, force: {type: 'boolean'}}});
+  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, model: {type: 'string'}, judge: {type: 'string'}, adversary: {type: 'string'}, rounds: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}}});
+  if (v.check) { // physics check of an existing (hand-written or generated) script: --check <id>
+    const ep = JSON.parse(fs.readFileSync(path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.check, 'episode.json'), 'utf8'));
+    const lf = path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.check, 'lines.json'), meta = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : {lines: []};
+    const lines: Line3d[] = ep.scenes.map((s: {narration: string}, i: number) => ({say: s.narration, see: meta.lines?.[i]?.see ?? '', fact: '-', quote: meta.lines?.[i]?.quote ?? '-'}));
+    const issues = await adversary(providerClient(), v.adversary ?? STAGE_MODELS.adversary, lines);
+    for (const x of issues) console.log(`line ${x.n}: ${lines[x.n - 1].say}\n  ${x.why}`);
+    console.log(`${v.check}: ${issues.length} physics issue(s) (${v.adversary ?? STAGE_MODELS.adversary})`);
+    process.exit(issues.length ? 1 : 0);
+  }
   const topic = positionals.join(' ').trim();
   if (!topic || !v.id || !/^[a-z0-9-]+$/.test(v.id)) { console.error('Usage: npx tsx src/draft/script3d.ts "<topic>" --id <id> [--model <groq id>] [--judge <groq id>] [--rounds 3] [--force]'); process.exit(2); }
   const dir = path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.id);
   if (fs.existsSync(path.join(dir, 'episode.json')) && !v.force) { console.error(`${dir}/episode.json exists (--force overwrites)`); process.exit(2); }
   const model = v.model ?? STAGE_MODELS.draft, t0 = Date.now();
-  const d = await write3d(providerClient(), topic, {model, judge: v.judge, rounds: v.rounds ? +v.rounds : undefined, log: m => console.error(m)});
+  const d = await write3d(providerClient(), topic, {model, judge: v.judge, adversary: v.adversary, rounds: v.rounds ? +v.rounds : undefined, log: m => console.error(m)});
   const {ep, lines} = toFiles(v.id, d, model);
   fs.mkdirSync(dir, {recursive: true});
   fs.writeFileSync(path.join(dir, 'episode.json'), `${JSON.stringify(ep, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, 'lines.json'), `${JSON.stringify(lines, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, 'sentence.json'), JSON.stringify({...d.sentence, at: new Date().toISOString()}, null, 2));
   console.log(`${v.id}: ${d.lines.length} lines, ${d.facts.length} facts, ${d.rounds} round(s), ${d.issues.length} open issue(s), one-sentence ${d.sentence.ok ? 'PASS' : 'FAIL'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  d.lines.forEach((l, i) => console.log(`${String(i + 1).padStart(2)}. [${l.fact}] ${l.say}\n    see: ${l.see}`));
+  d.lines.forEach((l, i) => console.log(`${String(i + 1).padStart(2)}. [${l.fact}] ${l.say}\n    see: ${l.see}\n    quote: ${l.quote}`));
   for (const i of d.issues) console.log(`SCRIPT3D_WARN ${i}`);
   // only a failed one-sentence check stops make3d here (render --final would refuse it anyway); line issues are for the human to review in lines.json
   process.exit(d.sentence.ok ? 0 : 1);

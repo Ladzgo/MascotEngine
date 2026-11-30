@@ -270,6 +270,8 @@ export const STAGE_MODELS = {
   facts: process.env.FACTS_MODEL || 'openai/gpt-oss-120b',
   judge: process.env.JUDGE_MODEL || 'openai/gpt-oss-120b',
   check: process.env.CHECK_MODEL || 'openai/gpt-oss-20b',
+  /** script3d's adversarial physics checker: a different model family than the judge, so it does not share the judge's blind spots */
+  adversary: process.env.ADVERSARY_MODEL || 'qwen/qwen3.8-27b',
 };
 
 /** Multi-turn variant used by retry-with-errors loops. */
