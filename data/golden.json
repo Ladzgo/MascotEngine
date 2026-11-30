@@ -1,0 +1,54 @@
+[
+ {
+  "id": "bl-window",
+  "scores": {
+   "hook": 10,
+   "pace": 10,
+   "cutRate": 9.9,
+   "variety": 10,
+   "mute": null,
+   "loudness": 10,
+   "oneWorld": 0
+  },
+  "total": 83
+ },
+ {
+  "id": "cm-sandcasting",
+  "scores": {
+   "hook": 9,
+   "pace": 10,
+   "cutRate": 10,
+   "variety": 10,
+   "mute": null,
+   "loudness": 10,
+   "oneWorld": null
+  },
+  "total": 98
+ },
+ {
+  "id": "sc-moon2",
+  "scores": {
+   "hook": 10,
+   "pace": 10,
+   "cutRate": 10,
+   "variety": 10,
+   "mute": null,
+   "loudness": 10,
+   "oneWorld": null
+  },
+  "total": 100
+ },
+ {
+  "id": "wr-lightning3",
+  "scores": {
+   "hook": 10,
+   "pace": 10,
+   "cutRate": 10,
+   "variety": 10,
+   "mute": null,
+   "loudness": 10,
+   "oneWorld": null
+  },
+  "total": 100
+ }
+]

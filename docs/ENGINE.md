@@ -32,7 +32,7 @@ cg-flight came out as chaos while the morning bl-window was good. Causes found i
 | storyboard | 3d: `src/blender/cli.ts --plan-only` (only when spec.json is missing), then `src/engine/storyboard.ts` = one Blender `--preview --still` call, a PNG at the middle of every beat (~10 s). commentary/stock: `cli.ts clips` / `cli.ts stock` (the clips are chosen here), then a frame of each beat's clip | `build/storyboard/storyboard.json` has a card for every beat of decisions.json, each still exists, every card `approved: true` |
 | visuals | 3d `src/blender/cli.ts`; commentary/stock: check only (clips were chosen in storyboard) | every beat clip in stock.json exists, covers its beat (3d/commentary), not blank/flat (signalstats YHIGH-YLOW < 12 in > 50 % of frames), not frozen (YDIF < 0.15 for >= 1.5 s); 3d: plan.json passes lintPlan |
 | assemble | `render --final` (refuses a failed visuals gate) | final render exists and is newer than decisions.json/stock.json |
-| qa | `scripts/qa/qa.ts` | qa.json measured on this final, after it, every check passes |
+| qa | `scripts/qa/qa.ts` | qa.json measured on this final, after it, every check passes; then the ledger row (below the channel median = warning, > 20 % below = problem) |
 
 Direct sits in voice (not assemble): it fixes the beat timeline that the visuals are cut to.
 A stage is skipped when its outputs are newer than its inputs (script: when the verdict hash matches) and its gate is ok and fresh.
@@ -67,6 +67,20 @@ CLI: `npm run storyboard -- <id>` (build stills) · `<id> list` · `<id> approve
 A verdict changes storyboard.json, so the gate goes stale and `make` re-checks it (no re-render). After a reject: fix the plan/clip
 (edit plan.json + `blender --recompile`, or swap the clip) and run `make` again; a rebuilt still keeps its verdict only when its hash
 is unchanged (3d: hash of the timed spec + second, since Cycles noise differs per run; clips: the PNG). `--force` passes unreviewed beats, recorded as forced.
+
+### Quality ledger (A1.5, src/engine/ledger.ts)
+The qa gate scores the final from existing files (no ffmpeg, no LLM): hook (first line <= 9 words + question/claim), pace (qa wpm vs
+175-225 Shorts / 140-180 wide), cut rate (qa median shot, else average beat vs 3 s / 6 s), variety (3d: plan shot kinds, else
+camera|transition|layout per beat), mute test (qa score; skipped = not counted), loudness (-14 LUFS +-1, true peak), one-world (3d: today's
+lintPlan world/stage/kit errors). Each 0-10, `total` = mean of the measured ones x 10. One row per qa run is appended to `data/ledger.json`
+`{id, at, track, channel, scores, total, qaAt, flag}`; `flag = {median, drop}` when the total is below the median of the channel's other
+finals (>= 3). The gate stores it in `warnings` (never blocks) or, when the drop is > 20 %, in `problems`.
+```ts
+import {ledgerFor, ledgerSummary} from '../src/engine/ledger.js';
+ledgerFor(id): Entry[] /* oldest first */ · ledgerSummary(): {channels: Record<string, {median: number; finals: Entry[] /* newest per id */}>}
+```
+`npm run qa:golden [-- --update]`: re-scores the episodes in `data/golden.json` (no rendering), prints a table, exit 1 when a score is lower
+than the stored one (a missing final is reported, not a drop: build/ is not in git). The old golden frames check is `npm run qa:frames`.
 
 ## Lanes (agents)
 - A (engine core): `src/engine/**` (make.ts, tracks.ts, gates.ts + tests), `src/pipeline/cli.ts`, `src/pipeline/make3d.ts`, `scripts/qa/**`, `package.json` scripts.

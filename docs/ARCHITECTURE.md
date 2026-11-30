@@ -35,7 +35,7 @@ Separate branch: **Clipper** (`src/clipper`): any long video -> whisper words ->
 `episodes/<id>/{episode.json,status.json,notes.json,audio/,history/,build/}` · `channels/<id>/channel.json` · `data/history.json` (director variety), `data/retention.json`, `data/models/` (whisper), `data/uploads/` (Clipper uploads) · `assets/{fonts,character,music,props}` · `out/` (clips, schedule.csv) · `.env` (keys, never committed).
 
 ## Commands
-`npm run app` Studio (localhost:4177) · `draft|ideas|scout` · `tts|direct|render [--final]|shorts [--all]` · `publish-pack|subs|schedule-export|thumbnail` · `clip [--dir]` · `batch` · `qa` (loudness, pauses, frames) · `qa:golden` (scene-type reference frames) · `doctor` · `analytics` · `bundle` (offline kit) · `e2e` · `typecheck` · `test`.
+`npm run app` Studio (localhost:4177) · `draft|ideas|scout` · `tts|direct|render [--final]|shorts [--all]` · `publish-pack|subs|schedule-export|thumbnail` · `clip [--dir]` · `batch` · `qa` (loudness, pauses, frames) · `qa:frames` (scene-type reference frames) · `qa:golden` (quality-ledger re-score of golden episodes) · `doctor` · `analytics` · `bundle` (offline kit) · `e2e` · `typecheck` · `test`.
 
 ## Invariants worth knowing
 - Numbers on screen come only from `episode.json`; a `big_number` the narration does not say becomes a talk scene (`groundNumbers`).

@@ -1,6 +1,6 @@
 // Golden frames: one small still (480x270, JPEG) per scene type, compared by SSIM with the committed references in scripts/qa/golden/*.jpg.
-//   npm run qa:golden            compare (exit 1 on a visible change)
-//   npm run qa:golden -- --update   rewrite the references after an intended visual change
+//   npm run qa:frames            compare (exit 1 on a visible change)
+//   npm run qa:frames -- --update   rewrite the references after an intended visual change
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -55,4 +55,4 @@ try {
   fs.rmSync(bundled, {recursive: true, force: true}); // a bundle holds a full copy of assets/ (~1 GB)
 } finally { fs.rmSync(epDir, {recursive: true, force: true}); }
 }
-if (bad) { console.error(`${bad} golden frame(s) changed; see scripts/qa/golden/FAIL-*.jpg. If the change is intended: npm run qa:golden -- --update`); process.exitCode = 1; }
+if (bad) { console.error(`${bad} golden frame(s) changed; see scripts/qa/golden/FAIL-*.jpg. If the change is intended: npm run qa:frames -- --update`); process.exitCode = 1; }

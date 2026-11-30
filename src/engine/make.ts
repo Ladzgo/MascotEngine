@@ -8,6 +8,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {assembleCheck, qaCheck, scriptCheck, verdictFresh, visualsCheck, voiceCheck, type Check} from './checks.js';
 import {gateBlock, readGates, requireGate, writeGate, type Gate} from './gates.js';
+import {ledgerCheck} from './ledger.js';
 import {storyboardCheck} from './storyboard.js';
 import {TRACKS, trackOf, type TrackName} from './tracks.js';
 
@@ -59,7 +60,8 @@ export function stages(id: string, o: Omit<MakeOpts, 'from' | 'plan' | 'log'> = 
     {name: 'storyboard', inputs: sb.inputs, outputs: sb.outputs, cmds: sb.cmds, check: () => storyboardCheck(d)},
     {name: 'visuals', inputs: vis.inputs, outputs: vis.outputs, cmds: vis.cmds, check: () => visualsCheck(d, {track})},
     {name: 'assemble', inputs: [epFile, decisions, path.join(d, 'stock.json'), ...vis.outputs], outputs: [fin], cmds: [[...cli('render'), '--final', ...(o.force ? ['--force'] : [])]], check: () => assembleCheck(d)},
-    {name: 'qa', inputs: [fin], outputs: [path.join(b, 'qa.json')], cmds: [['tsx', 'scripts/qa/qa.ts', id]], check: () => qaCheck(d)},
+    // the qa gate also writes the final's score card to data/ledger.json and flags a final below its channel median
+    {name: 'qa', inputs: [fin], outputs: [path.join(b, 'qa.json')], cmds: [['tsx', 'scripts/qa/qa.ts', id]], check: () => ledgerCheck(d, qaCheck(d))},
   ];
 }
 
@@ -91,7 +93,8 @@ export function make(id: string, o: MakeOpts = {}): void {
       }
       log(`[make] ${s.name}: done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     }
-    const c = s.check(), g = writeGate(d, s.name, {problems: [...(failed ? [failed] : []), ...c.problems], inputs: c.inputs, force: o.force});
+    const c = s.check(), g = writeGate(d, s.name, {problems: [...(failed ? [failed] : []), ...c.problems], inputs: c.inputs, force: o.force, warnings: c.warnings});
+    for (const w of c.warnings ?? []) log(`[make] ${s.name}: warning: ${w}`);
     if (g.ok) { log(`[make] ${s.name}: gate ok`); continue; }
     const list = g.problems.map(p => `  - ${p}`).join('\n');
     if (!g.forced) throw new Error(`[make] ${s.name} gate failed (build/gates.json); fix it and run again to resume here:\n${list}`);

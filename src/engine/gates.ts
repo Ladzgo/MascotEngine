@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** inputs: the files the check read, relative to the episode dir, so staleness is known without re-running the check */
-export type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]; inputs?: string[]};
+export type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]; warnings?: string[]; inputs?: string[]};
 export type Gates = Record<string, Gate>;
 
 export const gatesFile = (epDir: string) => path.join(epDir, 'build', 'gates.json');
@@ -25,9 +25,9 @@ export function readGates(epDir: string): Gates {
 }
 
 /** Record a stage's gate; a failed gate passed with --force is stored as forced (the Studio shows it). */
-export function writeGate(epDir: string, stage: string, r: {problems: string[]; inputs: string[]; force?: boolean}): Gate {
+export function writeGate(epDir: string, stage: string, r: {problems: string[]; inputs: string[]; force?: boolean; warnings?: string[]}): Gate {
   const ok = !r.problems.length;
-  const g: Gate = {ok, at: new Date().toISOString(), inputsHash: hashInputs(r.inputs), ...(!ok && r.force ? {forced: true} : {}), problems: r.problems, inputs: r.inputs.map(f => path.relative(epDir, f))};
+  const g: Gate = {ok, at: new Date().toISOString(), inputsHash: hashInputs(r.inputs), ...(!ok && r.force ? {forced: true} : {}), problems: r.problems, ...(r.warnings?.length ? {warnings: r.warnings} : {}), inputs: r.inputs.map(f => path.relative(epDir, f))};
   const all = readGates(epDir);
   all[stage] = g;
   fs.mkdirSync(path.dirname(gatesFile(epDir)), {recursive: true});

@@ -10,7 +10,8 @@ import {scriptHash, sentenceBlock} from '../draft/meaning.js';
 import {slopHits} from '../draft/critic.js';
 import {truthGates} from '../draft/truth.js';
 
-export type Check = {problems: string[]; inputs: string[]};
+/** warnings: shown with the gate, never block it (qa: below the channel median, src/engine/ledger.ts) */
+export type Check = {problems: string[]; inputs: string[]; warnings?: string[]};
 const ROOT = new URL('../../', import.meta.url).pathname;
 const readJson = <T>(f: string): T | undefined => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) as T; } catch { return undefined; } };
 
