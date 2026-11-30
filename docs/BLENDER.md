@@ -182,3 +182,8 @@ second); phone 2.5 s/frame, cabin 1.9 s/frame, bunker 3.1 s/frame (mountain + 32
 - Readability lessons from the mute judge (bl-window v1 scored 1/10): emissive lines + bloom read as "neon"; a crack stretched in Z stands up like
   a black figure ("a person runs along neon lines"); white panels floating in the sky read as abstract shapes. Matte coloured lines with
   arrowheads on a lit grey panel on a studio stage, and a surface crack (`depth: 1`), read as what they are.
+- bl-window v3 (2026-11-30, 6/10 before): panels lie on a hangar floor with rivet rows, the cabin is a fuselage section with windows
+  (3/4 view, not end-on: end-on read as "a spherical chamber"), air arrows point out when it swells and in when it shrinks (sampled at 15/50/85 %),
+  pull arrows at the panel ends, the Comet line shows a red-white fuselage roof with a square window and a crack, "no crack" shows the cracked
+  square panel above the clean round one. Vision now says "aircraft fuselage with rivets and square window, a crack spreads" (line 9). The judge
+  score is still open (Groq free quota ran out mid-run); beats 6 and 11 are still described as "static": bigger shakes / shakelines next.
