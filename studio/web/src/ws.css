@@ -111,3 +111,14 @@
 .se-list { border: 0; border-top: 1px solid var(--line-2); border-radius: 0; background: none; box-shadow: none; }
 .se-row { padding-inline: 0; } .se-row.on { background: none; box-shadow: inset 2px 0 0 var(--accent); padding-left: var(--s3); }
 .se-gut { font: 500 10.5px var(--mono); text-transform: uppercase; }
+
+/* Voice/Visuals deck on wide screens: scene list | player | inspector (no dead black bars beside a 9:16 video) */
+@media (min-width: 1280px) {
+  .ws-body[data-step='voice'], .ws-body[data-step='visuals'] { grid-template-columns: 300px minmax(0, 1fr) 340px; }
+  .ws-body[data-step='voice'] > .ws-main, .ws-body[data-step='visuals'] > .ws-main { display: contents; }
+  .ws-body[data-step='voice'] .board, .ws-body[data-step='visuals'] .board { grid-column: 1; grid-row: 1; border-top: 0; padding-top: 0; position: sticky; top: 52px; max-height: calc(100vh - var(--top-h) - var(--sub-h) - 80px); overflow: auto; }
+  .ws-body[data-step='voice'] .player, .ws-body[data-step='visuals'] .player { grid-column: 2; grid-row: 1; }
+  .ws-body[data-step='voice'] .ws-side, .ws-body[data-step='visuals'] .ws-side { grid-column: 3; grid-row: 1; }
+  .ws-body[data-step='voice'] .strip, .ws-body[data-step='visuals'] .strip { flex-direction: column; flex-wrap: nowrap; }
+  .ws-body[data-step='voice'] .strip > li, .ws-body[data-step='visuals'] .strip > li { flex: none !important; width: 100% !important; }
+}
