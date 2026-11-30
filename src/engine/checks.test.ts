@@ -57,16 +57,18 @@ test('visualsCheck: every beat clip from stock.json; stock track only beats with
   assert.match(visualsCheck(ep, {track: '3d', assetsDir: assets}).problems.join(), /plan\.json missing/);
 });
 
-const epDir = (name: string, lines: string[], extra: object = {}) => {
+const epDir = (name: string, lines: string[], extra: object = {}, scene: object = {}) => {
   const d = path.join(tmp, name);
   fs.mkdirSync(path.join(d, 'build'), {recursive: true});
-  fs.writeFileSync(path.join(d, 'episode.json'), JSON.stringify({id: name, title: 't', scenes: lines.map(narration => ({type: 'talk', narration})), ...extra}));
+  fs.writeFileSync(path.join(d, 'episode.json'), JSON.stringify({id: name, title: 't', scenes: lines.map(narration => ({type: 'talk', narration, ...scene})), ...extra}));
   return d;
 };
+const withVerdict = (d: string, lines: string[]) => fs.writeFileSync(path.join(d, 'sentence.json'), JSON.stringify({ok: true, hash: scriptHash(lines)}));
+const stockQ = {stock: {query: 'airplane window'}};
 
 test('scriptCheck: verdict for this script, slop, unsourced numbers', () => {
   const lines = ['Why are windows round?', 'Corners crack after 9000 flights.', 'Round ones spread the stress.'];
-  const d = epDir('s1', lines);
+  const d = epDir('s1', lines, {}, stockQ);
   assert.match(scriptCheck(d).problems.join(), /no one-sentence verdict/);
   fs.writeFileSync(path.join(d, 'sentence.json'), JSON.stringify({ok: false, why: 'no single takeaway', hash: scriptHash(lines)}));
   assert.match(scriptCheck(d).problems.join(), /one-sentence check failed/);
@@ -77,7 +79,41 @@ test('scriptCheck: verdict for this script, slop, unsourced numbers', () => {
   fs.writeFileSync(path.join(d, 'lines.json'), JSON.stringify({lines: [{}, {source: 'https://en.wikipedia.org/wiki/X'}, {}]}));
   assert.deepEqual(scriptCheck(d).problems, []);
   const s = epDir('s2', ['Let\'s dive into windows.', 'Round.'], {style: {format: '3d', shape: 'backfire_chain'}});
-  assert.ok(scriptCheck(s).problems.every(p => /^line 1: stock phrase .*dive into/.test(p))); // comedy: no verdict needed
+  assert.ok(scriptCheck(s).problems.filter(p => !/visual intent/.test(p)).every(p => /^line 1: stock phrase .*dive into/.test(p))); // comedy: no verdict needed
+});
+
+test('scriptCheck A2: hook, visual intent per track, payoff warning, facts numbers, Shorts pace', () => {
+  const slow = ['Today we look at why all airplane windows are round.', 'Square corners crack.', 'Round ones spread the stress.'];
+  const a = epDir('h1', slow, {}, stockQ); withVerdict(a, slow);
+  assert.deepEqual(scriptCheck(a).problems, ['hook: 10 words, max 9 ("Today we look at why all airplane windows are round.")', 'hook: slow intro ("Today we look at why all airplane windows are round."): open on the claim, question or conflict']);
+  const flat = ['Airplane windows are round.', 'Square corners crack.', 'Bananas are yellow fruit.'];
+  const b = epDir('h2', flat, {}, stockQ); withVerdict(b, flat);
+  const cb = scriptCheck(b);
+  assert.deepEqual(cb.problems, []);
+  assert.equal(cb.warnings?.length, 2); // hook with no question/conflict, ending that does not echo the hook
+  // 3d needs lines.json "see" per line; commentary needs "shots"
+  const c = epDir('v3d', flat, {style: {format: '3d'}}); withVerdict(c, flat);
+  assert.deepEqual(scriptCheck(c).problems.map(p => p.split(':')[0]), ['line 1', 'line 2', 'line 3']);
+  fs.writeFileSync(path.join(c, 'lines.json'), JSON.stringify({lines: [{see: 'jet window'}, {see: 'crack grows'}, {}]}));
+  assert.deepEqual(scriptCheck(c).problems, ['line 3: no visual intent (lines.json "see"): "Bananas are yellow fruit."']);
+  const m = epDir('vcm', flat, {style: {format: 'commentary'}}); withVerdict(m, flat);
+  fs.writeFileSync(path.join(m, 'lines.json'), JSON.stringify({lines: [{shots: [1]}, {shots: [2]}, {shots: []}]}));
+  assert.deepEqual(scriptCheck(m).problems.map(p => p.split(':')[0]), ['line 3']);
+  // facts.json: a number the facts do not back is a problem even with episode sources
+  const fl = ['Why are windows round?', 'Corners crack after 9000 flights.', 'Round ones spread the stress.'];
+  const f = epDir('f1', fl, {sources: ['https://x.org']}, stockQ); withVerdict(f, fl);
+  fs.writeFileSync(path.join(f, 'facts.json'), JSON.stringify({facts: [{text: 'x', numbers: [1954]}]}));
+  assert.deepEqual(scriptCheck(f).problems, ['line 2: number 9000 is not in facts.json']);
+  fs.writeFileSync(path.join(f, 'facts.json'), JSON.stringify({facts: [{text: 'x', numbers: [9000]}]}));
+  assert.deepEqual(scriptCheck(f).problems, []);
+  // Shorts pace: 3 short lines at 190 wpm (footage default) = 20 s floor, far under 2.6 words/s; a planned 250 wpm explainer is too fast
+  const p = epDir('p1', fl, {format: 'short', sources: ['https://x.org']}, stockQ); withVerdict(p, fl);
+  assert.match(scriptCheck(p).problems.join(), /^pace: 15 spoken words in 20 s = 0\.75 words\/s at 190 wpm/);
+  const long = Array.from({length: 20}, (_, i) => `Round window ${['one', 'two', 'three'][i % 3]} spreads the cabin stress evenly.`);
+  const q = epDir('p2', long, {format: 'short', style: {format: 'footage', wpm: 250}}, stockQ); withVerdict(q, long);
+  assert.match(scriptCheck(q).problems.join(), /pace: .* words\/s at 250 wpm, footage Shorts need 2\.6-3\.2/);
+  const ok = epDir('p3', long, {format: 'short', style: {format: 'footage', wpm: 185}}, stockQ); withVerdict(ok, long);
+  assert.deepEqual(scriptCheck(ok).problems.filter(x => x.startsWith('pace')), []);
 });
 
 test('voiceCheck: timings + decisions per scene, 20-60 s', () => {

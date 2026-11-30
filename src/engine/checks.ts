@@ -9,6 +9,11 @@ import {numeralize} from '../pipeline/speech.js';
 import {scriptHash, sentenceBlock} from '../draft/meaning.js';
 import {slopHits} from '../draft/critic.js';
 import {truthGates} from '../draft/truth.js';
+import {unsourcedNumbers} from '../draft/truthJudge.js';
+import {hookHeuristic, SETUP} from '../draft/story.js';
+import {spokenWords} from '../draft/lint.js';
+import {FORMAT_DEFAULTS} from '../draft/style.js';
+import {trackOf} from './tracks.js';
 
 /** warnings: shown with the gate, never block it (qa: below the channel median, src/engine/ledger.ts) */
 export type Check = {problems: string[]; inputs: string[]; warnings?: string[]};
@@ -106,11 +111,20 @@ export function verdictFresh(epDir: string): boolean {
   return !!n && v?.hash === scriptHash(n.lines);
 }
 
-/** Script gate: a one-sentence verdict for exactly this script that passed, no stock AI phrases, every line with a number has a source,
- *  and the deterministic truth checks (arithmetic between lines, a pronoun with no person) pass. */
+/** Shorts speaking pace before TTS (words/s): planned wpm, squeezed into 20-60 s. Comedy (backfire_chain) reads ~250 wpm. */
+export const WPS_RANGE = {default: [2.6, 3.2], commentary: [3.0, 3.6], comedy: [3.6, 4.4]} as const;
+const CLAIM = /\b(but|not|never|no|nothing|wrong|actually|really|myth|lie|lying|instead|without|secret|nobody|everyone|only|you|your|you're|you've)\b|n't\b/i;
+const IMPERATIVE = /^(stop|watch|look|don't|try|guess|forget|meet|listen|check|hammer|never)\b/i;
+const PAYOFF = /\b(that's why|that is why|this is why|which is why|that's how|so|next time|remember)\b/i;
+const kw = (t: string) => t.toLowerCase().match(/[a-z]{4,}/g)?.map(w => w.slice(0, 5)) ?? [];
+
+/** Script gate: a one-sentence verdict for exactly this script that passed, no stock AI phrases, every line with a number has a source
+ *  (and, with facts.json, a number the facts back), the deterministic truth checks (arithmetic between lines, a pronoun with no person),
+ *  a hook of <= 9 words with no slow intro, a visual intent per line (track), and a Shorts pace in WPS_RANGE.
+ *  Warnings: a hook with no question/number/conflict/"you", a last line that neither echoes the hook nor pays off. */
 export function scriptCheck(epDir: string): Check {
-  const sentFile = path.join(epDir, 'sentence.json'), linesFile = path.join(epDir, 'lines.json');
-  const inputs = [path.join(epDir, 'episode.json'), sentFile, linesFile];
+  const sentFile = path.join(epDir, 'sentence.json'), linesFile = path.join(epDir, 'lines.json'), factsFile = path.join(epDir, 'facts.json');
+  const inputs = [path.join(epDir, 'episode.json'), sentFile, linesFile, factsFile];
   const n = narration(epDir);
   if (!n) return {problems: ['episode.json missing, invalid or without scenes'], inputs};
   const problems: string[] = [], v = readJson<{ok?: boolean; hash?: string; why?: string}>(sentFile), comedy = n.ep.style?.shape === 'backfire_chain';
@@ -120,13 +134,36 @@ export function scriptCheck(epDir: string): Check {
   else { const why = sentenceBlock(v, n.lines); if (why) problems.push(why); }
   n.lines.forEach((l, i) => { for (const h of slopHits(l)) problems.push(`line ${i + 1}: stock phrase "${h}"`); });
   // a line's source: lines.json "source" (3d), or the source video's "quote" it paraphrases (commentary); comedy (backfire) is fiction, its numbers are no claims
-  const src = readJson<{lines?: {source?: string; quote?: string}[]}>(linesFile)?.lines;
+  const src = readJson<{lines?: {source?: string; quote?: string; see?: string; shots?: unknown[]}[]}>(linesFile)?.lines;
+  const facts = readJson<{facts?: {numbers?: number[]}[]}>(factsFile)?.facts;
   if (!comedy) n.lines.forEach((l, i) => {
-    if (/\d(?![\dA-Za-z])/.test(l) && !(src ? (src[i]?.source || src[i]?.quote)?.trim() : n.ep.sources.length)) problems.push(`line ${i + 1}: number with no source (${src ? 'lines.json "source" or "quote"' : 'episode.json "sources"'})`);
+    const own = src ? (src[i]?.source || src[i]?.quote)?.trim() : undefined;
+    if (/\d(?![\dA-Za-z])/.test(l) && !(src ? own : n.ep.sources.length)) problems.push(`line ${i + 1}: number with no source (${src ? 'lines.json "source" or "quote"' : 'episode.json "sources"'})`);
+    else if (facts && !own) { const u = unsourcedNumbers(l, facts.flatMap(f => f.numbers ?? [])); if (u.length) problems.push(`line ${i + 1}: number ${u.join(', ')} is not in facts.json`); }
   });
   const said = n.lines.flatMap(l => (l.match(/\d[\d,.]*/g) ?? []).map(x => Number(x.replace(/,/g, ''))));
   problems.push(...truthGates(n.ep, said).dropped.map(d => `truth: ${d}`));
-  return {problems, inputs};
+
+  const warnings: string[] = [], hook = n.lines[0].trim(), hw = hook.split(/\s+/).length;
+  if (hw > 9) problems.push(`hook: ${hw} words, max 9 ("${hook}")`);
+  if (SETUP.test(hook)) problems.push(`hook: slow intro ("${hook}"): open on the claim, question or conflict`);
+  else if (!/\?/.test(hook) && hookHeuristic(hook) < 7 && !CLAIM.test(hook) && !IMPERATIVE.test(hook)) warnings.push(`hook: no question, number, conflict or "you" ("${hook}")`);
+
+  const track = trackOf(n.ep.style?.format);
+  const intent = (s: Episode['scenes'][number], i: number) => track === '3d' ? src?.[i]?.see?.trim() : track === 'commentary' ? src?.[i]?.shots?.length
+    : s.type !== 'talk' || s.stock?.query || s.visual || s.visuals?.length;
+  const need = {'3d': 'lines.json "see"', commentary: 'lines.json "shots"', stock: 'a stock query, visual or non-talk scene'}[track];
+  n.ep.scenes.forEach((s, i) => { if (!intent(s, i)) problems.push(`line ${i + 1}: no visual intent (${need}): "${s.narration.slice(0, 60)}"`); });
+
+  const last = n.lines.at(-1)!;
+  if (n.lines.length > 1 && !PAYOFF.test(last) && !kw(last).some(w => kw(hook).includes(w))) warnings.push(`ending: the last line neither echoes the hook nor pays off ("${last}")`);
+
+  if (n.ep.format === 'short') {
+    const fmt = n.ep.style?.format ?? 'footage', wpm = n.ep.style?.wpm ?? FORMAT_DEFAULTS[fmt].wpm, [lo, hi] = WPS_RANGE[comedy ? 'comedy' : fmt === 'commentary' ? 'commentary' : 'default'];
+    const words = n.lines.reduce((a, l) => a + spokenWords(l), 0), sec = Math.min(60, Math.max(20, words / wpm * 60)), wps = words / sec;
+    if (wps < lo || wps > hi) problems.push(`pace: ${words} spoken words in ${sec.toFixed(0)} s = ${wps.toFixed(2)} words/s at ${wpm} wpm, ${fmt} Shorts need ${lo}-${hi}`);
+  }
+  return {problems, inputs, warnings};
 }
 
 /** Voice gate (tts + direct): timings for every scene with words in each, the director timeline for the same scenes, total 20-60 s. */

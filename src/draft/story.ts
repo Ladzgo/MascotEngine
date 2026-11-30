@@ -135,7 +135,7 @@ export const fullName = (h: string) => [...h.matchAll(/\b([A-Z][a-z]+) ([A-Z][a-
 
 const NUMW = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|million|billion|half|double|egy|kettő|két|három|négy|öt|hat|hét|nyolc|kilenc|tíz|száz|ezer|millió)\b/i;
 const wcount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
-const SETUP = /^(did you know|have you ever|hey|hi|welcome|in this video|today|let'?s talk|let me|here'?s (a|the) (thing|story)|so |well |imagine|ever wonder)/i;
+export const SETUP = /^(did you know|have you ever|hey|hi|welcome|in this video|today|let'?s talk|let me|here'?s (a|the) (thing|story)|so |well |imagine|ever wonder)/i;
 /** Deterministic part of the hook rubric (0-10): under 12 words, a number, no stock phrases or setup opener, a person or a stake. */
 export function hookHeuristic(h: string): number {
   let s = 0;
