@@ -5,7 +5,7 @@ import {CAMERAS, TRANSITIONS, nice, type Decisions, type Scene} from './api';
 // The render cache keys every beat chunk by its own scene data, so a re-render only redraws the touched beats (+ neighbours for transitions).
 type Ed = Scene & {pop?: {text?: string; off?: boolean}; sticker?: {text: string; at?: string}};
 
-export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, onRerender}: {id: string; scenes: Scene[]; decisions: Decisions | null; sel: number; onSel: (i: number) => void; onScene: (i: number, s: Scene) => void; busy: boolean; onRerender: () => void}) {
+export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, onRerender}: {id: string; scenes: Scene[]; decisions: Decisions | null; sel: number; onSel: (i: number) => void; onScene: (i: number, s: Scene) => void; busy: boolean; onRerender: (voice: boolean) => void}) {
   const base = useRef<string[]>(scenes.map(s => JSON.stringify(s)));
   useEffect(() => { if (!busy) return; base.current = scenes.map(s => JSON.stringify(s)); }, [busy]); // a run started: what it renders is the new baseline
   const [auto, setAuto] = useState<string[]>([]);
@@ -19,6 +19,18 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
   const total = decisions?.totalSec || scenes.length * 3;
   const dur = (i: number) => decisions?.scenes[i]?.durSec ?? total / scenes.length;
   const s = scenes[sel] as Ed | undefined;
+  const [note, setNote] = useState(''), [fixing, setFixing] = useState(false), [why, setWhy] = useState<string | null>(null);
+  const fix = async () => {
+    setFixing(true); setWhy(null);
+    try {
+      const r = await fetch(`/api/episodes/${id}/beatfix`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({n: sel + 1, note, lines: scenes.map(x => x.narration)})}), p = await r.json();
+      if (!r.ok) throw new Error(p.error ?? 'Failed');
+      const {why: w, sticker, ...rest} = p as {why: string; sticker?: {text: string} | null} & Partial<Ed>;
+      if (s && (Object.keys(rest).length || sticker !== undefined)) { onScene(sel, {...s, ...rest, ...(sticker !== undefined ? {sticker: sticker ?? undefined} : {})} as Scene); setNote(''); }
+      setWhy(w || (Object.keys(rest).length ? 'Changed.' : 'No change suggested.'));
+    } catch (e) { setWhy((e as Error).message); } finally { setFixing(false); }
+  };
+  const voiceDirty = scenes.some((x, i) => dirty[i] && JSON.parse(base.current[i] ?? '{}').narration !== x.narration);
   const set = (patch: Partial<Ed>) => s && onScene(sel, {...s, ...patch} as Scene);
   const popLabel = (x: Ed, i: number) => (x.pop?.off ? 'hidden' : x.pop?.text ?? (auto[i] ? `${auto[i]} ·auto` : 'auto'));
   return (
@@ -27,7 +39,7 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
         <h2>Edit video</h2>
         <span className="muted">{nDirty ? `${nDirty} beat${nDirty > 1 ? 's' : ''} changed` : 'Click a beat, change its pop-up, then re-render just those seconds.'}</span>
         <span className="grow" />
-        <button type="button" className="btn primary" disabled={busy || !nDirty} onClick={onRerender} title="Final render; unchanged beats come from the cache">Re-render changed</button>
+        <button type="button" className="btn primary" disabled={busy || !nDirty} onClick={() => onRerender(voiceDirty)} title={voiceDirty ? 'A spoken line changed: re-records only that line, then the final render (unchanged beats from the cache)' : 'Final render; unchanged beats come from the cache'}>Re-render changed</button>
       </div>
       <div className="ved-tl" role="listbox" aria-label="Beats">
         {[['Beat', (x: Ed, i: number) => `#${i + 1}`], ['Pop-up', popLabel], ['Sticker', (x: Ed) => x.sticker?.text ?? '']].map(([name, fn]) => (
@@ -53,6 +65,11 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
           <label>Camera<select value={s.camera ?? ''} onChange={e => set({camera: e.target.value || undefined})}><option value="">auto</option>{CAMERAS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
           <label>Transition in<select value={s.transition ?? ''} onChange={e => set({transition: e.target.value || undefined})}><option value="">auto</option>{TRANSITIONS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
           {dirty[sel] && <button type="button" className="btn ghost" onClick={() => onScene(sel, JSON.parse(base.current[sel]))}>Revert beat</button>}
+          <div className="ved-fix">
+            <label>Fix this beat with AI<input value={note} maxLength={400} placeholder="e.g. too long, punchier, the pop-up word is wrong" onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && note.trim().length > 1) void fix(); }} /></label>
+            <button type="button" className="btn" disabled={fixing || note.trim().length < 2} onClick={() => void fix()}>{fixing ? 'Fixing…' : 'Fix'}</button>
+            {why && <span className="small muted" role="status">{why}</span>}
+          </div>
         </div>
       )}
     </section>

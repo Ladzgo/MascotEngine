@@ -26,6 +26,7 @@ import {engineState} from '../src/engine/make.js';
 import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
 import {hookVariants} from '../src/hooks/hookLab.js';
+import {fixBeat} from '../src/hooks/beatFix.js';
 import {measureReference, toStyle} from '../src/reference/measure.js';
 import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
@@ -577,6 +578,12 @@ async function episodeDataApi(req: http.IncomingMessage, res: http.ServerRespons
     fs.mkdirSync(`${EPISODES}_trash/`, {recursive: true});
     fs.renameSync(d, `${EPISODES}_trash/${id}-${Date.now()}`);
     json(res, 200, {ok: true}); return true;
+  }
+  if (p[2] === 'beatfix' && p.length === 3 && m === 'POST') { // per-beat fix: note -> patch for that beat only (the editor applies it; nothing is saved here)
+    const b = await body(req, z.object({n: z.number().int().positive(), note: z.string().min(2).max(400), lines: z.array(z.string().max(2000)).max(200)}));
+    if (b.n > b.lines.length) throw new HttpError(400, 'No such beat.');
+    const ep = readJson<{title: string}>(`${d}episode.json`);
+    json(res, 200, await fixBeat({title: ep?.title ?? id, lines: b.lines, n: b.n, note: b.note}, o => llmChat(o), STAGE_MODELS.draft)); return true;
   }
   if (p[2] === 'hooks' && p.length === 3 && m === 'POST') { // hook lab: 5 scored first-line variants (one LLM call)
     const ep = readJson<{title: string; scenes: {narration: string}[]; style?: {format?: string}}>(`${d}episode.json`);
