@@ -22,7 +22,7 @@ export const HU: Record<string, string> = {
   All: 'Mind', Draft: 'Vázlat', Scheduled: 'Ütemezve', Published: 'Kiadva', 'Select all shown': 'Látható mind', 'Queue previews': 'Előnézetek sorba', Archive: 'Archiválás', 'No episodes match': 'Nincs találat', 'No episodes yet': 'Még nincs epizód',
   'Clear filters': 'Szűrők törlése', 'Out of date': 'Elavult', 'Clear the search or pick another status.': 'Töröld a keresést vagy válassz másik állapotot.', 'Draft one from a topic and it will show up here.': 'Írj egyet egy témából, és itt megjelenik.',
   // Queue
-  'One run at a time; the rest wait here in order.': 'Egyszerre egy futás megy, a többi sorban vár.', 'Nothing is running or waiting.': 'Semmi nem fut és nem vár.', 'Open library to generate': 'Könyvtár megnyitása', Running: 'Fut', Waiting: 'Vár', Recent: 'Legutóbbi',
+  'Runs wait here in order; with the PC render box a Blender step runs on the PC while the Mac does voice, render and QA.': 'A futások sorban várnak; a PC render boxszal a Blender lépés a PC-n fut, közben a Mac hangot, renderet és QA-t csinál.', 'Nothing is running or waiting.': 'Semmi nem fut és nem vár.', 'Open library to generate': 'Könyvtár megnyitása', Running: 'Fut', Waiting: 'Vár', Recent: 'Legutóbbi',
   Retry: 'Újra', 'Cancel run': 'Futás leállítása', Remove: 'Eltávolítás', Log: 'Napló', 'Notify me when runs finish': 'Értesíts, ha a futás kész',
   // Pipeline / Calendar / Analytics / Clipper / Publish
   'Every idea and episode by stage': 'Minden ötlet és epizód szakaszonként', in: 'ebben:', Idea: 'Ötlet', scene: 'jelenet', scenes: 'jelenet', Voiced: 'Felmondva',

@@ -21,6 +21,7 @@ import {z} from 'zod';
 import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
+import {acquire, etaMs, laneOf, release} from './lanes.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {fit3d} from '../src/draft/formatFit.js';
 import {renderBoxStatus} from '../src/blender/renderbox.js';
@@ -97,7 +98,7 @@ function episodeSummary(id: string) {
 
 // ---------- jobs (one pipeline run at a time) ----------
 type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check';
-type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>};
+type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>; stageMs?: Record<string, number>; waiting?: string; stageAt?: number};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
 const JOBS_FILE = process.env.STUDIO_JOBS_FILE ?? `${ROOT}data/jobs.json`;
@@ -149,11 +150,14 @@ function listClips() {
 
 // ---------- queue (one job runs, the rest wait) ----------
 const queueClients = new Set<http.ServerResponse>();
-const jobBrief = (j: Job) => ({jobId: j.id, episode: j.episode, stages: j.stages, status: j.status, current: j.current, done: j.done, progress: j.progress, error: j.error, engine: j.engine, createdAt: j.createdAt, log: j.status === 'error' ? j.log.slice(-40) : undefined, step: j.current ? `${j.done.length + 1}/${j.stages.length}` : undefined});
+const jobBrief = (j: Job) => ({jobId: j.id, episode: j.episode, stages: j.stages, status: j.status, current: j.current, done: j.done, progress: j.progress, error: j.error, engine: j.engine, createdAt: j.createdAt, log: j.status === 'error' ? j.log.slice(-40) : undefined, step: j.current ? `${j.done.length + 1}/${j.stages.length}` : undefined,
+  waiting: j.waiting, lane: j.current ? laneOf(j.current) : undefined, etaMs: j.status === 'running' || j.status === 'queued' ? Math.round(etaMs(j.stages, j.done, j.current, j.progress, [...jobs.values()].flatMap(x => x.stageMs ? [x.stageMs] : []))) : undefined});
+// Mac + PC run side by side: with a remote Blender box two jobs may run (each stage still holds its machine lane, studio/lanes.ts)
+const maxRunning = () => process.env.BLENDER_REMOTE ? 2 : 1;
 function queueState() {
-  const all = [...jobs.values()].sort((a, b) => a.createdAt - b.createdAt);
+  const all = [...jobs.values()].sort((a, b) => a.createdAt - b.createdAt), active = all.filter(j => j.status === 'running');
   return {
-    running: all.find(j => j.status === 'running') ? jobBrief(all.find(j => j.status === 'running')!) : null,
+    running: active[0] ? jobBrief(active[0]) : null, active: active.map(jobBrief),
     queued: all.filter(j => j.status === 'queued').map((j, i) => ({...jobBrief(j), position: i + 1})),
     // one row per episode + stages (the latest), so a re-run doesn't list the episode twice
     recent: [...new Map(all.filter(j => j.status === 'done' || j.status === 'error' || j.status === 'cancelled').map(j => [`${j.episode}|${j.stages.join(',')}`, j])).values()]
@@ -162,11 +166,13 @@ function queueState() {
 }
 function broadcastQueue() { if (!queueClients.size) return; const payload = `data: ${JSON.stringify(queueState())}\n\n`; for (const c of queueClients) c.write(payload); }
 function pump() {
-  if ([...jobs.values()].some(j => j.status === 'running')) return;
-  const next = [...jobs.values()].filter(j => j.status === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0];
-  if (!next) { broadcastQueue(); return; }
-  next.status = 'running';
-  void runJob(next, next.engine).catch(e => { next.status = 'error'; next.error = friendlyError(String(e)); emit(next); }).finally(pump);
+  while ([...jobs.values()].filter(j => j.status === 'running').length < maxRunning()) {
+    const next = [...jobs.values()].filter(j => j.status === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0];
+    if (!next) break;
+    next.status = 'running';
+    void runJob(next, next.engine).catch(e => { next.status = 'error'; next.error = friendlyError(String(e)); emit(next); }).finally(pump);
+  }
+  broadcastQueue();
 }
 /** Validate a generate/queue request and add the job. Throws HttpError. */
 function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
@@ -195,6 +201,9 @@ async function runJob(job: Job, engine: string) {
   for (const stage of job.stages) {
     if (job.status === 'cancelled') return;
     job.current = stage; job.progress = 0; emit(job);
+    const lane = laneOf(stage);
+    if (!await acquire(lane, () => job.status === 'cancelled', why => { if (job.waiting !== why) { job.waiting = why; emit(job); } })) return;
+    job.waiting = undefined; job.stageAt = Date.now(); emit(job);
     const args = STAGE_CMD[stage](job.episode, {engine, final: job.stages.includes('final')});
     await new Promise<void>(ok => {
       const child = process.env.STUDIO_TEST_FAKE_JOBS // tests: a sleeping stand-in, never a real tts/render
@@ -218,7 +227,8 @@ async function runJob(job: Job, engine: string) {
         if (job.status === 'error') logLine(ROOT, 'job-failed', `${job.episode} ${stage}: ${job.error}`);
         ok();
       });
-    });
+    }).finally(() => release(lane));
+    if (job.done.includes(stage)) (job.stageMs ??= {})[stage] = Date.now() - job.stageAt!; // feeds the ETA of later runs
     if (job.status === 'error') { emit(job); return; }
   }
   if (job.status !== 'running') { job.current = null; job.child = undefined; emit(job); return; }
