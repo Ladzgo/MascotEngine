@@ -4,12 +4,14 @@ import {z} from 'zod';
 
 export const PARTS = ['box', 'plane', 'cylinder', 'cone', 'sphere', 'torus', 'hex', 'nail', 'screw', 'nut', 'washer', 'rivet', 'hammer', 'torch', 'bead', 'crack',
   'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry', 'smoke', 'cabin', 'rivet_gun', 'sparks', 'shakelines', 'flowlines',
-  'stage', 'hand', 'wrench', 'arrow', 'manhole', 'shaft', 'caliper'] as const;
+  'stage', 'hand', 'wrench', 'arrow', 'manhole', 'shaft', 'caliper', 'text', 'splash', 'crowd', 'gauge', 'bicycle'] as const;
 /** stage presets (build.py stage_mesh): somewhere for a set to stand, with its own key / rim / fill lights */
-export const STAGE_PRESETS = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave'] as const;
+export const STAGE_PRESETS = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'room', 'water'] as const;
+/** character state props on the head bone (build.py HEAD_PROPS): object id `<character id>_<prop>`, hidden until a show action */
+export const HEAD_PROPS = ['spiral_eyes', 'headband', 'wet'] as const;
 export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass', 'copper', 'paint_white', 'paint_blue', 'primer', 'section', 'plastic_yellow', 'rubber',
   'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry', 'hickory', 'forged', 'matte_alu', 'asphalt'] as const;
-export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'loosen', 'glow', 'cool', 'color', 'play'] as const;
+export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'loosen', 'place', 'glow', 'cool', 'color', 'play'] as const;
 
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
 const rgb = v3;
@@ -82,6 +84,10 @@ export const SpecObject = z.object({
   /** box: rivet row pitch along the top face's edges; tube: cabin windows per side (a fuselage section) */
   rivets: z.number().positive().optional(),
   windows: z.number().int().positive().optional(),
+  /** text: the label; asset character: state props built hidden on its head bone; splash/crowd: layout seed */
+  text: z.string().optional(),
+  props: z.array(z.enum(HEAD_PROPS)).optional(),
+  seed: z.number().optional(),
 });
 
 export const SpecAction = z.object({
@@ -93,6 +99,8 @@ export const SpecAction = z.object({
   amount: z.number().optional(),
   axis: z.enum(['x', 'y', 'z']).optional(),
   turns: z.number().optional(),
+  /** place: instant rotation (degrees) together with / instead of `to` */
+  rot: v3.optional(),
   /** loosen: max tilt in degrees of the precessing wobble (default 4) */
   wobble: z.number().nonnegative().optional(),
   anim: z.string().optional(),
@@ -135,6 +143,8 @@ export const Spec = z.object({
   wear: z.number().min(0).max(1).optional(), wear_dist: z.number().positive().optional(), wear_scale: z.number().positive().optional(),
   /** realism: photo textures on concrete/asphalt/rock/wood (default on; tex_scale = scene units per metre), handheld camera drift (fraction of
    *  dist, default 0.003, 0 = locked off), film look on the encoded mp4 (vignette + grain, default on) */
+  /** stylised comedy track (ref G): ink outlines (Freestyle), no photo textures / wear / film grain / handheld drift */
+  toon: z.boolean().optional(),
   textures: z.boolean().optional(), tex_scale: z.number().positive().optional(), handheld: z.number().nonnegative().optional(), film: z.boolean().optional(),
   world: z.object({
     sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional(), sun_angle: z.number().optional(),
@@ -150,6 +160,7 @@ export const Spec = z.object({
 }).superRefine((s, ctx) => {
   const ids = new Set(s.objects.map(o => o.id));
   if (ids.size !== s.objects.length) ctx.addIssue({code: 'custom', message: 'duplicate object id'});
+  for (const o of s.objects) for (const p of o.props ?? []) ids.add(`${o.id}_${p}`);
   if (s.section) ids.add('section');
   for (const o of s.objects) for (const k of ['parent', 'carve', 'holds'] as const) if (o[k] && !ids.has(o[k]!)) ctx.addIssue({code: 'custom', message: `${o.id}.${k}: unknown id ${o[k]}`});
   s.objects.forEach((o, i) => { if (o.holds && s.objects.findIndex(x => x.id === o.holds) > i) ctx.addIssue({code: 'custom', message: `${o.id}: the held tool ${o.holds} must come first`}); });

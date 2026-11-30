@@ -8,7 +8,7 @@ The spec format (parts, materials, actions) is documented in docs/BLENDER.md and
 """
 import bpy, bmesh, json, math, os, random, subprocess, sys
 from mathutils import Vector, Matrix, Euler
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True  # no __pycache__ in the repo
 import motion  # pure curves (scripts/blender/motion.py)
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -62,6 +62,8 @@ for k, v in (('view_transform', 'AgX'), ('look', spec.get('world', {}).get('look
     except Exception as e: print('color setting skipped', k, e)
 scene.view_settings.exposure = spec.get('world', {}).get('exposure', 0.0)
 scene.render.film_transparent = False
+if spec.get('toon'):  # stylised comedy track (ref G): flat colours with ink outlines (below), no photo textures / wear / grain / handheld drift
+    for k_, v_ in (('textures', False), ('wear', 0), ('film', False), ('handheld', 0.0)): spec.setdefault(k_, v_)
 
 def sec(t): return round(t * FPS) + 1  # frame 1 = second 0
 
@@ -484,6 +486,20 @@ def stage_mesh(mb, o, s):
         mb.box(rk, [w * 3, d * 1.6, w * 0.04], T(0, 0, -w * 0.02))
         strip(mb, rk, [(R * math.cos(math.radians(a)), zc + R * math.sin(math.radians(a))) for a in range(-25, 131, 6)], -w * 1.5, w * 1.5)
         for i in range(-4, 5): mb.box(mat('lamp', (1, 0.8, 0.55)), [w * 0.06, w * 0.03, w * 0.01], T(i * w * 0.35, R * 0.2, zc + R * 0.97))
+    elif kind == 'room':  # interior corner (bedroom / kitchen / office): plank floor, back + left wall, a bright window, skirting
+        H = w * 0.75; wall = mat('paint_white', c or (0.93, 0.8, 0.55)); fl_ = mat('wood', (0.55, 0.35, 0.2))
+        floor(fl_, [w * 1.6, d * 2.4, w * 0.02], T(0, -d * 0.5, -w * 0.01))
+        for i in range(-8, 9): mb.box(mat('dark_wood', (0.3, 0.18, 0.1)), [w * 1.6, w * 0.004, w * 0.001], T(0, i * w * 0.1, w * 0.0005))  # plank seams
+        mb.box(wall, [w * 1.6, w * 0.04, H], T(0, d * 0.7, H / 2)); mb.box(wall, [w * 0.04, d * 2.4, H], T(-w * 0.8, -d * 0.5, H / 2))
+        mb.box(mat('paint_white', (0.98, 0.98, 0.96)), [w * 1.6, w * 0.05, w * 0.05], T(0, d * 0.68, w * 0.025))                  # skirting
+        mb.box(mat('lamp', (0.75, 0.9, 1.0)), [w * 0.34, w * 0.01, w * 0.28], T(w * 0.3, d * 0.68, H * 0.58))                    # window glow
+        for x_ in (-0.17, 0, 0.17): mb.box(mat('paint_white', (0.98, 0.98, 0.96)), [w * 0.015, w * 0.02, w * 0.3], T(w * (0.3 + x_), d * 0.67, H * 0.58))
+        mb.box(mat('paint_white', (0.98, 0.98, 0.96)), [w * 0.36, w * 0.02, w * 0.015], T(w * 0.3, d * 0.67, H * 0.58))
+    elif kind == 'water':  # open water (river, harbour, sea): a wide water surface with soft wave bumps, a quay strip at the back
+        wm = mat('water', c); mb.box(wm, [w * 14, d * 14, w * 0.02], T(0, 0, -w * 0.01))
+        rr = random.Random(6)
+        for _ in range(140): mb.sphere(wm, 1.0, T(rr.uniform(-w * 4, w * 4), rr.uniform(-d * 2, d * 5), 0) @ Matrix.Diagonal((w * 0.05, w * 0.012, w * 0.004, 1)), segs=12)
+        mb.box(mat('concrete', (0.55, 0.53, 0.5)), [w * 14, d * 0.6, w * 0.08], T(0, d * 2.5, w * 0.02))
     else: raise SystemExit(f'unknown stage preset {kind}')
 
 # key / rim / fill area lights per stage preset: (energy per w^2 for key, rim, fill; key colour; rim colour)
@@ -492,7 +508,8 @@ STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
 STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
                'hangar': (18, 30, 5, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'street': (15, 30, 5, (1, 0.88, 0.7), (0.6, 0.72, 1)), 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
-               'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1))}
+               'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1)), 'room': (45, 40, 14, (1, 0.9, 0.75), (0.7, 0.8, 1)),
+               'water': (6, 0, 0, (1, 0.92, 0.8), (0.7, 0.8, 1))}  # no rim on water: its mirror image read as a white card
 
 def stage_lights(ob, o):
     w = o.get('size', [10])[0]; ek, er, ef, ck, cr = STAGE_LIGHT[o.get('preset', 'studio')]; k = o.get('light', 1.0)
@@ -852,8 +869,78 @@ def part_mesh(o):
         for k in range(int(L / (r * 0.6))): mb.box(mat('steel'), [r * 0.7, r * 0.05, r * 0.05], T(0, r * 0.9, -r * 0.4 - k * r * 0.6))
     elif p == 'caliper':  # vernier caliper: beam along +X, fixed jaw at x = 0 pointing -Y, length L
         m = M('chrome'); mb.box(m, [L, L * 0.06, L * 0.012], T(L / 2, 0, 0)); mb.box(m, [L * 0.05, L * 0.28, L * 0.016], T(0, -L * 0.14, 0))
+    elif p == 'text':  # extruded label in the XZ plane facing -Y (reads from a yaw-0 camera), centred on the origin, letter height r
+        cu = bpy.data.curves.new(o['id'] + '_txt', 'FONT'); cu.body = o.get('text', '?'); cu.size = r; cu.extrude = r * 0.08
+        cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
+        fp_ = next((f for f in FONT_PATHS if os.path.exists(f)), None)
+        if fp_: cu.font = bpy.data.fonts.load(fp_, check_existing=True)
+        to_ = bpy.data.objects.new(o['id'] + '_txt', cu); scene.collection.objects.link(to_); bpy.context.view_layer.update()
+        me_ = bpy.data.meshes.new_from_object(to_.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(to_)
+        before, vb = set(mb.bm.faces), set(mb.bm.verts); mb.bm.from_mesh(me_); bpy.data.meshes.remove(me_)
+        bmesh.ops.transform(mb.bm, matrix=RX(90), verts=[v for v in mb.bm.verts if v not in vb])
+        mb._tag(before, M('paint_white'), False)
+    elif p == 'splash':  # water crown: a ring of tapered jets curling out + flying drops around the origin, radius r, height L
+        wm = mat(o.get('material', 'paint_white'), o.get('color', (0.72, 0.87, 1.0))); rr = random.Random(o.get('seed', 4))
+        mb.torus(wm, r, r * 0.14, segs=48, rsegs=10)
+        for k in range(18):
+            a = 2 * math.pi * (k + rr.uniform(-0.3, 0.3)) / 18; hh = L * rr.uniform(0.55, 1.0); c_, s_ = math.cos(a), math.sin(a)
+            pts = [(c_ * r * (1 + 0.45 * u * u), s_ * r * (1 + 0.45 * u * u), hh * math.sin(u * math.pi * 0.55)) for u in [i / 8 for i in range(9)]]
+            mb.sweep(wm, pts, r * 0.14, rsegs=8, r1=r * 0.04); mb.sphere(wm, r * 0.05, T(*pts[-1]), segs=10)
+        for _ in range(26):
+            a = rr.uniform(0, 2 * math.pi); d_ = r * rr.uniform(0.6, 1.8); mb.sphere(wm, r * rr.uniform(0.03, 0.07), T(math.cos(a) * d_, math.sin(a) * d_, L * rr.uniform(0.3, 1.4)), segs=10)
+    elif p == 'crowd':  # simple stylised people standing in an area size [w, d] around the origin (count), some cheering with arms up
+        rr = random.Random(o.get('seed', 11)); dark = mat('paint_white', (0.1, 0.1, 0.16))
+        for i in range(o.get('count', 12)):
+            x, y = rr.uniform(-s[0] / 2, s[0] / 2), rr.uniform(-s[1] / 2, s[1] / 2); h = rr.uniform(1.55, 1.9)
+            shirt = mat('paint_white', rr.choice(CROWD_COLORS)); skin = mat('paint_white', rr.choice(SKIN_TONES))
+            for sx in (-1, 1): mb.cyl(dark, h * 0.05, h * 0.46, T(x + sx * h * 0.055, y, h * 0.23), segs=10)                 # legs
+            mb.cyl(shirt, h * 0.12, h * 0.34, T(x, y, h * 0.62), r2=h * 0.1, segs=16)                                       # torso
+            mb.sphere(skin, h * 0.075, T(x, y, h * 0.89), segs=16)                                                          # head
+            up = rr.random() < 0.5
+            for sx in (-1, 1): mb.sweep(shirt, [(x + sx * h * 0.11, y, h * 0.76), (x + sx * h * 0.2, y, h * (1.05 if up else 0.5))], h * 0.035, rsegs=8)
+    elif p == 'gauge':  # round dial facing -Y (thermometer / pressure insert): rim, face, ticks with a red zone; the needle is a separate box
+        fm_ = mat('paint_white', (0.95, 0.94, 0.9)); mb.cyl(M('chrome'), r * 1.12, r * 0.3, RX(90), segs=64); mb.cyl(fm_, r, r * 0.32, RX(90), segs=64)
+        for k in range(11):
+            a = math.radians(-135 + 27 * k); red = k >= 8
+            mb.box(mat('paint_white', (0.85, 0.08, 0.05) if red else (0.08, 0.08, 0.1)), [r * 0.05, r * 0.02, r * (0.2 if k % 5 == 0 else 0.12)], T(math.sin(a) * r * 0.78, -r * 0.17, math.cos(a) * r * 0.78) @ RY(math.degrees(a)))
+        mb.cyl(mat('dark_metal'), r * 0.09, r * 0.4, RX(90), segs=24)
+    elif p == 'bicycle':  # side-on bike along X on z = 0 (wheel radius r): two wheels with spokes, diamond frame, saddle, handlebar
+        fm_, tm = M('paint_white'), mat('rubber', (0.04, 0.04, 0.04)); t_ = r * 0.06
+        for x in (-r * 1.25, r * 1.25):
+            mb.torus(tm, r, r * 0.08, T(x, 0, r) @ RX(90), segs=40, rsegs=8)
+            for k in range(6): mb.box(mat('chrome'), [r * 1.9, t_ * 0.3, t_ * 0.3], T(x, 0, r) @ RY(k * 30))
+        sd, hb_ = (-r * 0.35, 0, r * 2.05), (r * 0.95, 0, r * 2.2)
+        for a_, b_ in (((-r * 1.25, 0, r), (0, 0, r * 0.9)), ((0, 0, r * 0.9), sd), (sd, (-r * 1.25, 0, r)), ((0, 0, r * 0.9), (r * 0.9, 0, r * 1.95)),
+                       (sd, (r * 0.9, 0, r * 1.95)), ((r * 0.9, 0, r * 1.95), (r * 1.25, 0, r))):
+            mb.sweep(fm_, [a_, b_], t_, rsegs=8)
+        mb.box(mat('rubber', (0.05, 0.05, 0.05)), [r * 0.45, r * 0.2, r * 0.08], T(sd[0], 0, sd[2] + r * 0.06))                 # saddle
+        mb.sweep(mat('chrome'), [(hb_[0], -r * 0.4, hb_[2]), (hb_[0], r * 0.4, hb_[2])], t_ * 0.8, rsegs=8)                   # handlebar
+        mb.sweep(fm_, [(r * 0.9, 0, r * 1.95), hb_], t_, rsegs=8)
+    elif p == 'stateprop':  # a character state prop in head-bone metres (y up the head from the neck top, -z = face side): see HEAD_PROPS
+        HEAD_PROPS[o['kind']](mb)
     else: raise SystemExit(f"unknown part {p}")
     return mb.finish(o['id'])
+
+FONT_PATHS = ['/System/Library/Fonts/Supplemental/Arial Black.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']
+CROWD_COLORS = [(0.85, 0.15, 0.12), (0.12, 0.35, 0.8), (0.95, 0.75, 0.1), (0.15, 0.6, 0.3), (0.6, 0.2, 0.6), (0.95, 0.45, 0.1), (0.9, 0.9, 0.9)]
+SKIN_TONES = [(0.92, 0.72, 0.58), (0.75, 0.52, 0.38), (0.45, 0.3, 0.2), (0.98, 0.82, 0.68)]
+HEAD_FWD = 1  # head-bone axis the face looks along (z sign); checked on stills of the 'human' rig
+
+def _spiral_eyes(mb):
+    w_, bk = mat('paint_white', (1, 1, 1)), mat('paint_white', (0.02, 0.02, 0.03))
+    for sx in (-1, 1):
+        cx, cy, cz = sx * 0.04, 0.135, HEAD_FWD * 0.096
+        mb.cyl(w_, 0.032, 0.01, T(cx, cy, cz) @ RX(0), segs=24)
+        mb.sweep(bk, [(cx + 0.028 * t * math.cos(t * 12.6), cy + 0.028 * t * math.sin(t * 12.6), cz + HEAD_FWD * 0.007) for t in [i / 40 for i in range(41)]], 0.0032, rsegs=6)
+def _headband(mb):
+    mb.torus(mat('paint_white', (0.9, 0.1, 0.08)), 0.1, 0.014, T(0, 0.205, 0.005) @ RX(90), segs=48, rsegs=10)
+    mb.box(mat('paint_white', (0.9, 0.1, 0.08)), [0.02, 0.09, 0.012], T(0.03, 0.17, -HEAD_FWD * 0.11) @ RZ(25))   # knot tails at the back
+def _wet(mb):
+    rr = random.Random(9); dm = mat('paint_white', (0.45, 0.75, 1.0))
+    for _ in range(16):
+        a = rr.uniform(0, 2 * math.pi); y = rr.uniform(-0.25, 0.22); R = 0.14 if y > 0 else 0.22
+        mb.sphere(dm, 1.0, T(math.cos(a) * R, y, math.sin(a) * R) @ Matrix.Diagonal((0.011, 0.02, 0.011, 1)), segs=10)
+HEAD_PROPS = {'spiral_eyes': _spiral_eyes, 'headband': _headband, 'wet': _wet}
 
 # ---------------------------------------------------------------- world
 wspec = spec.get('world', {})
@@ -1008,7 +1095,15 @@ def load_asset(o):
             g_, _ = grip(tl); hr = [math.radians(x) for x in o.get('hold_rot', [90, 0, 0])]
             tob.matrix_basis = Euler(hr).to_matrix().to_4x4() @ Matrix.Diagonal((1 / S, 1 / S, 1 / S, 1)) @ g_.inverted()
             tob.matrix_parent_inverse = Matrix.Translation((0, -arm.data.bones[bn].length * 0.5, 0))
-    root = bpy.data.objects.new(o['id'], None); root.instance_type = 'COLLECTION'; root.instance_collection = coll
+        hb = next((b for b in ('Head', 'mixamorig:Head') if b in arm.data.bones), None)
+        for sp in o.get('props', []) if hb else []:  # state props riding the head bone (spiral eyes, headband, wet drops): shown by actions
+            pid = f"{o['id']}_{sp}"; sob = bpy.data.objects.new(pid, part_mesh({'id': pid, 'part': 'stateprop', 'kind': sp})); coll.objects.link(sob)
+            sob.parent = arm; sob.parent_type = 'BONE'; sob.parent_bone = hb
+            S = k * arm.matrix_world.to_scale().x  # armature units -> metres
+            sob.matrix_parent_inverse = Matrix.Translation((0, -arm.data.bones[hb].length, 0))  # bone tail -> neck top
+            sob.matrix_basis = Matrix.Diagonal((1 / S, 1 / S, 1 / S, 1))
+            OBJ[pid] = sob; STATE[pid] = {'loc': Vector(sob.location), 'rot': Vector(sob.rotation_euler), 'scale': Vector(sob.scale), 'hidden': True}
+    root =bpy.data.objects.new(o['id'], None); root.instance_type = 'COLLECTION'; root.instance_collection = coll
     if o.get('material') == 'foil':  # wrap the whole asset in foil (the cabin in ref A)
         fm = mat('foil')
         for x in new:
@@ -1134,6 +1229,21 @@ for o in spec['objects']:  # cutters are baked in now
     if o.get('holes') and o['part'] != 'stage': bpy.data.objects.remove(bpy.data.objects[o['id'] + '_holes'])
     if o.get('carve'): bpy.data.objects.remove(OBJ.pop(o['id'])); STATE.pop(o['id'])
 
+# toon ink outline: an inverted hull per mesh (solidify outwards, flipped normals, black back-face-culled material). Free in Eevee;
+# Freestyle took minutes per frame on the airliner's rivet detail. Stage floors/backdrops stay clean (their hull would be metres thick).
+if spec.get('toon'):
+    ink = bpy.data.materials.new('ink'); ink.use_nodes = True; nt_ = ink.node_tree; nt_.nodes.clear()
+    em_ = nt_.nodes.new('ShaderNodeEmission'); em_.inputs['Color'].default_value = (0.02, 0.015, 0.03, 1)
+    nt_.links.new(em_.outputs[0], nt_.nodes.new('ShaderNodeOutputMaterial').inputs['Surface']); ink.use_backface_culling = True
+    bare = {o['id'] for o in spec['objects'] if o['part'] in ('stage', 'smoke', 'light')} | {k for k in OBJ if k.endswith('_floor')}
+    for ob in list(bpy.data.objects):
+        if ob.type != 'MESH' or ob.name.split('.')[0] in bare or ob.name == 'section' or (ob.hide_render and not ob.animation_data): continue
+        if any(m.type == 'ARMATURE' for m in ob.modifiers) or ob.parent_type == 'BONE': continue  # skinned / bone-riding meshes burst into black shards
+        me = ob.data
+        if 'ink' not in [m.name for m in me.materials if m]: me.materials.append(ink)
+        sm = ob.modifiers.new('ink', 'SOLIDIFY'); sm.thickness = (max(ob.dimensions) / max(1e-6, max(ob.scale))) * 0.012 or 0.01  # local units
+        sm.offset = 1; sm.use_flip_normals = True; sm.use_rim = False; sm.material_offset = len(me.materials)  # clamps to the last slot: ink
+
 # wear pass on every opaque PBR material (anti toy look): ambient occlusion darkens creases and contact areas, and a fine noise
 # varies the roughness (fingerprints, polish marks). Emissive/glass/sky materials stay clean. spec "wear": 0 turns it off.
 WEAR = spec.get('wear', 1.0)
@@ -1192,7 +1302,7 @@ toggled = {a['id'] for b in spec['beats'] for a in b.get('actions', []) if a['do
 for oid, st in STATE.items():
     if st.get('hidden') or oid in toggled: key_visible(oid, 0, not st.get('hidden'))
 
-AXIS = {'x': 0, 'y': 1, 'z': 2}
+AXIS = {'x': 0, 'y': 1, 'z': 2}; SNAPS = []
 for b in spec['beats']:
     t0b, t1b = b['start'], b['end']; dur = t1b - t0b
     for a in b.get('actions', []):
@@ -1213,6 +1323,14 @@ for b in spec['beats']:
                 if ax: d = Vector([d[i] if i == AXIS[ax] else 0 for i in range(3)]) * 2
                 st['loc'] = base + (d if f < f1 else Vector()); key_state(oid, f)
             st['loc'] = base; continue
+        if do == 'play':  # switch a character's clip (Walk, Idle, Punch, PickUp...) at the window start; keys no transform
+            if oid in ARMS: nla_play(ARMS[oid], a.get('anim', 'Idle'), f0)
+            continue
+        if do == 'place':  # instant jump to `to` on the window's first frame (teleport between sets while the camera whips)
+            key_state(oid, f0)
+            if 'to' in a: st['loc'] = Vector(a['to'])
+            if 'rot' in a: st['rot'] = Vector([math.radians(x) for x in a['rot']])
+            key_state(oid, f0 + 1); SNAPS.append((oid, f0)); continue
         if do == 'loosen':  # fastener vibrating loose: stick-slip axial creep `by` + `turns` about `axis`, growing buzz + wobble
             i = AXIS[a.get('axis', 'z')]; base, r0 = Vector(st['loc']), Vector(st['rot']); by = Vector(a.get('by', (0, 0, 0)))
             tilt_ax = [j for j in range(3) if j != i]
@@ -1235,12 +1353,23 @@ for b in spec['beats']:
         elif do == 'appear':
             s = Vector(st['scale']); st['scale'] = s * 0.001; key_state(oid, f0); st['scale'] = s
         elif do == 'vanish': st['scale'] = Vector(st['scale']) * 0.001
-        elif do == 'play':  # switch a character's clip (Walk, Idle, Punch, PickUp, Wave...) at the window start
-            if oid in ARMS: nla_play(ARMS[oid], a.get('anim', 'Idle'), f0)
         elif do == 'open':  # door swing about its hinge (local Z)
             r = Vector(st['rot']); r[2] += math.radians(a.get('amount', -100)); st['rot'] = r
         else: raise SystemExit(f'unknown action {do}')
         key_state(oid, f1)
+
+def action_fcurves(act):  # Blender < 4.4: act.fcurves; 4.4+/5.x layered actions: per strip channelbags
+    if hasattr(act, 'fcurves'): return list(act.fcurves)
+    return [fc for l in act.layers for s in l.strips for cb in s.channelbags for fc in cb.fcurves]
+
+# 'place' jumps: the key before the jump is CONSTANT and both keys get vector handles, otherwise auto handles swing the whole held
+# stretch before the jump towards the new value (the hero drifted between the islands for a whole line)
+for oid, f in SNAPS:
+    for fc in action_fcurves(OBJ[oid].animation_data.action):
+        for k_ in fc.keyframe_points:
+            if abs(k_.co.x - f) < 0.5: k_.interpolation = 'CONSTANT'
+            if abs(k_.co.x - f) < 0.5 or abs(k_.co.x - f - 1) < 0.5: k_.handle_left_type = k_.handle_right_type = 'VECTOR'
+        fc.update()  # recompute the handle positions for the new types
 
 
 # ---------------------------------------------------------------- camera: one continuous path, baked per frame
@@ -1297,12 +1426,13 @@ for f in range(scene.frame_start, scene.frame_end + 1):
     cam.keyframe_insert('location', frame=f); cam.keyframe_insert('rotation_euler', frame=f)
     for p in ('lens', 'clip_start', 'clip_end'): cam.data.keyframe_insert(p, frame=f)
     if fstop: cam.data.dof.focus_distance = d; cam.data.dof.keyframe_insert('focus_distance', frame=f)
-for fc in (cam.animation_data.action.fcurves if hasattr(cam.animation_data.action, 'fcurves') else []):
+for fc in action_fcurves(cam.animation_data.action):
     for kp in fc.keyframe_points: kp.interpolation = 'LINEAR'
 
 # ---------------------------------------------------------------- render
 if os.environ.get('BLEND_SAVE'): bpy.ops.wm.save_as_mainfile(filepath=os.environ['BLEND_SAVE'])
 scene.render.image_settings.file_format = 'JPEG'; scene.render.image_settings.quality = 92
+if os.environ.get('BLEND_DEBUG'): exec(open(os.environ['BLEND_DEBUG']).read())  # inspect the built scene (positions, keys) before rendering
 if STILL is not None:  # --still 2.0 or --still 2,7.5,30 -> <out>-2.0.png ...
     scene.render.image_settings.file_format = 'PNG'
     for s in STILL:

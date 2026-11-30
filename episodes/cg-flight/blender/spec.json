@@ -1,0 +1,2217 @@
+{
+  "fps": 24,
+  "size": [
+    1080,
+    1920
+  ],
+  "fstop": 5.6,
+  "toon": true,
+  "world": {
+    "sun_elevation": 50,
+    "sun_rotation": 140,
+    "sun_strength": 4,
+    "sun_angle": 4,
+    "sky_strength": 1,
+    "haze": 0.2,
+    "look": "AgX - Punchy",
+    "ground": "none",
+    "gradient": [
+      [
+        0.32,
+        0.6,
+        0.95
+      ],
+      [
+        0.78,
+        0.9,
+        1
+      ]
+    ]
+  },
+  "objects": [
+    {
+      "id": "bedroom_stage",
+      "part": "stage",
+      "size": [
+        6,
+        4.2
+      ],
+      "loc": [
+        0,
+        0,
+        0
+      ],
+      "preset": "room"
+    },
+    {
+      "id": "house_stage",
+      "part": "stage",
+      "size": [
+        8.154,
+        5.708
+      ],
+      "loc": [
+        0,
+        -212.30399999999997,
+        0
+      ],
+      "preset": "street"
+    },
+    {
+      "id": "garden_stage",
+      "part": "stage",
+      "size": [
+        6,
+        4.2
+      ],
+      "loc": [
+        0,
+        -424.60799999999995,
+        0
+      ],
+      "preset": "street"
+    },
+    {
+      "id": "hill_stage",
+      "part": "stage",
+      "size": [
+        6,
+        4.2
+      ],
+      "loc": [
+        0,
+        -604.608,
+        0
+      ],
+      "preset": "street"
+    },
+    {
+      "id": "river_stage",
+      "part": "stage",
+      "size": [
+        6,
+        4.2
+      ],
+      "loc": [
+        0,
+        -784.608,
+        0
+      ],
+      "preset": "water"
+    },
+    {
+      "id": "river2_stage",
+      "part": "stage",
+      "size": [
+        7.28,
+        5.096
+      ],
+      "loc": [
+        0,
+        -983.808,
+        0
+      ],
+      "preset": "water"
+    },
+    {
+      "id": "ferryset_stage",
+      "part": "stage",
+      "size": [
+        78.26,
+        54.782
+      ],
+      "loc": [
+        0,
+        -2266.9080000000004,
+        0
+      ],
+      "preset": "water"
+    },
+    {
+      "id": "harbour_stage",
+      "part": "stage",
+      "size": [
+        73.346,
+        51.342
+      ],
+      "loc": [
+        0,
+        -4540.9980000000005,
+        0
+      ],
+      "preset": "water"
+    },
+    {
+      "id": "sea_stage",
+      "part": "stage",
+      "size": [
+        73.346,
+        51.342
+      ],
+      "loc": [
+        0,
+        -6741.378000000001,
+        0
+      ],
+      "preset": "water"
+    },
+    {
+      "id": "sky_stage",
+      "part": "stage",
+      "size": [
+        18.2,
+        12.74
+      ],
+      "loc": [
+        0,
+        -8114.568000000001,
+        0
+      ],
+      "preset": "water"
+    },
+    {
+      "id": "city_stage",
+      "part": "stage",
+      "size": [
+        36.4,
+        25.48
+      ],
+      "loc": [
+        0,
+        -8933.568000000001,
+        0
+      ],
+      "preset": "street"
+    },
+    {
+      "id": "airport_stage",
+      "part": "stage",
+      "size": [
+        87.36,
+        61.152
+      ],
+      "loc": [
+        0,
+        -10789.968,
+        0
+      ],
+      "preset": "runway"
+    },
+    {
+      "id": "cartset_stage",
+      "part": "stage",
+      "size": [
+        70.07,
+        49.049
+      ],
+      "loc": [
+        0,
+        -13151.418000000001,
+        0
+      ],
+      "preset": "runway"
+    },
+    {
+      "id": "gate_stage",
+      "part": "stage",
+      "size": [
+        75.53,
+        52.871
+      ],
+      "loc": [
+        0,
+        -15335.418000000001,
+        0
+      ],
+      "preset": "runway"
+    },
+    {
+      "id": "apron_stage",
+      "part": "stage",
+      "size": [
+        70.398,
+        49.278
+      ],
+      "loc": [
+        0,
+        -17524.332000000002,
+        0
+      ],
+      "preset": "runway"
+    },
+    {
+      "id": "cockpit_stage",
+      "part": "stage",
+      "size": [
+        6,
+        4.2
+      ],
+      "loc": [
+        0,
+        -18670.296000000002,
+        0
+      ],
+      "preset": "room"
+    },
+    {
+      "id": "bed",
+      "part": "asset",
+      "loc": [
+        -0.112,
+        0,
+        0
+      ],
+      "asset": "bed"
+    },
+    {
+      "id": "phone1",
+      "part": "box",
+      "material": "dark_metal",
+      "size": [
+        0.08,
+        0.01,
+        0.16
+      ],
+      "loc": [
+        1.414,
+        0,
+        0.08
+      ],
+      "bevel": 0.006
+    },
+    {
+      "id": "phone1_screen",
+      "part": "box",
+      "material": "paint_white",
+      "color": [
+        0.02,
+        0.05,
+        0.16
+      ],
+      "size": [
+        0.07,
+        0.002,
+        0.144
+      ],
+      "loc": [
+        1.414,
+        -0.006,
+        0.08
+      ]
+    },
+    {
+      "id": "phone1_text",
+      "part": "text",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "radius": 0.016,
+      "loc": [
+        1.414,
+        -0.007,
+        0.099
+      ],
+      "text": "7:20\nFLIGHT\n8:00"
+    },
+    {
+      "id": "phone3",
+      "part": "box",
+      "material": "dark_metal",
+      "size": [
+        0.08,
+        0.01,
+        0.16
+      ],
+      "loc": [
+        1.526,
+        0,
+        0.08
+      ],
+      "bevel": 0.006
+    },
+    {
+      "id": "phone3_screen",
+      "part": "box",
+      "material": "paint_white",
+      "color": [
+        0.02,
+        0.05,
+        0.16
+      ],
+      "size": [
+        0.07,
+        0.002,
+        0.144
+      ],
+      "loc": [
+        1.526,
+        -0.006,
+        0.08
+      ]
+    },
+    {
+      "id": "phone3_text",
+      "part": "text",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "radius": 0.016,
+      "loc": [
+        1.526,
+        -0.007,
+        0.099
+      ],
+      "text": "8:00\nALARM\nSET"
+    },
+    {
+      "id": "car",
+      "part": "asset",
+      "loc": [
+        -0.196,
+        -212.30399999999997,
+        0
+      ],
+      "asset": "car"
+    },
+    {
+      "id": "lights",
+      "part": "box",
+      "material": "paint_white",
+      "color": [
+        0.12,
+        0.12,
+        0.14
+      ],
+      "size": [
+        0.14,
+        0.017,
+        0.2
+      ],
+      "loc": [
+        2.842,
+        -212.30399999999997,
+        0.1
+      ],
+      "bevel": 0.011
+    },
+    {
+      "id": "lights_text",
+      "part": "text",
+      "color": [
+        0.95,
+        0.8,
+        0.3
+      ],
+      "radius": 0.022,
+      "loc": [
+        2.842,
+        -212.317,
+        0.1
+      ],
+      "text": "LIGHTS\nON"
+    },
+    {
+      "id": "passport",
+      "part": "box",
+      "material": "paint_white",
+      "color": [
+        0.5,
+        0.06,
+        0.08
+      ],
+      "size": [
+        0.14,
+        0.017,
+        0.2
+      ],
+      "loc": [
+        3.038,
+        -212.30399999999997,
+        0.1
+      ],
+      "bevel": 0.011
+    },
+    {
+      "id": "passport_text",
+      "part": "text",
+      "color": [
+        0.95,
+        0.8,
+        0.3
+      ],
+      "radius": 0.022,
+      "loc": [
+        3.038,
+        -212.317,
+        0.1
+      ],
+      "text": "PASS\nPORT"
+    },
+    {
+      "id": "fence",
+      "part": "box",
+      "material": "wood",
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "loc": [
+        -0.84,
+        -424.60799999999995,
+        0.25
+      ],
+      "bevel": 0.02
+    },
+    {
+      "id": "bike",
+      "part": "bicycle",
+      "material": "paint_white",
+      "color": [
+        0.95,
+        0.4,
+        0.65
+      ],
+      "radius": 0.326,
+      "loc": [
+        0.35,
+        -424.60799999999995,
+        0
+      ]
+    },
+    {
+      "id": "bike2",
+      "part": "bicycle",
+      "material": "paint_white",
+      "color": [
+        0.95,
+        0.4,
+        0.65
+      ],
+      "radius": 0.326,
+      "loc": [
+        0,
+        -604.608,
+        0
+      ]
+    },
+    {
+      "id": "kerb",
+      "part": "box",
+      "material": "concrete",
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "loc": [
+        0,
+        -784.608,
+        0.25
+      ],
+      "bevel": 0.02
+    },
+    {
+      "id": "boat",
+      "part": "asset",
+      "loc": [
+        0,
+        -983.808,
+        0
+      ],
+      "asset": "boat"
+    },
+    {
+      "id": "ferry",
+      "part": "asset",
+      "loc": [
+        -2.1,
+        -2266.9080000000004,
+        0
+      ],
+      "asset": "ferry"
+    },
+    {
+      "id": "airport_sign",
+      "part": "text",
+      "material": "paint_white",
+      "color": [
+        1,
+        0.85,
+        0.1
+      ],
+      "radius": 0.6,
+      "loc": [
+        28,
+        -2266.9080000000004,
+        0.9
+      ],
+      "text": "< AIRPORT"
+    },
+    {
+      "id": "port",
+      "part": "asset",
+      "loc": [
+        -0.21,
+        -4540.9980000000005,
+        0
+      ],
+      "asset": "port"
+    },
+    {
+      "id": "hook",
+      "part": "cylinder",
+      "material": "dark_metal",
+      "radius": 0.15,
+      "length": 0.5,
+      "loc": [
+        28,
+        -4540.9980000000005,
+        24.5
+      ]
+    },
+    {
+      "id": "ship",
+      "part": "asset",
+      "loc": [
+        -0.21,
+        -6741.378000000001,
+        0
+      ],
+      "asset": "ferry"
+    },
+    {
+      "id": "hook2",
+      "part": "cylinder",
+      "material": "dark_metal",
+      "radius": 0.15,
+      "length": 0.5,
+      "loc": [
+        28,
+        -6741.378000000001,
+        18.5
+      ]
+    },
+    {
+      "id": "heli",
+      "part": "asset",
+      "loc": [
+        0,
+        -8114.568000000001,
+        9.5
+      ],
+      "asset": "helicopter"
+    },
+    {
+      "id": "heli2",
+      "part": "asset",
+      "loc": [
+        -7,
+        -8933.568000000001,
+        17.5
+      ],
+      "asset": "helicopter"
+    },
+    {
+      "id": "tower",
+      "part": "building",
+      "material": "facade",
+      "size": [
+        10,
+        8,
+        10
+      ],
+      "loc": [
+        7,
+        -8933.568000000001,
+        0
+      ]
+    },
+    {
+      "id": "heli3",
+      "part": "asset",
+      "loc": [
+        -26.6,
+        -10789.968,
+        19.5
+      ],
+      "asset": "helicopter"
+    },
+    {
+      "id": "jet",
+      "part": "airplane",
+      "material": "paint_white",
+      "length": 38,
+      "loc": [
+        7,
+        -10789.968,
+        3.4
+      ]
+    },
+    {
+      "id": "cart",
+      "part": "box",
+      "material": "dark_metal",
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "loc": [
+        -26.6,
+        -13151.418000000001,
+        0.25
+      ],
+      "bevel": 0.02
+    },
+    {
+      "id": "bag1",
+      "part": "asset",
+      "loc": [
+        -26.6,
+        -13151.418000000001,
+        0.5
+      ],
+      "asset": "suitcase"
+    },
+    {
+      "id": "jet2",
+      "part": "airplane",
+      "material": "paint_white",
+      "length": 38,
+      "loc": [
+        0.35,
+        -13151.418000000001,
+        3.4
+      ]
+    },
+    {
+      "id": "cart2",
+      "part": "box",
+      "material": "dark_metal",
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "loc": [
+        -28.7,
+        -15335.418000000001,
+        0.25
+      ],
+      "bevel": 0.02
+    },
+    {
+      "id": "gate_sign",
+      "part": "text",
+      "material": "paint_white",
+      "color": [
+        1,
+        0.85,
+        0.1
+      ],
+      "radius": 0.6,
+      "loc": [
+        -26.25,
+        -15335.418000000001,
+        0.9
+      ],
+      "text": "GATE 8"
+    },
+    {
+      "id": "jet3",
+      "part": "airplane",
+      "material": "paint_white",
+      "length": 38,
+      "loc": [
+        2.45,
+        -15335.418000000001,
+        3.4
+      ]
+    },
+    {
+      "id": "jet4",
+      "part": "airplane",
+      "material": "paint_white",
+      "length": 38,
+      "loc": [
+        -0.476,
+        -17524.332000000002,
+        3.4
+      ]
+    },
+    {
+      "id": "pilot",
+      "part": "asset",
+      "loc": [
+        26.544,
+        -17524.332000000002,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        20
+      ],
+      "asset": "man"
+    },
+    {
+      "id": "phone2",
+      "part": "box",
+      "material": "dark_metal",
+      "size": [
+        0.08,
+        0.01,
+        0.16
+      ],
+      "loc": [
+        27.02,
+        -17524.332000000002,
+        0.08
+      ],
+      "bevel": 0.006
+    },
+    {
+      "id": "phone2_screen",
+      "part": "box",
+      "material": "paint_white",
+      "color": [
+        0.02,
+        0.05,
+        0.16
+      ],
+      "size": [
+        0.07,
+        0.002,
+        0.144
+      ],
+      "loc": [
+        27.02,
+        -17524.338,
+        0.08
+      ]
+    },
+    {
+      "id": "phone2_text",
+      "part": "text",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "radius": 0.016,
+      "loc": [
+        27.02,
+        -17524.339,
+        0.099
+      ],
+      "text": "WOW!\n#1 FAN"
+    },
+    {
+      "id": "dial1",
+      "part": "gauge",
+      "material": "chrome",
+      "radius": 0.25,
+      "loc": [
+        -0.35,
+        -18670.296000000002,
+        1
+      ]
+    },
+    {
+      "id": "dial1_needle",
+      "part": "box",
+      "material": "paint_white",
+      "color": [
+        0.85,
+        0.05,
+        0.05
+      ],
+      "size": [
+        0.02,
+        0.01,
+        0.2
+      ],
+      "loc": [
+        -0.35,
+        -18670.396,
+        1
+      ],
+      "rot": [
+        0,
+        -100,
+        0
+      ]
+    },
+    {
+      "id": "dial2",
+      "part": "gauge",
+      "material": "chrome",
+      "radius": 0.25,
+      "loc": [
+        0.35,
+        -18670.296000000002,
+        1
+      ]
+    },
+    {
+      "id": "dial2_needle",
+      "part": "box",
+      "material": "paint_white",
+      "color": [
+        0.85,
+        0.05,
+        0.05
+      ],
+      "size": [
+        0.02,
+        0.01,
+        0.2
+      ],
+      "loc": [
+        0.35,
+        -18670.396,
+        1
+      ],
+      "rot": [
+        0,
+        -100,
+        0
+      ]
+    },
+    {
+      "id": "hero",
+      "part": "asset",
+      "loc": [
+        -0.112,
+        -1.47,
+        0
+      ],
+      "asset": "human",
+      "anim": "Jump",
+      "props": [
+        "spiral_eyes",
+        "wet",
+        "headband"
+      ]
+    },
+    {
+      "id": "lights_fx3",
+      "part": "shakelines",
+      "material": "paint_white",
+      "radius": 0.14,
+      "thickness": 0.005,
+      "loc": [
+        2.842,
+        -212.30399999999997,
+        0.2
+      ],
+      "hidden": true
+    },
+    {
+      "id": "bike_fx5",
+      "part": "shakelines",
+      "material": "paint_white",
+      "radius": 0.84,
+      "thickness": 0.03,
+      "loc": [
+        0.35,
+        -424.60799999999995,
+        0.375
+      ],
+      "hidden": true
+    },
+    {
+      "id": "hero_splash7",
+      "part": "splash",
+      "radius": 0.8,
+      "length": 2.4,
+      "loc": [
+        5.25,
+        -784.908,
+        0
+      ],
+      "hidden": true
+    },
+    {
+      "id": "phone2_fx20",
+      "part": "shakelines",
+      "material": "paint_white",
+      "radius": 0.112,
+      "thickness": 0.004,
+      "loc": [
+        27.02,
+        -17524.332000000002,
+        0.16
+      ],
+      "hidden": true
+    }
+  ],
+  "beats": [
+    {
+      "start": 0,
+      "end": 3.123,
+      "text": "You overslept, and your flight leaves in forty minutes.",
+      "move": "glide",
+      "shot": {
+        "preset": "close",
+        "target": [
+          1.414,
+          0,
+          0.08
+        ],
+        "dist": 0.444,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85
+      }
+    },
+    {
+      "start": 3.123,
+      "end": 5.321,
+      "text": "So you skip the shower and sprint to the car.",
+      "move": "whip",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          -1.896,
+          -212.604,
+          0.9
+        ],
+        "dist": 14.495,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -2.796,
+            -212.604,
+            0
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Run"
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            1.8,
+            0,
+            0
+          ],
+          "at": [
+            0.05,
+            0.95
+          ]
+        }
+      ]
+    },
+    {
+      "start": 5.321,
+      "end": 8.117,
+      "text": "Now the car won't start, because you left the lights on.",
+      "move": "glide",
+      "shot": {
+        "preset": "macro",
+        "target": [
+          2.842,
+          -212.30399999999997,
+          0.1
+        ],
+        "dist": 0.494,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100,
+        "shake": 0.006
+      },
+      "actions": [
+        {
+          "id": "lights",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 0.004
+        },
+        {
+          "id": "lights_fx3",
+          "do": "show",
+          "at": [
+            0.08,
+            0.1
+          ]
+        },
+        {
+          "id": "lights_fx3",
+          "do": "shake",
+          "at": [
+            0.1,
+            0.9
+          ],
+          "amount": 0.006
+        },
+        {
+          "id": "lights_fx3",
+          "do": "hide",
+          "at": [
+            0.95,
+            0.97
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -0.196,
+            -215.244,
+            0
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Punch"
+        }
+      ]
+    },
+    {
+      "start": 8.117,
+      "end": 9.876,
+      "text": "Easy, you borrow your neighbour's bike.",
+      "move": "whip",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          -0.45,
+          -424.908,
+          0.8
+        ],
+        "dist": 4.167,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -0.75,
+            -424.908,
+            0
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Walk"
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            0.6,
+            0,
+            0
+          ],
+          "at": [
+            0.05,
+            0.95
+          ]
+        }
+      ]
+    },
+    {
+      "start": 9.876,
+      "end": 12.318,
+      "text": "But it's a kid's bike, and your knees hit your chin.",
+      "move": "glide",
+      "shot": {
+        "preset": "close",
+        "target": [
+          0.35,
+          -424.608,
+          1.55
+        ],
+        "dist": 5,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
+        "shake": 0.006
+      },
+      "actions": [
+        {
+          "id": "bike",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 0.024
+        },
+        {
+          "id": "bike_fx5",
+          "do": "show",
+          "at": [
+            0.08,
+            0.1
+          ]
+        },
+        {
+          "id": "bike_fx5",
+          "do": "shake",
+          "at": [
+            0.1,
+            0.9
+          ],
+          "amount": 0.036
+        },
+        {
+          "id": "bike_fx5",
+          "do": "hide",
+          "at": [
+            0.95,
+            0.97
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            0.35,
+            -424.60799999999995,
+            0.75
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Idle"
+        },
+        {
+          "id": "hero_spiral_eyes",
+          "do": "show",
+          "at": [
+            0,
+            0.02
+          ]
+        }
+      ]
+    },
+    {
+      "start": 12.318,
+      "end": 14.45,
+      "text": "So you pedal downhill as fast as you can.",
+      "move": "whip",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          0.9,
+          -604.608,
+          1.65
+        ],
+        "dist": 10.667,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "bike2",
+          "do": "move",
+          "by": [
+            1.8,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            0,
+            -604.608,
+            0.75
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            1.8,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 14.45,
+      "end": 16.886,
+      "text": "Now you can't brake, and you fly into the river.",
+      "move": "whip",
+      "shot": {
+        "preset": "dutch",
+        "target": [
+          2.25,
+          -784.908,
+          -0.2
+        ],
+        "dist": 15.084,
+        "yaw": 25,
+        "pitch": 10,
+        "lens": 40
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -0.75,
+            -784.908,
+            0
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Death"
+        },
+        {
+          "id": "hero_wet",
+          "do": "show",
+          "at": [
+            0,
+            0.02
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            3,
+            0,
+            2.45
+          ],
+          "at": [
+            0.05,
+            0.45
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            3,
+            0,
+            -3.55
+          ],
+          "at": [
+            0.45,
+            0.85
+          ]
+        },
+        {
+          "id": "hero_splash7",
+          "do": "show",
+          "at": [
+            0.8,
+            0.82
+          ]
+        },
+        {
+          "id": "hero_splash7",
+          "do": "appear",
+          "at": [
+            0.82,
+            0.95
+          ]
+        },
+        {
+          "id": "hero_splash7",
+          "do": "hide",
+          "at": [
+            0.99,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "start": 16.886,
+      "end": 19.041,
+      "text": "Fine, you swim to a boat and wave for help.",
+      "move": "whip",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          -3,
+          -984.308,
+          -0.3
+        ],
+        "dist": 4.167,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -3,
+            -984.308,
+            -1.1
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Idle"
+        }
+      ]
+    },
+    {
+      "start": 19.041,
+      "end": 20.913,
+      "text": "It's a ferry, and it's going the wrong way.",
+      "move": "whip",
+      "shot": {
+        "preset": "overhead",
+        "target": [
+          -2.1,
+          -2266.9080000000004,
+          7
+        ],
+        "dist": 115.226,
+        "yaw": -10,
+        "pitch": 70,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "ferry",
+          "do": "move",
+          "by": [
+            60,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -2.1,
+            -2266.9080000000004,
+            14
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            60,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 20.913,
+      "end": 23.116,
+      "text": "So you jump onto a passing cargo crane.",
+      "move": "whip",
+      "shot": {
+        "preset": "low",
+        "target": [
+          28,
+          -4540.998,
+          23.4
+        ],
+        "dist": 3.5,
+        "yaw": -30,
+        "pitch": -10,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            28,
+            -4540.9980000000005,
+            22.6
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Jump"
+        }
+      ]
+    },
+    {
+      "start": 23.116,
+      "end": 25.941,
+      "text": "Now you dangle over a container ship heading out to sea.",
+      "move": "whip",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          -0.21,
+          -6741.378000000001,
+          7
+        ],
+        "dist": 158.025,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "ship",
+          "do": "move",
+          "by": [
+            60,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            28,
+            -6741.378000000001,
+            16.6
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Idle"
+        }
+      ]
+    },
+    {
+      "start": 25.941,
+      "end": 28.602,
+      "text": "Then you grab a helicopter rope that flies past.",
+      "move": "whip",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          6,
+          -8114.568,
+          8.5
+        ],
+        "dist": 34.568,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "heli",
+          "do": "move",
+          "by": [
+            12,
+            0,
+            3
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            0,
+            -8114.568000000001,
+            7.6
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Jump"
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            12,
+            0,
+            3
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 28.602,
+      "end": 31.233,
+      "text": "Now you are flying, soaking wet, over the whole city.",
+      "move": "whip",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          -7,
+          -8933.568000000001,
+          19.25
+        ],
+        "dist": 64.711,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "heli2",
+          "do": "move",
+          "by": [
+            12,
+            0,
+            3
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -7,
+            -8933.568000000001,
+            15.6
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Idle"
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            12,
+            0,
+            3
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 31.233,
+      "end": 32.977,
+      "text": "So you let go above the airport.",
+      "move": "whip",
+      "shot": {
+        "preset": "overhead",
+        "target": [
+          -26.6,
+          -10789.968,
+          13.4
+        ],
+        "dist": 2.917,
+        "yaw": -10,
+        "pitch": 70,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -26.6,
+            -10789.968,
+            17.6
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Death"
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            -5
+          ],
+          "at": [
+            0.05,
+            0.95
+          ]
+        }
+      ]
+    },
+    {
+      "start": 32.977,
+      "end": 35.902,
+      "text": "You land in a luggage cart, and it rolls onto the runway.",
+      "move": "whip",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          -26.225,
+          -13151.418,
+          1.3
+        ],
+        "dist": 4.167,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "cart",
+          "do": "move",
+          "by": [
+            0.75,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -26.6,
+            -13151.418000000001,
+            0.5
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero_headband",
+          "do": "show",
+          "at": [
+            0,
+            0.02
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "move",
+          "by": [
+            0.75,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 35.902,
+      "end": 37.873,
+      "text": "It works, you roll straight up to your gate.",
+      "move": "whip",
+      "shot": {
+        "preset": "low",
+        "target": [
+          -28.7,
+          -15335.418,
+          1.3
+        ],
+        "dist": 3.5,
+        "yaw": -30,
+        "pitch": -10,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -28.7,
+            -15335.418000000001,
+            0.5
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Jump"
+        }
+      ]
+    },
+    {
+      "start": 37.873,
+      "end": 40.502,
+      "text": "But the door closes, and your plane taxis away.",
+      "move": "glide",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          2.45,
+          -15335.418000000001,
+          3.3
+        ],
+        "dist": 150.123,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "jet3",
+          "do": "move",
+          "by": [
+            57,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Punch"
+        }
+      ]
+    },
+    {
+      "start": 40.502,
+      "end": 42.592,
+      "text": "And your passport is still in the car at home.",
+      "move": "whip",
+      "shot": {
+        "preset": "macro",
+        "target": [
+          3.038,
+          -212.30399999999997,
+          0.1
+        ],
+        "dist": 0.494,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100
+      }
+    },
+    {
+      "start": 42.592,
+      "end": 44.963,
+      "text": "Then the pilot sees you on the cart and stops.",
+      "move": "whip",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          26.544,
+          -17524.332000000002,
+          0.6
+        ],
+        "dist": 4.167,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -0.476,
+            -17550.932,
+            0
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Jump"
+        }
+      ]
+    },
+    {
+      "start": 44.963,
+      "end": 47.385,
+      "text": "He saw the whole chase, and he's your biggest fan.",
+      "move": "glide",
+      "shot": {
+        "preset": "macro",
+        "target": [
+          27.02,
+          -17524.332000000002,
+          0.08
+        ],
+        "dist": 0.317,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100,
+        "shake": 0.006
+      },
+      "actions": [
+        {
+          "id": "phone2",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 0.003
+        },
+        {
+          "id": "phone2_fx20",
+          "do": "show",
+          "at": [
+            0.08,
+            0.1
+          ]
+        },
+        {
+          "id": "phone2_fx20",
+          "do": "shake",
+          "at": [
+            0.1,
+            0.9
+          ],
+          "amount": 0.005
+        },
+        {
+          "id": "phone2_fx20",
+          "do": "hide",
+          "at": [
+            0.95,
+            0.97
+          ]
+        }
+      ]
+    },
+    {
+      "start": 47.385,
+      "end": 50.109,
+      "text": "So now you fly in the cockpit, no passport, still wet.",
+      "move": "whip",
+      "shot": {
+        "preset": "close",
+        "target": [
+          -1.1,
+          -18670.596,
+          0.8
+        ],
+        "dist": 5,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85
+      },
+      "actions": [
+        {
+          "id": "dial2_needle",
+          "do": "rotate",
+          "to": [
+            0,
+            110,
+            0
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "place",
+          "to": [
+            -1.1,
+            -18670.596,
+            0
+          ],
+          "at": [
+            0,
+            0.01
+          ],
+          "rot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "hero",
+          "do": "play",
+          "at": [
+            0.01,
+            0.03
+          ],
+          "anim": "Idle"
+        }
+      ]
+    },
+    {
+      "start": 50.109,
+      "end": 53.136,
+      "text": "Forty minutes, door to door. Next time, set an alarm.",
+      "move": "whip",
+      "shot": {
+        "target": [
+          1.526,
+          0,
+          0.08
+        ],
+        "dist": 0.71,
+        "yaw": 43,
+        "pitch": 10,
+        "lens": 85
+      }
+    }
+  ]
+}

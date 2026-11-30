@@ -28,6 +28,15 @@ Every entry below is CC0: no attribution required (credited anyway). Add only CC
 | tex_rock | PBR texture 1k (rock material) | Poly Haven | CC0 | https://polyhaven.com/a/rock_face_03 |
 | tex_wood | PBR texture 1k (wood, dark_wood) | Poly Haven | CC0 | https://polyhaven.com/a/wood_table_worn |
 | tex_metal | roughness map 1k: scratches + smudges on every metal (wear pass) | Poly Haven | CC0 | https://polyhaven.com/a/metal_plate |
+| human | comedy hero: bald white mannequin (Idle, Run, Walk, Jump, Death, Punch, Working) | Quaternius | CC0 | https://poly.pizza/m/c3Ibh9I3udk |
+| platformer | cartoon mascot (Wave, Yes, No, Duck, Jump_Idle, HitReact...; not used yet) | Quaternius | CC0 | https://poly.pizza/m/kKtL4zvS3n |
+| car | hatchback | Quaternius | CC0 | https://poly.pizza/m/unqqkULtRU |
+| boat | small boat | Quaternius | CC0 | https://poly.pizza/m/5UEl54KsuC |
+| ferry | cruise ship (ferry / container ship stand-in) | Quaternius | CC0 | https://poly.pizza/m/yq9EKmEmfC |
+| port | shipping port | Quaternius | CC0 | https://poly.pizza/m/mJXJPCIkbM |
+| bed | single bed | Quaternius | CC0 | https://poly.pizza/m/ianC28eMOF |
+| helicopter | helicopter | kazuma | CC0 | https://poly.pizza/m/EQJ2MECUbx |
+| suitcase | suitcase | smallbigsquare | CC0 | https://poly.pizza/m/7DsKpns9FM |
 | tex_grass | PBR texture 1k (downloaded, not mapped: tiles visibly over km terrain) | Poly Haven | CC0 | https://polyhaven.com/a/aerial_grass_rock |
 
 Tried and dropped: Poly Haven `fir_tree_01` (465 MB at 1k, too heavy to scatter; the procedural `tree` part is used for forests).

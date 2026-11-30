@@ -15,26 +15,49 @@ export const PROPS = {
   pipe: {w: 3, h: 0.2, mat: 'steel'}, device: {w: 0.08, h: 0.15, mat: 'dark_metal'}, drawer: {w: 0.5, h: 0.15, mat: 'dark_wood'}, cabin: {w: 6, h: 4.5, mat: 'wood'},
   smoke: {w: 8, h: 30, mat: 'section'}, manhole: {w: 0.7, h: 0.06, mat: 'dark_metal'}, shaft: {w: 0.8, h: 0.1, mat: 'concrete'}, person: {w: 0.6, h: 1.8, mat: 'steel'},
   arrow: {w: 0.5, h: 0.06, mat: 'paint_blue'}, asset: {w: 0.6, h: 0.6, mat: 'steel'},
+  // comedy track (ref G, shape backfire_chain): CC0 models (scripts/blender/assets.json) and stylised inserts
+  car: {w: 4.2, h: 1.5, mat: 'paint_white', asset: 'car'}, boat: {w: 4, h: 1.6, mat: 'paint_white', asset: 'boat'}, ferry: {w: 40, h: 14, mat: 'paint_white', asset: 'ferry'},
+  port: {w: 40, h: 20, mat: 'paint_white', asset: 'port'}, bed: {w: 2.1, h: 0.9, mat: 'paint_white', asset: 'bed'}, helicopter: {w: 10, h: 3.5, mat: 'paint_white', asset: 'helicopter'},
+  suitcase: {w: 0.5, h: 0.6, mat: 'paint_white', asset: 'suitcase'}, bike: {w: 1.2, h: 0.75, mat: 'paint_white'}, splash: {w: 3, h: 3, mat: 'paint_white'}, crowd: {w: 6, h: 1.8, mat: 'paint_white'},
+  gauge: {w: 0.5, h: 0.5, mat: 'chrome'}, sign: {w: 3, h: 0.6, mat: 'paint_white'}, phone: {w: 0.08, h: 0.16, mat: 'dark_metal'}, card: {w: 0.14, h: 0.2, mat: 'paint_white'},
 } as const;
 export type PropKind = keyof typeof PROPS;
-export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky'] as const;
+export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
-  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk'] as const;
+  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle'] as const;
+/** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
+export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working'} as const;
+const HERO_STATES = ['spiral_eyes', 'headband', 'wet'] as const;
+const HeroBeat = z.object({
+  pose: z.enum(Object.keys(HERO_POSES) as [keyof typeof HERO_POSES, ...(keyof typeof HERO_POSES)[]]).catch('idle'),
+  /** the prop he is at, and how: beside (default), front, on (stands on top), in (sits in it), hang (dangles under it) */
+  near: z.string(), how: z.enum(['beside', 'front', 'on', 'in', 'hang', 'swim']).catch('beside').optional(),
+  /** travel during the line in metres [x, y, z]; arc: a jump/launch of that height on the way */
+  go: z.tuple([z.number(), z.number(), z.number()]).optional(), arc: z.number().optional(),
+  turn: z.number().optional(),
+  /** state props added in this line; they stay for the rest of the video */
+  state: z.array(z.enum(HERO_STATES)).optional(),
+});
 export const SHOTS = ['wide', 'medium', 'close', 'macro', 'overhead', 'low', 'section', 'dutch'] as const;
 type Shot = (typeof SHOTS)[number];
 type Action = (typeof PLAN_ACTIONS)[number];
 
 const id = z.string().regex(/^[a-z][a-z0-9_]{0,23}$/);
 export const Plan = z.object({
-  sets: z.array(z.object({id, stage: z.enum(STAGES).catch('studio')})).min(1).max(6),
+  /** comedy track: one recurring stylised character (asset, default 'human') who appears in the lines that have "hero"; toon look */
+  hero: z.object({asset: z.string().optional()}).optional(),
+  sets: z.array(z.object({id, stage: z.enum(STAGES).catch('studio')})).min(1).max(24),
   props: z.array(z.object({
     id, kind: z.enum(Object.keys(PROPS) as [PropKind, ...PropKind[]]), set: z.string(),
-    /** row (default) | on:<id> (stands on top of it) | in:<id> (inside it / driven into it) | under:<id> (holds it up) */
+    /** row (default) | on:<id> (stands on top of it) | in:<id> (inside it / driven into it) | under:<id> (holds it up) | air (high above the floor) */
     place: z.string().optional(),
     material: z.string().optional(), shape: z.enum(['round', 'square']).optional(), asset: z.string().optional(),
-  })).min(1).max(14),
+    /** sign / phone / card: the words on it; turn: yaw in degrees; color: rgb 0..1 */
+    text: z.string().optional(), turn: z.number().optional(), color: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  })).min(1).max(48),
   beats: z.array(z.object({
-    i: z.number().int().min(1), focus: z.string(),
+    /** focus: a prop id, or "hero" (the camera frames the character, who is at hero.near) */
+    i: z.number().int().min(1), focus: z.string(), hero: HeroBeat.optional(),
     shot: z.preprocess(v => v === 'top' ? 'overhead' : v, z.enum(SHOTS).catch('medium')),
     action: z.enum(PLAN_ACTIONS).catch('none'),
     /** hit: the prop the tool strikes; swap: the prop that replaces the focus */
@@ -51,6 +74,11 @@ export const SHAPE_HINT: Record<string, string> = {
   fix_chain: 'This is a problem -> fix chain about how an object works: the props are the parts, show each fix on the same parts, close/macro/section shots for the mechanism, a wide shot of the real-world place for the hook and the payoff.',
   story_you_see: 'This is a story with people in one place: person props and actor "person", the place as the stage, wide and medium shots, the fact beat as a close-up.',
   question_bust: 'This answers a question: show the thing asked about, then the reason as a close or section shot.',
+  backfire_chain: `This is an absurd escalating comedy (stylised cartoon look). Add "hero": {} at the top: ONE recurring character in almost every line.
+Use a NEW small set for nearly every line (up to 24 sets; stages room, street, water, runway, studio, mountain...). Per line with the character add
+"hero": {"pose": ${Object.keys(HERO_POSES).join('|')}, "near": "<prop id in that line's set>", "how": "beside|front|on|in|hang|swim", "go": [x, y, z] metres travelled (optional), "arc": jump height (optional), "turn": yaw degrees (optional), "state": ["spiral_eyes"|"headband"|"wet"] added from this line on}
+and "focus": "hero" when the line is about what he does. Inserts: a "phone" / "card" prop with "text" (lock screen, passport, ticket) or a "gauge" with action "needle", shot macro. Locations jump = wide shot; reactions = close on the hero; never the same shot twice in a row.
+Vehicles (car, boat, ferry, helicopter, bike) "drive" / "fly"; a hero "on"/"in"/"hang" rides along. "sign" props show words (AIRPORT, 2,000 F). Big events: action "splash", a "crowd" prop.`,
 };
 
 /** Few-shot: plans in this vocabulary for the two hand-tuned episodes (episodes/bl-rivet, bl-window: their specs were hand-written from these). */
@@ -89,6 +117,9 @@ Output ONLY JSON in this form. Two examples from OTHER episodes (copy the form, 
 "Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}`;
 }
 
+/** the prop a line is about (its set is where the camera goes): the focus, or where the hero is when the camera frames him */
+const beatProp = (b: Plan['beats'][number]) => b.focus === 'hero' && b.hero ? b.hero.near : b.focus;
+
 /** Plan problems the LLM should fix (sent back on the retry); an empty list = usable. */
 export function lintPlan(plan: Plan): string[] {
   const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
@@ -97,9 +128,11 @@ export function lintPlan(plan: Plan): string[] {
     const base = p.place?.match(/^(on|in|under):(.+)$/)?.[2];
     if (base && set.get(base) !== p.set) err.push(`prop ${p.id}: ${p.place} must name a prop of its own set ${p.set}`);
   }
-  for (const s of plan.sets) if (!plan.beats.some(b => set.get(b.focus) === s.id)) err.push(`set ${s.id} is never the focus of a line: drop it or use it`);
+  for (const s of plan.sets) if (!plan.beats.some(b => set.get(beatProp(b)) === s.id)) err.push(`set ${s.id} is never the focus of a line: drop it or use it`);
   for (const b of plan.beats) {
-    if (!set.has(b.focus)) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
+    if (b.hero && !set.has(b.hero.near)) err.push(`line ${b.i}: hero.near ${b.hero.near} is not a prop`);
+    if (b.focus === 'hero' && !b.hero) err.push(`line ${b.i}: focus "hero" needs "hero": {pose, near}`);
+    else if (!set.has(beatProp(b))) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
     if (['hit', 'swap'].includes(b.action) && !(b.target && set.get(b.target) === set.get(b.focus))) err.push(`line ${b.i}: ${b.action} needs "target", a prop of the same set`);
   }
   return err;
@@ -122,7 +155,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k);
   let sets = plan.sets.filter((s, k) => plan.sets.findIndex(q => q.id === s.id) === k);
   for (const p of props) if (!sets.some(s => s.id === p.set)) p.set = sets[0].id;
-  const focused = new Set(plan.beats.map(b => props.find(p => p.id === b.focus)?.set ?? props[0].set));
+  const focused = new Set(plan.beats.map(b => props.find(p => p.id === beatProp(b))?.set ?? props[0].set));
   sets = sets.filter(s => focused.has(s.id)); // a set no line looks at is not built
   for (const p of props.splice(0)) if (focused.has(p.set)) props.push(p);
   for (const p of props) p.shape ??= /square/.test(p.id) ? 'square' : /round|circle/.test(p.id) ? 'round' : undefined;
@@ -141,9 +174,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !rel(p) || rel(byId.get(rel(p)!.base)!));
     let x = 0; const xs: Record<string, number> = {};
     for (const p of row) { const w = PROPS[p.kind].w * 1.4; xs[p.id] = x + w / 2; x += w; }
-    const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 1.4)));
+    const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 1.4)), plan.hero ? 6 : 0); // the character needs room to act
     y -= prevW ? 15 * (prevW + W) : 0; prevW = W; stageW[s.id] = W; setY[s.id] = y;
-    for (const p of row) pos[p.id] = [r(xs[p.id] - x / 2), y, 0];
+    const tallest = Math.max(0, ...mine.filter(p => p.place !== 'air').map(p => PROPS[p.kind].h));  // 'air' clears the set's tallest prop
+    for (const p of row) pos[p.id] = [r(xs[p.id] - x / 2), y, p.place === 'air' ? r(Math.max(6, tallest + 4) + PROPS[p.kind].h) : 0];
     const stacked = mine.filter(q => !row.includes(q)).sort((a, b) => Number(rel(b)!.how === 'under') - Number(rel(a)!.how === 'under'));
     for (const p of stacked) {  // under: first (it lifts the base), then on: / in: (one level is enough)
       const {how, base} = rel(p)!, bp = pos[base], bh = byId.get(base)!.kind === 'shaft' ? 0 : P(base).h;
@@ -201,17 +235,51 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       }
       case 'person': case 'asset': objects.push({...base, part: 'asset', asset: p.kind === 'person' ? (p.asset ?? 'man') : (p.asset ?? 'crate'), material: undefined, rot: [0, 0, 20]}); break;
       case 'arrow': objects.push({...base, part: 'arrow', radius: r(w * 0.3), length: w, loc: at(h)}); break;
+      case 'bike': objects.push({...base, part: 'bicycle', radius: r(h / 2.3), color: p.color ?? [0.95, 0.4, 0.65]}); break;
+      case 'crowd': objects.push({...base, part: 'crowd', size: [w, r(w * 0.4)], count: 14}); break;
+      case 'splash': objects.push({...base, part: 'splash', radius: r(w / 3), length: h}); break;
+      case 'gauge': // dial facing the camera at eye height + its needle (the 'needle' action swings it into the red)
+        objects.push({...base, part: 'gauge', radius: w / 2, loc: at(1)}, {id: `${p.id}_needle`, part: 'box', material: 'paint_white', color: [0.85, 0.05, 0.05], size: [r(w * 0.04), r(w * 0.02), r(w * 0.4)], loc: [px, r(py - w * 0.2), r(pz + 1)], rot: [0, -100, 0]}); break;
+      case 'sign': objects.push({...base, part: 'text', text: p.text ?? '?', radius: h, color: p.color ?? [1, 0.85, 0.1], loc: at(h * 1.5)}); break;
+      case 'phone': case 'card': { // an upright slab with words on its face (phone lock screen, passport, ticket): inserts
+        const ph_ = p.kind === 'phone';
+        objects.push({...base, part: 'box', size: [w, r(w * 0.12), h], material: ph_ ? 'dark_metal' : 'paint_white', color: p.color ?? (ph_ ? undefined : [0.5, 0.06, 0.08]), loc: at(h / 2), bevel: r(w * 0.08)});
+        if (ph_) objects.push({id: `${p.id}_screen`, part: 'box', material: 'paint_white', color: [0.02, 0.05, 0.16], size: [r(w * 0.88), r(w * 0.02), r(h * 0.9)], loc: [px, r(py - w * 0.07), r(pz + h / 2)]});
+        if (p.text) objects.push({id: `${p.id}_text`, part: 'text', text: p.text, radius: r(w * (ph_ ? 0.2 : 0.16)), color: ph_ ? [1, 1, 1] : [0.95, 0.8, 0.3], loc: [px, r(py - w * 0.09), r(pz + h * (ph_ ? 0.62 : 0.5))]});
+        break;
+      }
+      default: if ('asset' in PROPS[p.kind]) objects.push({...base, part: 'asset', asset: (PROPS[p.kind] as {asset: string}).asset, material: undefined, ...(p.turn ? {rot: [0, 0, p.turn]} : {})});
     }
   }
   const obj = (oid: string) => objects.find(x => x.id === oid);
   const top = (pid: string) => pos[pid][2] + (P(pid) === PROPS.airplane ? 6 : P(pid).h);
+  // ---- the recurring character (comedy track): one rigged asset that every hero line moves and poses
+  const hero = plan.hero, rideBy: Record<string, V3> = {}, heroStates = new Set<string>();
+  let heroPos: V3 | undefined, heroTurn = 0, heroPose = '';
+  if (hero) {
+    const states = [...new Set(plan.beats.flatMap(b => b.hero?.state ?? []))];
+    objects.push({id: 'hero', part: 'asset', asset: hero.asset ?? 'human', anim: 'Idle', loc: [0, 0, 0], ...(states.length ? {props: states} : {})});
+  }
+  const heroAt = (hb: NonNullable<Plan['beats'][number]['hero']>, at: Record<string, V3>): V3 => {
+    const [px, py, pz] = at[hb.near], {w: pw} = P(hb.near);
+    switch (hb.how ?? 'beside') {
+      case 'on': return [px, py, r(top(hb.near))];
+      case 'in': return [px, py, r(pz + P(hb.near).h * 0.25)];
+      case 'hang': return [px, py, r(pz - 1.9)];
+      case 'swim': return [r(px - pw / 2 - 1), r(py - 0.5), -1.1]; // shoulders out of the water next to it
+      case 'front': return [px, r(py - Math.max(pw, 1) * 0.7), pz];
+      default: return [r(px - pw / 2 - 0.5), r(py - 0.3), pz];
+    }
+  };
   // ---- beats
   const out: SpecBeat[] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '';
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
     const pb = plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)];
-    const focus = byId.has(pb.focus) ? pb.focus : props[0].id, fp = byId.get(focus)!, {w, h} = P(focus), [fx, fy, fz] = pos[focus];
+    const heroOn = !!hero && !!pb.hero && byId.has(pb.hero.near), heroFocus = heroOn && pb.focus === 'hero';
+    const focus = heroFocus ? pb.hero!.near : byId.has(pb.focus) ? pb.focus : props[0].id, fp = byId.get(focus)!;
+    let w: number = P(focus).w, h: number = P(focus).h, [fx, fy, fz] = pos[focus], heroSplash = false;
     const acts: NonNullable<SpecBeat['actions']> = [];
     const add = (oid: string, a: Action, tgt?: string) => {
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
@@ -278,12 +346,49 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         }
         case 'swap': if (tgt && byId.has(tgt)) { if (!seen.has(tgt)) hidden.add(tgt); seen.add(tgt); off.add(oid); off.delete(tgt); acts.push({id: oid, do: 'hide', at: [0.3, 0.32]}, {id: tgt, do: 'show', at: [0.3, 0.32]}); } break;
         case 'walk': acts.push({id: oid, do: 'move', by: [r(size * 2), 0, 0], at: [0.1, 0.9]}); break;
+        case 'drive': case 'fly': { // vehicles: along +X (fly also climbs); a hero on/in/under it rides along; later lines find it where it stopped
+          const by: V3 = a === 'fly' ? [r(size * 1.2), 0, r(size * 0.3)] : [r(size * 1.5), 0, 0];
+          acts.push({id: oid, do: 'move', by, at: [0.1, 0.9]}); rideBy[oid] = by; if (pos[oid]) pos[oid] = [r(pos[oid][0] + by[0]), pos[oid][1], r(pos[oid][2] + by[2])]; break;
+        }
+        case 'splash': {
+          if (heroFocus && oid === focus) { heroSplash = true; break; } // splashes where the hero lands (below)
+          const sz = Math.max(size, 1);
+          objects.push({id: fxId, part: 'splash', radius: r(sz * 0.4), length: r(sz), loc: [loc[0], loc[1], loc[2]], hidden: true});
+          acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'appear', at: [0.12, 0.4]}, {id: fxId, do: 'hide', at: [0.95, 0.97]}); break;
+        }
+        case 'needle': if (obj(`${oid}_needle`)) acts.push({id: `${oid}_needle`, do: 'rotate', to: [0, 110, 0], at: [0.15, 0.7]}); break;
         default: break;
       }
     };
     if (section.has(fp.set) && (pb.shot === 'section') !== sectionOn) { sectionOn = !sectionOn; acts.push({id: 'section', do: 'move', to: [0, sectionOn ? fy : -1e6, 0], at: [0, 0.2]}); }
+    const pos0 = {...pos}; // where things stand at the line's start (a drive moves pos)
     add(focus, pb.action, pb.target);
     for (const x of pb.also ?? []) if (byId.has(x.id)) add(x.id, x.action, pb.target);
+    // the recurring character (comedy): teleports to this line's spot at its first frame (the camera whips between sets), plays the pose,
+    // keeps every state prop once added, rides a vehicle he is on/in/under
+    if (heroOn) {
+      const hb = pb.hero!, start = heroAt(hb, pos0), heroObj = obj('hero')!;
+      if (!heroPos) { heroObj.loc = start; heroObj.anim = HERO_POSES[hb.pose]; heroPose = hb.pose; heroTurn = hb.turn ?? 0; if (heroTurn) heroObj.rot = [0, 0, heroTurn]; }
+      else if (start.some((v, j) => Math.abs(v - heroPos![j]) > 1e-3) || (hb.turn ?? 0) !== heroTurn) {
+        heroTurn = hb.turn ?? 0; acts.push({id: 'hero', do: 'place', to: start, rot: [0, 0, heroTurn], at: [0, 0.01]});
+      }
+      if (hb.pose !== heroPose) { heroPose = hb.pose; acts.push({id: 'hero', do: 'play', anim: HERO_POSES[hb.pose], at: [0.01, 0.03]}); }
+      for (const s of hb.state ?? []) if (!heroStates.has(s)) { heroStates.add(s); acts.push({id: `hero_${s}`, do: 'show', at: [0, 0.02]}); }
+      const ride = ['on', 'in', 'hang'].includes(hb.how ?? '') ? rideBy[hb.near] : undefined, g = hb.go ?? [0, 0, 0];
+      const go: V3 = [r(g[0] + (ride?.[0] ?? 0)), r(g[1] + (ride?.[1] ?? 0)), r(g[2] + (ride?.[2] ?? 0))];
+      if (hb.arc) {
+        const half = (u: number): V3 => [r(go[0] / 2), r(go[1] / 2), r(go[2] / 2 + u)];
+        acts.push({id: 'hero', do: 'move', by: half(hb.arc), at: [0.05, 0.45]}, {id: 'hero', do: 'move', by: half(-hb.arc), at: [0.45, 0.85]});
+      } else if (go.some(v => v)) acts.push({id: 'hero', do: 'move', by: go, at: ride ? [0.1, 0.9] : [0.05, 0.95]});
+      const end: V3 = [r(start[0] + go[0]), r(start[1] + go[1]), r(start[2] + go[2])];
+      if (heroSplash) {
+        const fxId = `hero_splash${k + 1}`;
+        objects.push({id: fxId, part: 'splash', radius: 0.8, length: 2.4, loc: [end[0], end[1], 0], hidden: true});
+        acts.push({id: fxId, do: 'show', at: [0.8, 0.82]}, {id: fxId, do: 'appear', at: [0.82, 0.95]}, {id: fxId, do: 'hide', at: [0.99, 1]});
+      }
+      heroPos = end;
+      if (heroFocus) { w = Math.max(0.8, Math.hypot(go[0], go[1]) * 0.7); h = 1.8; [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
+    }
     // the agent: a gloved hand on the tool, or a worker on the set
     if (pb.actor === 'hand' && P(focus) && 'tool' in P(focus) && !objects.some(x => x.holds === focus)) objects.push({id: `${focus}_hand`, part: 'hand', holds: focus, length: r(h * 0.8)});
     if (pb.actor === 'person') {
@@ -324,6 +429,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const world = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
     : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {})}; // default haze washes terrain out
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
+  if (hero) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
+    world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,
+      gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, objects, beats: out});
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
     // outdoors: a low warm late-afternoon sun with long shadows (ref A's golden look), not a flat noon
     world: {look: 'AgX - Medium High Contrast', sun_elevation: outdoor ? 24 : 35, sun_rotation: 140, sun_strength: outdoor ? 5 : 2.5, sun_angle: 3,

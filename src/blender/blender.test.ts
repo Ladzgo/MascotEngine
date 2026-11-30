@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, framingRepeats} from './spec.js';
-import {compilePlan, Plan} from './plan.js';
+import {compilePlan, lintPlan, Plan} from './plan.js';
 import {episodeBeats, planSpec, writeStock} from './index.js';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -63,6 +63,32 @@ test('blender: compilePlan puts every set on its own stage, frames the focus, ke
   const same = compilePlan(Plan.parse({sets: [{id: 'a', stage: 'studio'}], props: [{id: 'box', kind: 'box', set: 'a'}],
     beats: [1, 2, 3].map(i => ({i, focus: 'box', shot: 'medium', action: 'none'}))}), beats, MATERIALS);
   assert.deepEqual(framingRepeats(same), []);
+});
+
+test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, toon look', () => {
+  const plan = Plan.parse({hero: {}, sets: [{id: 'home', stage: 'room'}, {id: 'river', stage: 'water'}, {id: 'sky', stage: 'water'}],
+    props: [{id: 'bed', kind: 'bed', set: 'home'}, {id: 'phone', kind: 'phone', set: 'home', text: '7:20'}, {id: 'kerb', kind: 'box', set: 'river'},
+      {id: 'heli', kind: 'helicopter', set: 'sky', place: 'air'}],
+    beats: [{i: 1, focus: 'phone', shot: 'macro', action: 'none', hero: {pose: 'jump', near: 'bed', how: 'front'}},
+      {i: 2, focus: 'hero', shot: 'dutch', action: 'splash', hero: {pose: 'fall', near: 'kerb', go: [6, 0, -1], arc: 3, state: ['wet']}},
+      {i: 3, focus: 'hero', shot: 'medium', action: 'fly', hero: {pose: 'jump', near: 'heli', how: 'hang', state: ['wet', 'headband']}}]});
+  assert.deepEqual(lintPlan(plan), []);
+  const s = compilePlan(plan, beats, MATERIALS);
+  assert.equal(s.toon, true);
+  const hero = s.objects.filter(o => o.id === 'hero');
+  assert.equal(hero.length, 1);
+  assert.deepEqual(hero[0].props, ['wet', 'headband']);
+  assert.equal(hero[0].anim, 'Jump');
+  const acts = s.beats.map(b => b.actions ?? []);
+  assert.ok(acts[1].some(a => a.id === 'hero' && a.do === 'place' && a.to)); // teleport to the river set (instant, no drift)
+  assert.equal(acts.flat().filter(a => a.id === 'hero_wet' && a.do === 'show').length, 1); // shown once, kept
+  assert.ok(acts[1].filter(a => a.id === 'hero' && a.do === 'move' && a.by).length === 2); // launched in an arc
+  assert.ok(s.objects.some(o => o.part === 'splash' && o.id.startsWith('hero_splash')));
+  const flyHeli = acts[2].find(a => a.id === 'heli' && a.do === 'move')!, flyHero = acts[2].find(a => a.id === 'hero' && a.do === 'move' && a.by)!;
+  assert.deepEqual(flyHero.by, flyHeli.by); // hanging under the helicopter: rides along
+  assert.ok(s.objects.some(o => o.part === 'text' && o.text === '7:20')); // lock-screen insert
+  assert.ok(acts[2].some(a => a.id === 'hero' && a.do === 'play' && a.anim === 'Jump'));
+  assert.ok(lintPlan(Plan.parse({...plan, beats: [{i: 1, focus: 'hero', shot: 'wide', action: 'none'}]})).some(e => /needs "hero"/.test(e)));
 });
 
 test('blender: planSpec retries once with the validation error, then compiles', async () => {

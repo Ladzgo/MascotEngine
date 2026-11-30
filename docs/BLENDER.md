@@ -156,6 +156,26 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 - **Cross-sections**: big parts (box/plane/mountain/tube/building) are cut in the shader (free per frame: the inside back faces are drawn as one flat
   cap); small parts get a live Manifold boolean (a true solid cap face in front of hole walls).
 
+## Comedy track (ref G, docs/REF-G-COMEDY.md): same planner, same renderer
+A plan with `"hero": {"asset": "human"}` (style.shape `backfire_chain` tells the LLM; hand-written: `episodes/cg-flight/blender/plan.json`,
+then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` spec:
+- **one recurring character** (Quaternius `human` mannequin) moved between sets with `place` (instant jump on the line's first frame, while the
+  camera whips; vector/constant keys so the hold before it does not drift). Per line `hero: {pose, near, how, go, arc, turn, state}`:
+  pose idle|run|walk|jump|fall|punch|work (clips of the rig), how beside|front|on|in|hang|swim, `go` = travel in metres, `arc` = jump height,
+  a hero on/in/under a vehicle that `drive`s / `fly`s rides along. `focus: "hero"` frames him.
+- **state props** on the head bone (`props: [...]` on the asset, object ids `hero_<prop>`, hidden until shown, kept to the end):
+  `spiral_eyes`, `headband`, `wet` (drops).
+- **props**: car, boat, ferry, port, bed, helicopter, suitcase (CC0 assets), bike (procedural `bicycle`), crowd (simple cheering people),
+  splash (water crown; action `splash`, on a hero line it splashes where he lands), gauge (+ `<id>_needle`, action `needle`), sign (3D text),
+  phone / card (upright slab with `text`: lock screen, passport). `place: "air"` hangs a prop above the set's tallest prop.
+- **stages** `room` (interior corner with a window) and `water` (sea/river surface + quay); a hero plan gives every stage >= 6 m.
+- **toon look** (`"toon": true`): no photo textures / wear / grain / handheld; ink outline = inverted hull (solidify, flipped normals, black
+  back-face-culled material) on every non-stage mesh. Freestyle was tried: minutes per frame on the airliner; the skinned character and
+  bone-riding props get no hull (split normals burst into black shards).
+- cg-flight stills (preview, 2026-11-30): phone lock screen reads, swim with spiral eyes + wet drops, hang under the crane hook, heli over the
+  city, fall onto the luggage cart. Open: the rig has no sit / wave / arms-up clip (bike = standing on it), no pose for "knees to chin";
+  wide aerials make the hero tiny; the ferry/port models are plain; no captions/stickers checked over the render yet.
+
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |
 |---|---|---|---|---|
