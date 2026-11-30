@@ -5,7 +5,7 @@ import {z} from 'zod';
 export const PARTS = ['box', 'plane', 'cylinder', 'cone', 'sphere', 'torus', 'hex', 'nail', 'screw', 'nut', 'washer', 'rivet', 'hammer', 'torch', 'bead', 'crack',
   'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry', 'smoke', 'cabin', 'rivet_gun', 'sparks', 'shakelines', 'flowlines',
   'stage', 'hand', 'wrench', 'arrow', 'manhole', 'shaft', 'caliper', 'text', 'splash', 'crowd', 'gauge', 'bicycle',
-  'meat', 'coins', 'pile', 'sack', 'map', 'balance', 'book', 'bread', 'fire', 'jar'] as const;
+  'meat', 'coins', 'pile', 'sack', 'map', 'balance', 'book', 'bread', 'fire', 'jar', 'facade'] as const;
 /** stage presets (build.py stage_mesh): somewhere for a set to stand, with its own key / rim / fill lights */
 export const STAGE_PRESETS = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'room', 'water', 'kitchen'] as const;
 /** character state props on the head bone (build.py HEAD_PROPS): object id `<character id>_<prop>`, hidden until a show action */
@@ -13,7 +13,7 @@ export const HEAD_PROPS = ['spiral_eyes', 'headband', 'wet'] as const;
 export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass', 'copper', 'paint_white', 'paint_blue', 'primer', 'section', 'plastic_yellow', 'rubber',
   'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry', 'hickory', 'forged', 'matte_alu', 'asphalt',
   'rust', 'brick', 'corrugated', 'painted_steel', 'galvanized', 'cast_iron',
-  'meat', 'fat', 'gold', 'parchment', 'burlap', 'terracotta', 'leather', 'stone', 'flagstone'] as const;
+  'meat', 'fat', 'gold', 'parchment', 'burlap', 'terracotta', 'leather', 'stone', 'flagstone', 'plaster', 'paving', 'worn_paint', 'puddle'] as const;
 export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'loosen', 'place', 'glow', 'cool', 'color', 'play'] as const;
 
 const v3 = z.tuple([z.number(), z.number(), z.number()]);

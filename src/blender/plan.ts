@@ -59,7 +59,7 @@ export type World = keyof typeof WORLDS;
 const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_strength: number; sun_color: [number, number, number]}> = {
   medieval_kitchen: {sun_elevation: 30, sun_rotation: 200, sun_strength: 0.6, sun_color: [0.75, 0.82, 1]},  // dim cool window light; the hearth fire is the key
   workshop: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.9, 0.78]}, hangar: {sun_elevation: 55, sun_rotation: 215, sun_strength: 2.5, sun_color: [1, 0.97, 0.93]},
-  street: {sun_elevation: 30, sun_rotation: 225, sun_strength: 5, sun_color: [1, 0.87, 0.7]} /* from behind the camera's left: the facades (+Y) no longer shade the road */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
+  street: {sun_elevation: 13, sun_rotation: 215, sun_strength: 4.5, sun_color: [1, 0.68, 0.4]} /* golden hour from behind the camera's left: long shadows, the facades (+Y) lit, not shading the road */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
 };
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
@@ -652,7 +652,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const shot: Shot = pb.shot === prevShot ? SHOT_ALT[pb.shot] : pb.shot; // variety rule: never the same shot twice in a row
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
+      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     // kitchen = a closed room (build.py kitchen_dims: half width max(5, 1.2 W), open front at y = -8): the camera stays inside its walls
     const half = Math.max(5, stageW[fp.set] * 1.2) - 0.6, ya = Math.abs(f.yaw) * Math.PI / 180, pc = Math.cos(f.pitch * Math.PI / 180);
@@ -680,7 +680,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
   // one light mood for the whole video (user, 2026-11-30: the per-beat light switch read as unrelated places); beats differ by camera only
   const sceneWorld = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
-    : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {})}; // default haze washes terrain out
+    : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {}), ...(world === 'street' ? {haze: 0.22, bloom: true} : {})}; // default haze washes terrain out; golden-hour street: a touch of glow
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
   if (hero) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,

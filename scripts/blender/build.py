@@ -234,6 +234,14 @@ def make_material(kind, color=None):
     elif kind == 'leather': m, nt, b = principled(kind, c or (0.22, 0.1, 0.05), 0.0, 0.55); noise_mix(nt, b, (0.15, 0.07, 0.03), c or (0.3, 0.15, 0.07), 25, 6, (0.45, 0.7), 0.2)
     elif kind == 'stone': m, nt, b = principled(kind, c or (0.42, 0.38, 0.33), 0.0, 0.9); rock(nt, b, c)
     elif kind == 'flagstone': m, nt, b = principled(kind, c or (0.36, 0.34, 0.31), 0.0, 0.85); noise_mix(nt, b, (0.28, 0.26, 0.24), c or (0.44, 0.41, 0.37), 1.5, 8, (0.7, 0.9), 0.2)
+    elif kind == 'plaster': m, nt, b = principled(kind, c or (0.8, 0.72, 0.6), 0.0, 0.9); noise_mix(nt, b, tuple(x * 0.85 for x in (c or (0.8, 0.72, 0.6))), c or (0.8, 0.72, 0.6), 1.2, 6, None, 0.1)
+    elif kind == 'paving': m, nt, b = principled(kind, c or (0.5, 0.48, 0.45), 0.0, 0.85); noise_mix(nt, b, (0.4, 0.38, 0.36), c or (0.55, 0.53, 0.5), 2, 6, None, 0.2)
+    elif kind == 'worn_paint':  # road marking: paint worn through to the asphalt in patches and along the wheel tracks
+        m, nt, b = principled(kind, c or (0.85, 0.83, 0.75), 0.0, 0.6)
+        n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = 3.0; n_.inputs['Detail'].default_value = 12; nt.links.new(tex_coord(nt, 1.0), n_.inputs['Vector'])
+        rp = nt.nodes.new('ShaderNodeValToRGB'); e0, e1 = rp.color_ramp.elements; e0.position, e1.position = 0.42, 0.56
+        e0.color, e1.color = (0.07, 0.07, 0.075, 1), (*(c or (0.85, 0.83, 0.75)), 1); nt.links.new(n_.outputs['Fac'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], b.inputs['Base Color'])
+    elif kind == 'puddle': m, nt, b = principled(kind, c or (0.02, 0.025, 0.03), 0.0, 0.12)  # standing water: a dark, slightly blurred mirror
     elif kind == 'cloud_sea':
         m, nt, b = principled(kind, (1, 1, 1), 0.0, 0.9)
         v = tex_coord(nt, spec.get('world', {}).get('cloud_scale', 0.004)); n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Detail'].default_value = 12; n.inputs['Roughness'].default_value = 0.6
@@ -251,7 +259,8 @@ def make_material(kind, color=None):
 MATERIAL_TEX = {'asphalt': ('tex_asphalt', 3.0, None), 'concrete': ('tex_concrete', 2.5, None), 'rock': ('tex_rock', 6.0, None),
                 'wood': ('tex_wood', 1.2, None), 'dark_wood': ('tex_wood', 1.2, (0.15, 0.15, 0.15)),
                 'rust': ('tex_rust', 1.5, None), 'brick': ('tex_brick', 2.0, None), 'corrugated': ('tex_corrugated', 2.0, None),
-                'painted_steel': ('tex_paint_metal', 1.5, None), 'stone': ('tex_stone', 2.5, None), 'flagstone': ('tex_flagstone', 3.0, None)}  # grass: tex_grass tiled visibly over km-wide terrain, kept procedural
+                'painted_steel': ('tex_paint_metal', 1.5, None), 'stone': ('tex_stone', 2.5, None), 'flagstone': ('tex_flagstone', 3.0, None),
+                'plaster': ('tex_plaster', 3.0, None), 'paving': ('tex_paving', 2.0, None)}  # grass: tex_grass tiled visibly over km-wide terrain, kept procedural
 
 def photo_tex(nt, b, name, tile, tint, c):
     d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', name)
@@ -262,7 +271,12 @@ def photo_tex(nt, b, name, tile, tint, c):
         if not color: t.image.colorspace_settings.name = 'Non-Color'
         t.projection = 'BOX'; t.projection_blend = 0.25; L(v, t.inputs['Vector']); return t
     col = img('diff.jpg')
-    tn = tint or (c if name in ('tex_asphalt', 'tex_concrete') else None)  # spec colours tune brightness of floors; grass/rock colours were tuned for the procedural look
+    tn = tint or (c if name in ('tex_asphalt', 'tex_concrete') else None)
+    if name == 'tex_plaster' and c:  # plaster keeps its colour: the photo gives the grain, the spec the paint
+        mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+        L(col.outputs['Color'], ms(mx.inputs, 'A')); ms(mx.inputs, 'B').default_value = (*(min(1.0, x * 1.4) for x in c), 1)
+        L(ms(mx.outputs, 'Result'), b.inputs['Base Color']); L(img('rough.jpg', False).outputs['Color'], b.inputs['Roughness'])
+        nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.8; L(img('nor.jpg', False).outputs['Color'], nm.inputs['Color']); L(nm.outputs['Normal'], b.inputs['Normal']); return  # spec colours tune brightness of floors; grass/rock colours were tuned for the procedural look
     if tn:
         mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
         L(col.outputs['Color'], ms(mx.inputs, 'A'))
@@ -493,21 +507,39 @@ def stage_mesh(mb, o, s):
         for sy in (-1, 1):
             mb.box(paint, [w * 12, d * 0.02, w * 0.002], T(0, sy * d * 0.55, w * 0.0015))
             for i in range(-6, 7): mb.sphere(mat('lamp', (1, 0.85, 0.5)), w * 0.008, T(i * w, sy * d * 0.62, w * 0.008), segs=8)
-    elif kind == 'street':  # asphalt road with lane dashes, kerbs + sidewalks, a row of facades and street lamps behind
-        asph = mat('asphalt', c); side = mat('concrete', (0.5, 0.49, 0.47)); paint = mat('paint_white', (0.85, 0.82, 0.6))
-        D = w * 0.45; floor(asph, [w * 8, d, D], T(0, 0, -D / 2))  # deep: a cutaway shows the ground around a shaft
-        for i in range(-12, 13): mb.box(paint, [w * 0.3, d * 0.02, w * 0.002], T(i * w * 0.6, -d * 0.3, w * 0.001))  # lane line in front of the props row (it ran through the manhole)
+    elif kind == 'street':  # a real-size city street (metres): worn asphalt road with patches, cracks, puddles and worn lane paint, granite
+        # kerbs, paved sidewalks, a row of brick / plaster facades with shopfronts, street lamps; props stand in the near lane (y = 0)
+        R = max(3.6, d * 0.5); X = max(40.0, w * 6); D = max(3.4, w * 0.45); rr = random.Random(3)
+        asph = mat('asphalt', c); floor(asph, [X * 2, R * 2, D], T(0, 0, -D / 2))  # deep: a cutaway shows the ground around a shaft
+        paint = mat('worn_paint'); patch = mat('asphalt', (0.035, 0.035, 0.04)); crack = mat('crack', (0.015, 0.015, 0.015)); pud = mat('puddle')
+        for i in range(-int(X / 6), int(X / 6) + 1): mb.box(paint, [3.0, 0.14, 0.004], T(i * 6.0, -R * 0.42, 0.002))     # centre dashes in front of the props
+        for sy in (-1, 1): mb.box(paint, [X * 2, 0.12, 0.004], T(0, sy * (R - 0.35), 0.002))                              # edge lines
+        busy = lambda x, y: abs(x) < 3.5 and abs(y) < 1.6                                                                   # keep the props' patch of road clean
+        for _ in range(9):
+            x, y = rr.uniform(-X * 0.4, X * 0.4), rr.uniform(-R * 0.8, R * 0.8)
+            if not busy(x, y): mb.box(patch, [rr.uniform(0.8, 2.5), rr.uniform(0.6, 1.6), 0.006], T(x, y, 0.003) @ RZ(rr.uniform(-8, 8)))
+        for _ in range(18):
+            x, y = rr.uniform(-X * 0.4, X * 0.4), rr.uniform(-R * 0.9, R * 0.9); pts = [(x, y, 0.002)]
+            for _ in range(6): x += rr.uniform(-0.25, 0.4); y += rr.uniform(-0.2, 0.2); pts.append((x, y, 0.002))
+            mb.sweep(crack, pts, 0.004, rsegs=4)
+        for _ in range(6):  # puddles only in the far lane away from the props: a mirror in the foreground read as a white hole
+            x, y = rr.choice((-1, 1)) * rr.uniform(4.5, X * 0.3), rr.uniform(R * 0.25, R * 0.8)
+            mb.cyl(pud, 1.0, 0.004, T(x, y, 0.003) @ Matrix.Diagonal((rr.uniform(0.3, 0.9), rr.uniform(0.2, 0.45), 1, 1)), segs=24)
+        kerb = mat('concrete', (0.62, 0.6, 0.57)); pav = mat('paving'); SW = 3.2
         for sy in (-1, 1):
-            mb.box(side, [w * 8, d * 0.5, D], T(0, sy * d * 0.75, w * 0.0175 - D / 2))
-            mb.box(mat('concrete', (0.3, 0.29, 0.27)), [w * 8, d * 5, w * 0.02], T(0, sy * d * 3.5, w * 0.005))  # ground beyond the kerbs
-        rr = random.Random(3)
-        for i in range(-6, 7):
-            bw = w * rr.uniform(0.5, 0.8); bh = w * rr.uniform(0.8, 2.2); x = i * w * 0.7
-            STAGE_EXTRA.setdefault(o['id'], []).append({'id': f"{o['id']}_bld{i}", 'part': 'building', 'size': [bw, w * 0.6, bh], 'loc': [x, d + w * 0.3, 0],  # own object: own window grid
-                'color': rr.choice(((0.75, 0.7, 0.62), (0.55, 0.36, 0.28), (0.82, 0.8, 0.76), (0.4, 0.42, 0.45)))})
-        for i in range(-3, 4):
-            x = i * w * 1.1 + w * 0.3; mb.cyl(mat('dark_metal'), w * 0.008, w * 0.5, T(x, d * 0.85, w * 0.25), segs=12)
-            mb.box(mat('dark_metal'), [w * 0.1, w * 0.02, w * 0.012], T(x - w * 0.05, d * 0.85, w * 0.5)); mb.box(mat('lamp'), [w * 0.06, w * 0.016, w * 0.004], T(x - w * 0.07, d * 0.85, w * 0.493))
+            for i in range(int(X * 2)): mb.box(kerb, [0.98, 0.3, 0.3], T(-X + i + 0.5, sy * (R + 0.15), -0.15 + 0.14))           # granite kerb stones
+            mb.box(pav, [X * 2, SW, 0.3], T(0, sy * (R + 0.3 + SW / 2), -0.15 + 0.14))                                            # paved sidewalk
+            mb.box(mat('concrete', (0.3, 0.29, 0.27)), [X * 2, 30, 0.1], T(0, sy * (R + 0.3 + SW + 15), -0.05))
+        fy = R + 0.3 + SW; x = -X
+        cols = ((0.86, 0.78, 0.62), (0.78, 0.55, 0.42), (0.9, 0.86, 0.78), (0.62, 0.68, 0.7), (0.8, 0.66, 0.45))
+        while x < X:
+            bw = rr.uniform(6.5, 10.5); bh = rr.choice((10.5, 13.6, 16.7)); brick = rr.random() < 0.45
+            STAGE_EXTRA.setdefault(o['id'], []).append({'id': f"{o['id']}_bld{int(x)}", 'part': 'facade', 'size': [bw, 10.0, bh], 'loc': [x + bw / 2, fy + 5.0, 0.14],
+                'material': 'brick' if brick else 'plaster', 'seed': int(x * 7) & 0xffff, **({} if brick else {'color': rr.choice(cols)})})
+            x += bw
+        for i in range(-int(X / 12), int(X / 12) + 1):                                                                       # street lamps on the kerb side
+            lx = i * 12.0 + 4; pole = mat('dark_metal', (0.05, 0.055, 0.06)); mb.cyl(pole, 0.07, 6.0, T(lx, R + 0.7, 3.14), segs=12)
+            mb.box(pole, [1.2, 0.08, 0.08], T(lx - 0.6, R + 0.7, 6.1)); mb.box(mat('lamp', (1, 0.82, 0.55)), [0.45, 0.2, 0.06], T(lx - 1.1, R + 0.7, 6.03))
     elif kind == 'mountain':  # rolling rocky terrain rising to a ridge behind, pines scattered
         terrain(mb, mat('grass', (0.06, 0.1, 0.035)), mat('rock', (0.22, 0.2, 0.19)), w * 12, d * 12, w * 0.1, w * 1.2)
         rr = random.Random(5); wood = mat('wood', (0.25, 0.15, 0.08)); pine = mat('grass', (0.05, 0.12, 0.05))
@@ -1069,6 +1101,29 @@ def part_mesh(o):
         mb.sphere(tc, 1.0, T(0, 0, L * 0.42) @ Matrix.Diagonal((r, r, L * 0.42, 1)), segs=40)
         mb.cyl(tc, r * 0.55, L * 0.2, T(0, 0, L * 0.86), r2=r * 0.5, segs=32); mb.torus(tc, r * 0.52, r * 0.07, T(0, 0, L * 0.96), segs=32, rsegs=8)
         mb.cyl(mat('wood'), r * 0.45, L * 0.1, T(0, 0, L * 1.0), segs=24)
+    elif p == 'facade':  # city building (size [w, d, h] metres) facing -Y: brick / plaster PBR wall, stone plinth, string course per floor,
+        # cornice, framed windows (sill, mullion, dark reflective glass, a few lit warm) and a ground-floor shopfront (glazing, door, awning, sign)
+        W_, D_, H_ = s; rr = random.Random(o.get('seed', 1)); wall = mat(o.get('material', 'brick'), o.get('color')); fy = -D_ / 2
+        trim = mat('concrete', (0.8, 0.77, 0.7)); frame = mat('paint_white', rr.choice(((0.92, 0.9, 0.86), (0.12, 0.14, 0.13), (0.35, 0.22, 0.12))))
+        glass = mat('dark_glass'); lit = mat('lamp', (1.0, 0.72, 0.42))
+        mb.box(wall, [W_, D_, H_], T(0, 0, H_ / 2))
+        mb.box(trim, [W_ + 0.06, D_ + 0.06, 0.55], T(0, 0, 0.27)); mb.box(trim, [W_ + 0.3, D_ + 0.3, 0.32], T(0, 0, H_ - 0.12)); mb.box(trim, [W_ + 0.16, D_ + 0.16, 0.12], T(0, 0, H_ - 0.36))
+        G, FH = 4.2, 3.1; n = max(2, int(W_ / 1.9)); step = W_ / n
+        for f in range(max(0, int((H_ - G - 0.5) / FH))):
+            z0 = G + f * FH; mb.box(trim, [W_ + 0.04, 0.1, 0.16], T(0, fy - 0.03, z0 + 0.05))
+            for k in range(n):
+                x = -W_ / 2 + step * (k + 0.5); ww, wh = min(1.15, step * 0.55), 1.65; zc = z0 + 0.95 + wh / 2
+                mb.box(lit if rr.random() < 0.08 else glass, [ww, 0.04, wh], T(x, fy - 0.01, zc))
+                for dx, dz, bx, bz in ((-ww / 2, 0, 0.08, wh + 0.08), (ww / 2, 0, 0.08, wh + 0.08), (0, wh / 2, ww + 0.16, 0.08), (0, 0, 0.05, wh), (0, wh * 0.18, ww, 0.04)):
+                    mb.box(frame, [bx, 0.09, bz], T(x + dx, fy - 0.045, zc + dz))
+                mb.box(trim, [ww + 0.28, 0.2, 0.07], T(x, fy - 0.1, zc - wh / 2 - 0.05))
+        sw = W_ * 0.62; sx = -W_ * 0.12; awn = mat('velvet', rr.choice(((0.5, 0.06, 0.05), (0.08, 0.22, 0.14), (0.1, 0.12, 0.3), (0.55, 0.38, 0.08))))
+        mb.box(glass, [sw, 0.05, 2.5], T(sx, fy - 0.02, 0.55 + 1.25))
+        for i in range(4): mb.box(frame, [0.07, 0.1, 2.6], T(sx - sw / 2 + sw * i / 3, fy - 0.05, 0.55 + 1.3))
+        mb.box(frame, [sw + 0.1, 0.1, 0.08], T(sx, fy - 0.05, 3.1))
+        mb.box(mat('dark_wood'), [1.0, 0.08, 2.3], T(W_ / 2 - 0.9, fy - 0.03, 0.55 + 1.15)); mb.sphere(mat('brass'), 0.035, T(W_ / 2 - 1.25, fy - 0.1, 1.6), segs=12)
+        mb.box(awn, [sw + 0.3, 1.3, 0.05], T(sx, fy - 0.6, 3.35) @ RX(-18))
+        mb.box(mat('paint_white', rr.choice(((0.08, 0.08, 0.09), (0.85, 0.8, 0.65), (0.45, 0.08, 0.06)))), [sw * 0.75, 0.08, 0.45], T(sx, fy - 0.05, 3.85))
     elif p == 'stateprop':  # a character state prop in head-bone metres (y up the head from the neck top, -z = face side): see HEAD_PROPS
         HEAD_PROPS[o['kind']](mb)
     else: raise SystemExit(f"unknown part {p}")

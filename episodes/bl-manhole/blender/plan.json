@@ -10,7 +10,6 @@
     {"id": "hydrant", "kind": "hydrant", "set": "street"},
     {"id": "round_hole2", "kind": "shaft", "set": "street", "shape": "round"},
     {"id": "cover2", "kind": "manhole", "set": "street", "shape": "round"},
-    {"id": "walker", "kind": "person", "set": "street", "asset": "person"},
     {"id": "barrier", "kind": "barrier", "set": "corner"},
     {"id": "square_hole", "kind": "shaft", "set": "corner", "shape": "square"},
     {"id": "manhole_square", "kind": "manhole", "set": "corner", "shape": "square"},
@@ -31,6 +30,6 @@
     {"i": 10, "focus": "manhole_round", "shot": "low", "action": "tilt"},
     {"i": 11, "focus": "manhole_round", "shot": "wide", "action": "roll"},
     {"i": 12, "focus": "cover2", "shot": "close", "action": "drop"},
-    {"i": 13, "focus": "cover2", "shot": "wide", "action": "still", "also": [{"id": "walker", "action": "walk"}]}
+    {"i": 13, "focus": "cover2", "shot": "wide", "action": "still"}
   ]
 }
