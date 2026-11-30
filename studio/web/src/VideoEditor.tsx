@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {CAMERAS, TRANSITIONS, nice, type Decisions, type Scene} from './api';
+import {t} from './i18n';
 
 // B1b video editor: a beat timeline with the pop-up layers; edits go into episode.json (autosaved by the workspace).
 // The render cache keys every beat chunk by its own scene data, so a re-render only redraws the touched beats (+ neighbours for transitions).
@@ -36,10 +37,10 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
   return (
     <section className="panel ved" aria-label="Video editor">
       <div className="eng-head">
-        <h2>Edit video</h2>
+        <h2>{t('Edit video')}</h2>
         <span className="muted">{nDirty ? `${nDirty} beat${nDirty > 1 ? 's' : ''} changed` : 'Click a beat, change its pop-up, then re-render just those seconds.'}</span>
         <span className="grow" />
-        <button type="button" className="btn primary" disabled={busy || !nDirty} onClick={() => onRerender(voiceDirty)} title={voiceDirty ? 'A spoken line changed: re-records only that line, then the final render (unchanged beats from the cache)' : 'Final render; unchanged beats come from the cache'}>Re-render changed</button>
+        <button type="button" className="btn primary" disabled={busy || !nDirty} onClick={() => onRerender(voiceDirty)} title={voiceDirty ? 'A spoken line changed: re-records only that line, then the final render (unchanged beats from the cache)' : 'Final render; unchanged beats come from the cache'}>{t('Re-render changed')}</button>
       </div>
       <div className="ved-tl" role="listbox" aria-label="Beats">
         {[['Beat', (x: Ed, i: number) => `#${i + 1}`], ['Pop-up', popLabel], ['Sticker', (x: Ed) => x.sticker?.text ?? '']].map(([name, fn]) => (
@@ -58,16 +59,16 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
       {s && (
         <div className="ved-form">
           <p className="ved-line">“{s.narration}” <span className="muted">(changing words re-records the voice: use the Script step)</span></p>
-          <label>Pop-up word<input value={s.pop?.text ?? ''} placeholder={auto[sel] ? `auto: ${auto[sel]}` : 'auto'} maxLength={40} disabled={!!s.pop?.off} onChange={e => set({pop: {...s.pop, text: e.target.value || undefined}})} /></label>
-          <label className="chk"><input type="checkbox" checked={!!s.pop?.off} onChange={e => set({pop: {...s.pop, off: e.target.checked || undefined}})} />Hide pop-up</label>
-          <label>Sticker<input value={s.sticker?.text ?? ''} placeholder="none" maxLength={14} onChange={e => set({sticker: e.target.value ? {...s.sticker, text: e.target.value} : undefined})} /></label>
-          <label>Emphasis<input value={s.emphasis.join(', ')} onChange={e => set({emphasis: e.target.value.split(',').map(w => w.trim()).filter(Boolean)})} /></label>
-          <label>Camera<select value={s.camera ?? ''} onChange={e => set({camera: e.target.value || undefined})}><option value="">auto</option>{CAMERAS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
-          <label>Transition in<select value={s.transition ?? ''} onChange={e => set({transition: e.target.value || undefined})}><option value="">auto</option>{TRANSITIONS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
-          {dirty[sel] && <button type="button" className="btn ghost" onClick={() => onScene(sel, JSON.parse(base.current[sel]))}>Revert beat</button>}
+          <label>{t('Pop-up word')}<input value={s.pop?.text ?? ''} placeholder={auto[sel] ? `auto: ${auto[sel]}` : 'auto'} maxLength={40} disabled={!!s.pop?.off} onChange={e => set({pop: {...s.pop, text: e.target.value || undefined}})} /></label>
+          <label className="chk"><input type="checkbox" checked={!!s.pop?.off} onChange={e => set({pop: {...s.pop, off: e.target.checked || undefined}})} />{t('Hide pop-up')}</label>
+          <label>{t('Sticker')}<input value={s.sticker?.text ?? ''} placeholder="none" maxLength={14} onChange={e => set({sticker: e.target.value ? {...s.sticker, text: e.target.value} : undefined})} /></label>
+          <label>{t('Emphasis')}<input value={s.emphasis.join(', ')} onChange={e => set({emphasis: e.target.value.split(',').map(w => w.trim()).filter(Boolean)})} /></label>
+          <label>{t('Camera')}<select value={s.camera ?? ''} onChange={e => set({camera: e.target.value || undefined})}><option value="">auto</option>{CAMERAS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
+          <label>{t('Transition in')}<select value={s.transition ?? ''} onChange={e => set({transition: e.target.value || undefined})}><option value="">auto</option>{TRANSITIONS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
+          {dirty[sel] && <button type="button" className="btn ghost" onClick={() => onScene(sel, JSON.parse(base.current[sel]))}>{t('Revert beat')}</button>}
           <div className="ved-fix">
-            <label>Fix this beat with AI<input value={note} maxLength={400} placeholder="e.g. too long, punchier, the pop-up word is wrong" onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && note.trim().length > 1) void fix(); }} /></label>
-            <button type="button" className="btn" disabled={fixing || note.trim().length < 2} onClick={() => void fix()}>{fixing ? 'Fixing…' : 'Fix'}</button>
+            <label>{t('Fix this beat with AI')}<input value={note} maxLength={400} placeholder="e.g. too long, punchier, the pop-up word is wrong" onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && note.trim().length > 1) void fix(); }} /></label>
+            <button type="button" className="btn" disabled={fixing || note.trim().length < 2} onClick={() => void fix()}>{fixing ? t('Fixing…') : t('Fix')}</button>
             {why && <span className="small muted" role="status">{why}</span>}
           </div>
         </div>

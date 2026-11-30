@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {call} from './api';
+import {t} from './i18n';
 
 // Thumbnail lab (ROADMAP B2.8): pick a frame (one per beat, clean 3d clips when there are some) + a text, see it composited, save as build/thumbnail.png.
 type Frame = {file: string; t: number; detail: number};
@@ -44,7 +45,7 @@ export function ThumbLab({epId, texts, onSaved}: {epId: string; texts: string[];
     if (!b) return; setSaving(true);
     try { const r = await fetch(`/api/episodes/${epId}/thumbnail-png`, {method: 'PUT', body: b}); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Save failed'); onSaved(); } catch (e) { setErr((e as Error).message); } finally { setSaving(false); }
   }, 'image/png');
-  if (!frames) return <div className="tl-start"><button type="button" className="btn sm" onClick={load}>Thumbnail lab: pick a frame</button>{err && <p className="small warn" role="alert">{err}</p>}</div>;
+  if (!frames) return <div className="tl-start"><button type="button" className="btn sm" onClick={load}>{t('Thumbnail lab: pick a frame')}</button>{err && <p className="small warn" role="alert">{err}</p>}</div>;
   return (
     <div className="tl">
       <div className="tl-frames" role="listbox" aria-label="Frames">
@@ -56,7 +57,7 @@ export function ThumbLab({epId, texts, onSaved}: {epId: string; texts: string[];
           <label className="small">Text<input className="input sm" value={text} maxLength={40} onChange={e => setText(e.target.value)} /></label>
           {texts.length > 0 && <div className="row">{texts.slice(0, 4).map(t => <button key={t} type="button" className="btn sm ghost" onClick={() => setText(t)}>{t}</button>)}</div>}
           <div className="row">{STYLES.map(s => <button key={s} type="button" className={`btn sm${style === s ? '' : ' ghost'}`} aria-pressed={style === s} onClick={() => setStyle(s)}>{s}</button>)}<input type="color" value={accent} aria-label="Accent colour" onChange={e => setAccent(e.target.value)} /></div>
-          <button type="button" className="btn primary sm" disabled={saving || !pick} onClick={save}>{saving ? 'Saving…' : 'Use as thumbnail'}</button>
+          <button type="button" className="btn primary sm" disabled={saving || !pick} onClick={save}>{saving ? t('Saving…') : t('Use as thumbnail')}</button>
           {err && <p className="small warn" role="alert">{err}</p>}
         </div>
       </div>

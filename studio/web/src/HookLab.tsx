@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {call} from './api';
+import {t} from './i18n';
 
 // Hook lab (ROADMAP B2.4): 5 opening-line variants side by side, scored like the script gate; Use = replace line 1 (the voice is re-recorded on the next run).
 type Hook = {line: string; frame: string; formula: string; score: number; problems: string[]};
@@ -10,10 +11,10 @@ export function HookLab({id, current, onUse}: {id: string; current: string; onUs
   return (
     <section className="panel hooklab" aria-label="Hook lab">
       <div className="eng-head">
-        <h2>Hook lab</h2>
+        <h2>{t('Hook lab')}</h2>
         <span className="muted">First line now: “{current}”</span>
         <span className="grow" />
-        <button type="button" className="btn" onClick={() => void run()} disabled={busy}>{busy ? 'Writing…' : hooks ? 'More hooks' : 'Try 5 hooks'}</button>
+        <button type="button" className="btn" onClick={() => void run()} disabled={busy}>{busy ? t('Writing…') : hooks ? t('More hooks') : t('Try 5 hooks')}</button>
       </div>
       {err && <p className="warn" role="alert">{err}</p>}
       {hooks && (
@@ -24,7 +25,7 @@ export function HookLab({id, current, onUse}: {id: string; current: string; onUs
               <p className="hl-line">{h.line}</p>
               {h.frame && <p className="small muted">First frame: {h.frame}</p>}
               {h.problems.length > 0 && <p className="small warn">{h.problems.join(' · ')}</p>}
-              <button type="button" className="btn sm" disabled={h.line === current} onClick={() => onUse(h.line)}>{h.line === current ? 'In use' : 'Use this'}</button>
+              <button type="button" className="btn sm" disabled={h.line === current} onClick={() => onUse(h.line)}>{h.line === current ? t('In use') : t('Use this')}</button>
             </li>
           ))}
         </ol>

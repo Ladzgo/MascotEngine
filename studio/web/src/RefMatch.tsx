@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {call} from './api';
+import {t} from './i18n';
 
 // Reference match (ROADMAP B2.3): upload a Short you like -> its cut rate, pace and loudness -> apply as the channel's style.
 type Ref = {at: string; name: string; measure: {durSec: number; cuts: number; avgCutSec: number; wpm: number | null; lufs: number | null; tall: boolean}; style: {wpm?: number; cutSec?: number}};
@@ -18,7 +19,7 @@ export function RefMatch({channel, onApplied}: {channel: string; onApplied: () =
       {busy && <p className="small muted" role="status">Measuring cuts, pace and loudness… (up to a minute)</p>}
       {err && <p className="small warn" role="alert">{err}</p>}
       {r && <p className="small">“{r.name}”: {r.measure.durSec}s, {r.measure.cuts} hard cuts (one every {r.measure.avgCutSec}s), {r.measure.wpm ? `${r.measure.wpm} words/min` : 'no speech found'}{r.measure.lufs !== null ? `, ${r.measure.lufs} LUFS` : ''}.
-        {' '}Suggests cut every <b>{r.style.cutSec}s</b>{r.style.wpm ? <>, <b>{r.style.wpm} wpm</b></> : null}. <button type="button" className="btn sm" onClick={() => void apply()}>Apply to channel style</button></p>}
+        {' '}Suggests cut every <b>{r.style.cutSec}s</b>{r.style.wpm ? <>, <b>{r.style.wpm} wpm</b></> : null}. <button type="button" className="btn sm" onClick={() => void apply()}>{t('Apply to channel style')}</button></p>}
     </fieldset>
   );
 }

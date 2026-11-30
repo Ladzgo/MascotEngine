@@ -1,6 +1,7 @@
 // Deck Studio: upload data -> customise -> generate -> edit slide by slide live -> present / PDF (docs/ROADMAP-V2.md B1).
 import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {call} from './api';
+import {t} from './i18n';
 import {linkTo, setRoute} from './router';
 import './deck.css';
 
@@ -180,12 +181,12 @@ function Editor({id}: {id: string}) {
         <a className="btn sm ghost" href={linkTo({page: 'decks', f: ''})}>← Decks</a>
         <Ed tag="h1" className="dk-name" v={d.title} on={v => commit({...d, title: v || d.title})} />
         <select className="input sm" value={th} aria-label="Theme" onChange={e => commit({...d, brief: {...d.brief, theme: e.target.value as Theme}})}>{THEMES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        <select className="input sm" value={d.brief.brand ?? ''} aria-label="Brand kit" title="Channel brand kit: colours + logo (set them in Channels)" onChange={e => commit({...d, brief: {...d.brief, brand: e.target.value || undefined}})}><option value="">No brand</option>{brands.map(b => <option key={b.id} value={b.id}>{b.name}{b.colors ? '' : ' (logo only)'}</option>)}</select>
+        <select className="input sm" value={d.brief.brand ?? ''} aria-label="Brand kit" title="Channel brand kit: colours + logo (set them in Channels)" onChange={e => commit({...d, brief: {...d.brief, brand: e.target.value || undefined}})}><option value="">{t('No brand')}</option>{brands.map(b => <option key={b.id} value={b.id}>{b.name}{b.colors ? '' : ' (logo only)'}</option>)}</select>
         <button className="btn sm" onClick={undo} disabled={!hist.current.length} title="Undo (⌘Z)">Undo</button>
-        <button className="btn sm" onClick={() => window.print()}>Export PDF</button>
-        <a className="btn sm" href={`/api/decks/${d.id}/pptx`} download>Export PPTX</a>
+        <button className="btn sm" onClick={() => window.print()}>{t('Export PDF')}</button>
+        <a className="btn sm" href={`/api/decks/${d.id}/pptx`} download>{t('Export PPTX')}</a>
         <button className="btn sm" disabled={busy} title="Narrated 9:16 explainer from these slides (numbers carried over); opens it in the editor" onClick={async () => { setBusy(true); try { const r = await fetch(`/api/decks/${d.id}/video`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({format: 'short'})}), j = await r.json(); if (!r.ok) throw new Error(j.error ?? 'Failed'); location.hash = `#/ep/${j.episode}/script`; } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>Make video</button>
-        <button className="btn sm primary" onClick={() => { setPresent(true); void document.documentElement.requestFullscreen?.().catch(() => {}); }}>Present</button>
+        <button className="btn sm primary" onClick={() => { setPresent(true); void document.documentElement.requestFullscreen?.().catch(() => {}); }}>{t('Present')}</button>
       </div>
       {err && <div className="alert" role="alert"><span>{err}</span><button className="btn ghost sm" onClick={() => setErr(null)}>Dismiss</button></div>}
       <div className="dk-work">
@@ -226,7 +227,7 @@ export function Decks({f}: {f?: string}) {
   if (f) return <Editor key={f} id={f} />;
   return (
     <div className="page dk-page">
-      <div className="page-head"><div><h1 className="d-h1">Decks</h1><p className="muted">Upload your data, set the audience and style, get a finished presentation, then fix any slide live.</p></div></div>
+      <div className="page-head"><div><h1 className="d-h1">{t('Decks')}</h1><p className="muted">Upload your data, set the audience and style, get a finished presentation, then fix any slide live.</p></div></div>
       {err && <div className="alert" role="alert"><span>{err}</span></div>}
       <NewDeck onMade={d => setRoute({page: 'decks', f: d.id})} />
       {rows && rows.length > 0 && <section><h2 className="label">Your decks</h2><ul className="dk-list">{rows.map(r => <li key={r.id}><a href={linkTo({page: 'decks', f: r.id})}><b>{r.title}</b><span className="small muted">{r.slides} slides · {THEMES.find(t => t.id === r.theme)?.name} · {new Date(r.updatedAt).toLocaleString()}</span></a>

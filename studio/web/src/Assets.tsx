@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {call} from './api';
+import {t} from './i18n';
 import './ws.css';
 
 // Asset browser (ROADMAP B2.6): every free asset the engine can use (3D kit, music, SFX, icons, loops), searchable, licence on every card.
@@ -21,10 +22,10 @@ export function Assets() {
   };
   return (
     <div className="page">
-      <div className="page-head"><div><h1 className="display" tabIndex={-1}>Assets</h1><p className="muted">Every free asset the engine can use, with its licence. 3D models are the Blender kit (worlds pick from it).</p></div></div>
+      <div className="page-head"><div><h1 className="display" tabIndex={-1}>{t('Assets')}</h1><p className="muted">Every free asset the engine can use, with its licence. 3D models are the Blender kit (worlds pick from it).</p></div></div>
       <div className="row as-bar">
         <input className="input" type="search" placeholder="Search: helicopter, coin, whoosh, money…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search assets" />
-        <select className="input" value={kind} onChange={e => setKind(e.target.value)} aria-label="Kind"><option value="">All kinds</option>{r?.kinds.map(k => <option key={k} value={k}>{k}</option>)}</select>
+        <select className="input" value={kind} onChange={e => setKind(e.target.value)} aria-label="Kind"><option value="">{t('All kinds')}</option>{r?.kinds.map(k => <option key={k} value={k}>{k}</option>)}</select>
         {r && <span className="small muted">{r.total} found{r.total > r.rows.length ? `, showing ${r.rows.length}` : ''}</span>}
       </div>
       {err && <div className="alert" role="alert"><span>{err}</span></div>}
@@ -34,7 +35,7 @@ export function Assets() {
             <div className="as-prev">{preview(a)}</div>
             <b title={a.name}>{a.name}</b>
             <span className="small muted">{a.kind} · {a.license} · {a.by}</span>
-            {a.page && <a className="small" href={a.page} target="_blank" rel="noreferrer">source</a>}
+            {a.page && <a className="small" href={a.page} target="_blank" rel="noreferrer">{t('source')}</a>}
           </li>
         ))}
       </ul>

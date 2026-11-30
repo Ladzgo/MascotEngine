@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {call} from './api';
+import {t} from './i18n';
 
 // Engine v2 (docs/ENGINE.md): each stage's gate + the storyboard approval grid. Read-only state; the run itself is the 'make' job.
 type Gate = {ok: boolean; at: string; forced?: boolean; problems: string[]};
@@ -28,9 +29,9 @@ export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMa
   return (
     <section className="panel eng" aria-label="Engine gates">
       <div className="eng-head">
-        <h2>Engine</h2>
+        <h2>{t('Engine')}</h2>
         <span className="grow" />
-        <button type="button" className="btn primary" onClick={onMake} disabled={busy} title="Runs every stage; stops at the first failed gate">{busy ? 'Working…' : 'Make video'}</button>
+        <button type="button" className="btn primary" onClick={onMake} disabled={busy} title="Runs every stage; stops at the first failed gate">{busy ? t('Working…') : t('Make video')}</button>
       </div>
       {err && <p className="warn" role="alert">{err}</p>}
       {score && (
@@ -57,7 +58,7 @@ export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMa
           <div className="eng-head">
             <h3>Storyboard {open ? `· ${open} to review` : '· all approved'}</h3>
             <span className="grow" />
-            {open > 0 && <button type="button" className="btn ghost" onClick={() => void review('all', true)}>Approve all</button>}
+            {open > 0 && <button type="button" className="btn ghost" onClick={() => void review('all', true)}>{t('Approve all')}</button>}
           </div>
           <div className="eng-grid">
             {board.map(c => (

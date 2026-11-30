@@ -16,7 +16,7 @@ function Quality() {
   const byCh = Object.entries(rows.reduce<Record<string, QRow[]>>((o, r) => ((o[r.channel] ??= []).push(r), o), {}));
   return (
     <section className="panel today-card" aria-label="Quality">
-      <h2 className="display">Quality per final</h2>
+      <h2 className="display">{tr('Quality per final')}</h2>
       <p className="small muted">{byCh.map(([c, rs]) => `${c}: median ${Math.round(med(rs.map(r => r.total)))} over ${rs.length}`).join(' · ')}</p>
       <div role="img" aria-label="Total score per final over time" style={{display: 'flex', alignItems: 'flex-end', gap: 3, height: 70, margin: '8px 0'}}>{rows.map(r => <div key={r.id + r.at} title={`${r.id}: ${r.total}`} style={{flex: 1, maxWidth: 28, height: `${Math.max(4, r.total)}%`, background: r.flag ? '#d9482a' : 'var(--accent)', borderRadius: 3}} />)}</div>
       <table className="num"><thead><tr><th scope="col">Episode</th><th scope="col">Total</th>{keys.map(k => <th key={k} scope="col">{k}</th>)}</tr></thead>
