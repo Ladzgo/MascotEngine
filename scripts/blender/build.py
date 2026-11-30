@@ -1282,11 +1282,14 @@ def load_asset(o):
     if a.get('keep'):  # catalog "keep": a regex of object names to use (Poly Haven ships variants side by side: two hydrants)
         for x in [x for x in new if not re.search(a['keep'], x.name)]: bpy.data.objects.remove(x)
         new = [x for x in bpy.data.objects if x not in before_o]
+    hit_ = set()
     for x in new if a.get('recolor') else []:  # catalog "recolor": {material name: rgb} (the comedy hero's blue t-shirt)
         for sl in getattr(x, 'material_slots', []):
             col_ = a['recolor'].get(sl.material.name.split('.')[0]) if sl.material else None
             b_ = next((n for n in sl.material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if col_ else None
-            if b_: b_.inputs['Base Color'].default_value = (*col_, 1)
+            if b_: b_.inputs['Base Color'].default_value = (*col_, 1); hit_.add(sl.material.name.split('.')[0])
+    if a.get('recolor') and not hit_:  # a recolour that matched nothing = the plain white figure on screen (cg-flight): stop
+        raise SystemExit(f"asset {o['asset']}: recolor {list(a['recolor'])} matched no material")
     coll = bpy.data.collections.new(o['id'] + '_asset')
     for x in new:
         for c in list(x.users_collection): c.objects.unlink(x)

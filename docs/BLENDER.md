@@ -224,6 +224,13 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   wide aerials make the hero tiny; the ferry/port models are plain; no captions/stickers checked over the render yet.
 - 2026-11-30 pm: phone inserts are `close` (line 20 was macro), the cart line (15) is `wide`; a `wide` shot with `focus: "hero"` now frames
   ~4 m around him (hero + what is behind) instead of 45 % of the stage width (on the runway stage that was 125 m away: a dot).
+- Gates after the cg-flight "chaos" verdict (lane C, 2026-11-30 late). The clips had the plain white `human` mannequin (rendered before the
+  `man` switch), two `card` beats ("LIGHTS ON", "PASS PORT" filling the frame) and grey blank frames: every whip between far-apart islands
+  flew through empty sky (signalstats: 9 frames with Y range < 10). Now lint errors (the planner retries; a kept plan / `--recompile` refuses):
+  `hero.asset` other than `man`, any prop on the `human` model, a model not in assets.json (the planner no longer swaps it silently), a
+  `card` / `sign` as a line's focus, a phone in macro or without `text`. Compile: the hero is always `man`; a jump to another set is a hard
+  `cut` (no whip through the void). build.py stops when a catalog `recolor` matches no material (white figure). `hero.near` counts as shown
+  for MUST SHOW.
 
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, framingRepeats} from './spec.js';
-import {compilePlan, lintPlan, MAT_VARIANTS, matVariant, Plan, verbAction} from './plan.js';
+import {compilePlan, lintPlan, MAT_VARIANTS, matVariant, Plan, PROPS, verbAction} from './plan.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -157,7 +157,7 @@ test('blender: comedy track (hero): one rigged character teleports between sets,
   const plan = Plan.parse({hero: {}, world: 'street', sets: [{id: 'home', stage: 'street'}, {id: 'river', stage: 'street'}, {id: 'sky', stage: 'street'}],
     props: [{id: 'bed', kind: 'bike', set: 'home'}, {id: 'phone', kind: 'phone', set: 'home', text: '7:20'}, {id: 'kerb', kind: 'barrier', set: 'river'},
       {id: 'heli', kind: 'helicopter', set: 'sky', place: 'air'}],
-    beats: [{i: 1, focus: 'phone', shot: 'macro', action: 'none', hero: {pose: 'jump', near: 'bed', how: 'front'}},
+    beats: [{i: 1, focus: 'phone', shot: 'close', action: 'none', hero: {pose: 'jump', near: 'bed', how: 'front'}},
       {i: 2, focus: 'hero', shot: 'dutch', action: 'splash', hero: {pose: 'fall', near: 'kerb', go: [6, 0, -1], arc: 3, state: ['wet']}},
       {i: 3, focus: 'hero', shot: 'medium', action: 'fly', hero: {pose: 'jump', near: 'heli', how: 'hang', state: ['wet', 'headband']}}]});
   assert.deepEqual(lintPlan(plan), []);
@@ -178,6 +178,34 @@ test('blender: comedy track (hero): one rigged character teleports between sets,
   assert.ok(s.objects.some(o => o.part === 'text' && o.text === '7:20')); // lock-screen insert
   assert.ok(acts[2].some(a => a.id === 'hero' && a.do === 'play' && a.anim === 'Man_Jump'));
   assert.ok(lintPlan(Plan.parse({...plan, beats: [{i: 1, focus: 'hero', shot: 'wide', action: 'none'}]})).some(e => /needs "hero"/.test(e)));
+});
+
+test('blender: cg-flight failure modes are lint errors - mannequin hero, text-card / blank-screen beats, models outside the catalog; set jumps cut', () => {
+  const base = {hero: {}, world: 'street', sets: [{id: 'a', stage: 'street'}, {id: 'b', stage: 'street'}],
+    props: [{id: 'car', kind: 'car', set: 'a'}, {id: 'phone', kind: 'phone', set: 'a', text: '7:20'}, {id: 'sign', kind: 'sign', set: 'b', text: 'AIRPORT'}, {id: 'bin', kind: 'barrel', set: 'b'}],
+    beats: [{i: 1, focus: 'phone', shot: 'close', action: 'none'}, {i: 2, focus: 'hero', shot: 'wide', action: 'none', hero: {pose: 'run', near: 'car'}},
+      {i: 3, focus: 'hero', shot: 'medium', action: 'none', hero: {pose: 'idle', near: 'bin'}, also: [{id: 'sign', action: 'none'}]}]};
+  const assets = ['man', 'car'];
+  assert.deepEqual(lintPlan(Plan.parse(base), [], assets), []);
+  const s = compilePlan(Plan.parse(base), beats, MATERIALS);
+  assert.equal(s.objects.find(o => o.id === 'hero')!.asset, 'man'); // hero: {} = the recoloured man
+  assert.equal(compilePlan(Plan.parse({...base, hero: {asset: 'human'}}), beats, MATERIALS).objects.find(o => o.id === 'hero')!.asset, 'man');
+  assert.deepEqual(s.beats.map(b => b.move), ['glide', 'whip', 'cut']); // another set = hard cut, no flight through empty sky
+  const bad = (patch: object) => lintPlan(Plan.parse({...base, ...patch}), [], assets).join('\n');
+  assert.match(bad({hero: {asset: 'human'}}), /hero.asset human/);
+  assert.match(bad({props: [...base.props, {id: 'guy', kind: 'person', set: 'a', asset: 'human'}]}), /white mannequin/);
+  assert.match(bad({props: [...base.props, {id: 'x', kind: 'asset', set: 'a', asset: 'teapot'}]}), /model teapot is not in the asset catalog/);
+  assert.match(bad({props: base.props.map(p => p.id === 'car' ? {...p, kind: 'helicopter'} : p)}), /model helicopter is not in the asset catalog/);
+  assert.match(bad({beats: base.beats.map(b => b.i === 3 ? {...b, focus: 'sign', hero: undefined} : b)}), /line 3: focus sign is a sign: a text card/);
+  assert.match(bad({props: [...base.props, {id: 'pass', kind: 'card', set: 'a', text: 'PASS'}], beats: base.beats.map(b => b.i === 1 ? {...b, focus: 'pass'} : b)}), /focus pass is a card/);
+  assert.match(bad({beats: base.beats.map(b => b.i === 1 ? {...b, shot: 'macro'} : b)}), /phone phone in macro/);
+  assert.match(bad({props: base.props.map(p => p.id === 'phone' ? {...p, text: undefined} : p)}), /blank black screen/);
+});
+
+test('blender: every PROPS model is in the asset catalog', async () => {
+  const {catalog} = await import('./assets.js');
+  const names = new Set(catalog().map(a => a.name));
+  for (const [k, v] of Object.entries(PROPS)) if ('asset' in v) assert.ok(names.has(v.asset), `${k}: ${v.asset}`);
 });
 
 test('blender: planSpec retries once with the validation error, then compiles', async () => {

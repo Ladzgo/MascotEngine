@@ -66,9 +66,8 @@ export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]
     const txt = await ask({system, json: true, model: STAGE_MODELS.draft, ...(env ? {env} : {}), messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});
     try {
       const plan = Plan.parse(extractJson(txt));
-      for (const p of plan.props) if (p.kind === 'asset' && !assets.includes(p.asset ?? '')) p.asset = assets.includes('man') ? 'man' : assets[0];
       best = {plan, spec: compilePlan(plan, beats, MATERIALS, {cutSec: o.cutSec})};
-      err = lintPlan(plan, beats).join('; ').slice(0, 600);
+      err = lintPlan(plan, beats, assets).join('; ').slice(0, 600); // an unknown model is an error, not a silent swap
     } catch (e) { err = (e as Error).message.slice(0, 300); }
   }
   if (best && !err) return best;
@@ -123,7 +122,7 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
   } else { // a kept spec follows the current voice timing (re-voiced episode)
     // gate: a kept plan must pass today's lint (cg-flight re-rendered a stale 16-set plan); --force renders it anyway
     const planFile = path.join(dir, 'plan.json');
-    const lint = fs.existsSync(planFile) ? lintPlan(Plan.parse(JSON.parse(fs.readFileSync(planFile, 'utf8'))), beats) : ['plan.json is missing next to spec.json'];
+    const lint = fs.existsSync(planFile) ? lintPlan(Plan.parse(JSON.parse(fs.readFileSync(planFile, 'utf8'))), beats, catalog().map(a => a.name)) : ['plan.json is missing next to spec.json'];
     if (lint.length && !o.force) throw new Error(`kept plan fails the lint gate (re-plan with --replan, or --force): ${lint.slice(0, 8).join('; ')}`);
     const s = Spec.parse(JSON.parse(fs.readFileSync(specFile, 'utf8')));
     if (s.beats.length === beats.length) { s.beats.forEach((b, i) => { b.start = beats[i].start; b.end = beats[i].end; }); fs.writeFileSync(specFile, JSON.stringify(s, null, 2)); }

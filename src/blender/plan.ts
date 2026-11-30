@@ -269,10 +269,29 @@ function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beat
 /** the prop a line is about (its set is where the camera goes): the focus, or where the hero is when the camera frames him */
 const beatProp = (b: Plan['beats'][number]) => b.focus === 'hero' && b.hero ? b.hero.near : b.focus;
 
-/** Plan problems the LLM should fix (sent back on the retry); an empty list = usable. */
-export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []): string[] {
+/** the 3D model a prop loads (catalog name), if any */
+const propAsset = (p: Plan['props'][number]): string | undefined =>
+  p.kind === 'asset' ? p.asset : p.kind === 'person' ? p.asset ?? HERO_ASSET : (PROPS[p.kind] as {asset?: string}).asset;
+/** props that are only words on a slab: as the focus they fill the frame with a plain coloured card (cg-flight "LIGHTS ON", "PASS PORT") */
+const TEXT_PROPS = new Set(['card', 'sign']);
+
+/** Plan problems the LLM should fix (sent back on the retry); an empty list = usable. assets = catalog names (a model outside it cannot load). */
+export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = [], assets?: readonly string[]): string[] {
   const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
   for (let i = 1; i <= lines.length; i++) if (!plan.beats.some(b => b.i === i)) err.push(`line ${i} has no beat: answer one beat per narration line`);
+  // cg-flight shipped a white mannequin, text-card beats and blank frames: these are errors, never silent fallbacks
+  if (plan.hero?.asset && plan.hero.asset !== HERO_ASSET) err.push(`hero.asset ${plan.hero.asset}: the hero is always the recoloured '${HERO_ASSET}': write "hero": {}`);
+  for (const p of plan.props) {
+    const a = propAsset(p);
+    if (p.kind === 'asset' && !a) err.push(`prop ${p.id}: an "asset" prop needs "asset": a catalog model`);
+    else if (a === 'human') err.push(`prop ${p.id}: asset human is the plain white mannequin: use ${HERO_ASSET}`);
+    else if (a && assets && !assets.includes(a)) err.push(`prop ${p.id}: model ${a} is not in the asset catalog: pick another kind`);
+  }
+  for (const b of plan.beats) {
+    const fp = plan.props.find(p => p.id === b.focus);
+    if (fp && TEXT_PROPS.has(fp.kind)) err.push(`line ${b.i}: focus ${b.focus} is a ${fp.kind}: a text card is not a shot, show the thing or the hero (words go on a sign beside the action, in "also")`);
+    if (fp?.kind === 'phone' && (b.shot === 'macro' || !fp.text)) err.push(`line ${b.i}: phone ${b.focus} ${fp.text ? 'in macro fills the frame with a plain screen: use close' : 'has no "text": a blank black screen'}`);
+  }
   // one world per video, comedy too (user: cg-flight's 16 sets in 4 places read as chaos): one stage, props from its kit, the MUST SHOW thing on screen
   const kindOf = new Map(plan.props.map(p => [p.id, p.kind as string]));
   {
@@ -285,7 +304,7 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
     }
     const kit = (w?.kit ?? Object.keys(PROPS)) as readonly string[];
     for (const b of plan.beats) {
-      const ids = [b.focus, b.target, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x));
+      const ids = [b.focus, b.target, b.hero?.near, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x)); // hero.near: he is framed with the prop he is at
       // what stands on/in the shown props (or carries them) is in frame too (the shaft under its cover); a worker actor is a person on screen
       const linked = plan.props.filter(p => ids.some(i => p.place?.endsWith(`:${i}`) || plan.props.find(q => q.id === i)?.place?.endsWith(`:${p.id}`))).map(p => p.kind as string);
       const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
@@ -490,7 +509,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const obj = (oid: string) => objects.find(x => x.id === oid);
   const top = (pid: string) => pos[pid][2] + (P(pid) === PROPS.airplane ? 6 : P(pid).h);
   // ---- the recurring character (comedy track): one rigged asset that every hero line moves and poses
-  const hero = plan.hero, rideBy: Record<string, V3> = {}, heroStates = new Set<string>(), heroAsset = hero?.asset ?? HERO_ASSET;
+  const hero = plan.hero, rideBy: Record<string, V3> = {}, heroStates = new Set<string>(), heroAsset = HERO_ASSET; // never the plain mannequin, whatever the plan says (lint flags it)
   let heroPos: V3 | undefined, heroTurn = 0, heroPose = '';
   if (hero) {
     const states = [...new Set(plan.beats.flatMap(b => b.hero?.state ?? []))];
@@ -687,8 +706,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroFocus ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
-      // style.cutSec 0 = one gliding camera (ref C); a jump to another set always whips (a glide would show the empty space between islands)
-      move: prevFocus && (byId.get(prevFocus)!.set !== fp.set || (o.cutSec !== 0 && prevFocus !== focus)) ? 'whip' : 'glide',
+      // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
+      move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && o.cutSec !== 0 && prevFocus !== focus ? 'whip' : 'glide',
       // a hit frames the hand, the tool and the target
       shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
       ...(acts.length ? {actions: acts} : {})});
