@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {reachable, remoteConfig, renderRemote} from './remote.js';
 import {chat as llmChat, STAGE_MODELS} from '../llm/llm.js';
 import {extractJson} from '../llm/json.js';
 import {MATERIALS, Spec} from './spec.js';
@@ -70,6 +71,8 @@ export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]
 
 /** Render a spec to <out>.mp4 with Blender (resumable: frames already rendered are kept). */
 export function renderSpec(specFile: string, out: string, o: {preview?: boolean; env?: NodeJS.ProcessEnv} = {}): void {
+  const remote = remoteConfig(o.env); // BLENDER_REMOTE: render on the PC (src/blender/remote.ts), local when it is unreachable
+  if (remote) { if (reachable(remote)) return renderRemote(remote, specFile, out, {preview: o.preview}); console.warn(`remote ${remote.host} unreachable; rendering locally`); }
   const r = spawnSync(blenderBin(o.env), ['-b', '-P', BUILD_PY, '--', specFile, out, ...(o.preview ? ['--preview'] : [])], {stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28});
   if (r.status !== 0 || !fs.existsSync(out)) throw new Error(`Blender failed (${r.status}): ${String(r.stderr ?? r.stdout).slice(-600)}`);
 }
