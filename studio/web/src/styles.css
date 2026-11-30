@@ -74,7 +74,7 @@ a.link:hover, .empty-box a:not(.btn):hover { text-decoration-color: currentColor
 /* ---------- shell: one column, deck top bar + place tabs (no side rail) ---------- */
 .app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--top-h) var(--sub-h) minmax(0, 1fr); grid-template-areas: 'top' 'sub' 'main'; }
 .main { grid-area: main; overflow: auto; padding: var(--s6) var(--s6) var(--s7); min-height: 0; min-width: 0; background: var(--bg); }
-.main > .page, .main > .skeleton-wrap { margin-inline: auto; animation: swap-in .8s var(--ease) both; }
+.main > .page, .main > .settings, .main > .skeleton-wrap { margin-inline: auto; animation: swap-in .8s var(--ease) both; }
 
 .top { grid-area: top; position: relative; z-index: 30; display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s5); border-bottom: 1px dashed var(--line-2); background: var(--bg); min-width: 0; }
 .deck-nav { display: flex; align-items: center; gap: var(--s4); flex: 1 1 auto; min-width: 0; }
