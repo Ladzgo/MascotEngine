@@ -8,7 +8,7 @@
   "disclaimer": false,
   "format": "short",
   "look": "fullbleed",
-  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0},
+  "style": {"format": "3d", "shape": "fix_chain", "cutSec": 0, "voice": "qwen:storyteller"},
   "scenes": [
     {"type": "talk", "narration": "Why does every airplane window have rounded corners?", "emotion": "explaining", "emphasis": []},
     {"type": "talk", "narration": "On every flight, the cabin is pumped full of air like a balloon.", "emotion": "explaining", "emphasis": []},
