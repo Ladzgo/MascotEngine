@@ -22,6 +22,7 @@ import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
+import {fit3d} from '../src/draft/formatFit.js';
 import {listSources, setReview, sourceFrame, VIDEO_ID} from '../src/commentary/review.js';
 import {scriptHash} from '../src/draft/meaning.js';
 import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusBody, NewEpisodeBody, NotesBody, QueueBody, RegenerateBody, SettingsBody, LlmProviderBody, StockKeyBody, ThumbBody, ChannelBody, DraftBody, GenerateBody, IdeasGenerateBody, MakeBody, parseBody, PresetBody, StatusBody} from './schemas.js';
@@ -957,8 +958,12 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const channel = typeof b.channel === 'string' && b.channel ? b.channel : 'default';
       needChannel(channel);
       const engine = String(b.engine ?? readEnv().STUDIO_ENGINE ?? process.env.STUDIO_ENGINE ?? 'auto');
+      // a topic the 3D engine cannot show (history, people, nature) goes to commentary with real footage (src/draft/formatFit.ts)
+      let format = b.format, routed = '';
+      if (format === '3d' && !process.env.STUDIO_TEST) { const f = await fit3d(topic); if (!f.ok) { format = 'commentary'; routed = `Made as Commentary instead of 3D: ${f.why}`; } }
       // 3d stops after the script: the line editor (see / source per line) comes before minutes of Blender, then "Make 3D video" queues make3d
-      const j = startDraft({topic, angle, channel, commentary: b.format === 'commentary', script3d: b.format === '3d', short: b.format !== 'wide', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: b.format === '3d' ? undefined : {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
+      const j = startDraft({topic, angle, channel, commentary: format === 'commentary', script3d: format === '3d', short: b.format !== 'wide', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: format === '3d' ? undefined : {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
+      if (routed) j.warning = j.warning ? `${routed} ${j.warning}` : routed;
       return json(res, 202, {id: j.id, draft: true});
     }
     if (p[0] === 'draft' && m === 'POST') {
