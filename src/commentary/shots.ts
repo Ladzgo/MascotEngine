@@ -65,7 +65,7 @@ export async function peekVideo(file: string, topic: string, o: {vision?: (promp
   if (!model) throw new Error('no vision model: start Ollama and `ollama pull qwen3-vl:8b-instruct`');
   let cache: Record<string, Peek> = {};
   try { cache = JSON.parse(fs.readFileSync(cf, 'utf8')); } catch { /* first peek */ }
-  const key = `${model}|${topic}`;
+  const key = `${model}|${topic}|v2`; // v2: action/surprise/scale asked too
   if (cache[key]) return cache[key];
   const {dur} = probe(file), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-peek-'));
   try {
@@ -73,10 +73,12 @@ export async function peekVideo(file: string, topic: string, o: {vision?: (promp
     const prompt = `These ${pngs.length} frames come from the start, middle and end of one YouTube video found for a vertical Short about: "${topic}".
 "real" = true only if it is real camera footage of the physical world (false for video games, Minecraft, animation, CGI, slideshows, title cards, screen recordings).
 "stop" 0-10 = would a viewer scrolling past STOP for these pictures on this topic ("I have never seen this"): 9-10 rare real spectacle (molten metal, giant machine, extreme nature), 5 on topic but ordinary, 0 not this topic.
+"action" 0-10 = how much visibly happens (0 static scene, 10 violent motion: crashing, pouring, exploding, racing). "surprise" 0-10 = how unusual (0 everyday, 10 almost nobody has seen this). "scale" 0-10 = how extreme the size or force (0 small/ordinary, 10 giant machine, storm, record).
 "logo" = the words of a watermark, channel logo or @handle in the picture, "" if none (ignore camera timestamps). "what" = what the frames show, max 15 words.
-Reply with JSON only: {"real": true, "stop": 5, "logo": "", "what": "..."}`;
+Reply with JSON only: {"real": true, "stop": 5, "action": 5, "surprise": 5, "scale": 5, "logo": "", "what": "..."}`;
     const j = await (o.vision ? o.vision(prompt, pngs) : askVlm(model, prompt, pngs, 'commentary-peek'));
-    const p: Peek = {real: j?.real === true, stop: Math.min(10, Math.max(0, Math.round(Number(j?.stop) || 0))), logo: typeof j?.logo === 'string' ? j.logo.trim().slice(0, 40) : '', what: String(j?.what ?? '').trim().slice(0, 120), model};
+    const n10 = (v: unknown) => Math.min(10, Math.max(0, Math.round(Number(v) || 0)));
+    const p: Peek = {real: j?.real === true, stop: n10(j?.stop), action: n10(j?.action), surprise: n10(j?.surprise), scale: n10(j?.scale), logo: typeof j?.logo === 'string' ? j.logo.trim().slice(0, 40) : '', what: String(j?.what ?? '').trim().slice(0, 120), model};
     cache[key] = p; fs.writeFileSync(cf, JSON.stringify(cache, null, 1));
     return p;
   } finally { fs.rmSync(tmp, {recursive: true, force: true}); }

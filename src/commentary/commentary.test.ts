@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {isoSec, rankSources, rankPeeked, thirdParty, type Peek} from './source.js';
+import {isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
 import {mixLists, pieces, peekVideo} from './shots.js';
 import {crop916, segmentsFor} from './cli.js';
 import {shotErrors, parseLinesCm, checkLines} from '../draft/commentary.js';
@@ -98,6 +98,18 @@ test('vision peek: rankPeeked picks by the frames, drops games, foreign watermar
   ], m => logs.push(m));
   assert.deepEqual(r.map(x => x.src.title), ['rebar mill', 'own logo']);
   assert.equal(logs.length, 3);
+});
+
+test('vision peek: scroll-stop strength (action, surprise, scale, measured motion) beats a better title score', () => {
+  const src = (title: string, score: number) => ({videoId: title, url: '', title, channel: 'C', channelUrl: '', license: '', durSec: 60, views: 1, score});
+  const pk = (o: Partial<Peek>): Peek => ({real: true, stop: 6, logo: '', what: 'x', model: 'stub', ...o});
+  const calm = {src: src('calm drizzle, viral title', 9), motion: [8, 8, 8], peek: pk({action: 2, surprise: 3, scale: 2})};
+  const storm = {src: src('supercell', 2), motion: [8, 8, 8], peek: pk({action: 9, surprise: 8, scale: 10})};
+  const moving = {src: src('same peek, moving', 2), motion: [28, 28, 28], peek: pk({action: 2, surprise: 3, scale: 2})};
+  assert.ok(strike(storm) > strike(calm) + 5, 'surprise + scale + action outweigh the title score');
+  assert.ok(strike(moving) > strike(calm), 'measured motion counts');
+  assert.equal(strike({...calm, peek: pk({})}), strike({...calm, peek: pk({action: 6, surprise: 6, scale: 6})}), 'an old peek without the parts counts them as stop');
+  assert.deepEqual(rankPeeked([calm, moving, storm]).map(x => x.src.title), ['supercell', 'same peek, moving', 'calm drizzle, viral title']);
 });
 
 test('peekVideo: stubbed vision, parsed and cached per model + topic', {skip: spawnSync('ffprobe', ['-version']).status !== 0}, async () => {

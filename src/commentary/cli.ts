@@ -141,7 +141,7 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     if (o.sourceOnly) { fs.writeFileSync(cf, `${JSON.stringify(pool.map(p => p.src), null, 2)}\n`); console.log(`[commentary] ${pool.length} candidates -> ${cf}${pool.map(p => `\n  ${p.src.url} "${p.src.title}" by ${p.src.channel}`).join('')}`); return; }
     // pick by what 3 frames show (vision peek), not by the title
     const peeked = [];
-    for (const p of pool) { try { const pk = await peekVideo(p.file, topic); log(`peek: "${p.src.title.slice(0, 50)}": real ${pk.real}, stop ${pk.stop}${pk.logo ? `, logo "${pk.logo}"` : ''} (${pk.what})`); peeked.push({...p, peek: pk}); } catch (e) { log(`peek: ${(e as Error).message.slice(0, 100)}`); } }
+    for (const p of pool) { try { const pk = await peekVideo(p.file, topic); log(`peek: "${p.src.title.slice(0, 50)}": real ${pk.real}, stop ${pk.stop} (action ${pk.action}, surprise ${pk.surprise}, scale ${pk.scale})${pk.logo ? `, logo "${pk.logo}"` : ''} (${pk.what})`); peeked.push({...p, peek: pk}); } catch (e) { log(`peek: ${(e as Error).message.slice(0, 100)}`); } }
     // one source needs 8 usable shots; a mix takes the best N sources with >= 4 each (8 in total)
     const mix = Math.max(1, o.mix ?? 1), need = mix > 1 ? 4 : 8;
     for (const {src: c, file: f} of rankPeeked(peeked, log)) { // a source with too few clear shots (burned-in text, dark) is skipped for the next one

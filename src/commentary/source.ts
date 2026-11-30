@@ -72,17 +72,21 @@ export const rejectReason = (s: Source, blocked = BLOCKED): string => /podcast|i
   : (s.channelVideos ?? 0) > 5000 ? `channel has ${s.channelVideos} uploads (reupload mill?)` : '';
 
 /** What the vision model saw in 3 frames of a candidate (shots.ts peekVideo): real camera footage?, scroll-stop 0-10 for the topic, a watermark. */
-export type Peek = {real: boolean; stop: number; logo: string; what: string; model: string};
-/** Pure: the peeked candidates, rejects dropped (game/animation/slideshow, another channel's watermark, scroll-stop < 3), best first by what the
- *  frames show (scroll-stop + real motion), the title-based score only breaks ties: "Watch Hot Steel Transform" was a lathe, "lava in water" Minecraft. */
+export type Peek = {real: boolean; stop: number; logo: string; what: string; model: string; /** 0-10 from the frames: visible action, "never seen this", extreme size (older peeks lack them) */ action?: number; surprise?: number; scale?: number};
+/** Pure: scroll-stop strength of a peeked candidate: the vision stop score, its action/surprise/scale parts (each weighted 0.4, a missing
+ *  one counts as `stop`), and the measured motion (median ffmpeg YDIF, capped at 30, up to +5); the title-based score only breaks ties. */
+export function strike(x: {src: Source; motion: number[]; peek: Peek}): number {
+  const med = [...x.motion].sort((a, b) => a - b)[Math.floor(x.motion.length / 2)] ?? 0, p = x.peek;
+  return p.stop + 0.4 * ((p.action ?? p.stop) + (p.surprise ?? p.stop) + (p.scale ?? p.stop)) + Math.min(30, med) / 6 + x.src.score * 0.05;
+}
+/** Pure: the peeked candidates, rejects dropped (game/animation/slideshow, another channel's watermark, scroll-stop < 3), best first by
+ *  `strike` (what the frames show): "Watch Hot Steel Transform" was a lathe, "lava in water" Minecraft. */
 export function rankPeeked<T extends {src: Source; motion: number[]; peek: Peek}>(xs: T[], log?: (m: string) => void): T[] {
-  const med = (m: number[]) => [...m].sort((a, b) => a - b)[Math.floor(m.length / 2)] ?? 0;
-  const score = (x: T) => x.peek.stop + Math.min(30, med(x.motion)) / 10 + x.src.score * 0.05;
   return xs.filter(x => {
     const why = !x.peek.real ? `not real camera footage (${x.peek.what.slice(0, 60)})` : foreignLogo(x.peek.logo, x.src.channel) ? `another channel's watermark "${x.peek.logo}"` : x.peek.stop < 3 ? `scroll-stop ${x.peek.stop}/10 (${x.peek.what.slice(0, 60)})` : '';
     if (why) log?.(`peek: drop "${x.src.title.slice(0, 50)}": ${why}`);
     return !why;
-  }).sort((a, b) => score(b) - score(a));
+  }).sort((a, b) => strike(b) - strike(a));
 }
 
 /** Pure, after the shot list: other channels' watermarks / handles in the vision `logo` field, or a pile of unrelated scenes = not original footage. */
