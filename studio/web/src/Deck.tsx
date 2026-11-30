@@ -1,5 +1,5 @@
 // Deck Studio: upload data -> customise -> generate -> edit slide by slide live -> present / PDF (docs/ROADMAP-V2.md B1).
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {call} from './api';
 import {linkTo, setRoute} from './router';
 import './deck.css';
@@ -10,7 +10,10 @@ export type Slide = {id?: string; layout: Layout; title: string; subtitle?: stri
   steps?: {label: string; text: string}[]; quote?: {text: string; by: string}; notes?: string; problems?: string[]};
 type Layout = 'title' | 'agenda' | 'bullets' | 'stat' | 'chart' | 'compare' | 'timeline' | 'quote' | 'summary';
 type Theme = 'vhs' | 'paper' | 'bold' | 'mono';
-type Brief = {topic: string; audience: string; goal: string; slides: number; tone: string; theme: Theme};
+// Brand kit (channel branding.colors + channels/<id>/logo.png) layered over the theme
+type Brand = {id: string; name: string; colors?: {bg: string; ink: string; accent: string}};
+const BrandCtx = createContext<Brand | null>(null);
+type Brief = {topic: string; audience: string; goal: string; slides: number; tone: string; theme: Theme; brand?: string};
 type DeckT = {id: string; title: string; brief: Brief; slides: Slide[]; updatedAt: number; sources?: {texts: string[]; tables: {name: string; columns: string[]; rows: number}[]}};
 type Row = {id: string; title: string; slides: number; theme: Theme; updatedAt: number};
 
@@ -65,12 +68,15 @@ function ChartView({c}: {c: Chart}) {
   </svg>;
 }
 
+const brandVars = (b: Brand | null): React.CSSProperties | undefined => b?.colors ? {'--bg-s': b.colors.bg, '--ink': b.colors.ink, '--acc': b.colors.accent, '--ink-2': `color-mix(in srgb, ${b.colors.ink} 68%, ${b.colors.bg})`, '--rule': `color-mix(in srgb, ${b.colors.ink} 18%, ${b.colors.bg})`, background: b.colors.bg} as React.CSSProperties : undefined;
 export function SlideView({s, n, total, theme, edit}: {s: Slide; n: number; total: number; theme: Theme; edit?: (patch: Partial<Slide>) => void}) {
+  const brand = useContext(BrandCtx);
   const e = edit, list = (k: 'bullets', xs: string[] = []) => <ul className="dk-bul">{xs.map((b, i) => <Ed key={i} tag="li" v={b} on={e && (v => e({[k]: v ? xs.map((x, j) => j === i ? v : x) : xs.filter((_, j) => j !== i)}))} />)}{e && <li className="dk-add"><button onClick={() => e({[k]: [...xs, 'New point']})}>+ point</button></li>}</ul>;
   const side = (k: 'left' | 'right') => { const sd = s[k] ?? {title: '', bullets: []}; return <div className={`dk-side ${k}`}><Ed tag="h2" v={sd.title} ph="Side title" on={e && (v => e({[k]: {...sd, title: v}}))} /><ul className="dk-bul">{sd.bullets.map((b, i) => <Ed key={i} tag="li" v={b} on={e && (v => e({[k]: {...sd, bullets: v ? sd.bullets.map((x, j) => j === i ? v : x) : sd.bullets.filter((_, j) => j !== i)}}))} />)}</ul></div>; };
   return (
-    <div className="dk-frame"><div className={`dk-slide t-${theme} l-${s.layout}`}>
+    <div className="dk-frame"><div className={`dk-slide t-${theme} l-${s.layout}`} style={brandVars(brand)}>
       <div className="dk-grain" aria-hidden="true" />
+      {brand && <img className="dk-logo" src={`/api/channels/${brand.id}/logo`} alt="" onError={ev => { ev.currentTarget.style.display = 'none'; }} />}
       {s.layout === 'title' ? <div className="dk-hero"><span className="dk-kicker">{String(n).padStart(2, '0')} / {String(total).padStart(2, '0')}</span><Ed tag="h1" v={s.title} on={e && (v => e({title: v}))} /><Ed tag="p" className="dk-sub" v={s.subtitle ?? ''} ph="Subtitle" on={e && (v => e({subtitle: v}))} /></div>
         : s.layout === 'quote' ? <figure className="dk-quote"><Ed tag="p" v={s.quote?.text ?? s.title} on={e && (v => e({quote: {text: v, by: s.quote?.by ?? ''}}))} /><figcaption>— <Ed v={s.quote?.by ?? ''} ph="Who said it" on={e && (v => e({quote: {text: s.quote?.text ?? '', by: v}}))} /></figcaption></figure>
         : <>
@@ -132,6 +138,8 @@ function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
 // ---------- editor ----------
 function Editor({id}: {id: string}) {
   const [d, setD] = useState<DeckT | null>(null), [cur, setCur] = useState(0), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [ask, setAsk] = useState(''), [present, setPresent] = useState(false);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  useEffect(() => { call<{id: string; name: string; branding?: {colors?: Brand['colors']}}[]>('/api/channels').then(cs => setBrands(cs.map(c => ({id: c.id, name: c.name, colors: c.branding?.colors})))).catch(() => {}); }, []);
   const hist = useRef<DeckT[]>([]), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => { api.get(id).then(setD).catch(e => setErr((e as Error).message)); }, [id]);
   const commit = useCallback((next: DeckT) => {
@@ -155,14 +163,16 @@ function Editor({id}: {id: string}) {
   });
   if (err && !d) return <div className="alert" role="alert"><span>{err}</span></div>;
   if (!d) return <p className="muted">Loading deck…</p>;
-  const s = d.slides[cur] ?? d.slides[0], th = d.brief.theme, total = d.slides.length;
-  if (present) return <div className="dk-present" onClick={() => setCur(c => Math.min(total - 1, c + 1))}><SlideView s={s} n={cur + 1} total={total} theme={th} /><span className="dk-hint">← → · Esc</span></div>;
+  const s = d.slides[cur] ?? d.slides[0], th = d.brief.theme, total = d.slides.length, brand = brands.find(b => b.id === d.brief.brand) ?? null;
+  if (present) return <BrandCtx.Provider value={brand}><div className="dk-present" onClick={() => setCur(c => Math.min(total - 1, c + 1))}><SlideView s={s} n={cur + 1} total={total} theme={th} /><span className="dk-hint">← → · Esc</span></div></BrandCtx.Provider>;
   return (
+    <BrandCtx.Provider value={brand}>
     <div className="dk-editor">
       <div className="dk-bar">
         <a className="btn sm ghost" href={linkTo({page: 'decks', f: ''})}>← Decks</a>
         <Ed tag="h1" className="dk-name" v={d.title} on={v => commit({...d, title: v || d.title})} />
         <select className="input sm" value={th} aria-label="Theme" onChange={e => commit({...d, brief: {...d.brief, theme: e.target.value as Theme}})}>{THEMES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <select className="input sm" value={d.brief.brand ?? ''} aria-label="Brand kit" title="Channel brand kit: colours + logo (set them in Channels)" onChange={e => commit({...d, brief: {...d.brief, brand: e.target.value || undefined}})}><option value="">No brand</option>{brands.map(b => <option key={b.id} value={b.id}>{b.name}{b.colors ? '' : ' (logo only)'}</option>)}</select>
         <button className="btn sm" onClick={undo} disabled={!hist.current.length} title="Undo (⌘Z)">Undo</button>
         <button className="btn sm" onClick={() => window.print()}>Export PDF</button>
         <a className="btn sm" href={`/api/decks/${d.id}/pptx`} download>Export PPTX</a>
@@ -197,6 +207,7 @@ function Editor({id}: {id: string}) {
       </div>
       <div className="dk-print" aria-hidden="true">{d.slides.map((x, i) => <div key={x.id ?? i} className="dk-page"><SlideView s={x} n={i + 1} total={total} theme={th} /></div>)}</div>
     </div>
+    </BrandCtx.Provider>
   );
 }
 

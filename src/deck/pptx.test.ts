@@ -17,3 +17,9 @@ test('deckPptx: every layout -> a valid pptx zip with one slide each, chart + no
   assert.ok(s.includes('ppt/charts/chart'));
   assert.ok(s.includes('ppt/notesSlides/'));
 });
+
+test('deckPptx: brand kit colours override the theme', async () => {
+  const buf = await deckPptx({id: 'd', title: 'B', brief: Brief.parse({topic: 'b'}), slides: [{layout: 'title', title: 'Hi'}] as never[], createdAt: 0, updatedAt: 0}, {colors: {bg: '#102030', ink: '#fafafa', accent: '#ff7700'}});
+  const JSZip = (await import('jszip')).default, xml = await (await JSZip.loadAsync(buf)).file('ppt/slides/slide1.xml')!.async('string');
+  assert.ok(xml.includes('102030') && xml.includes('FF7700'));
+});

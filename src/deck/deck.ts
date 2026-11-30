@@ -24,7 +24,7 @@ export const Slide = z.object({
 });
 export type Slide = z.infer<typeof Slide>;
 export const Brief = z.object({topic: z.string().min(1).max(300), audience: z.string().max(200).default('general'), goal: z.string().max(300).default('inform'),
-  slides: z.number().int().min(3).max(30).default(10), tone: z.string().max(60).default('confident, clear'), theme: z.enum(['vhs', 'paper', 'bold', 'mono']).default('vhs')});
+  slides: z.number().int().min(3).max(30).default(10), tone: z.string().max(60).default('confident, clear'), theme: z.enum(['vhs', 'paper', 'bold', 'mono']).default('vhs'), brand: z.string().regex(/^[a-z0-9-]+$/).optional()});
 export type Brief = z.infer<typeof Brief>;
 export const Deck = z.object({id: z.string(), title: z.string(), brief: Brief, slides: z.array(Slide), createdAt: z.number(), updatedAt: z.number()});
 export type Deck = z.infer<typeof Deck>;

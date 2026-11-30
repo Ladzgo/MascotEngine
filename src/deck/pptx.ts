@@ -8,11 +8,14 @@ const THEMES = {
   bold: {bg: '14123A', ink: 'FFFFFF', ink2: 'B9B7E6', acc: 'FFD400', rule: '2D2A6B', head: 'Arial'},
   mono: {bg: 'FFFFFF', ink: '0D0D0D', ink2: '555555', acc: 'FF2D00', rule: 'E3E3E3', head: 'Arial'},
 } as const;
-type Th = typeof THEMES[keyof typeof THEMES];
+type Th = {bg: string; ink: string; ink2: string; acc: string; rule: string; head: string};
+export type BrandKit = {colors?: {bg: string; ink: string; accent: string}; logo?: string}; // logo: a PNG file path
+const hex = (c: string) => c.replace('#', '').toUpperCase();
+const mix = (a: string, b: string, t: number) => { const p = (c: string, i: number) => parseInt(hex(c).slice(i, i + 2), 16); return [0, 2, 4].map(i => Math.round(p(a, i) * t + p(b, i) * (1 - t)).toString(16).padStart(2, '0')).join('').toUpperCase(); };
 
 const W = 13.333, X = 0.9, CW = W - 2 * X; // 16:9 inches, side margin, content width
 
-function slideBody(p: PptxGenJS, s: Slide, t: Th, n: number, total: number) {
+function slideBody(p: PptxGenJS, s: Slide, t: Th, n: number, total: number, logo?: string) {
   const sl = p.addSlide();
   sl.background = {color: t.bg};
   const txt = (text: string, o: PptxGenJS.TextPropsOptions) => sl.addText(text, {fontFace: 'Arial', color: t.ink, margin: 0, valign: 'top', ...o});
@@ -66,15 +69,17 @@ function slideBody(p: PptxGenJS, s: Slide, t: Th, n: number, total: number) {
       list(s.bullets ?? [], X, 2.4, CW, 4.4);
   }
   if (s.layout !== 'title') txt(`${n} / ${total}`, {x: W - X - 1.5, y: 7.0, w: 1.5, h: 0.3, fontSize: 10, color: t.ink2, align: 'right'});
+  if (logo) sl.addImage({path: logo, x: W - X - 1.1, y: 0.35, w: 1.1, h: 0.55, sizing: {type: 'contain', w: 1.1, h: 0.55}});
   if (s.notes) sl.addNotes(s.notes);
 }
 
 /** The .pptx as a Buffer (no file on disk). */
-export async function deckPptx(deck: Deck): Promise<Buffer> {
+export async function deckPptx(deck: Deck, brand?: BrandKit): Promise<Buffer> {
   const p = new PptxGenJS();
   p.layout = 'LAYOUT_WIDE';
   p.title = deck.title;
-  const t = THEMES[deck.brief.theme] ?? THEMES.vhs;
-  deck.slides.forEach((s, i) => slideBody(p, s, t, i + 1, deck.slides.length));
+  const base: Th = THEMES[deck.brief.theme] ?? THEMES.vhs, c = brand?.colors;
+  const t: Th = c ? {...base, bg: hex(c.bg), ink: hex(c.ink), acc: hex(c.accent), ink2: mix(c.ink, c.bg, 0.68), rule: mix(c.ink, c.bg, 0.18)} : base;
+  deck.slides.forEach((s, i) => slideBody(p, s, t, i + 1, deck.slides.length, brand?.logo));
   return (await p.write({outputType: 'nodebuffer'})) as Buffer;
 }

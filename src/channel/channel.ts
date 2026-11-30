@@ -11,6 +11,8 @@ export const BrandingConfig = z.object({
   cta: z.string().max(60).optional(),       // end-card line, e.g. "Subscribe for the next myth"
   outroSec: z.number().min(0).max(6).default(2), // end-card length (0 = no end card)
   watermark: z.boolean().default(true),
+  /** Brand kit: colours for decks (and later thumbnails/cards); the logo lives at channels/<id>/logo.png */
+  colors: z.object({bg: z.string().regex(/^#[0-9a-f]{6}$/i), ink: z.string().regex(/^#[0-9a-f]{6}$/i), accent: z.string().regex(/^#[0-9a-f]{6}$/i)}).optional(),
 });
 export type BrandingConfig = z.infer<typeof BrandingConfig>;
 

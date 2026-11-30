@@ -132,3 +132,4 @@
   .dk-page { width: 13.333in; height: 7.5in; break-after: page; overflow: hidden; }
   .dk-page .dk-slide { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.dk-logo { position: absolute; top: 2.4cqw; right: 3.2cqw; height: 3.2cqw; max-width: 12cqw; object-fit: contain; z-index: 2; }

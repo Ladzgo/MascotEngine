@@ -387,7 +387,7 @@ const needAi = (script: string) => {
 };
 
 // ---------- channels ----------
-type Channel = {id: string; name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId?: string; bannedTopics: string[]; postingPerWeek: number; createdAt: string; accent?: string; sayVoice?: string; voiceStyle?: string; branding?: {handle?: string; cta?: string; outroSec: number; watermark: boolean}; style?: StyleProfile};
+type Channel = {id: string; name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId?: string; bannedTopics: string[]; postingPerWeek: number; createdAt: string; accent?: string; sayVoice?: string; voiceStyle?: string; branding?: {handle?: string; cta?: string; outroSec: number; watermark: boolean; colors?: {bg: string; ink: string; accent: string}}; style?: StyleProfile};
 const chDir = (id: unknown) => { if (typeof id !== 'string' || !ID_RE.test(id)) throw new HttpError(400, 'Invalid channel id. Use lowercase letters, numbers and dashes only.'); return `${CHANNELS}${id}/`; };
 function ensureDefaultChannel() {
   const dir = `${CHANNELS}default/`;
@@ -412,6 +412,8 @@ function extras(b: Record<string, unknown>): Partial<Channel> {
   if (br && typeof br === 'object') {
     const x = br as Record<string, unknown>, handle = str(x.handle, 40, 'Handle'), cta = str(x.cta, 60, 'Call to action'), sec = Number(x.outroSec ?? 2);
     o.branding = {...(handle ? {handle} : {}), ...(cta ? {cta} : {}), outroSec: Number.isFinite(sec) ? Math.min(6, Math.max(0, sec)) : 2, watermark: x.watermark !== false};
+    const c = x.colors as Record<string, unknown> | undefined, hex = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+    if (c && hex(c.bg) && hex(c.ink) && hex(c.accent)) o.branding.colors = {bg: String(c.bg), ink: String(c.ink), accent: String(c.accent)};
   }
   if (b.style && typeof b.style === 'object') { // style profile: empty fields dropped, the rest validated by the schema
     const s = StyleProfile.safeParse(Object.fromEntries(Object.entries(b.style).filter(([, v]) => v !== '' && v !== null && v !== undefined)));
@@ -741,6 +743,11 @@ async function channelApi(req: http.IncomingMessage, res: http.ServerResponse, _
   }
   const id = p[1], dir = chDir(id);
   const cur = needChannel(id);
+  if (p[2] === 'logo' && p.length === 3) { // brand kit logo (PNG, ≤1 MB)
+    if (m === 'GET') return sendFile(req, res, `${dir}logo.png`);
+    if (m === 'PUT') { const buf = await readRaw(req, 1024 * 1024); if (buf.subarray(1, 4).toString() !== 'PNG') throw new HttpError(415, 'The logo must be a PNG.'); fs.writeFileSync(`${dir}logo.png`, buf); return json(res, 200, {ok: true}); }
+    if (m === 'DELETE') { fs.rmSync(`${dir}logo.png`, {force: true}); return json(res, 200, {ok: true}); }
+  }
   if (p.length === 2) {
     if (m === 'GET') return json(res, 200, cur);
     if (m === 'PUT') {
@@ -1120,7 +1127,8 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         return json(res, 200, {episode: eid});
       }
       if (p[1] && p[2] === 'pptx' && m === 'GET') {
-        const d = load(p[1]), buf = await deckPptx(d);
+        const d = load(p[1]), ch = d.brief.brand ? listChannels().find(c => c.id === d.brief.brand) : undefined, logo = ch && fs.existsSync(`${chDir(ch.id)}logo.png`) ? `${chDir(ch.id)}logo.png` : undefined;
+        const buf = await deckPptx(d, ch ? {colors: ch.branding?.colors, logo} : undefined);
         res.writeHead(200, {'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'Content-Disposition': `attachment; filename="${d.id}.pptx"`, 'Content-Length': buf.length});
         res.end(buf); return true;
       }

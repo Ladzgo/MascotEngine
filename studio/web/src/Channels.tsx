@@ -4,9 +4,9 @@ import {StyleFields} from './StyleFields';
 import {Alert, Pencil, Plus, Trash} from './icons';
 import {setRoute, type Route} from './router';
 
-type Form = {name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId: string; banned: string; ppw: string; accent: string; sayVoice: string; voiceStyle: string; handle: string; cta: string; style?: StyleProfile};
-const blank: Form = {name: '', description: '', niche: '', audience: '', tone: '', language: 'English', voiceId: '', banned: '', ppw: '1', accent: '', sayVoice: '', voiceStyle: '', handle: '', cta: ''};
-const toForm = (c: Channel): Form => ({name: c.name, description: c.description, niche: c.niche, audience: c.audience, tone: c.tone, language: c.language, voiceId: c.voiceId ?? '', banned: c.bannedTopics.join(', '), ppw: String(c.postingPerWeek), accent: c.accent ?? '', sayVoice: c.sayVoice ?? '', voiceStyle: c.voiceStyle ?? '', handle: c.branding?.handle ?? '', cta: c.branding?.cta ?? '', style: c.style});
+type Form = {name: string; description: string; niche: string; audience: string; tone: string; language: string; voiceId: string; banned: string; ppw: string; accent: string; sayVoice: string; voiceStyle: string; handle: string; cta: string; bg: string; ink: string; brand: string; style?: StyleProfile};
+const blank: Form = {name: '', description: '', niche: '', audience: '', tone: '', language: 'English', voiceId: '', banned: '', ppw: '1', accent: '', sayVoice: '', voiceStyle: '', handle: '', cta: '', bg: '', ink: '', brand: ''};
+const toForm = (c: Channel): Form => ({name: c.name, description: c.description, niche: c.niche, audience: c.audience, tone: c.tone, language: c.language, voiceId: c.voiceId ?? '', banned: c.bannedTopics.join(', '), ppw: String(c.postingPerWeek), accent: c.accent ?? '', sayVoice: c.sayVoice ?? '', voiceStyle: c.voiceStyle ?? '', handle: c.branding?.handle ?? '', cta: c.branding?.cta ?? '', bg: c.branding?.colors?.bg ?? '', ink: c.branding?.colors?.ink ?? '', brand: c.branding?.colors?.accent ?? '', style: c.style});
 const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function Channels({route, active, onChanged, onPick}: {route: Route; active: string; onChanged: () => void; onPick: (id: string) => void}) {
@@ -27,7 +27,7 @@ export function Channels({route, active, onChanged, onPick}: {route: Route; acti
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({...f, [k]: e.target.value});
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    const base = {name: f.name, description: f.description, niche: f.niche, audience: f.audience, tone: f.tone, language: f.language, voiceId: f.voiceId, bannedTopics: f.banned.split(/[,\n]/).map(x => x.trim()).filter(Boolean), postingPerWeek: Number(f.ppw), accent: f.accent, sayVoice: f.sayVoice, voiceStyle: f.voiceStyle, branding: f.handle || f.cta || rows.find(r => r.id === edit)?.branding ? {...rows.find(r => r.id === edit)?.branding, outroSec: rows.find(r => r.id === edit)?.branding?.outroSec ?? 2, watermark: rows.find(r => r.id === edit)?.branding?.watermark ?? true, handle: f.handle, cta: f.cta} : undefined, style: f.style};
+    const base = {name: f.name, description: f.description, niche: f.niche, audience: f.audience, tone: f.tone, language: f.language, voiceId: f.voiceId, bannedTopics: f.banned.split(/[,\n]/).map(x => x.trim()).filter(Boolean), postingPerWeek: Number(f.ppw), accent: f.accent, sayVoice: f.sayVoice, voiceStyle: f.voiceStyle, branding: f.handle || f.cta || f.bg || rows.find(r => r.id === edit)?.branding ? {...rows.find(r => r.id === edit)?.branding, outroSec: rows.find(r => r.id === edit)?.branding?.outroSec ?? 2, watermark: rows.find(r => r.id === edit)?.branding?.watermark ?? true, handle: f.handle, cta: f.cta, colors: f.bg && f.ink && f.brand ? {bg: f.bg, ink: f.ink, accent: f.brand} : undefined} : undefined, style: f.style};
     try {
       if (edit === 'new') { const c = await api.createChannel({...base, id: slug(f.name)}); onPick(c.id); }
       else { const cur = rows.find(r => r.id === edit)!; await api.saveChannel({...cur, ...base}); }
@@ -98,6 +98,13 @@ export function Channels({route, active, onChanged, onPick}: {route: Route; acti
               <label className="field"><span>Handle <em>· optional</em></span><input value={f.handle} onChange={set('handle')} placeholder="@MoneyMyths" /></label>
               <label className="field"><span>End-card line <em>· optional</em></span><input value={f.cta} onChange={set('cta')} placeholder="Subscribe for the next myth" /></label>
             </div>
+            <fieldset className="field brandkit"><span>Brand kit <em>· colours + logo for decks (and cards)</em></span>
+              <div className="two">
+                {(['bg', 'ink', 'brand'] as const).map(k => <label key={k} className="small">{k === 'bg' ? 'Background' : k === 'ink' ? 'Text' : 'Accent'} <input type="color" value={f[k] || (k === 'bg' ? '#0b0b0d' : k === 'ink' ? '#f6f5ee' : '#74ff52')} onChange={set(k)} /></label>)}
+                {f.bg && <button type="button" className="btn sm ghost" onClick={() => setF({...f, bg: '', ink: '', brand: ''})}>Clear colours</button>}
+              </div>
+              {edit && edit !== 'new' ? <label className="small">Logo (PNG, ≤1 MB) <input type="file" accept="image/png" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; const r = await fetch(`/api/channels/${edit}/logo`, {method: 'PUT', body: file}); if (!r.ok) setErr((await r.json().catch(() => ({}))).error ?? 'Upload failed'); else e.target.value = ''; }} /> <img src={`/api/channels/${edit}/logo?${Date.now() >> 14}`} alt="" style={{height: 24, verticalAlign: 'middle'}} onError={ev => { ev.currentTarget.style.display = 'none'; }} /></label> : <span className="small muted">Save the channel first to add a logo.</span>}
+            </fieldset>
             <label className="field"><span>Banned topics <em>· comma separated</em></span><input value={f.banned} onChange={set('banned')} placeholder="crypto tips, stock picks" /></label>
             {err && <p className="err-text" role="alert">{err}</p>}
             <div className="row">
