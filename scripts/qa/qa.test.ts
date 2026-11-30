@@ -1,6 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {captionCoverage, edgeDensity, parseSilence, pauseStats, stdDev} from './qa.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {sourceShotFrames} from './meaning.js';
+
+test('mute test before render (commentary): 3 frames per line from its anchored source shots, mix shots from their own file', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mute-src-')), dir = `${tmp}/ep/`, media = `${tmp}/media`;
+  try {
+    for (const v of ['aaaaaaaaaaa', 'bbbbbbbbbbb']) { fs.mkdirSync(`${media}/${v}`, {recursive: true}); fs.writeFileSync(`${media}/${v}/src.mp4`, ''); }
+    fs.mkdirSync(dir);
+    fs.writeFileSync(`${dir}shotlist.json`, JSON.stringify({videoId: 'mix', shots: [{n: 1, start: 0, end: 10, v: 'aaaaaaaaaaa'}, {n: 2, start: 20, end: 30, v: 'bbbbbbbbbbb'}]}));
+    fs.writeFileSync(`${dir}lines.json`, JSON.stringify({lines: [{shots: [1]}, {shots: [1, 2]}]}));
+    const r = sourceShotFrames(dir, 2, media)!;
+    assert.deepEqual(r[0].map(([f, t]) => [path.basename(path.dirname(f)), Math.round(t * 10) / 10]), [['aaaaaaaaaaa', 1.5], ['aaaaaaaaaaa', 5], ['aaaaaaaaaaa', 8.5]]);
+    assert.deepEqual(r[1].map(([f, t]) => [path.basename(path.dirname(f)), Math.round(t * 10) / 10]), [['aaaaaaaaaaa', 3], ['bbbbbbbbbbb', 20], ['bbbbbbbbbbb', 27]]);
+    assert.equal(sourceShotFrames(dir, 3, media), null, 'a line without shots: not a usable commentary script');
+    assert.equal(sourceShotFrames(`${tmp}/none/`, 2, media), null);
+  } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
+});
 
 test('parseSilence + pauseStats ignore leading/trailing silence', () => {
   const log = 'silence_start: 0\nsilence_end: 0.4 | silence_duration: 0.4\nsilence_start: 5.0\nsilence_end: 6.2 | silence_duration: 1.2\nsilence_start: 9.5\nsilence_end: 10 | silence_duration: 0.5';

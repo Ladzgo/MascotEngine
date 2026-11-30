@@ -12,6 +12,8 @@ import {localJudge, providerClient, resolveProvider, ollamaReachable, STAGE_MODE
 import {withOllamaLock} from '../../src/llm/ollamaLock.js';
 import {muteJudge, oneSentence, provisional, scriptHash, MUTE_PASS, type SentenceVerdict} from '../../src/draft/meaning.js';
 import {resolveVlm} from '../../src/stock/index.js';
+import {MEDIA} from '../../src/commentary/source.js';
+import type {Shot, ShotList} from '../../src/commentary/shots.js';
 
 export type MeaningCheck = {name: string; ok: boolean; value: string; limit?: string; skipped?: boolean};
 const root = path.resolve(new URL('../../', import.meta.url).pathname);
@@ -40,6 +42,22 @@ function cleanClips(dir: string, n: number): (string | null)[] {
     return f && fs.existsSync(f) ? f : null;
   });
 }
+/** Commentary script stage (no voice/clips yet): each line's anchored shots (lines.json shots -> shotlist.json, a mix's shots tagged `v`) in
+ *  the downloaded source video, 3 frames spread over them; null when this is not a commentary episode or a source file is missing. */
+export function sourceShotFrames(dir: string, n: number, media = MEDIA): [string, number][][] | null {
+  let list: ShotList, meta: {lines: {shots?: number[]}[]};
+  try { list = JSON.parse(fs.readFileSync(`${dir}shotlist.json`, 'utf8')); meta = JSON.parse(fs.readFileSync(`${dir}lines.json`, 'utf8')); } catch { return null; }
+  const file = (v: string) => { const d = path.join(media, v), f = fs.existsSync(d) && fs.readdirSync(d).find(x => /^src\.(mp4|webm|mkv)$/.test(x)); return f ? path.join(d, f) : ''; };
+  const out = Array.from({length: n}, (_, i) => {
+    const shots = (meta.lines[i]?.shots ?? []).map(k => list.shots.find(s => s.n === k)).filter((s): s is Shot => !!s);
+    return [0.15, 0.5, 0.85].flatMap(p => { // p over the beat's shots in order: 2 shots -> 30% of the first, start and 70% of the second
+      if (!shots.length) return [];
+      const x = p * shots.length, s = shots[Math.min(shots.length - 1, Math.floor(x))], f = file(s.v ?? list.videoId);
+      return f ? [[f, s.start + (s.end - s.start) * Math.min(1, x - Math.floor(x))] as [string, number]] : [];
+    });
+  });
+  return out.some(b => b.length) && out.every(b => b.length) ? out : null;
+}
 const probeDur = (f: string) => +String(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).stdout).trim() || 0;
 const frame = (f: string, t: number, out: string) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', t.toFixed(2), '-i', f, '-frames:v', '1', '-vf', 'scale=432:-2', out]).status === 0 && fs.existsSync(out);
 
@@ -56,11 +74,20 @@ async function describeShot(model: string, pngs: string[]): Promise<string> {
 export async function muteCheck(id: string, force = false): Promise<MeaningCheck> {
   const name = 'mute test', limit = `>= ${MUTE_PASS}/10 (story from frames only)`;
   const ep = loadEpisode(id), dir = episodeDir(ep.id), b = `${dir}build/`, out = `${b}mute.json`, lines = ep.scenes.map(s => s.narration);
-  let dec: {scenes: {startSec: number; durSec: number}[]};
-  try { dec = JSON.parse(fs.readFileSync(`${b}decisions.json`, 'utf8')); } catch { return {name, ok: true, skipped: true, value: 'skipped (no decisions.json: run direct + render first)', limit}; }
+  let dec: {scenes: {startSec: number; durSec: number}[]} | undefined;
+  try { dec = JSON.parse(fs.readFileSync(`${b}decisions.json`, 'utf8')); } catch { /* commentary script stage: source shots below */ }
   const clips = cleanClips(dir, ep.scenes.length), render = [`${b}${ep.id}-final.mp4`, `${b}${ep.id}-preview.mp4`].filter(f => fs.existsSync(f)).sort((x, y) => fs.statSync(y).mtimeMs - fs.statSync(x).mtimeMs)[0];
-  if (!render && clips.every(c => !c)) return {name, ok: true, skipped: true, value: 'skipped (no render, no clips)', limit};
-  const newest = Math.max(...[render, ...clips].filter((f): f is string => !!f).map(f => fs.statSync(f).mtimeMs));
+  // per beat: [file, second] of its 3 frames; the clean clip, else the render, else (commentary before voice/render) the anchored source shots
+  let beats: [string, number][][], inputs: string[], source: string;
+  if (dec && (render || clips.some(Boolean))) {
+    beats = dec.scenes.map((d, i) => { const clip = clips[i], len = clip ? Math.min(probeDur(clip) || d.durSec, d.durSec) : d.durSec, t0 = clip ? 0 : d.startSec; return [0.15, 0.5, 0.85].map(p => [clip ?? render!, t0 + len * p] as [string, number]); });
+    inputs = [render, ...clips].filter((f): f is string => !!f); source = clips.some(Boolean) ? 'clean clips' : 'render';
+  } else {
+    const sf = sourceShotFrames(dir, ep.scenes.length);
+    if (!sf) return {name, ok: true, skipped: true, value: dec ? 'skipped (no render, no clips)' : 'skipped (no decisions.json: run direct + render first)', limit};
+    beats = sf; inputs = [`${dir}lines.json`, `${dir}shotlist.json`]; source = 'source shots';
+  }
+  const newest = Math.max(...inputs.map(f => fs.statSync(f).mtimeMs));
   try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (!force && c.hash === scriptHash(lines) && c.at >= newest) return {name, ok: c.ok, value: `${c.score}/10${c.ok ? '' : `, NOT DONE: lines ${c.invisible.join(', ') || '?'} not visible`} | ${c.why} [judge ${c.model ?? '?'}${local(c.model)}] (cached)`, limit}; } catch { /* none */ }
   if (!(await ollamaReachable())) return {name, ok: true, skipped: true, value: 'skipped (Ollama not running)', limit};
   const model = await resolveVlm();
@@ -68,12 +95,12 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mute-')), shots: string[] = [];
   // vision descriptions cached by model + frame bytes: a re-run (new judge, --force, quota retry) costs no vision time when the pictures did not change
   const cacheFile = `${b}vision-cache.json`;
+  fs.mkdirSync(b, {recursive: true}); // a commentary script has no build/ yet
   let cache: Record<string, string> = {};
   try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { /* none yet */ }
   try {
-    for (const [i, d] of dec.scenes.entries()) {
-      const clip = clips[i], src = clip ?? render!, len = clip ? Math.min(probeDur(clip) || d.durSec, d.durSec) : d.durSec, t0 = clip ? 0 : d.startSec;
-      const pngs = [0.15, 0.5, 0.85].map((p, k) => { const f = path.join(tmp, `b${i}-${k}.png`); return frame(src, t0 + len * p, f) ? f : ''; }).filter(Boolean);
+    for (const [i, fr] of beats.entries()) {
+      const pngs = fr.map(([src, t], k) => { const f = path.join(tmp, `b${i}-${k}.png`); return frame(src, t, f) ? f : ''; }).filter(Boolean);
       const key = frameKey(model, pngs), hit = key in cache;
       let s = cache[key] ?? '';
       for (let k = 0; k < 2 && !s; k++) try { s = pngs.length ? await describeShot(model, pngs) : '(no frame)'; if (pngs.length) { cache[key] = s; fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 1)); } } catch (e) { if (k) s = `(not described: ${(e as Error).message.slice(0, 60)})`; }
@@ -90,7 +117,7 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
     v = await muteJudge(providerClient(), shots, lines, {model: process.env.GROQ_MODEL, log: m => console.error(m), fallback: await localJudge()});
   } catch (e) { return {name, ok: true, skipped: true, value: `skipped (judge LLM failed: ${(e as Error).message.slice(0, 100)})`, limit}; }
   finally { for (const [k, val] of [['LLM_FALLBACK', saved.fb], ['GROQ_MODEL', saved.gm]] as const) if (val === undefined) delete process.env[k]; else process.env[k] = val; }
-  fs.writeFileSync(out, JSON.stringify({...v, hash: scriptHash(lines), vlm: model, source: clips.some(Boolean) ? 'clean clips' : 'render', at: Date.now(), shots, lines}, null, 2));
+  fs.writeFileSync(out, JSON.stringify({...v, hash: scriptHash(lines), vlm: model, source, at: Date.now(), shots, lines}, null, 2));
   return {name, ok: v.ok, value: `${v.score}/10${v.ok ? '' : `, NOT DONE: lines ${v.invisible.join(', ') || '?'} not visible`} | ${v.why} [judge ${v.model}${local(v.model)}]`, limit};
 }
 
