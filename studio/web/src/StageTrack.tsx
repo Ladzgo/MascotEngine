@@ -21,7 +21,7 @@ export function StageTrack({summary, job, onCancel, onRetry}: {summary: Summary;
   const eta = p0 > 0.05 && p0 < 1 ? ` · ${t('about')} ${fmt(el * (1 - p0) / p0)} ${t('left')}` : '';
   const running = job?.status === 'running';
   const failed = job?.status === 'error';
-  const doneNow = (s: Stage) => (job && job.episode === summary.id && job.done.includes(s)) || (!running && !!summary.stages[s]);
+  const doneNow = (s: Stage) => (job && job.episode === summary.id && job.done.includes(s)) || (!running && s !== 'check' && !!summary.stages[s]);
   const planned = (s: Stage) => !job || job.stages.includes(s);
   return (
     <footer className="track" aria-label="Pipeline status">

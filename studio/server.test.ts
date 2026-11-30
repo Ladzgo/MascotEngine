@@ -218,6 +218,22 @@ test('make commentary: cm- id, draft then queue; lines API: local checks, dry ru
   } finally { await new Promise(r => setTimeout(r, 500)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-cm')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
 });
 
+test('make 3d: s3- id, script only (no queued run, the line editor comes first); the check stage is accepted', async () => {
+  const topic = `zz-s3-${process.pid}`;
+  try {
+    const r = await fetch(`${BASE}/api/make`, {method: 'POST', headers: J, body: JSON.stringify({topic, format: '3d'})});
+    assert.equal(r.status, 202);
+    const {id} = await r.json() as {id: string};
+    assert.match(id, /^s3-zz-s3-/);
+    let st: {state: string; jobId?: string} = {state: 'running'};
+    for (let i = 0; i < 40 && st.state === 'running'; i++) { await new Promise(r => setTimeout(r, 100)); st = await (await fetch(`${BASE}/api/drafts/${id}`)).json() as typeof st; }
+    assert.equal(st.state, 'done'); assert.equal(st.jobId, undefined);
+    const g = await fetch(`${BASE}/api/episodes/${id}/generate`, {method: 'POST', headers: J, body: JSON.stringify({stages: ['check']})});
+    assert.equal(g.status, 202);
+    await fetch(`${BASE}/api/jobs/${(await g.json() as {jobId: string}).jobId}`, {method: 'DELETE'}).catch(() => {});
+  } finally { await new Promise(r => setTimeout(r, 500)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-s3')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
+});
+
 test('stock swap API: lists beats, rejects unknown scene / short query / hits that were never searched', async () => {
   const topic = `zz-stock-${process.pid}`, post = (u: string, b: object) => fetch(`${BASE}${u}`, {method: 'POST', headers: J, body: JSON.stringify(b)});
   try {

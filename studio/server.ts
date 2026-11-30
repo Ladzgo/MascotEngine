@@ -93,7 +93,7 @@ function episodeSummary(id: string) {
 }
 
 // ---------- jobs (one pipeline run at a time) ----------
-type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts';
+type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check';
 type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
@@ -117,6 +117,8 @@ const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean})
   final: id => ['render', id, '--final'],
   qa: id => ['qa', id],
   shorts: id => ['shorts', id],
+  // LLM verdicts from the line editor (Groq quota; a spent one falls back to the local judge, marked provisional): own scripts, not pipeline/cli.ts
+  check: id => readJson<{style?: {format?: string}}>(`${epDir(id)}episode.json`)?.style?.format === 'commentary' ? ['src/commentary/cli.ts', '--check', id] : ['scripts/qa/meaning.ts', id],
 };
 
 function emit(job: Job) {
@@ -165,7 +167,7 @@ function pump() {
 function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
   const d = epDir(id);
   if (!fs.existsSync(`${d}episode.json`)) throw new HttpError(404, 'Episode not found.');
-  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts.');
+  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts, check.');
   const stages = withFormatStages(b.stages as Stage[], readJson<{style?: {format?: string}}>(`${d}episode.json`)?.style?.format);
   // rate limit: bounded queue, and no second identical run for the same episode while one is waiting
   const active = [...jobs.values()].filter(j => j.status === 'queued' || j.status === 'running');
@@ -192,7 +194,7 @@ async function runJob(job: Job, engine: string) {
     await new Promise<void>(ok => {
       const child = process.env.STUDIO_TEST_FAKE_JOBS // tests: a sleeping stand-in, never a real tts/render
         ? spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'])
-        : spawn(path.join(ROOT, 'node_modules/.bin/tsx'), [`${ROOT}src/pipeline/cli.ts`, ...args], {cwd: ROOT, env: process.env});
+        : spawn(path.join(ROOT, 'node_modules/.bin/tsx'), args[0].endsWith('.ts') ? [`${ROOT}${args[0]}`, ...args.slice(1)] : [`${ROOT}src/pipeline/cli.ts`, ...args], {cwd: ROOT, env: process.env});
       job.child = child;
       const onData = (buf: Buffer) => {
         for (const line of buf.toString().split('\n').filter(Boolean)) {
@@ -205,7 +207,8 @@ async function runJob(job: Job, engine: string) {
       child.stdout.on('data', onData); child.stderr.on('data', onData);
       child.on('close', code => {
         if (job.status === 'cancelled') return ok();
-        if (code !== 0) { job.status = 'error'; const last = job.log.filter(l => !l.startsWith('render ')).slice(-1)[0] ?? `exit ${code}`; job.error = `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendlyError(job.log.slice(-12).join('\n')) !== job.log.slice(-12).join('\n') ? friendlyError(job.log.slice(-12).join('\n')) : last}`; }
+        if (code !== 0 && stage !== 'check') { job.status = 'error'; // check: exit 1 = issues found, a result (the verdicts are in the files), not a crash
+ const last = job.log.filter(l => !l.startsWith('render ')).slice(-1)[0] ?? `exit ${code}`; job.error = `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendlyError(job.log.slice(-12).join('\n')) !== job.log.slice(-12).join('\n') ? friendlyError(job.log.slice(-12).join('\n')) : last}`; }
         else job.done.push(stage);
         if (job.status === 'error') logLine(ROOT, 'job-failed', `${job.episode} ${stage}: ${job.error}`);
         ok();
@@ -294,9 +297,18 @@ const runCommentary = (topic: string, id: string, onProgress?: (p: {done: number
     if (m) { draftProgress = {done: +m[1], total: +m[2], label: m[3]}; onProgress?.(draftProgress); }
   }, {}, onPid).finally(() => { draftProgress = null; });
 };
+/** 3D Short "draft": question -> Wikipedia facts -> problem/fix lines with `see` + quotes (npm run script3d). Exit 1 = one-sentence FAIL, files still written. */
+const runScript3d = (topic: string, id: string, channel: string, onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void) => {
+  if (process.env.STUDIO_TEST_FAKE_JOBS) return runDraft(topic, id, '', '', true, '', '', onProgress, onPid);
+  draftProgress = {done: 0, total: 1, label: 'Researching facts and writing the 3D script'};
+  return runNpm(['script3d', '--', topic, '--id', id, ...(channel && channel !== 'default' ? ['--channel', channel] : [])], l => {
+    const m = /^DRAFT_PROGRESS (\d+)\/(\d+) (.*)$/.exec(l);
+    if (m) { draftProgress = {done: +m[1], total: +m[2], label: m[3]}; onProgress?.(draftProgress); }
+  }, {}, onPid).finally(() => { draftProgress = null; });
+};
 /** Background drafts: the HTTP call returns at once, the browser polls GET /api/drafts/:id (progress, errors, and the render run that follows a "make"). */
 type DraftJob = {id: string; state: 'running' | 'done' | 'error'; progress: {done: number; total: number; label: string}; error?: string; warning?: string; jobId?: string; startedAt: number; topic: string; retry?: DraftOpts};
-type DraftOpts = {device?: string; topic: string; angle: string; channel: string; short: boolean; model?: string; ideaId?: string; make?: {stages: Stage[]; engine: string}; commentary?: boolean};
+type DraftOpts = {device?: string; topic: string; angle: string; channel: string; short: boolean; model?: string; ideaId?: string; make?: {stages: Stage[]; engine: string}; commentary?: boolean; script3d?: boolean};
 const drafts = new Map<string, DraftJob>();
 const swapHits = new Map<string, StockHit[]>();
 let ideasPid = 0, ideasCancelled = false;
@@ -315,8 +327,8 @@ function cancelDraft(id: string): boolean {
   draftCancelled.add(id); const pid = draftPid.get(id); if (pid) killGroup(pid); return true;
 }
 function startDraft(o: DraftOpts) {
-  needAi(o.commentary ? 'commentary' : 'draft');
-  const id = o.commentary ? `cm-${slugOf(o.topic) || 'video'}` : nextId(o.topic);
+  needAi(o.commentary ? 'commentary' : o.script3d ? 'script3d' : 'draft');
+  const id = o.commentary ? `cm-${slugOf(o.topic) || 'video'}` : o.script3d ? `s3-${slugOf(o.topic) || 'video'}` : nextId(o.topic);
   if (!ID_RE.test(id)) throw new HttpError(400, 'Invalid episode id.');
   if (fs.existsSync(epDir(id)) || drafts.get(id)?.state === 'running') throw new HttpError(409, `Episode ${id} already exists.`);
   const release = lockAi();
@@ -326,11 +338,13 @@ function startDraft(o: DraftOpts) {
   drafts.set(id, job); persistDrafts();
   void (async () => {
     try {
-      const {code, out} = o.commentary ? await runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
+      const {code, out} = o.commentary ? await runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : o.script3d ? await runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
       if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
       const finished = !!readJson(`${EPISODES}${id}/episode.json`);
       // EEXIST = another (leftover) draft already wrote a complete script for this id: keep it instead of failing
-      const ok = finished && (code === 0 && out.some(l => l.startsWith('DRAFT_OK')) || out.some(l => /EEXIST/.test(l)));
+      // script3d exits 1 on a failed one-sentence check but writes the script: the line editor shows the verdict, render --final refuses it
+      const ok = finished && ((code === 0 || o.script3d) && out.some(l => l.startsWith('DRAFT_OK')) || out.some(l => /EEXIST/.test(l)));
+      if (o.script3d && code !== 0) job.warning = 'The one-sentence check failed: fix the script in the line editor before the final render.';
       if (!ok) throw new Error(cliMessage(out, code));
       if (o.ideaId) { const f = readIdeas(o.channel), idea = f.ideas.find(i => i.id === o.ideaId); if (idea) { idea.status = 'drafted'; idea.episodeId = id; writeIdeas(o.channel, f); } }
       if (o.make) job.jobId = enqueue(id, {stages: o.make.stages, engine: o.make.engine}).jobId;
@@ -929,7 +943,8 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const channel = typeof b.channel === 'string' && b.channel ? b.channel : 'default';
       needChannel(channel);
       const engine = String(b.engine ?? readEnv().STUDIO_ENGINE ?? process.env.STUDIO_ENGINE ?? 'auto');
-      const j = startDraft({topic, angle, channel, commentary: b.format === 'commentary', short: b.format === 'short' || b.format === 'commentary', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
+      // 3d stops after the script: the line editor (see / source per line) comes before minutes of Blender, then "Make 3D video" queues make3d
+      const j = startDraft({topic, angle, channel, commentary: b.format === 'commentary', script3d: b.format === '3d', short: b.format !== 'wide', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: b.format === '3d' ? undefined : {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
       return json(res, 202, {id: j.id, draft: true});
     }
     if (p[0] === 'draft' && m === 'POST') {

@@ -256,7 +256,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
           <>
             <div className="ws-main">
               {doc.style?.format === '3d' || doc.style?.format === 'commentary'
-                ? <LinesEditor id={doc.id} scenes={doc.scenes} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} meaning={data.meaning} />
+                ? <LinesEditor id={doc.id} scenes={doc.scenes} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} meaning={data.meaning} onRun={s => void generate(s)} busy={blocked} />
                 : <ScriptEditor scenes={doc.scenes} decisions={data.decisions} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} onAdd={() => add('talk')} />}
               <ImportScript onImport={importScript} hasContent={doc.scenes.some(s => s.narration.trim() && s.narration !== 'New scene narration.')} />
               <StyleFields value={doc.style} onChange={style => commit({...doc, style})} />

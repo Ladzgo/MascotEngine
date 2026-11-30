@@ -2,12 +2,13 @@
 // `see` (what the camera shows), `source` (3d) or `quote` + source `shots` (commentary). Checks are local and instant (no LLM):
 // length, one sentence, see present, numbers backed by a source/own quote, shots exist; one-sentence/mute verdicts are shown as saved.
 import React, {useEffect, useRef, useState} from 'react';
-import {api, type LineMeta, type LinesData, type Meaning, type Scene} from './api';
+import {api, type LineMeta, type LinesData, type Meaning, type Scene, type Stage} from './api';
 import {words} from './api-ws';
 
 const nums = (s: string) => s.split(/[^0-9]+/).filter(Boolean).map(Number);
 
-export function LinesEditor({id, scenes, sel, onSel, onText, meaning}: {id: string; scenes: Scene[]; sel: number; onSel: (i: number) => void; onText: (i: number, t: string) => void; meaning?: Meaning}) {
+/** `onRun` queues stages for this episode (Workspace.generate: saves first, follows the job, reloads the verdicts when it ends). */
+export function LinesEditor({id, scenes, sel, onSel, onText, meaning, onRun, busy}: {id: string; scenes: Scene[]; sel: number; onSel: (i: number) => void; onText: (i: number, t: string) => void; meaning?: Meaning; onRun?: (stages: Stage[]) => void; busy?: boolean}) {
   const [d, setD] = useState<LinesData | null>(null), [err, setErr] = useState<string | null>(null), [saved, setSaved] = useState('');
   const dirty = useRef(false), timer = useRef<number | undefined>(undefined);
   useEffect(() => { api.lines(id).then(setD).catch(e => setErr((e as Error).message)); }, [id]);
@@ -23,7 +24,7 @@ export function LinesEditor({id, scenes, sel, onSel, onText, meaning}: {id: stri
     return () => clearTimeout(timer.current);
   }, [sayKey, d?.lines]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <section className="se" aria-label="Lines">{err ? <p className="err-text" role="alert">{err}</p> : <p className="muted">Loading lines…</p>}</section>;
-  const cm = d.format === 'commentary', s = meaning?.sentence;
+  const cm = d.format === 'commentary', s = meaning?.sentence, mu = meaning?.mute, prov = !!mu?.model?.startsWith('ollama:');
   const set = (i: number, p: Partial<LineMeta>) => { dirty.current = true; setSaved('saving'); setD({...d, lines: scenes.map((_, k) => (k === i ? {...d.lines[k], ...p} : d.lines[k] ?? {n: k + 1}))}); };
   const bad = d.checks.lines.filter(x => x.length).length;
   return (
@@ -58,7 +59,13 @@ export function LinesEditor({id, scenes, sel, onSel, onText, meaning}: {id: stri
           );
         })}
       </ol>
-      <p className="small muted">Quotes against the article and the mute / one-sentence verdicts need the network or a model: run <code>npm run {cm ? `commentary -- --check ${id}` : `qa:meaning -- ${id}`}</code>.</p>
+      <div className="row" role="group" aria-label="AI checks and make">
+        <span className="small" aria-label="Mute test">Mute test: {mu ? <strong className={mu.stale ? 'muted' : mu.ok && !prov ? 'ok-text' : 'err-text'}>{mu.stale ? 'STALE' : `${mu.score}/10`}</strong> : <span className="muted">not run</span>}{mu?.model && <span className="muted"> · judge {mu.model}{prov ? ' (provisional)' : ''}</span>}</span>
+        <span className="grow" />
+        {onRun && <button type="button" className="btn sm" disabled={busy} onClick={() => onRun(['check'])}>Run AI check</button>}
+        {onRun && !cm && <button type="button" className="btn sm primary" disabled={busy || bad > 0} title={bad ? 'Fix the local checks first' : 'voice -> direct -> Blender -> final render -> QA'} onClick={() => onRun(['voice', 'direct', 'final'])}>Make 3D video</button>}
+      </div>
+      <p className="small muted">Run AI check = <code>npm run {cm ? `commentary -- --check ${id}` : `qa:meaning -- ${id}`}</code>: quotes against the article{cm ? '' : ' (3D: after a render)'}, one-sentence and mute verdicts. It uses the free Groq quota, which may be spent for today; then a local Ollama judge answers and its verdicts are marked provisional (re-run when Groq is back).</p>
     </section>
   );
 }

@@ -420,6 +420,7 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   const dir = path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.id);
   if (fs.existsSync(path.join(dir, 'episode.json')) && !v.force) { console.error(`${dir}/episode.json exists (--force overwrites)`); process.exit(2); }
   const model = v.model ?? STAGE_MODELS.draft, t0 = Date.now();
+  console.log('DRAFT_PROGRESS 0/1 Researching facts and writing the 3D script'); // Studio progress line (studio/server.ts runScript3d)
   const d = await write3d(providerClient(), topic, {model, judge: v.judge, adversary: v.adversary, rounds: v.rounds ? +v.rounds : undefined, log: m => console.error(m)});
   const {ep, lines} = toFiles(v.id, d, model, v.channel);
   fs.mkdirSync(dir, {recursive: true});
@@ -429,6 +430,7 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   console.log(`${v.id}: ${d.lines.length} lines, ${d.facts.length} facts, ${d.rounds} round(s), ${d.issues.length} open issue(s), one-sentence ${d.sentence.ok ? 'PASS' : 'FAIL'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   d.lines.forEach((l, i) => console.log(`${String(i + 1).padStart(2)}. [${l.fact}] ${l.say}\n    see: ${l.see}\n    quote: ${l.quote}`));
   for (const i of d.issues) console.log(`SCRIPT3D_WARN ${i}`);
+  console.log(`DRAFT_OK ${path.join(dir, 'episode.json')}`);
   // only a failed one-sentence check stops make3d here (render --final would refuse it anyway); line issues are for the human to review in lines.json
   process.exit(d.sentence.ok ? 0 : 1);
 }
