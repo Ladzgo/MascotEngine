@@ -31,6 +31,7 @@ export const PROPS = {
   cask: {w: 0.75, h: 0.87, mat: 'wood', asset: 'cask'}, basket: {w: 0.38, h: 0.22, mat: 'wood', asset: 'basket'}, bowl: {w: 0.3, h: 0.09, mat: 'wood', asset: 'bowl'},
   plate: {w: 0.27, h: 0.04, mat: 'wood', asset: 'plate'}, board: {w: 0.45, h: 0.04, mat: 'wood', asset: 'board'}, jug: {w: 0.25, h: 0.21, mat: 'wood', asset: 'jug'},
   bucket: {w: 0.3, h: 0.3, mat: 'wood', asset: 'bucket'}, stool: {w: 0.45, h: 0.44, mat: 'wood', asset: 'stool'}, apple: {w: 0.09, h: 0.085, mat: 'wood', asset: 'apple'},
+  hydrant: {w: 0.35, h: 0.8, mat: 'paint_white', asset: 'hydrant'}, barrier: {w: 1.55, h: 0.84, mat: 'concrete', asset: 'road_barrier'},
   onion: {w: 0.09, h: 0.086, mat: 'wood', asset: 'onion'}, ship: {w: 0.4, h: 0.4, mat: 'wood', asset: 'ship'}, books: {w: 0.55, h: 0.24, mat: 'wood', asset: 'books'},
 } as const;
 const PRIMITIVES = new Set(['box', 'cylinder', 'sphere', 'sheet', 'panel', 'asset']);
@@ -45,7 +46,7 @@ export const WORLDS = {
   hangar: {stage: 'hangar', about: 'an aircraft hangar: airliners, skin panels, rivets, tools',
     kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring']},
   street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
-    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door']},
+    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier']},
   mountain: {stage: 'mountain', about: 'rocky mountain terrain with a forest: cabins, smoke, bunker doors',
     kit: ['mountain', 'tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall']},
   bunker: {stage: 'cave', about: 'a rock tunnel / bunker interior: blast doors, springs, pipes, crates',
@@ -58,7 +59,7 @@ export type World = keyof typeof WORLDS;
 const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_strength: number; sun_color: [number, number, number]}> = {
   medieval_kitchen: {sun_elevation: 30, sun_rotation: 200, sun_strength: 0.6, sun_color: [0.75, 0.82, 1]},  // dim cool window light; the hearth fire is the key
   workshop: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.9, 0.78]}, hangar: {sun_elevation: 55, sun_rotation: 215, sun_strength: 2.5, sun_color: [1, 0.97, 0.93]},
-  street: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]}, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
+  street: {sun_elevation: 30, sun_rotation: 225, sun_strength: 5, sun_color: [1, 0.87, 0.7]} /* from behind the camera's left: the facades (+Y) no longer shade the road */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
 };
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
@@ -343,7 +344,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   for (const p of props.splice(0)) if (focused.has(p.set)) props.push(p);
   for (const p of props) p.shape ??= /square/.test(p.id) ? 'square' : /round|circle/.test(p.id) ? 'round' : undefined;
   for (const p of props) if (p.kind === 'manhole' && !p.place) { // a cover sits in the hole of its shape
-    const sh = props.find(q => q.kind === 'shaft' && q.set === p.set && (q.shape ?? 'round') === (p.shape ?? 'round') && !props.some(c => c.place === `on:${q.id}`));
+    const sh = props.find(q => q.kind === 'shaft' && q.set === p.set && (q.shape ?? 'round') === (p.shape ?? 'round') && !props.some(c => c.kind === 'manhole' && c.place === `on:${q.id}`));
     if (sh) p.place = `on:${sh.id}`;
   }
   const byId = new Map(props.map(p => [p.id, p]));
@@ -370,7 +371,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         grow[p.id] = Math.max(1, (bh * 0.15) / PROPS[p.kind].h); pos[p.id] = [bp[0], bp[1], bp[2]]; bp[2] = r(bp[2] + PROPS[p.kind].h * grow[p.id]); continue;
       }
       const h = PROPS[p.kind].h, big = ['mountain', 'building', 'cabin', 'box'].includes(byId.get(base)!.kind) && h < bh;
-      if (how === 'on') { // several things on one table stand side by side; on a balance the first one sits in the sinking pan
+      if (how === 'on' && byId.get(base)!.kind !== 'shaft') { // several things on one table stand side by side; on a balance the first one sits in the sinking pan
         const sib = stacked.filter(q => rel(q)!.how === 'on' && rel(q)!.base === base), j = sib.indexOf(p), bw = P(base).w;
         if (byId.get(base)!.kind === 'balance') { const [ex, ez] = balanceEnds(bh, BALANCE_TILT)[j === 0 ? 0 : 1]; pos[p.id] = [r(bp[0] + ex + (j > 1 ? (j - 1.5) * 0.06 : 0)), bp[1], r(bp[2] + ez - bh * 0.45 + bh * 0.0125)]; continue; }
         const ws = sib.map(q => PROPS[q.kind].w), tot = ws.reduce((a, b) => a + b, 0), gap = Math.max(0, (bw * 0.9 - tot) / sib.length), k = Math.min(1, bw * 0.95 / tot);
@@ -378,6 +379,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         pos[p.id] = [r(bp[0] + x0 * k), bp[1], r(bp[2] + bh)]; continue;
       }
       if (how === 'in' && big && !section.has(s.id)) { pos[p.id] = [r(bp[0] + P(base).w * 0.3), r(bp[1] - P(base).w * 0.6), bp[2]]; continue; } // inside an opaque thing without a cutaway = invisible: stand in front
+      if (how === 'in' && byId.get(base)!.kind === 'shaft') { pos[p.id] = [bp[0], bp[1], r(bp[2] - 2.95)]; continue; } // stands on the shaft floor (shaft part: 3 m deep)
       pos[p.id] = [bp[0], bp[1], r(how === 'on' ? bp[2] + bh : big ? bp[2] + bh * 0.05 : bp[2] + bh - h * 0.7)];
     }
   }
@@ -429,7 +431,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         break;
       }
       case 'person': case 'asset': objects.push({...base, part: 'asset', asset: p.kind === 'person' ? (p.asset ?? 'man') : (p.asset ?? 'crate'), material: undefined, rot: [0, 0, 20]}); break;
-      case 'arrow': objects.push({...base, part: 'arrow', radius: r(w * 0.3), length: w, loc: at(h)}); break;
+      case 'arrow': { // a measuring arrow: id "diag" = 1.41 x (a square's diagonal vs its side), turn = yaw, color = paint
+        // on a shaft: a measuring arrow from the hole's front-left corner, its side long (diag: corner to corner)
+        const hole = p.place?.startsWith('on:') ? byId.get(p.place.slice(3)) : undefined, side = hole?.kind === 'shaft' ? (PROPS.shaft.w - 0.06) : 0;
+        const L = r((side || w) * (/diag/.test(p.id) ? 1.41 : 1));
+        objects.push({...base, part: 'arrow', radius: r(w * 0.3), length: L, loc: side ? [r(px - side / 2), r(py - side / 2 - (/diag/.test(p.id) ? 0 : 0.12)), r(pz + 0.03)] : at(h), ...(p.turn ? {rot: [0, 0, p.turn] as V3} : {}), ...(p.color ? {color: p.color} : {})}); break;
+      }
       case 'bike': objects.push({...base, part: 'bicycle', radius: r(h / 2.3), color: p.color ?? [0.95, 0.4, 0.65]}); break;
       case 'crowd': objects.push({...base, part: 'crowd', size: [w, r(w * 0.4)], count: 14}); break;
       case 'splash': objects.push({...base, part: 'splash', radius: r(w / 3), length: h}); break;
@@ -492,6 +499,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const focus = heroFocus ? pb.hero!.near : byId.has(pb.focus) ? pb.focus : props[0].id, fp = byId.get(focus)!;
     const g = grow[focus] ?? 1; // giant springs under a building: frame them at their grown size
     let w: number = P(focus).w * g, h: number = P(focus).h * g, [fx, fy, fz] = pos[focus], heroSplash = false;
+    if (fp.kind === 'arrow' && byId.get(fp.place?.slice(3) ?? '')?.kind === 'shaft') w = PROPS.shaft.w * 1.7; // a measuring arrow: frame the whole hole + the diagonal
     const acts: NonNullable<SpecBeat['actions']> = [];
     const add = (oid: string, a: Action, tgt?: string) => {
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
@@ -503,7 +511,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const tz = op ? top(oid) : fz + h;
       switch (a) {
         case 'appear': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'appear', at: [0.12, 0.45]}); break;
-        case 'grow': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'grow', axis: op?.kind === 'map' ? 'x' : 'z', at: [0.12, 0.6]}); break; // a map unrolls sideways
+        case 'grow': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'grow', axis: op?.kind === 'map' || op?.kind === 'arrow' ? 'x' : 'z', at: [0.12, 0.6]}); break; // a map unrolls sideways, an arrow extends
         case 'drop': acts.push({id: oid, do: 'show', at: [0.08, 0.1]}, {id: oid, do: 'move', to: loc, at: [0.1, 0.4]}); break;
         case 'vanish': acts.push({id: oid, do: 'vanish', at: [0.15, 0.5]}, {id: oid, do: 'hide', at: [0.5, 0.52]}); break;
         case 'hide': acts.push({id: oid, do: 'hide', at: [0.8, 0.85]}); break;

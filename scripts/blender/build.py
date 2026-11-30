@@ -496,7 +496,7 @@ def stage_mesh(mb, o, s):
     elif kind == 'street':  # asphalt road with lane dashes, kerbs + sidewalks, a row of facades and street lamps behind
         asph = mat('asphalt', c); side = mat('concrete', (0.5, 0.49, 0.47)); paint = mat('paint_white', (0.85, 0.82, 0.6))
         D = w * 0.45; floor(asph, [w * 8, d, D], T(0, 0, -D / 2))  # deep: a cutaway shows the ground around a shaft
-        for i in range(-12, 13): mb.box(paint, [w * 0.3, d * 0.02, w * 0.002], T(i * w * 0.6, 0, w * 0.001))
+        for i in range(-12, 13): mb.box(paint, [w * 0.3, d * 0.02, w * 0.002], T(i * w * 0.6, -d * 0.3, w * 0.001))  # lane line in front of the props row (it ran through the manhole)
         for sy in (-1, 1):
             mb.box(side, [w * 8, d * 0.5, D], T(0, sy * d * 0.75, w * 0.0175 - D / 2))
             mb.box(mat('concrete', (0.3, 0.29, 0.27)), [w * 8, d * 5, w * 0.02], T(0, sy * d * 3.5, w * 0.005))  # ground beyond the kerbs
