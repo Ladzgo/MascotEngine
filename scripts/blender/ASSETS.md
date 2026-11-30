@@ -28,6 +28,10 @@ Every entry below is CC0: no attribution required (credited anyway). Add only CC
 | tex_rock | PBR texture 1k (rock material) | Poly Haven | CC0 | https://polyhaven.com/a/rock_face_03 |
 | tex_wood | PBR texture 1k (wood, dark_wood) | Poly Haven | CC0 | https://polyhaven.com/a/wood_table_worn |
 | tex_metal | roughness map 1k: scratches + smudges on every metal (wear pass) | Poly Haven | CC0 | https://polyhaven.com/a/metal_plate |
+| tex_rust | PBR texture 1k (rust material) | Poly Haven | CC0 | https://polyhaven.com/a/rusty_metal_02 |
+| tex_brick | PBR texture 1k (brick material) | Poly Haven | CC0 | https://polyhaven.com/a/red_brick_03 |
+| tex_corrugated | PBR texture 1k (corrugated material) | Poly Haven | CC0 | https://polyhaven.com/a/corrugated_iron_02 |
+| tex_paint_metal | PBR texture 1k (painted_steel: chipped green paint) | Poly Haven | CC0 | https://polyhaven.com/a/green_metal_rust |
 | human | comedy hero: bald white mannequin (Idle, Run, Walk, Jump, Death, Punch, Working) | Quaternius | CC0 | https://poly.pizza/m/c3Ibh9I3udk |
 | platformer | cartoon mascot (Wave, Yes, No, Duck, Jump_Idle, HitReact...; not used yet) | Quaternius | CC0 | https://poly.pizza/m/kKtL4zvS3n |
 | car | hatchback | Quaternius | CC0 | https://poly.pizza/m/unqqkULtRU |

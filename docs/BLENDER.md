@@ -149,14 +149,25 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 - **Materials**: aluminium, steel, chrome, dark_metal, brass, copper, paint_white, paint_blue, primer (green zinc chromate), section (beige cut),
   plastic_yellow, rubber, rock, concrete, dirt, wood, dark_wood, grass, glass, dark_glass, water, hot (glowing orange), lamp (emissive), crack,
   facade, velvet, foil, pastry, hickory (tool-handle wood, grain along Z), forged (dark mottled steel), matte_alu (bead-blasted: rivet heads
-  read by shading, not mirror highlights), asphalt (fine dark grain). `color` overrides the base colour.
+  read by shading, not mirror highlights), asphalt (fine dark grain), rust / brick / corrugated / painted_steel (photo PBR sets tex_rust,
+  tex_brick, tex_corrugated, tex_paint_metal; procedural colour without them), galvanized (zinc spangle cells), cast_iron (near-black pitted).
+  `color` overrides the base colour. The planner picks a variant per kind when the plan names no material (`MAT_VARIANTS`, by prop id: pipe
+  steel/galvanized/rust/copper, cylinder, sheet, door, spring, box, manhole = cast_iron) and has props barrel, beam (girder), wall.
 - **Actions** (window `at` = fraction of the beat, default [0.15, 0.85], eased): show, hide (instant), move (`to` or `by`), rotate (`to`/`by` degrees),
   scale (`to`), spin (`turns`, `axis`, optional `by` travel = unscrew), squash (`amount`: shorter in Z, fatter in XY), grow (from nothing along `axis`),
   appear / vanish (scale pop), open (door swing, `amount` degrees), shake (`amount`, `axis`; ends where it started),
   loosen (a nail/screw/nut working loose: stick-slip creep along `by` (holds, then slips, faster towards the end), `turns` about `axis` tied to
   the creep like a thread backing out, buzz of `amount` and a precessing tilt of `wobble` degrees that both grow; ends at rest exactly at `by`;
   curve in `scripts/blender/motion.py`, self-check `python3 scripts/blender/motion.py`; the planner's slide_out / unscrew compile to it), glow / cool / color (per-object
-  material keys), play (character clip `anim`, e.g. Man_Walk, Man_Punch, Idle).
+  material keys), play (character clip `anim`, e.g. Man_Walk, Man_Punch, Idle). A plain action keys only its own channels (move = location,
+  rotate/open = rotation, spin = rotation (+ location with `by`), scale/squash/grow/appear/vanish = scale), so two actions in one window
+  combine (roll = rotate + move + spin; before 2026-11-30 the second one re-keyed the first's end state at its start: a rolling barrel jumped
+  out of frame on the first frame).
+- **Verb -> action** (`VERB_ACTIONS` / `VERB_POSES` in plan.ts): a line the LLM left static (`action: none`, hero pose idle) gets the action
+  of its narration verb (+ MUST SHOW note): works loose -> slide_out, cracks -> crack, vibrates -> shake, flattens -> squash, expands ->
+  swell, falls -> fall, rolls -> roll, pressure -> arrows, stress flows -> flow, heats -> glow, ...; "you sprint" -> run, "you jump" -> jump.
+  Negated verbs ("it can't fall in", "nothing snaps") and hook questions count nothing; a hero line only gets a pose. Verified with stills
+  (scratch plan, all lines `none`): girder crack grows, barrel rolls across the frame, pipe shakes with marks, tank swells, cover spins.
 - **Cross-sections**: big parts (box/plane/mountain/tube/building) are cut in the shader (free per frame: the inside back faces are drawn as one flat
   cap); small parts get a live Manifold boolean (a true solid cap face in front of hole walls).
 

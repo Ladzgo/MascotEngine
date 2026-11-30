@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, framingRepeats} from './spec.js';
-import {compilePlan, lintPlan, Plan} from './plan.js';
+import {compilePlan, lintPlan, MAT_VARIANTS, matVariant, Plan, verbAction} from './plan.js';
 import {episodeBeats, planSpec, writeStock} from './index.js';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -79,6 +79,28 @@ test('blender: variety rule - no shot preset or light twice in a row, lint flags
   }
   assert.deepEqual(s.beats.slice(0, 4).map(b => b.shot.preset), ['close', 'macro', 'close', 'macro']);
   assert.deepEqual(framingRepeats(s), []);
+});
+
+test('blender: the line verb fills a static action / idle pose (verb -> action table)', () => {
+  const cases: [string, string | undefined][] = [['The nail slowly works loose.', 'slide_out'], ['Then the bolt unscrews itself.', 'unscrew'], ['The skin cracks at the corner.', 'crack'],
+    ['The whole wing vibrates.', 'shake'], ['The rivet tail flattens into a button.', 'squash'], ['The cabin expands at altitude.', 'swell'], ['The cover falls into the shaft.', 'fall'],
+    ['Stress flows around the hole.', 'flow'], ['Air pressure pushes outward.', 'arrows'], ['The tip heats up until it glows.', 'glow'], ['It just sits there.', undefined],
+    ["That's why it's round: it can't fall in.", undefined], ['Even the pipes bend, so nothing snaps.', 'tilt'], ['How do you survive a nuclear blast?', undefined]];
+  for (const [t, a] of cases) assert.equal(verbAction(t), a, t);
+  const plan = Plan.parse({hero: {}, sets: [{id: 'a', stage: 'street'}], props: [{id: 'car', kind: 'car', set: 'a'}, {id: 'lid', kind: 'manhole', set: 'a'}],
+    beats: [{i: 1, focus: 'lid', shot: 'close', action: 'none'}, {i: 2, focus: 'hero', shot: 'wide', action: 'none', hero: {pose: 'idle', near: 'car'}}, {i: 3, focus: 'lid', shot: 'medium', action: 'spin'}]});
+  const s = compilePlan(plan, [['The cover cracks in half.'], ['So you sprint to the car.'], ['The cover falls.']].map(([text], k) => ({start: k * 2, end: k * 2 + 2, text})), MATERIALS);
+  assert.ok(s.objects.some(o => o.part === 'crack') && s.beats[0].actions!.some(a => a.do === 'grow')); // none -> crack
+  assert.ok(s.beats[1].actions?.some(a => a.id === 'hero' && a.do === 'play' && a.anim === 'Run') || s.objects.find(o => o.id === 'hero')!.anim === 'Run'); // idle -> run
+  assert.ok(s.beats[2].actions!.some(a => a.id === 'lid' && a.do === 'spin')); // an explicit action wins over the verb
+  assert.equal(s.objects.find(o => o.id === 'lid')!.material, 'cast_iron'); // PBR variant per kind
+});
+
+test('blender: PBR variants - same kind, different ids get different materials; all are build.py materials', () => {
+  const mats = new Set(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => matVariant('pipe', id)));
+  assert.ok(mats.size >= 2);
+  for (const v of Object.values(MAT_VARIANTS).flat()) assert.ok((MATERIALS as readonly string[]).includes(v!), v);
+  assert.equal(matVariant('nail', 'x'), 'steel'); // kinds without variants keep their default
 });
 
 test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, toon look', () => {

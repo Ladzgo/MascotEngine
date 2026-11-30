@@ -15,6 +15,7 @@ export const PROPS = {
   pipe: {w: 3, h: 0.2, mat: 'steel'}, device: {w: 0.08, h: 0.15, mat: 'dark_metal'}, drawer: {w: 0.5, h: 0.15, mat: 'dark_wood'}, cabin: {w: 6, h: 4.5, mat: 'wood'},
   smoke: {w: 8, h: 30, mat: 'section'}, manhole: {w: 0.7, h: 0.06, mat: 'dark_metal'}, shaft: {w: 0.8, h: 0.1, mat: 'concrete'}, person: {w: 0.6, h: 1.8, mat: 'steel'},
   arrow: {w: 0.5, h: 0.06, mat: 'paint_blue'}, asset: {w: 0.6, h: 0.6, mat: 'steel'},
+  barrel: {w: 0.6, h: 0.9, mat: 'painted_steel'}, beam: {w: 4, h: 0.3, mat: 'rust'}, wall: {w: 4, h: 2.5, mat: 'brick'},
   // comedy track (ref G, shape backfire_chain): CC0 models (scripts/blender/assets.json) and stylised inserts
   car: {w: 4.2, h: 1.5, mat: 'paint_white', asset: 'car'}, boat: {w: 4, h: 1.6, mat: 'paint_white', asset: 'boat'}, ferry: {w: 40, h: 14, mat: 'paint_white', asset: 'ferry'},
   port: {w: 40, h: 20, mat: 'paint_white', asset: 'port'}, bed: {w: 2.1, h: 0.9, mat: 'paint_white', asset: 'bed'}, helicopter: {w: 10, h: 3.5, mat: 'paint_white', asset: 'helicopter'},
@@ -22,6 +23,16 @@ export const PROPS = {
   gauge: {w: 0.5, h: 0.5, mat: 'chrome'}, sign: {w: 3, h: 0.6, mat: 'paint_white'}, phone: {w: 0.08, h: 0.16, mat: 'dark_metal'}, card: {w: 0.14, h: 0.2, mat: 'paint_white'},
 } as const;
 export type PropKind = keyof typeof PROPS;
+/** PBR variants per kind when the plan names no material: picked by the prop id, so two pipes (or two videos' pipes) differ */
+export const MAT_VARIANTS: Partial<Record<PropKind, string[]>> = {
+  box: ['wood', 'dark_wood', 'corrugated'], pipe: ['steel', 'galvanized', 'rust', 'copper'], cylinder: ['steel', 'galvanized', 'painted_steel', 'rust'],
+  sheet: ['aluminium', 'galvanized', 'matte_alu'], manhole: ['cast_iron'], door: ['steel', 'painted_steel', 'galvanized'], spring: ['chrome', 'steel', 'painted_steel'],
+  barrel: ['painted_steel', 'rust', 'galvanized', 'plastic_yellow'], beam: ['rust', 'painted_steel', 'galvanized'], wall: ['brick', 'concrete', 'corrugated'],
+};
+export function matVariant(kind: PropKind, pid: string): string {
+  const v = MAT_VARIANTS[kind];
+  return v ? v[[...pid].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % v.length] : PROPS[kind].mat;
+}
 export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
   'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle'] as const;
@@ -109,12 +120,61 @@ place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>"
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
 Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks.
+The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
 Rules: one set per real place (usually 2-5 sets; never more than 2 lines in a row in the same set: cut to another place, a second bench, a cutaway); compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
 Output ONLY JSON in this form. Two examples from OTHER episodes (copy the form, not their sets or props):
 "Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
 "Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}`;
+}
+
+/** Verb in the line -> action / hero pose: the LLM often leaves a line static ("the nail backs out" with action none, "you sprint" idle).
+ *  compilePlan fills only an empty action (none) / an idle pose; first match wins (specific before generic). hit/swap need a target: not here. */
+export const VERB_ACTIONS: [RegExp, Action][] = [
+  [/\bunscrew|\bscrew(s|ed)? (out|off)|\bthreads? back|\bbacks? off/, 'unscrew'],
+  [/\b(slides?|slid|backs?|works?|worked|creeps?|shakes?) (out|loose)|\bpops? out|\bloosen|\bpulls? out/, 'slide_out'],
+  [/\bcrack|\bsplit|\bfractur|\bbreaks?\b|\bsnaps?\b|\btears?\b/, 'crack'],
+  [/\bsplash/, 'splash'],
+  [/\bweld|\bsparks?\b|\bgrind/, 'sparks'],
+  [/\bglow|\bred.hot|\bheats? up|\bmelts?\b|\bburns?\b|\bsizzl/, 'glow'],
+  [/\bcool(s|ed)? (down|off)|\bfreez|\bquench/, 'cool'],
+  [/\bsquash|\bflatten|\bcrush|\bcompress|\bsquish|\bpress(es|ed)? (down|flat)|\bmushroom/, 'squash'],
+  [/\bswell|\bexpand|\binflat|\bballoon|\bbulg/, 'swell'],
+  [/\bpuls|\bbreath|\bthrob|\bflex/, 'pulse'],
+  [/\bfalls?\b|\bfell\b|\bdrops? (off|out|down|away)|\bcollaps|\btopple|\bsinks?\b|\btumbl|\bplung/, 'fall'],
+  [/\blifts?\b|\braises?\b|\bhoist|\bpicks? up|\brises?\b/, 'lift'],
+  [/\brolls?\b|\brolling/, 'roll'],
+  [/\bspins?\b|\brotat|\btwist|\bturns? (round|around)|\bwhirl/, 'spin'],
+  [/\btilts?\b|\bleans?\b|\btips? over|\bbends?\b/, 'tilt'],
+  [/\bopens?\b|\bswings? open/, 'open'],
+  [/\bpush|\bpressure|\bblast|\bexplod|\bpuffs?\b|\bblows? out/, 'arrows'],
+  [/\bstress|\bforces? (run|flow)|\bflows?\b|\bload (runs|spreads)/, 'flow'],
+  [/\bshak|\bvibrat|\brattl|\bwobbl|\bjitter|\btrembl|\bbuzz/, 'shake'],
+  [/\bappears?\b|\bpops? up|\bshows? up|\bemerg/, 'appear'],
+  [/\bvanish|\bdisappear/, 'vanish'],
+  [/\bgrows?\b|\bbuilds? up/, 'grow'],
+  [/\bwalks?\b|\bstroll/, 'walk'],
+  [/\bdrives?\b|\bspeeds? (off|away)/, 'drive'],
+  [/\bflies\b|\bfly\b|\btakes? off/, 'fly'],
+];
+export const VERB_POSES: [RegExp, keyof typeof HERO_POSES][] = [
+  [/\bfalls?\b|\bfell\b|\btrip|\blands?\b|\bcrash|\btumbl|\bslips?\b/, 'fall'],
+  [/\bjump|\bleap|\bhops?\b|\bdives?\b|\bvault/, 'jump'],
+  [/\bruns?\b|\bsprint|\brush|\bdash|\bchase|\bflee/, 'run'],
+  [/\bpunch|\bsmash|\bkicks?\b|\bslaps?\b|\bhits?\b/, 'punch'],
+  [/\bwalks?\b|\bstroll|\bsneak|\bsteps?\b/, 'walk'],
+  [/\bwork|\bfix|\bpedal|\bcook|\btyp(e|ing)|\bdigs?\b|\bscrub|\brepair/, 'work'],
+];
+/** a negated verb ("it can't fall in", "nothing snaps") and a hook question ("...from a nuclear blast?") show no action */
+const asserted = (text: string) => text.toLowerCase().replace(/\b(can't|cannot|won't|doesn't|don't|didn't|never|not|no|nothing|without)\s+(\w+\s+)?\w+/g, ' ');
+const firstVerb = <T>(table: [RegExp, T][], text: string) => { const t = asserted(text); return table.find(([re]) => re.test(t))?.[1]; };
+export const verbAction = (text: string) => /\?\s*$/.test(text.trim()) ? undefined : firstVerb(VERB_ACTIONS, text);
+/** the plan line with its empty action / idle pose filled from the narration's verb (a hero line: only his pose, not his prop's action) */
+function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beats'][number] {
+  const text = /\?\s*$/.test(line.trim()) ? see : `${line} ${see}`; // a hook question: only its MUST SHOW note counts
+  const action = b.action === 'none' && b.focus !== 'hero' ? (text.trim() ? verbAction(text) : undefined) ?? 'none' : b.action;
+  return {...b, action, ...(b.hero?.pose === 'idle' ? {hero: {...b.hero, pose: firstVerb(VERB_POSES, text) ?? 'idle'}} : {})};
 }
 
 /** the prop a line is about (its set is where the camera goes): the focus, or where the hero is when the camera frames him */
@@ -166,7 +226,7 @@ export const LIGHTS = [
 ] as const;
 
 /** Plan + beat timing -> a validated build.py spec without framing repeats. */
-export function compilePlan(plan: Plan, beats: {start: number; end: number; text: string}[], materials: readonly string[], o: {cutSec?: number} = {}): Spec {
+export function compilePlan(plan: Plan, beats: {start: number; end: number; text: string; see?: string}[], materials: readonly string[], o: {cutSec?: number} = {}): Spec {
   const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k);
   let sets = plan.sets.filter((s, k) => plan.sets.findIndex(q => q.id === s.id) === k);
   for (const p of props) if (!sets.some(s => s.id === p.set)) p.set = sets[0].id;
@@ -207,7 +267,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // ---- objects
   const objects: SpecObject[] = [];
   for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(section.has(s.id) && ['street', 'hangar', 'workshop', 'runway'].includes(s.stage) ? {cut: true} : {})}); // solid floors only: a cut terrain surface shows sky
-  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : PROPS[p.kind].mat) as SpecObject['material'];
+  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : matVariant(p.kind, p.id)) as SpecObject['material'];
   for (const p of props) {
     const {w, h} = PROPS[p.kind], [px, py, pz] = pos[p.id];
     const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {}), ...(grow[p.id] ? {scale: r(grow[p.id])} : {})};
@@ -237,6 +297,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         break;
       }
       case 'pipe': objects.push({...base, part: 'cylinder', radius: h / 2, length: w, rot: [0, 90, 0], loc: [r(px - w / 2), py, r(pz + h / 2)]}); break;
+      case 'barrel': objects.push({...base, part: 'cylinder', radius: w / 2, length: h, bevel: 0.02}); break;
+      case 'beam': objects.push({...base, part: 'box', size: [w, 0.2, h], loc: at(h / 2), bevel: 0.01}); break; // a steel girder lying on the floor
+      case 'wall': objects.push({...base, part: 'box', size: [w, 0.3, h], loc: at(h / 2), bevel: 0.01}); break;
       case 'device': objects.push({...base, part: 'device', device: 'phone', size: [w, r(w / 9), h]}); break;
       case 'drawer': objects.push({...base, part: 'drawer', size: [w, r(w * 0.8), h]}); break;
       case 'cabin': objects.push({...base, part: 'cabin', size: [6, 4.5, 2.6], material: p.material === 'foil' ? 'foil' : undefined}); break;
@@ -291,7 +354,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   let sectionOn = false, prevFocus = '', prevShot = '';
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
-    const pb = plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)];
+    const pb = withVerbs(plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)], beats[k].text, beats[k].see);
     const heroOn = !!hero && !!pb.hero && byId.has(pb.hero.near), heroFocus = heroOn && pb.focus === 'hero';
     const focus = heroFocus ? pb.hero!.near : byId.has(pb.focus) ? pb.focus : props[0].id, fp = byId.get(focus)!;
     const g = grow[focus] ?? 1; // giant springs under a building: frame them at their grown size
@@ -321,7 +384,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'cool': acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
         case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85]}); break;
         case 'tilt': acts.push({id: oid, do: 'rotate', by: [0, 70, 0], at: [0.15, 0.7]}); break;
-        case 'roll': acts.push({id: oid, do: 'rotate', by: [90, 0, 0], at: [0.05, 0.2]}, {id: oid, do: 'move', by: [r(size * 4), 0, r(size / 2)], at: [0.2, 0.9]}, {id: oid, do: 'spin', axis: 'y', turns: 2, at: [0.2, 0.9]}); break;
+        case 'roll': { // tips onto its side (axis along Y), rolls along +X on its radius; framed on its path, later lines find it there
+          const by: V3 = [r(size * 4), 0, r(op ? PROPS[op.kind].w / 2 : size / 2)];
+          acts.push({id: oid, do: 'rotate', by: [90, 0, 0], at: [0.05, 0.2]}, {id: oid, do: 'move', by, at: [0.2, 0.9]}, {id: oid, do: 'spin', axis: 'y', turns: 2, at: [0.2, 0.9]});
+          if (pos[oid]) pos[oid] = [r(pos[oid][0] + by[0]), pos[oid][1], pos[oid][2]]; break;
+        }
         case 'pulse': for (const [u0, u1, s] of [[0.1, 0.3, 1.15], [0.3, 0.5, 1], [0.5, 0.7, 1.15], [0.7, 0.9, 1]] as const) acts.push({id: oid, do: 'scale', to: s, at: [u0, u1]}); break;
         case 'swell': acts.push({id: oid, do: 'scale', to: 1.15, at: [0.15, 0.7]}); break;
         case 'shake': {

@@ -200,6 +200,20 @@ def make_material(kind, color=None):
         v = tex_coord(nt, 6.0); vo = nt.nodes.new('ShaderNodeTexVoronoi'); nt.links.new(v, vo.inputs['Vector'])
         bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.5; nt.links.new(vo.outputs['Distance'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
     elif kind == 'facade': m, nt, b = principled(kind, (0.9, 0.9, 0.9), 0.0, 0.4); stripes(nt, b, c or (0.88, 0.88, 0.86), (0.02, 0.035, 0.05), 6)
+    # photo PBR sets (MATERIAL_TEX) with a procedural fallback colour when the texture is not downloaded
+    elif kind == 'rust': m, nt, b = principled(kind, c or (0.32, 0.14, 0.06), 0.35, 0.8); noise_mix(nt, b, (0.22, 0.09, 0.04), c or (0.45, 0.22, 0.09), 6, 8, (0.7, 0.95), 0.2)
+    elif kind == 'brick': m, nt, b = principled(kind, c or (0.42, 0.14, 0.08), 0.0, 0.85)
+    elif kind == 'corrugated': m, nt, b = principled(kind, c or (0.55, 0.56, 0.57), 0.8, 0.45)
+    elif kind == 'painted_steel': m, nt, b = principled(kind, c or (0.12, 0.3, 0.2), 0.1, 0.55)
+    elif kind == 'galvanized':  # hot-dip zinc: crystal spangle cells, each a slightly different grey and roughness
+        m, nt, b = principled(kind, c or (0.7, 0.72, 0.73), 1.0, 0.35)
+        vo = nt.nodes.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 110; nt.links.new(tex_coord(nt, 1.0), vo.inputs['Vector'])
+        mr_ = nt.nodes.new('ShaderNodeMapRange'); mr_.inputs['To Min'].default_value, mr_.inputs['To Max'].default_value = 0.22, 0.5
+        nt.links.new(vo.outputs['Color'], mr_.inputs['Value']); nt.links.new(mr_.outputs['Result'], b.inputs['Roughness'])
+        rp = nt.nodes.new('ShaderNodeValToRGB'); e0, e1 = rp.color_ramp.elements; cc = c or (0.7, 0.72, 0.73)
+        e0.color, e1.color = (*(x * 0.8 for x in cc), 1), (*cc, 1); nt.links.new(vo.outputs['Color'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], b.inputs['Base Color'])
+    elif kind == 'cast_iron':  # sand-cast: near-black, rough, fine pitted bump (manhole covers, engine blocks)
+        m, nt, b = principled(kind, c or (0.08, 0.08, 0.085), 0.85, 0.7); noise_mix(nt, b, (0.05, 0.05, 0.055), c or (0.12, 0.115, 0.11), 60, 6, (0.6, 0.85), 0.35)
     elif kind == 'cloud_sea':
         m, nt, b = principled(kind, (1, 1, 1), 0.0, 0.9)
         v = tex_coord(nt, spec.get('world', {}).get('cloud_scale', 0.004)); n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Detail'].default_value = 12; n.inputs['Roughness'].default_value = 0.6
@@ -215,7 +229,9 @@ def make_material(kind, color=None):
 # photo textures (CC0 Poly Haven, scripts/blender/assets.json tex_*): kind -> (texture set, metres per tile, tint).
 # Box-mapped in object space; the procedural look stays when the set is not downloaded or spec "textures": false.
 MATERIAL_TEX = {'asphalt': ('tex_asphalt', 3.0, None), 'concrete': ('tex_concrete', 2.5, None), 'rock': ('tex_rock', 6.0, None),
-                'wood': ('tex_wood', 1.2, None), 'dark_wood': ('tex_wood', 1.2, (0.15, 0.15, 0.15))}  # grass: tex_grass tiled visibly over km-wide terrain, kept procedural
+                'wood': ('tex_wood', 1.2, None), 'dark_wood': ('tex_wood', 1.2, (0.15, 0.15, 0.15)),
+                'rust': ('tex_rust', 1.5, None), 'brick': ('tex_brick', 2.0, None), 'corrugated': ('tex_corrugated', 2.0, None),
+                'painted_steel': ('tex_paint_metal', 1.5, None)}  # grass: tex_grass tiled visibly over km-wide terrain, kept procedural
 
 def photo_tex(nt, b, name, tile, tint, c):
     d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', name)
@@ -1281,10 +1297,15 @@ for m in list(bpy.data.materials) if WEAR else []:
         nt.links.new(rr.outputs['Result'], rg)
 
 # ---------------------------------------------------------------- object animation
-def key_state(oid, frame):
+def key_state(oid, frame, paths=('location', 'rotation_euler', 'scale')):
     ob, st = OBJ[oid], STATE[oid]
     ob.location, ob.rotation_euler, ob.scale = st['loc'], Euler(st['rot']), st['scale']
-    for path in ('location', 'rotation_euler', 'scale'): ob.keyframe_insert(path, frame=frame)
+    for path in paths: ob.keyframe_insert(path, frame=frame)
+
+# the channels a plain action keys: a roll (rotate + move in one window) or a fall (move + tilt) must not re-key the other's
+# channel at its start frame (that key held the already-moved state: the barrel jumped to its end spot on the first frame)
+ACTION_PATHS = {'move': ('location',), 'rotate': ('rotation_euler',), 'open': ('rotation_euler',), 'spin': ('rotation_euler', 'location'),
+                'scale': ('scale',), 'squash': ('scale',), 'grow': ('scale',), 'appear': ('scale',), 'vanish': ('scale',)}
 
 def key_visible(oid, frame, visible):
     ob = OBJ[oid]; ob.hide_render = not visible; ob.hide_viewport = not visible
@@ -1338,7 +1359,9 @@ for b in spec['beats']:
                 r = Vector(r0); r[i] += sp; r[tilt_ax[0]] += math.radians(tx); r[tilt_ax[1]] += math.radians(ty)
                 st['loc'], st['rot'] = base + by * c + Vector(jit), r; key_state(oid, f0 + k)
             continue
-        key_state(oid, f0)
+        paths = ACTION_PATHS.get(do, ('location', 'rotation_euler', 'scale'))
+        if do == 'spin' and 'by' not in a: paths = ('rotation_euler',)
+        key_state(oid, f0, paths)
         if do == 'move': st['loc'] = Vector(a['to']) if 'to' in a else st['loc'] + Vector(a['by'])
         elif do == 'rotate': st['rot'] = Vector([math.radians(x) for x in a['to']]) if 'to' in a else st['rot'] + Vector([math.radians(x) for x in a['by']])
         elif do == 'scale': v = a['to']; st['scale'] = Vector(v if isinstance(v, list) else [v] * 3)
@@ -1349,14 +1372,14 @@ for b in spec['beats']:
             k = a.get('amount', 0.5); s = Vector(st['scale']); st['scale'] = Vector((s.x * (1 + k), s.y * (1 + k), s.z * (1 - k)))
         elif do == 'grow':  # from nothing along one axis (crack, weld bead)
             i = AXIS[a.get('axis', 'x')]; s = Vector(st['scale']); s0 = Vector(s); s0[i] = 0.001
-            st['scale'] = s0; key_state(oid, f0); st['scale'] = s
+            st['scale'] = s0; key_state(oid, f0, paths); st['scale'] = s
         elif do == 'appear':
-            s = Vector(st['scale']); st['scale'] = s * 0.001; key_state(oid, f0); st['scale'] = s
+            s = Vector(st['scale']); st['scale'] = s * 0.001; key_state(oid, f0, paths); st['scale'] = s
         elif do == 'vanish': st['scale'] = Vector(st['scale']) * 0.001
         elif do == 'open':  # door swing about its hinge (local Z)
             r = Vector(st['rot']); r[2] += math.radians(a.get('amount', -100)); st['rot'] = r
         else: raise SystemExit(f'unknown action {do}')
-        key_state(oid, f1)
+        key_state(oid, f1, paths)
 
 def action_fcurves(act):  # Blender < 4.4: act.fcurves; 4.4+/5.x layered actions: per strip channelbags
     if hasattr(act, 'fcurves'): return list(act.fcurves)
