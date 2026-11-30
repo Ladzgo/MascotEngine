@@ -23,7 +23,7 @@ import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
 import {acquire, etaMs, laneOf, release} from './lanes.js';
 import {engineState} from '../src/engine/make.js';
-import {ledgerFor, scoreCard} from '../src/engine/ledger.js';
+import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
 import {hookVariants} from '../src/hooks/hookLab.js';
 import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
@@ -1031,6 +1031,11 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         try { return json(res, 201, {id: savePreset(String(b.id ?? ''), c)}); } catch (e) { throw new HttpError(422, (e as Error).message); }
       }
       if (m === 'DELETE' && p.length === 2) { try { deletePreset(p[1]); } catch (e) { throw new HttpError(422, (e as Error).message); } return json(res, 200, {ok: true}); }
+    }
+    if (p[0] === 'quality' && p.length === 1 && m === 'GET') { // quality dashboard: ledger history + a live card for every final not in the ledger yet
+      const rows = readLedger(), have = new Set(rows.map(r => r.id));
+      for (const id of fs.readdirSync(EPISODES).filter(x => ID_RE.test(x) && !have.has(x))) { const c = scoreCard(`${EPISODES}${id}`); if (c) rows.push({...c, id, at: c.qaAt, flag: null}); }
+      return json(res, 200, rows.sort((a, b) => a.at.localeCompare(b.at)));
     }
     if (p[0] === 'channels') return await channelApi(req, res, url, p, m);
     if (p[0] === 'clips' && m === 'GET') {
