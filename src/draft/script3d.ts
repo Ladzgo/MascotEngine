@@ -376,6 +376,8 @@ Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "qu
     messages.push({role: 'assistant', content: JSON.stringify({lines: best.lines})}, {role: 'user', content: `Fix these problems and output the FULL JSON again, ALL ${best.lines.length}+ lines (keep the lines that have no problem word for word):\n- ${best.issues.join('\n- ')}`});
   }
   if (!best) throw new Error('script3d: no usable draft');
+  // with the Groq day quota spent the local fallback wrote 4-line scripts; writing those files would only hide the failure from make3d
+  if (best.lines.length < 9) throw new Error(`script3d: best draft has ${best.lines.length} lines (writer model failing? check the Groq quota), nothing written`);
   return {plan, facts, steps, punch, ...best};
 }
 

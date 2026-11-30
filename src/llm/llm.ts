@@ -184,10 +184,14 @@ async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages
   let res: Response | undefined;
   for (const model of models) {
     // LLM_REASONING_EFFORT=low cuts gpt-oss reasoning tokens, which count against Groq's 200k tokens/day per model
-    const body = JSON.stringify({model, temperature: 0.6, max_tokens: 4096, ...(json ? {response_format: {type: 'json_object'}} : {}), ...(env.LLM_REASONING_EFFORT && /gpt-oss/.test(model) ? {reasoning_effort: env.LLM_REASONING_EFFORT} : {}), messages: [{role: 'system', content: system}, ...messages]});
+    const mk = (jsonMode: boolean, max: number) => JSON.stringify({model, temperature: 0.6, max_tokens: max, ...(jsonMode ? {response_format: {type: 'json_object'}} : {}), ...(env.LLM_REASONING_EFFORT && /gpt-oss/.test(model) ? {reasoning_effort: env.LLM_REASONING_EFFORT} : {}), messages: [{role: 'system', content: system}, ...messages]});
+    let body = mk(json, 4096), relaxed = false;
     // Groq's free tier allows ~8k tokens per MINUTE per model: most 429s clear in seconds (retry-after), only a "per day" one means the quota is spent
     for (let attempt = 0; attempt < 4; attempt++) {
       res = await fetch(c.url, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${key}`}, body, signal: AbortSignal.timeout(120000)});
+      // gpt-oss reasoning eats the 4096 budget on long JSON (11+ script lines) and Groq answers 400 json_validate_failed; callers parse with
+      // extractJson anyway, so retry once without JSON mode and with room to finish instead of falling back to a weak local model
+      if (res.status === 400 && json && !relaxed && /json_validate_failed|Failed to validate JSON/.test(await res.clone().text().catch(() => ''))) { body = mk(false, 8192); relaxed = true; attempt--; continue; }
       if (res.status !== 429 || attempt === 3) break;
       const daily = /per day|\b(?:TPD|RPD)\b/i.test(await res.clone().text().catch(() => ''));
       if (daily) break;
