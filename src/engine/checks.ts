@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {Plan, lintPlan} from '../blender/plan.js';
+import {Episode} from '../schema.js';
+import {numeralize} from '../pipeline/speech.js';
+import {scriptHash, sentenceBlock} from '../draft/meaning.js';
+import {slopHits} from '../draft/critic.js';
+import {truthGates} from '../draft/truth.js';
 
 export type Check = {problems: string[]; inputs: string[]};
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -84,4 +89,75 @@ export function visualsCheck(epDir: string, o: {track: string; assetsDir?: strin
     }
   }
   return {problems, inputs};
+}
+
+/** Narration as every later step sees it (loadEpisode numeralizes), so the one-sentence hash matches the one QA and render use. */
+function narration(epDir: string): {ep: Episode; lines: string[]} | null {
+  const raw = readJson<unknown>(path.join(epDir, 'episode.json')), p = raw ? Episode.safeParse(raw) : undefined;
+  if (!p?.success || !p.data.scenes.length) return null;
+  const scenes = p.data.scenes.map(s => ({...s, narration: numeralize(s.narration)})) as Episode['scenes'];
+  return {ep: {...p.data, scenes}, lines: scenes.map(s => s.narration)};
+}
+
+/** Script gate: a one-sentence verdict for exactly this script that passed, no stock AI phrases, every line with a number has a source,
+ *  and the deterministic truth checks (arithmetic between lines, a pronoun with no person) pass. */
+export function scriptCheck(epDir: string): Check {
+  const sentFile = path.join(epDir, 'sentence.json'), linesFile = path.join(epDir, 'lines.json');
+  const inputs = [path.join(epDir, 'episode.json'), sentFile, linesFile];
+  const n = narration(epDir);
+  if (!n) return {problems: ['episode.json missing, invalid or without scenes'], inputs};
+  const problems: string[] = [], v = readJson<{ok?: boolean; hash?: string; why?: string}>(sentFile), comedy = n.ep.style?.shape === 'backfire_chain';
+  if (!v && comedy) { /* the one-sentence judge is written for explainers; a backfire chain is checked only when a verdict exists */ }
+  else if (!v) problems.push('no one-sentence verdict (sentence.json): run scripts/qa/meaning.ts <id> --sentence-only with an LLM');
+  else if (v.hash !== scriptHash(n.lines)) problems.push('one-sentence verdict is for an older script: run scripts/qa/meaning.ts <id> --sentence-only');
+  else { const why = sentenceBlock(v, n.lines); if (why) problems.push(why); }
+  n.lines.forEach((l, i) => { for (const h of slopHits(l)) problems.push(`line ${i + 1}: stock phrase "${h}"`); });
+  // a line's source: lines.json "source" (3d), or the source video's "quote" it paraphrases (commentary); comedy (backfire) is fiction, its numbers are no claims
+  const src = readJson<{lines?: {source?: string; quote?: string}[]}>(linesFile)?.lines;
+  if (!comedy) n.lines.forEach((l, i) => {
+    if (/\d(?![\dA-Za-z])/.test(l) && !(src ? (src[i]?.source || src[i]?.quote)?.trim() : n.ep.sources.length)) problems.push(`line ${i + 1}: number with no source (${src ? 'lines.json "source" or "quote"' : 'episode.json "sources"'})`);
+  });
+  const said = n.lines.flatMap(l => (l.match(/\d[\d,.]*/g) ?? []).map(x => Number(x.replace(/,/g, ''))));
+  problems.push(...truthGates(n.ep, said).dropped.map(d => `truth: ${d}`));
+  return {problems, inputs};
+}
+
+/** Voice gate (tts + direct): timings for every scene with words in each, the director timeline for the same scenes, total 20-60 s. */
+export function voiceCheck(epDir: string, o: {minSec?: number; maxSec?: number} = {}): Check {
+  const tFile = path.join(epDir, 'build', 'timings.json'), dFile = path.join(epDir, 'build', 'decisions.json');
+  const inputs = [path.join(epDir, 'episode.json'), tFile, dFile], n = narration(epDir)?.lines.length ?? 0, problems: string[] = [];
+  const t = readJson<{total: number; scenes: {words?: unknown[]}[]}>(tFile), d = readJson<{scenes: unknown[]}>(dFile);
+  const [lo, hi] = [o.minSec ?? 20, o.maxSec ?? 60];
+  if (!n) problems.push('episode.json missing or without scenes');
+  if (!t) problems.push('build/timings.json missing: run tts');
+  else {
+    if (t.scenes.length !== n) problems.push(`timings has ${t.scenes.length} scenes, episode ${n}: re-run tts`);
+    t.scenes.forEach((s, i) => { if (!s.words?.length) problems.push(`scene ${i + 1} is not voiced (no words)`); });
+    if (!(t.total >= lo && t.total <= hi)) problems.push(`voice is ${Number(t.total).toFixed(1)} s, must be ${lo}-${hi} s`);
+  }
+  if (!d) problems.push('build/decisions.json missing: run direct --final');
+  else if (d.scenes.length !== n) problems.push(`decisions has ${d.scenes.length} scenes, episode ${n}: re-run direct`);
+  return {problems, inputs};
+}
+
+const mtime = (f: string) => fs.statSync(f, {throwIfNoEntry: false})?.mtimeMs;
+export const finalFile = (epDir: string) => path.join(epDir, 'build', `${path.basename(path.resolve(epDir))}-final.mp4`);
+
+/** Assemble gate: the final render exists and is newer than the timeline and the clips list it was made from. */
+export function assembleCheck(epDir: string): Check {
+  const fin = finalFile(epDir), inputs = [fin, path.join(epDir, 'build', 'decisions.json'), path.join(epDir, 'stock.json')];
+  const t = mtime(fin);
+  if (t === undefined) return {problems: [`${path.basename(fin)} missing: run render --final`], inputs};
+  const older = inputs.slice(1).filter(f => (mtime(f) ?? 0) > t).map(f => path.basename(f));
+  return {problems: older.length ? [`final render is older than ${older.join(', ')}: re-render`] : [], inputs};
+}
+
+/** QA gate: build/qa.json from scripts/qa/qa.ts, measured on this final render after it was made, with every check passing. */
+export function qaCheck(epDir: string): Check {
+  const fin = finalFile(epDir), qf = path.join(epDir, 'build', 'qa.json'), inputs = [fin, qf];
+  const r = readJson<{ok: boolean; file?: string; checks: {name: string; ok: boolean; value: string}[]}>(qf);
+  if (!r) return {problems: ['build/qa.json missing: run npm run qa'], inputs};
+  if (r.file && path.resolve(r.file) !== path.resolve(fin)) return {problems: [`qa measured ${path.basename(r.file)}, not the final render`], inputs};
+  if ((mtime(qf) ?? 0) < (mtime(fin) ?? Infinity)) return {problems: ['qa.json is older than the final render: run npm run qa'], inputs};
+  return {problems: r.checks.filter(c => !c.ok).map(c => `${c.name}: ${c.value}`), inputs};
 }

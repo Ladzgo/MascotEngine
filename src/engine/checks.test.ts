@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {clipProblems, clipStats, parseStats, visualsCheck} from './checks.js';
+import {assembleCheck, clipProblems, clipStats, finalFile, parseStats, qaCheck, scriptCheck, visualsCheck, voiceCheck} from './checks.js';
+import {scriptHash} from '../draft/meaning.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'checks-'));
 /** tiny lavfi clip: color = flat, testsrc = moving pattern, a looped still frame = frozen */
@@ -54,4 +55,56 @@ test('visualsCheck: every beat clip from stock.json; stock track only beats with
   assert.ok(c.inputs.includes(path.join(assets, 'stock-cache/a.mp4')));
   assert.deepEqual(visualsCheck(ep, {track: 'stock', assetsDir: assets}).problems.map(p => p.split(':')[0]), ['beat 2']);
   assert.match(visualsCheck(ep, {track: '3d', assetsDir: assets}).problems.join(), /plan\.json missing/);
+});
+
+const epDir = (name: string, lines: string[], extra: object = {}) => {
+  const d = path.join(tmp, name);
+  fs.mkdirSync(path.join(d, 'build'), {recursive: true});
+  fs.writeFileSync(path.join(d, 'episode.json'), JSON.stringify({id: name, title: 't', scenes: lines.map(narration => ({type: 'talk', narration})), ...extra}));
+  return d;
+};
+
+test('scriptCheck: verdict for this script, slop, unsourced numbers', () => {
+  const lines = ['Why are windows round?', 'Corners crack after 9000 flights.', 'Round ones spread the stress.'];
+  const d = epDir('s1', lines);
+  assert.match(scriptCheck(d).problems.join(), /no one-sentence verdict/);
+  fs.writeFileSync(path.join(d, 'sentence.json'), JSON.stringify({ok: false, why: 'no single takeaway', hash: scriptHash(lines)}));
+  assert.match(scriptCheck(d).problems.join(), /one-sentence check failed/);
+  fs.writeFileSync(path.join(d, 'sentence.json'), JSON.stringify({ok: true, hash: 'old'}));
+  assert.match(scriptCheck(d).problems.join(), /older script/);
+  fs.writeFileSync(path.join(d, 'sentence.json'), JSON.stringify({ok: true, hash: scriptHash(lines)}));
+  assert.deepEqual(scriptCheck(d).problems, ['line 2: number with no source (episode.json "sources")']);
+  fs.writeFileSync(path.join(d, 'lines.json'), JSON.stringify({lines: [{}, {source: 'https://en.wikipedia.org/wiki/X'}, {}]}));
+  assert.deepEqual(scriptCheck(d).problems, []);
+  const s = epDir('s2', ['Let\'s dive into windows.', 'Round.'], {style: {format: '3d', shape: 'backfire_chain'}});
+  assert.ok(scriptCheck(s).problems.every(p => /^line 1: stock phrase .*dive into/.test(p))); // comedy: no verdict needed
+});
+
+test('voiceCheck: timings + decisions per scene, 20-60 s', () => {
+  const d = epDir('v1', ['a b', 'c d']);
+  assert.equal(voiceCheck(d).problems.length, 2);
+  fs.writeFileSync(path.join(d, 'build/timings.json'), JSON.stringify({total: 12, scenes: [{words: [{w: 'a'}]}, {words: []}]}));
+  fs.writeFileSync(path.join(d, 'build/decisions.json'), JSON.stringify({scenes: [{}, {}]}));
+  assert.deepEqual(voiceCheck(d).problems, ['scene 2 is not voiced (no words)', 'voice is 12.0 s, must be 20-60 s']);
+  fs.writeFileSync(path.join(d, 'build/timings.json'), JSON.stringify({total: 30, scenes: [{words: [{w: 'a'}]}, {words: [{w: 'c'}]}]}));
+  assert.deepEqual(voiceCheck(d).problems, []);
+});
+
+test('assembleCheck + qaCheck: final newer than its inputs, qa.json on this final and passing', () => {
+  const d = epDir('a1', ['x']), fin = finalFile(d), qf = path.join(d, 'build/qa.json');
+  assert.match(assembleCheck(d).problems.join(), /missing/);
+  fs.writeFileSync(path.join(d, 'stock.json'), '{}');
+  fs.writeFileSync(fin, 'v');
+  const past = new Date(Date.now() - 60000);
+  fs.utimesSync(fin, past, past);
+  assert.match(assembleCheck(d).problems.join(), /older than stock\.json/);
+  const soon = new Date(Date.now() + 60000);
+  fs.utimesSync(fin, soon, soon);
+  assert.deepEqual(assembleCheck(d).problems, []);
+  assert.match(qaCheck(d).problems.join(), /qa\.json missing/);
+  fs.writeFileSync(qf, JSON.stringify({ok: false, file: fin, checks: [{name: 'pace', ok: false, value: '150 wpm'}, {name: 'loud', ok: true, value: ''}]}));
+  fs.utimesSync(qf, soon, soon);
+  assert.deepEqual(qaCheck(d).problems, ['pace: 150 wpm']);
+  fs.utimesSync(qf, past, past);
+  assert.match(qaCheck(d).problems.join(), /older than the final/);
 });
