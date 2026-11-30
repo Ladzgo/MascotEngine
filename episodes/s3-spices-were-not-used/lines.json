@@ -1,0 +1,87 @@
+{
+  "note": "Rewritten by hand 2026-11-30 from the generated draft (gpt-oss-120b, 7 open issues: tangents about fish illusions, unsupported claims). Arc: myth -> pepper from India, price grows per trader -> costs more than the meat -> nobody hides cheap spoiled meat with it -> meat was fresh, salt/smoke/drying kept it -> spices = wealth + humoral medicine -> answer.",
+  "question": "Did medieval cooks really hide rotten meat under spices?",
+  "answer": "No: spices cost more than the meat, meat was eaten fresh or salted, smoked and dried, and spices were bought for status and health.",
+  "punch": null,
+  "hooks": [
+    "Did medieval cooks really hide rotten meat under spices?"
+  ],
+  "outline": [
+    "In medieval households, meat had to be preserved for days between hunts or markets. (because: Preservation was essential for survival.; F9)",
+    "A naive idea would be to simply sprinkle abundant spices over meat to mask spoilage. (because: Spices were known for strong flavor and were widely available.; F1)",
+    "That approach fails because spices cannot alter the chemical decomposition of meat, and their cost made it impractical to use in large amounts. (because: Spices are expensive and do not stop spoilage.; F6)",
+    "Instead, cooks relied on salt, drying, and smoking\u2014techniques that slowed bacterial growth and removed moisture. (because: These methods physically inhibited spoilage.; F9)",
+    "The result was that spices were added mainly for taste, color, and prestige, especially among the nobility who could afford exotic imports. (because: Spices were valued for flavor and status.; F2)",
+    "In lavish banquets, chefs even created illusion foods that mimicked meat, using fish or egg shells, to satisfy expectations without real meat. (because: They could present fake meat to guests.; F4)",
+    "Thus, spices did not hide rotten meat; they were prized for flavor and status, and actual preservation relied on older, more effective methods. (because: Historical evidence shows spices were not used for disguise.; F6)"
+  ],
+  "openIssues": [],
+  "lines": [
+    {
+      "n": 1,
+      "see": "a stone medieval kitchen at dusk, a cook lifts a cloth off a cut of meat and sniffs it, a row of spice jars behind him",
+      "source": "https://en.wikipedia.org/wiki/Medieval_cuisine",
+      "quote": "-"
+    },
+    {
+      "n": 2,
+      "see": "the camera pushes past the cook to a shelf of spice jars, one jar of black pepper glows in a shaft of light",
+      "source": "https://en.wikipedia.org/wiki/Medieval_cuisine",
+      "quote": "-"
+    },
+    {
+      "n": 3,
+      "see": "a map unrolls on the table, a dotted route crawls from India across the sea and desert to Europe",
+      "source": "https://en.wikipedia.org/wiki/Spice_trade",
+      "quote": "-"
+    },
+    {
+      "n": 4,
+      "see": "small coins stack higher and higher at each stop along the dotted route",
+      "source": "https://en.wikipedia.org/wiki/Spice_trade",
+      "quote": "-"
+    },
+    {
+      "n": 5,
+      "see": "a balance scale: a small pepper sack on one side outweighs a pile of coins and a whole ham on the other",
+      "source": "https://en.wikipedia.org/wiki/Spice_trade",
+      "quote": "-"
+    },
+    {
+      "n": 6,
+      "see": "the cook holds a single peppercorn over a grey, spoiled cut, shakes his head and puts the peppercorn back",
+      "source": "https://en.wikipedia.org/wiki/Medieval_cuisine",
+      "quote": "-"
+    },
+    {
+      "n": 7,
+      "see": "a farmyard: a butcher hands a fresh cut straight to the cook at the kitchen door",
+      "source": "https://en.wikipedia.org/wiki/Medieval_cuisine",
+      "quote": "-"
+    },
+    {
+      "n": 8,
+      "see": "salt crystals rain onto meat, strips hang over a smoking fire, a rack of drying meat sways",
+      "source": "https://en.wikipedia.org/wiki/Food_preservation",
+      "quote": "-"
+    },
+    {
+      "n": 9,
+      "see": "a long banquet table, a noble lifts a gilded spice box and opens it toward the guests",
+      "source": "https://en.wikipedia.org/wiki/Spice_trade",
+      "quote": "-"
+    },
+    {
+      "n": 10,
+      "see": "a physician weighs pepper and cinnamon on a tiny brass scale beside an open medical book",
+      "source": "https://en.wikipedia.org/wiki/Humorism",
+      "quote": "-"
+    },
+    {
+      "n": 11,
+      "see": "camera pulls back from the banquet to the whole hall, the spice box shining in the middle of the table",
+      "source": "https://en.wikipedia.org/wiki/Medieval_cuisine",
+      "quote": "-"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "id": "s3-spices-were-not-used",
+  "title": "The Medieval Spice Myth",
+  "channel": "curious",
+  "series": "how-things-work",
+  "seed": 0,
+  "scenes": [
+    {
+      "type": "talk",
+      "narration": "Did medieval cooks really hide rotten meat under spices?",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "It's one of history's favourite myths.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That pepper came from India, thousands of miles away.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Every trader on the route added his own price.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "So a sack of pepper often cost more than the meat.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Nobody wastes a fortune to hide a cheap, spoiled cut.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "And most meat never had time to rot.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "To keep it longer, cooks used salt, smoke and drying.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Spices did a different job: they showed off wealth.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Doctors even prescribed them to balance the body's humours.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That's why spices meant status and health, not cover for rot.",
+      "emotion": "explaining",
+      "emphasis": []
+    }
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Food_preservation",
+    "https://en.wikipedia.org/wiki/Humorism",
+    "https://en.wikipedia.org/wiki/Medieval_cuisine",
+    "https://en.wikipedia.org/wiki/Spice_trade"
+  ],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {
+    "format": "3d",
+    "shape": "fix_chain",
+    "cutSec": 0
+  }
+}

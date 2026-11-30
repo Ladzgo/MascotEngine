@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "summary": "Spices were used for status and health, not to hide rotten meat.",
+  "hookQuestion": "Did medieval cooks really hide rotten meat under spices?",
+  "answersHook": true,
+  "oneTakeaway": true,
+  "why": "All lines logically build a single argument that spices signaled wealth/health, not rot concealment",
+  "hash": "23709704be0a",
+  "at": "2026-11-30T16:54:10.140Z"
+}
