@@ -61,7 +61,7 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
   const clips = cleanClips(dir, ep.scenes.length), render = [`${b}${ep.id}-final.mp4`, `${b}${ep.id}-preview.mp4`].filter(f => fs.existsSync(f)).sort((x, y) => fs.statSync(y).mtimeMs - fs.statSync(x).mtimeMs)[0];
   if (!render && clips.every(c => !c)) return {name, ok: true, skipped: true, value: 'skipped (no render, no clips)', limit};
   const newest = Math.max(...[render, ...clips].filter((f): f is string => !!f).map(f => fs.statSync(f).mtimeMs));
-  try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (!force && c.hash === scriptHash(lines) && c.at >= newest) return {name, ok: c.ok, value: `${c.score}/10${c.ok ? '' : `, NOT DONE: lines ${c.invisible.join(', ') || '?'} not visible`} | ${c.why} [judge ${c.model ?? '?'}] (cached)`, limit}; } catch { /* none */ }
+  try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (!force && c.hash === scriptHash(lines) && c.at >= newest) return {name, ok: c.ok, value: `${c.score}/10${c.ok ? '' : `, NOT DONE: lines ${c.invisible.join(', ') || '?'} not visible`} | ${c.why} [judge ${c.model ?? '?'}${local(c.model)}] (cached)`, limit}; } catch { /* none */ }
   if (!(await ollamaReachable())) return {name, ok: true, skipped: true, value: 'skipped (Ollama not running)', limit};
   const model = await resolveVlm();
   if (!model) return {name, ok: true, skipped: true, value: 'skipped (no vision model pulled: ollama pull qwen3-vl:8b-instruct)', limit};
@@ -91,10 +91,12 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
   } catch (e) { return {name, ok: true, skipped: true, value: `skipped (judge LLM failed: ${(e as Error).message.slice(0, 100)})`, limit}; }
   finally { for (const [k, val] of [['LLM_FALLBACK', saved.fb], ['GROQ_MODEL', saved.gm]] as const) if (val === undefined) delete process.env[k]; else process.env[k] = val; }
   fs.writeFileSync(out, JSON.stringify({...v, hash: scriptHash(lines), vlm: model, source: clips.some(Boolean) ? 'clean clips' : 'render', at: Date.now(), shots, lines}, null, 2));
-  return {name, ok: v.ok, value: `${v.score}/10${v.ok ? '' : `, NOT DONE: lines ${v.invisible.join(', ') || '?'} not visible`} | ${v.why} [judge ${v.model}]`, limit};
+  return {name, ok: v.ok, value: `${v.score}/10${v.ok ? '' : `, NOT DONE: lines ${v.invisible.join(', ') || '?'} not visible`} | ${v.why} [judge ${v.model}${local(v.model)}]`, limit};
 }
 
-const frameKey = (model: string, pngs: string[]) => pngs.reduce((h, p) => h.update(fs.readFileSync(p)), crypto.createHash('sha1').update(model)).digest('hex');
+// qwen2.5:7b scored bl-window and cm-sandcasting 7,7,7 (its own "why" said the actions were not visible): a stopgap, not a verdict
+const local = (m?: string) => (m?.startsWith('ollama:') ? ', provisional: re-run --force when Groq is back' : '');
+const frameKey =(model: string, pngs: string[]) => pngs.reduce((h, p) => h.update(fs.readFileSync(p)), crypto.createHash('sha1').update(model)).digest('hex');
 
 /** Local judge for when Groq's daily quota is spent (viaOllama takes withOllamaLock, keep_alive 30s). Model recorded as "ollama:<name>". */
 async function ollamaJudge(): Promise<{client: Client; model: string} | undefined> {
