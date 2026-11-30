@@ -7,21 +7,22 @@
   "fstop": 2.8,
   "wear_dist": 0.071,
   "world": {
-    "sun_elevation": 13,
-    "sun_rotation": 215,
-    "sun_strength": 4.5,
+    "sun_elevation": 11,
+    "sun_rotation": 195,
+    "sun_strength": 16,
     "sun_color": [
       1,
-      0.68,
-      0.4
+      0.58,
+      0.3
     ],
-    "sun_angle": 3,
+    "sun_angle": 0.6,
     "sky_strength": 0.4,
-    "haze": 0.22,
-    "look": "AgX - Punchy",
+    "haze": 0.18,
+    "look": "AgX - High Contrast",
     "ground": "none",
     "bloom": true,
-    "reflect": "aircraft_workshop"
+    "reflect": "venice_sunset",
+    "reflect_strength": 0.35
   },
   "section": {
     "y": -1000000
@@ -183,18 +184,88 @@
     },
     {
       "id": "worker_bottom",
-      "part": "asset",
+      "part": "sphere",
+      "material": "plastic_yellow",
+      "radius": 0.14,
       "loc": [
-        1.085,
-        -134.23499999999999,
-        -2.95
+        0.974,
+        -134.309,
+        -2.93
+      ],
+      "scale": [
+        1,
+        1.1,
+        0.8
+      ]
+    },
+    {
+      "id": "worker_bottom_brim",
+      "part": "cylinder",
+      "material": "plastic_yellow",
+      "radius": 0.17,
+      "length": 0.012,
+      "loc": [
+        0.974,
+        -134.309,
+        -2.93
+      ]
+    },
+    {
+      "id": "worker_bottom_hand",
+      "part": "hand",
+      "radius": 0.02,
+      "length": 0.3,
+      "loc": [
+        1.135,
+        -133.932,
+        -1.48
       ],
       "rot": [
         0,
-        0,
-        20
+        90,
+        0
       ],
-      "asset": "person"
+      "sleeve": [
+        0.95,
+        0.45,
+        0.05
+      ]
+    },
+    {
+      "id": "worker_bottom_lamp",
+      "part": "box",
+      "material": "lamp",
+      "color": [
+        1,
+        0.8,
+        0.5
+      ],
+      "size": [
+        0.1,
+        0.06,
+        0.12
+      ],
+      "loc": [
+        1.252,
+        -134.401,
+        -2.87
+      ]
+    },
+    {
+      "id": "worker_bottom_glow",
+      "part": "light",
+      "color": [
+        1,
+        0.75,
+        0.45
+      ],
+      "loc": [
+        1.233,
+        -134.383,
+        -2.63
+      ],
+      "kind": "point",
+      "energy": 10
     },
     {
       "id": "arrow_diag",

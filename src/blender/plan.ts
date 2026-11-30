@@ -59,7 +59,7 @@ export type World = keyof typeof WORLDS;
 const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_strength: number; sun_color: [number, number, number]}> = {
   medieval_kitchen: {sun_elevation: 30, sun_rotation: 200, sun_strength: 0.6, sun_color: [0.75, 0.82, 1]},  // dim cool window light; the hearth fire is the key
   workshop: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.9, 0.78]}, hangar: {sun_elevation: 55, sun_rotation: 215, sun_strength: 2.5, sun_color: [1, 0.97, 0.93]},
-  street: {sun_elevation: 13, sun_rotation: 215, sun_strength: 4.5, sun_color: [1, 0.68, 0.4]} /* golden hour from behind the camera's left: long shadows, the facades (+Y) lit, not shading the road */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
+  street: {sun_elevation: 11, sun_rotation: 195, sun_strength: 16, sun_color: [1, 0.58, 0.3]} /* golden hour from the left, a little in front: long shadows across the road (from behind the camera it lit everything flat) */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
 };
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
@@ -430,7 +430,17 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         if (st) (st.holes ??= []).push([px, r(py - setY[p.set]), r(w / 2 - 0.03), p.shape === 'square' ? 1 : 0]);
         break;
       }
-      case 'person': case 'asset': objects.push({...base, part: 'asset', asset: p.kind === 'person' ? (p.asset ?? 'man') : (p.asset ?? 'crate'), material: undefined, rot: [0, 0, 20]}); break;
+      case 'person': if (world && byId.get(p.place?.match(/^in:(.+)$/)?.[1] ?? '')?.kind === 'shaft') {
+        // a worker down a shaft, implied (the low-poly figures look like toys next to PBR): hard hat on the floor, a glove on a ladder rung, a work lamp
+        const sr = PROPS.shaft.w / 2 - 0.03, rung = -sr * 0.4 - 6 * sr * 0.6, fl = pz + 0.02;
+        objects.push({id: p.id, part: 'sphere', material: 'plastic_yellow', radius: 0.14, scale: [1, 1.1, 0.8], loc: [r(px - sr * 0.3), r(py - sr * 0.2), r(fl)]},
+          {id: `${p.id}_brim`, part: 'cylinder', material: 'plastic_yellow', radius: 0.17, length: 0.012, loc: [r(px - sr * 0.3), r(py - sr * 0.2), r(fl)]},
+          {id: `${p.id}_hand`, part: 'hand', radius: 0.02, length: 0.3, sleeve: [0.95, 0.45, 0.05], rot: [0, 90, 0], loc: [r(px + 0.05), r(py + sr * 0.9 - 0.03), r(pz + 2.95 + rung)]},
+          {id: `${p.id}_lamp`, part: 'box', material: 'lamp', color: [1, 0.8, 0.5], size: [0.1, 0.06, 0.12], loc: [r(px + sr * 0.45), r(py - sr * 0.45), r(fl + 0.06)]},
+          {id: `${p.id}_glow`, part: 'light', kind: 'point', energy: 10, color: [1, 0.75, 0.45], loc: [r(px + sr * 0.4), r(py - sr * 0.4), r(fl + 0.3)]});
+        break;
+      } // falls through
+      case 'asset': objects.push({...base, part: 'asset', asset: p.kind === 'person' ? (p.asset ?? 'man') : (p.asset ?? 'crate'), material: undefined, rot: [0, 0, 20]}); break;
       case 'arrow': { // a measuring arrow: id "diag" = 1.41 x (a square's diagonal vs its side), turn = yaw, color = paint
         // on a shaft: a measuring arrow from the hole's front-left corner, its side long (diag: corner to corner)
         const hole = p.place?.startsWith('on:') ? byId.get(p.place.slice(3)) : undefined, side = hole?.kind === 'shaft' ? (PROPS.shaft.w - 0.06) : 0;
@@ -680,7 +690,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
   // one light mood for the whole video (user, 2026-11-30: the per-beat light switch read as unrelated places); beats differ by camera only
   const sceneWorld = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
-    : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {}), ...(world === 'street' ? {haze: 0.22, bloom: true} : {})}; // default haze washes terrain out; golden-hour street: a touch of glow
+    : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {}), ...(world === 'street' ? {haze: 0.18, bloom: true, look: 'AgX - High Contrast', sun_angle: 0.6, reflect: 'venice_sunset', reflect_strength: 0.35} : {})}; // the hangar HDRI lit the street evenly: flat // default haze washes terrain out; golden-hour street: a touch of glow
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
   if (hero) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,

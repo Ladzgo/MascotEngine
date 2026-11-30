@@ -6,7 +6,7 @@ Frames go to <out>.frames/ as JPEG and are skipped when they already exist, so a
 calls (--frames) and resumed; the mp4 is encoded with ffmpeg at the end. --still writes one PNG at that second (<out>.png).
 The spec format (parts, materials, actions) is documented in docs/BLENDER.md and validated by src/blender/spec.ts.
 """
-import bpy, bmesh, json, math, os, random, subprocess, sys
+import bpy, bmesh, json, math, os, random, re, subprocess, sys
 from mathutils import Vector, Matrix, Euler
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True  # no __pycache__ in the repo
 import motion  # pure curves (scripts/blender/motion.py)
@@ -606,14 +606,14 @@ STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that ge
 STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
 STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
                'hangar': (18, 30, 5, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
-               'street': (15, 30, 5, (1, 0.88, 0.7), (0.6, 0.72, 1)), 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
+               'street': (5, 20, 10, (1, 0.8, 0.6), (0.55, 0.68, 1)),  # weak key: the low sun casts the shadows, a cool sky fill lifts them 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
                'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1)), 'room': (45, 40, 14, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'water': (6, 0, 0, (1, 0.92, 0.8), (0.7, 0.8, 1)),  # no rim on water: its mirror image read as a white card
                'kitchen': (30, 16, 6, (1, 0.72, 0.48), (0.55, 0.68, 1))}  # dim warm key + cool window rim; the hearth fire is the main light
 
 def stage_lights(ob, o):
     w = o.get('size', [10])[0]; ek, er, ef, ck, cr = STAGE_LIGHT[o.get('preset', 'studio')]; k = o.get('light', 1.0)
-    for name, pos, e, col, size in (('key', (-0.7, -0.9, 1.0), ek, ck, 0.6), ('rim', (0.8, 1.0, 0.7), er, cr, 0.4), ('fill', (1.0, -0.6, 0.35), ef, (1, 1, 1), 1.0)):
+    for name, pos, e, col, size in (('key', (-0.7, -0.9, 1.0), ek, ck, 0.6), ('rim', (0.8, 1.0, 0.7), er, cr, 0.4), ('fill', (1.0, -0.6, 0.35), ef, cr if o.get('preset') == 'street' else (1, 1, 1), 1.0)):
         if not e: continue
         ld = bpy.data.lights.new(f"{o['id']}_{name}", 'AREA'); ld.energy = e * w * w * k; ld.color = col; ld.size = w * size
         lo = bpy.data.objects.new(f"{o['id']}_{name}", ld); scene.collection.objects.link(lo); lo.parent = ob
@@ -1275,6 +1275,9 @@ def load_asset(o):
     before_o, before_a = set(bpy.data.objects), set(bpy.data.actions)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [x for x in bpy.data.objects if x not in before_o]
+    if a.get('keep'):  # catalog "keep": a regex of object names to use (Poly Haven ships variants side by side: two hydrants)
+        for x in [x for x in new if not re.search(a['keep'], x.name)]: bpy.data.objects.remove(x)
+        new = [x for x in bpy.data.objects if x not in before_o]
     coll = bpy.data.collections.new(o['id'] + '_asset')
     for x in new:
         for c in list(x.users_collection): c.objects.unlink(x)
