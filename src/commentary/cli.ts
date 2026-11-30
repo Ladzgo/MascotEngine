@@ -104,7 +104,8 @@ async function listFeeds(feeds: Feed[], dir: string, log: (m: string) => void): 
   return list;
 }
 
-export async function commentary(topic: string, id: string, o: {query?: string; force?: boolean; scriptOnly?: boolean; sourceOnly?: boolean; /** combine up to N sources */ mix?: number} = {}): Promise<void> {
+export async function commentary(topic: string, id: string, o: {query?: string; force?: boolean; scriptOnly?: boolean; sourceOnly?: boolean; /** combine up to N sources */ mix?: number; /** what the footage shows, when the topic is a claim ("spices did not mask bad meat" scored every spice market 0) */ footage?: string} = {}): Promise<void> {
+  const subject = o.footage ?? topic;
   const dir = path.join(ROOT, 'episodes', id), log = (m: string) => console.error(m);
   fs.mkdirSync(dir, {recursive: true});
   const sf = path.join(dir, 'source.json'), lf = path.join(dir, 'shotlist.json');
@@ -129,7 +130,7 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     const cf = path.join(dir, 'candidates.json');
     let cands: Source[] = [];
     try { cands = JSON.parse(fs.readFileSync(cf, 'utf8')); log(`source: ${cands.length} candidates from candidates.json`); } catch { /* search */ }
-    if (!cands.length) cands = await discoverSources(key, topic, (await import('../llm/llm.js')).providerClient(), {log, queries: o.query?.split('|').map(q => q.trim()).filter(Boolean)});
+    if (!cands.length) cands = await discoverSources(key, subject, (await import('../llm/llm.js')).providerClient(), {log, queries: o.query?.split('|').map(q => q.trim()).filter(Boolean)});
     const rv = reviews(dir); // Studio source browser: approved clips are tried first, a rejected one is never picked
     for (const c of cands) if (rv[c.videoId] === 'rejected') log(`source: "${c.title.slice(0, 60)}" rejected in the Studio, skipped`);
     cands = byReview(cands, rv, c => c.videoId);
@@ -148,10 +149,10 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     if (o.sourceOnly) { fs.writeFileSync(cf, `${JSON.stringify(pool.map(p => p.src), null, 2)}\n`); console.log(`[commentary] ${pool.length} candidates -> ${cf}${pool.map(p => `\n  ${p.src.url} "${p.src.title}" by ${p.src.channel}`).join('')}`); return; }
     // pick by what 3 frames show (vision peek), not by the title
     const peeked = [];
-    for (const p of pool) { try { const pk = await peekVideo(p.file, topic); log(`peek: "${p.src.title.slice(0, 50)}": real ${pk.real}, stop ${pk.stop} (action ${pk.action}, surprise ${pk.surprise}, scale ${pk.scale})${pk.logo ? `, logo "${pk.logo}"` : ''} (${pk.what})`); peeked.push({...p, peek: pk}); } catch (e) { log(`peek: ${(e as Error).message.slice(0, 100)}`); } }
+    for (const p of pool) { try { const pk = await peekVideo(p.file, subject); log(`peek: "${p.src.title.slice(0, 50)}": real ${pk.real}, stop ${pk.stop} (action ${pk.action}, surprise ${pk.surprise}, scale ${pk.scale})${pk.logo ? `, logo "${pk.logo}"` : ''} (${pk.what})`); peeked.push({...p, peek: pk}); } catch (e) { log(`peek: ${(e as Error).message.slice(0, 100)}`); } }
     // one source needs 8 usable shots; a mix takes the best N sources with >= 4 each (8 in total)
     const mix = Math.max(1, o.mix ?? 1), need = mix > 1 ? 4 : 8;
-    for (const {src: c, file: f} of byReview(rankPeeked(peeked, log), rv, p => p.src.videoId)) { // a source with too few clear shots (burned-in text, dark) is skipped for the next one
+    for (const {src: c, file: f} of byReview(rankPeeked(peeked, log, new Set(Object.keys(rv).filter(k => rv[k] === 'approved'))), rv, p => p.src.videoId)) { // a source with too few clear shots (burned-in text, dark) is skipped for the next one
       console.log('DRAFT_PROGRESS 1/3 Listing the shots');
       const out = mix > 1 ? path.join(dir, `shotlist-${c.videoId}.json`) : lf;
       const l = await shotList(f, c.videoId, out, {log, ...(mix > 1 ? {max: MIX_SHOTS} : {})});
@@ -196,7 +197,7 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
 if (process.argv[1]?.endsWith('commentary/cli.ts')) {
   try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* .env optional */ }
   const {parseArgs} = await import('node:util');
-  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, query: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, 'script-only': {type: 'boolean'}, 'source-only': {type: 'boolean'}, mix: {type: 'string'}}});
+  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, query: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, 'script-only': {type: 'boolean'}, 'source-only': {type: 'boolean'}, mix: {type: 'string'}, footage: {type: 'string'}}});
   if (v.check) { // gates on an existing (hand-edited) script: episode.json narration + lines.json shots/quotes; writes sentence.json + lines.json mute
     const dir = path.join(ROOT, 'episodes', v.check), ep = JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')), meta = JSON.parse(fs.readFileSync(path.join(dir, 'lines.json'), 'utf8'));
     const list: ShotList = JSON.parse(fs.readFileSync(path.join(dir, 'shotlist.json'), 'utf8'));
@@ -221,5 +222,5 @@ if (process.argv[1]?.endsWith('commentary/cli.ts')) {
   }
   const topic = positionals.join(' ').trim();
   if (!topic || !v.id || !/^[a-z0-9-]+$/.test(v.id)) { console.error('Usage: npm run commentary -- "<topic>" --id <id> [--query "<youtube search>"] [--force] [--script-only] [--source-only]'); process.exit(2); }
-  commentary(topic, v.id, {query: v.query, force: v.force, scriptOnly: v['script-only'], sourceOnly: v['source-only'], mix: Number(v.mix) || 1}).catch(e => { console.error((e as Error).message); process.exit(1); });
+  commentary(topic, v.id, {query: v.query, force: v.force, scriptOnly: v['script-only'], sourceOnly: v['source-only'], mix: Number(v.mix) || 1, footage: v.footage}).catch(e => { console.error((e as Error).message); process.exit(1); });
 }

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
+import {flatItems, isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
 import {mixLists, pieces, peekVideo} from './shots.js';
 import {byReview} from './review.js';
 import {crop916, segmentsFor} from './cli.js';
@@ -28,6 +28,11 @@ test('byReview: approved > unreviewed > rejected (dropped), rank order kept insi
   const xs = ['a', 'b', 'c', 'd', 'e'];
   assert.deepEqual(byReview(xs, {d: 'approved', b: 'rejected', e: 'approved'}, x => x), ['d', 'e', 'a', 'c']);
   assert.deepEqual(byReview(xs, {}, x => x), xs);
+});
+
+test('flatItems: yt-dlp web-search entries rank like API items (quota-free fallback), bad ids / no duration dropped', () => {
+  const r = rankSources(flatItems([{id: 'abcdefghijk', title: 'Pepper harvest in action', channel: 'Farm', channel_id: 'UC1', duration: 95.4, view_count: 1000}, {id: 'bad', duration: 50}, {id: 'abcdefghijl', title: 'live'}]));
+  assert.deepEqual(r.map(s => [s.videoId, s.durSec, s.views, s.channel]), [['abcdefghijk', 95, 1000, 'Farm']]);
 });
 
 test('isoSec parses YouTube durations', () => {
@@ -112,6 +117,9 @@ test('vision peek: rankPeeked picks by the frames, drops games, foreign watermar
   ], m => logs.push(m));
   assert.deepEqual(r.map(x => x.src.title), ['rebar mill', 'own logo']);
   assert.equal(logs.length, 3);
+  const spice = {src: src('spice market'), motion: [5, 5, 5], peek: pk({stop: 0})};
+  assert.deepEqual(rankPeeked([spice]).length, 0);
+  assert.deepEqual(rankPeeked([spice], undefined, new Set(['spice market'])).map(x => x.src.title), ['spice market'], 'a human approval beats a low peek');
 });
 
 test('vision peek: scroll-stop strength (action, surprise, scale, measured motion) beats a better title score', () => {

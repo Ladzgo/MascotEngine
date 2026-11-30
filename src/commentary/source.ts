@@ -41,7 +41,17 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
   const cache: Record<string, {at: number; items: any[]}> = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
   if (!o.refresh && cache[query] && Date.now() - cache[query].at < 30 * 86400e3) return rankSources(cache[query].items);
   const get = async (p: string) => { const r = await fetch(`https://www.googleapis.com/youtube/v3/${p}&key=${encodeURIComponent(key)}`, {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(`YouTube HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`); return r.json() as Promise<any>; };
-  const s = await get(`search?part=snippet&type=video&videoLicense=creativeCommon&videoEmbeddable=true&maxResults=25&relevanceLanguage=en&q=${encodeURIComponent(query)}`);
+  let s: any;
+  try { s = await get(`search?part=snippet&type=video&videoLicense=creativeCommon&videoEmbeddable=true&maxResults=25&relevanceLanguage=en&q=${encodeURIComponent(query)}`); }
+  catch (e) {
+    if (!/HTTP (403|429)/.test((e as Error).message)) throw e;
+    // search quota spent (100 units a search, 10 000 a day): the web search's Creative Commons filter via yt-dlp costs none; download() re-checks the licence
+    cache[query] = {at: Date.now(), items: ytdlpSearch(query)};
+    fs.mkdirSync(path.dirname(CACHE), {recursive: true});
+    fs.writeFileSync(CACHE, `${JSON.stringify(cache, null, 1)}\n`);
+    o.log?.(`source: ${cache[query].items.length} CC results for "${query}" (yt-dlp web search, API quota spent)`);
+    return rankSources(cache[query].items);
+  }
   const ids = (s.items ?? []).map((it: any) => it.id?.videoId).filter(Boolean);
   const v = ids.length ? await get(`videos?part=snippet,contentDetails,statistics,status&id=${ids.join(',')}`) : {items: []};
   const chIds = [...new Set((v.items ?? []).map((x: any) => x.snippet?.channelId).filter(Boolean))];
@@ -55,6 +65,16 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
   fs.writeFileSync(CACHE, `${JSON.stringify(cache, null, 1)}\n`);
   o.log?.(`source: ${ids.length} CC results for "${query}"`);
   return rankSources(cache[query].items);
+}
+
+/** Pure: yt-dlp --flat-playlist entries -> the API item shape rankSources reads (no subscriber count, definition unknown). */
+export const flatItems = (entries: any[]): any[] => entries.filter(e => /^[A-Za-z0-9_-]{11}$/.test(e?.id ?? '') && e.duration).map(e => ({id: e.id,
+  snippet: {title: String(e.title ?? ''), channelTitle: String(e.channel ?? e.uploader ?? ''), channelId: String(e.channel_id ?? '')},
+  contentDetails: {duration: `PT${Math.round(e.duration)}S`}, statistics: {viewCount: Number(e.view_count ?? 0)}, status: {license: 'creativeCommon'}, via: 'yt-dlp'}));
+
+function ytdlpSearch(query: string): any[] {
+  const r = spawnSync('yt-dlp', ['--flat-playlist', '-J', '--playlist-end', '25', `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIwAQ%3D%3D`], {encoding: 'utf8', timeout: 120000, maxBuffer: 64 << 20});
+  try { return flatItems(JSON.parse(r.stdout).entries ?? []); } catch { throw new Error(`yt-dlp search failed for "${query}": ${(r.stderr || '').slice(-200)}`); }
 }
 
 /** Channels that mark other people's footage as CC (reupload mills): edit src/commentary/blocklist.json. */
@@ -82,9 +102,11 @@ export function strike(x: {src: Source; motion: number[]; peek: Peek}): number {
   return p.stop + 0.4 * ((p.action ?? p.stop) + (p.surprise ?? p.stop) + (p.scale ?? p.stop)) + Math.min(30, med) / 6 + x.src.score * 0.05;
 }
 /** Pure: the peeked candidates, rejects dropped (game/animation/slideshow, another channel's watermark, scroll-stop < 3), best first by
- *  `strike` (what the frames show): "Watch Hot Steel Transform" was a lathe, "lava in water" Minecraft. */
-export function rankPeeked<T extends {src: Source; motion: number[]; peek: Peek}>(xs: T[], log?: (m: string) => void): T[] {
+ *  `strike` (what the frames show): "Watch Hot Steel Transform" was a lathe, "lava in water" Minecraft.
+ *  `approved` (Studio source browser) videoIds are never dropped: a human looked at the clip, the 3-frame peek did not (a claim topic scored every spice market 0). */
+export function rankPeeked<T extends {src: Source; motion: number[]; peek: Peek}>(xs: T[], log?: (m: string) => void, approved: Set<string> = new Set()): T[] {
   return xs.filter(x => {
+    if (approved.has(x.src.videoId)) return true;
     const why = !x.peek.real ? `not real camera footage (${x.peek.what.slice(0, 60)})` : foreignLogo(x.peek.logo, x.src.channel) ? `another channel's watermark "${x.peek.logo}"` : x.peek.stop < 3 ? `scroll-stop ${x.peek.stop}/10 (${x.peek.what.slice(0, 60)})` : '';
     if (why) log?.(`peek: drop "${x.src.title.slice(0, 50)}": ${why}`);
     return !why;
