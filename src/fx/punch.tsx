@@ -130,6 +130,28 @@ export const PunchCaptions: React.FC<{phrases: Phrase[]; t: number; accent: stri
   );
 };
 
+/** 'pop' captions (ref G comedy): ONE word at a time, centred mid-frame, white with a dark outline, the beat's key nouns (scene.emphasis)
+ *  yellow; a quick scale-in per word. */
+export const PopCaptions: React.FC<{phrases: Phrase[]; t: number; w: number; h: number; keys: Set<string>}> = ({phrases, t, w, h, keys}) => {
+  const p = phrases.find(x => t >= x.start - 0.03 && t <= x.end + 0.12);
+  if (!p) return null;
+  const word = p.words.map(x => x.w).join(' ').replace(/[.,;:!?]+$/, ''), key = keys.has(word.toLowerCase().replace(/[^a-z0-9']/g, ''));
+  const size = Math.min(w * 0.13, (w * 0.86) / (Math.max(3, word.length) * 0.62)), e = spring(clamp((t - p.start + 0.03) / 0.1));
+  return (
+    <div style={{position: 'absolute', left: 0, right: 0, top: h * 0.46, textAlign: 'center', transform: `scale(${0.8 + 0.2 * e})`}}>
+      <span style={{fontFamily: DISPLAY, fontSize: size, lineHeight: 1, textTransform: 'uppercase', color: key ? '#ffd21f' : '#fff', WebkitTextStroke: `${size * 0.1}px #111`, paintOrder: 'stroke fill', textShadow: '0 6px 0 rgba(0,0,0,0.45)'}}>{word}</span>
+    </div>
+  );
+};
+
+/** Onomatopoeia stickers (ref G): a tilted word in a second colour, popping in at its time (s, same clock as `t`) and holding ~0.9 s. */
+export const Stickers: React.FC<{items: {text: string; start: number}[]; t: number; w: number; h: number}> = ({items, t, w, h}) => (
+  <>{items.filter(s => t >= s.start && t < s.start + 0.9).map((s, i) => {
+    const e = spring(clamp((t - s.start) / 0.12)), size = Math.min(w * 0.15, (w * 0.7) / (s.text.length * 0.62)), left = (s.text.length * 7 + Math.round(s.start * 10)) % 2 ? 0.08 : 0.3;
+    return <div key={i} style={{position: 'absolute', left: w * left, top: h * 0.22, transform: `rotate(${left < 0.2 ? -9 : 7}deg) scale(${0.4 + 0.6 * e})`, fontFamily: DISPLAY, fontSize: size, lineHeight: 1, color: '#2ee6ff', WebkitTextStroke: `${size * 0.09}px #10133a`, paintOrder: 'stroke fill', textShadow: '0 8px 0 rgba(16,19,58,0.6)'}}>{s.text}</div>;
+  })}</>
+);
+
 /** 'sentence' captions (3D Shorts, refs A/E): one sentence (or half of a long one) per cue, at most `max` words, split evenly. */
 export function buildSentencePhrases(sceneWords: CaptionWord[][], max = 9): Phrase[] {
   const out: Phrase[] = [];

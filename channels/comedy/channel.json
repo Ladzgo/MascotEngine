@@ -1,0 +1,12 @@
+{
+  "id": "comedy",
+  "name": "Backfire",
+  "description": "45-65 second 3D cartoon Shorts: one guy, one deadline, every fix makes it worse (ref G, docs/REF-G-COMEDY.md).",
+  "niche": "absurd escalation comedy, stylised 3D cartoon, second person",
+  "audience": "Scrollers who like fast slapstick; clean, all ages",
+  "tone": "Fast (~250 wpm), deadpan, second person present tense, no swearing: the escalation is the joke.",
+  "language": "en",
+  "bannedTopics": ["drugs", "sex", "death", "politics"],
+  "postingPerWeek": 3,
+  "createdAt": "2026-11-30T12:00:00.000Z"
+}

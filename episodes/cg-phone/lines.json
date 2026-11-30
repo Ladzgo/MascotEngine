@@ -1,0 +1,26 @@
+{
+  "note": "backfire_chain (docs/REF-G-COMEDY.md), hand-written 2026-11-30. Per line: its role in the chain and what the 3D shot must show (lane C stages it; state props persist once added: pigeon feathers on the shoulders from line 5, a crumpled shirt from line 13). Hero: bald stylised mannequin, blue t-shirt.",
+  "lines": [
+    {"n": 1, "role": "hook", "see": "café table; insert of a phone screen: battery 1%, calendar alert JOB CALL in 10 min; hero's face goes pale", "key": "phone"},
+    {"n": 2, "role": "attempt 1", "see": "hero crawls under café tables searching walls for a socket", "key": "charger"},
+    {"n": 3, "role": "effect 1", "see": "close: a big sleeping dog lying across the only wall socket, one eye opening", "key": "dog", "sticker": "GRRR!"},
+    {"n": 4, "role": "attempt 2", "see": "hero waves a sandwich, then tosses it toward the door", "key": "sandwich"},
+    {"n": 5, "role": "effect 2", "see": "street: the dog chases the hero, a flock of pigeons right behind, feathers everywhere", "key": "pigeon"},
+    {"n": 6, "role": "attempt 3", "see": "hero leaps onto a city bus as the doors close on the dog and pigeons", "key": "bus"},
+    {"n": 7, "role": "effect 3", "see": "insert: the bus destination sign AIRPORT EXPRESS; the bus speeds onto the motorway", "key": "airport"},
+    {"n": 8, "role": "attempt 4", "see": "airport terminal: hero spots a charging pillar and runs toward it", "key": ""},
+    {"n": 9, "role": "effect 4", "see": "the charging pillar sits in the middle of a moving walkway, gliding away", "key": "walkway"},
+    {"n": 10, "role": "attempt 5", "see": "hero runs backwards on the walkway, cable stretched, phone plugged in", "key": ""},
+    {"n": 11, "role": "effect 5", "see": "wide: crowd of travellers holding up phones filming him", "key": ""},
+    {"n": 12, "role": "effect 5", "see": "hero trips, the phone arcs through the air into an open suitcase", "key": "suitcase", "sticker": "WHOOSH!"},
+    {"n": 13, "role": "attempt 6", "see": "hero dives head first down a baggage chute after the suitcase", "key": "chute", "sticker": "WHEEE!"},
+    {"n": 14, "role": "effect 6", "see": "hero rides a luggage belt between suitcases, out toward a plane's cargo hold", "key": ""},
+    {"n": 15, "role": "fake win", "see": "inside the cargo hold, hero pulls the phone out of the suitcase: battery 100%", "key": "", "sticker": "DING!"},
+    {"n": 16, "role": "reversal", "see": "outside: the cargo door slams shut, the plane roars down the runway and lifts off", "key": "plane", "sticker": "VROOM!"},
+    {"n": 17, "role": "reversal", "see": "dark hold, hero lit by the phone: NO SIGNAL", "key": ""},
+    {"n": 18, "role": "twist", "see": "insert: phone screen shows the in-flight wifi icon and an incoming call", "key": "wifi", "sticker": "RING!"},
+    {"n": 19, "role": "twist", "see": "split screen: an interviewer at a desk watching the viral walkway video, laughing", "key": ""},
+    {"n": 20, "role": "twist", "see": "interviewer gives a thumbs up; a JOB OFFER card slides into frame", "key": "travel"},
+    {"n": 21, "role": "callback", "see": "hero slumped on suitcases in the hold, exhausted, phone glowing 100% on his chest", "key": "phone"}
+  ]
+}

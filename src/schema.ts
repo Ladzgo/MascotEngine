@@ -38,6 +38,8 @@ const Overrides = {
   /** Storyboard spec written by src/draft/storyboard.ts: what the picture for this beat shows. subject is a fullbleed object kind; the renderer may use any field, none is required. */
   shot: z.object({subject: z.string().min(1).max(24), action: z.string().min(1).max(16), setting: z.string().max(40).optional(), label: z.string().max(40).optional(), number: z.union([z.number(), z.string().max(24)]).optional(), mood: z.string().max(12).optional(), camera: z.string().max(16).optional(), layout: z.string().max(10).optional(), /** word of the beat's sentence on which the subject lands */ at: z.string().max(24).optional()}).optional(),
   visual: z.object({kind: VisualKind, label: z.string().max(40).optional()}).optional(),
+  /** Onomatopoeia sticker (ref G: GULP!, TSSS!, WHEEE!): tilted word on screen + a matching SFX, from the spoken word `at` (else the line start). */
+  sticker: z.object({text: z.string().min(1).max(14), at: z.string().max(24).optional()}).optional(),
 };
 
 const base = {
@@ -119,9 +121,9 @@ export const StyleProfile = z.object({
   /** TTS voice id for the episode's engine (e.g. am_fenrir) */
   voice: z.string().max(60).optional(),
   /** target words per minute of speech (Shorts refs: 177-222) */
-  wpm: z.number().min(120).max(240).optional(),
+  wpm: z.number().min(120).max(280).optional(), // ref G comedy reads ~250
   /** word = one word per cue (refs B/D), phrase = 2-5 words (ref C), sentence = 2-line sentence (refs A/E) */
-  captions: z.enum(['word', 'phrase', 'sentence', 'reveal']).optional(), // reveal = word-by-word build-up, earlier words grey (ref F)
+  captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop']).optional(), // reveal = word-by-word build-up, earlier words grey (ref F); pop = one word mid-frame, emphasis nouns yellow (ref G)
   /** seconds per hard cut; 0 = one continuous camera, cut only on a scene change (3d) */
   cutSec: z.number().min(0).max(10).optional(),
 });

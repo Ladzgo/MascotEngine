@@ -46,7 +46,8 @@
     "make3d": "tsx src/pipeline/cli.ts make3d",
     "script3d": "tsx src/draft/script3d.ts",
     "topics:yt": "tsx src/draft/ytTopics.ts",
-    "commentary": "tsx src/commentary/cli.ts"
+    "commentary": "tsx src/commentary/cli.ts",
+    "backfire": "tsx src/draft/backfire.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",

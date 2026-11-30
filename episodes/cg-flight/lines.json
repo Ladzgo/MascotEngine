@@ -1,0 +1,27 @@
+{
+  "note": "backfire_chain (docs/REF-G-COMEDY.md), hand-written 2026-11-30. Per line: its role in the chain and what the 3D shot must show (lane C stages it; state props persist once added: hair a mess from line 2, soaking wet from line 7 to the end). Hero: bald stylised mannequin, blue t-shirt.",
+  "lines": [
+    {"n": 1, "role": "hook", "see": "bedroom, morning sun; insert of a phone lock screen reading 7:20 and FLIGHT 8:00; the hero jolts up in bed, eyes wide", "key": "flight"},
+    {"n": 2, "role": "attempt 1", "see": "hero sprints out of the front door in pyjamas, toothbrush in mouth, toward a small red car", "key": "car", "sticker": "WHOOSH!"},
+    {"n": 3, "role": "effect 1", "see": "inside the car, hero turns the key, dashboard dark; insert of the headlight switch left ON", "key": ""},
+    {"n": 4, "role": "attempt 2", "see": "neighbour's garden, hero grabs a tiny pink bicycle leaning on a fence", "key": "bike"},
+    {"n": 5, "role": "effect 2", "see": "side view, hero on the tiny bike, knees up to his chin, wobbling", "key": ""},
+    {"n": 6, "role": "attempt 3", "see": "wide: steep street down toward a river, hero speeding downhill, motion lines", "key": "", "sticker": "WHEEE!"},
+    {"n": 7, "role": "effect 3", "see": "riverbank: the bike hits the kerb, hero launched in an arc into the river, big splash; from now on he is soaking wet", "key": "river", "sticker": "SPLASH!"},
+    {"n": 8, "role": "attempt 4", "see": "in the water, hero swims to a white boat, waving one arm", "key": "boat"},
+    {"n": 9, "role": "effect 4", "see": "aerial: a big ferry, hero on the deck, arrow sign AIRPORT pointing behind them", "key": ""},
+    {"n": 10, "role": "attempt 5", "see": "harbour: hero leaps from the ferry rail onto a dangling crane hook", "key": "crane"},
+    {"n": 11, "role": "effect 5", "see": "wide: hero hanging from the hook above a container ship sailing out to open sea", "key": "sea"},
+    {"n": 12, "role": "attempt 6", "see": "a helicopter passes low, rope ladder swinging; hero grabs it", "key": "helicopter", "sticker": "VROOM!"},
+    {"n": 13, "role": "effect 6", "see": "aerial over a city skyline, hero dangling from the rope, dripping water", "key": ""},
+    {"n": 14, "role": "attempt 7", "see": "top-down: airport below, hero lets go, falling", "key": "airport"},
+    {"n": 15, "role": "effect 7", "see": "hero lands in a luggage cart full of suitcases, the cart rolls off onto the runway, a plane taxiing behind", "key": "runway", "sticker": "BONK!"},
+    {"n": 16, "role": "fake win", "see": "the cart rolls up to a gate; hero raises both arms in triumph", "key": "gate", "sticker": "DING!"},
+    {"n": 17, "role": "reversal", "see": "close-up: the gate door slides shut in his face; through the window the plane taxis away", "key": ""},
+    {"n": 18, "role": "reversal", "see": "insert: his passport on the car seat back home, sunlight on it", "key": "passport"},
+    {"n": 19, "role": "twist", "see": "on the runway, the plane stops; the pilot leans out of the cockpit window, pointing at the hero", "key": "pilot"},
+    {"n": 20, "role": "twist", "see": "pilot holds up a phone showing the hero hanging from the helicopter, thumbs up", "key": ""},
+    {"n": 21, "role": "twist", "see": "cockpit interior: hero in the jump seat, still dripping, headset on, grinning", "key": "cockpit"},
+    {"n": 22, "role": "callback", "see": "insert: the phone lock screen again, now 8:00, with a new alarm being set", "key": "alarm"}
+  ]
+}

@@ -21,4 +21,4 @@ export function autoStyle(shape: string | undefined, ...given: (StyleProfile | u
 }
 
 /** Neural speed factor for a target wpm, from the kokoro am_fenrir measurement on sc-moon2 (speed x1.0 = 157 wpm of speech, x1.2 = 196). */
-export const paceFor = (wpm: number) => Math.round(Math.min(1.35, Math.max(0.85, 1 + (wpm - 157) / (196 - 157) * 0.2)) * 1000) / 1000;
+export const paceFor = (wpm: number) => Math.round(Math.min(1.6, Math.max(0.85, 1 + (wpm - 157) / (196 - 157) * 0.2)) * 1000) / 1000;

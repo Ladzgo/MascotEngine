@@ -10,5 +10,5 @@ test('autoStyle: episode beats channel beats shape defaults', () => {
   assert.equal(s.format, 'drawn'); assert.equal(s.captions, 'word'); assert.equal(s.wpm, 180);
 });
 test('paceFor: measured points and clamps', () => {
-  assert.equal(paceFor(196), 1.2); assert.equal(paceFor(157), 1); assert.equal(paceFor(300), 1.35);
+  assert.equal(paceFor(196), 1.2); assert.equal(paceFor(157), 1); assert.equal(paceFor(300), 1.6);
 });

@@ -6,6 +6,7 @@ import type {Timings} from './tts.js';
 import {CATALOG} from '../assets/catalog.js';
 import {bedBpm, musicOffset} from '../director/beatSnap.js';
 import {actionCues, type Spec3d} from '../director/sfx3d.js';
+import {stickerAt, stickerSfx} from '../fx/sticker.js';
 
 const SR = 44100;
 
@@ -212,7 +213,10 @@ export async function mixAudio(dir: string, ep: Episode, dec: EpisodeDecisions, 
   // 3D: the spec is written after `direct`, so its action sounds (hammer clank, rattle, weld hiss...) are added here, on the same timeline
   const spec = ep.style?.format === '3d' ? (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/spec.json`, 'utf8')) as Spec3d; } catch { return null; } })() : null;
   dec.scenes.forEach((d, i) => {
-    const cues = spec ? [...d.sfx.filter(c => c.kind !== 'whoosh'), ...actionCues(spec, i, d.durSec)] : d.sfx; // actionCues brings the whip whoosh too
+    const cues = spec ? [...d.sfx.filter(c => c.kind !== 'whoosh'), ...actionCues(spec, i, d.durSec)] : [...d.sfx]; // actionCues brings the whip whoosh too
+    // ref G sticker (GULP!, TSSS!): its sound on the word it pops on (same timing as the renderer's Stickers)
+    const st = ep.scenes?.[i]?.sticker, sk = st ? stickerSfx(st.text) : null, tm = timings?.scenes?.[i];
+    if (st && sk && tm) cues.push({t: stickerAt(tm.words.map(w => ({w: w.w, start: w.start - tm.start + d.speechStart})), st.at, d.speechStart), kind: sk, variant: i % 6});
     for (const c of cues) {
       const k = `${c.kind}${c.variant}:${c.dur ?? ''}`;
       if (!cache.has(k)) cache.set(k, cue(c.kind, c.variant, c.dur));
