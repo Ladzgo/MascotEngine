@@ -33,7 +33,7 @@ Render: 29.5 s, 202 wpm, -14.4 LUFS, 15 cuts / median shot 1.6 s, QA 19/21 pass:
 ## Open
 - Run the LLM writer on Groq (tomorrow's quota) and compare with the hand script; QA mute test on Groq.
 - Vision `quality`/`text` flags are weak: add a cheap static-overlay / OCR-free text check, or ask for one score per frame.
-- Studio stage for commentary (now CLI only).
+- Studio: done 2026-11-30. New video -> "Commentary 9:16" runs `npm run commentary -- "<topic>" --id cm-<slug> --script-only` (source -> shot list -> script, DRAFT_PROGRESS lines), then the queue runs voice -> direct -> `clips` (`src/pipeline/cli.ts clips` = `clipsStep`) -> preview; "Make final" adds clips -> final -> qa (`withFormatStages`). Script step: line editor (say / see / quote / shots, local checks from `src/commentary/lineChecks.ts`; `--check` still needed for quotes vs the article and mute). Not yet run end to end from the Studio on a real topic (Groq quota).
 
 ## Rules
 - Only YouTube CC BY sources; credit on screen and in the description. Never a standard-licence video, never another platform's repost.

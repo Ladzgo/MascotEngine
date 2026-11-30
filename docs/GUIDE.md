@@ -48,6 +48,15 @@ Lépések: draft → tts → direct → blender (`src/blender/cli.ts`) → rende
 Külön: `npm run blender -- <id> [--preview|--plan-only]`, eszközök: `npm run blender:assets`.
 Studio: 3d epizódnál a Make / Generate automatikusan beszúrja a `blender` lépést a render elé és a `qa`-t a final után.
 
+### Commentary Short (`style.format: "commentary"`, docs/COMMENTARY.md)
+
+CLI: `npm run commentary -- "<téma>" --id cm-<név>` (CC BY forrás → letöltés → shot-lista → szkript a shotokhoz → tts → direct → klipek → render --final → qa). Kézzel javított szkript kapuja: `npm run commentary -- --check cm-<név>`.
+Studio: New video → "Commentary 9:16": a szkriptig a `--script-only` fut, utána a sor: voice → direct → `clips` → preview; "Make final" = clips → final → qa.
+
+### Szkriptszerkesztő 3d/commentary epizódnál
+
+A Script lépésben soronként: Say (narráció, episode.json), See (mit mutat a kamera), Source (3d) vagy Quote + Shots (commentary) → `lines.json`. Azonnali helyi ellenőrzés, LLM nélkül: 3-16 szó, egy mondat, van see, a szám forrással / a sor saját idézetében, a shot létezik, max 6 idézet nélküli középső sor. Az egy-mondat (sentence.json) és néma teszt (mute.json / lines.json mute) eredménye a Report fülön (STALE, ha a szkript azóta változott).
+
 ## 3. Minőségellenőrzés (`npm run qa -- <id>`)
 
 Lásd `docs/QA.md`. Zöld = hangerő (-16..-12,5 LUFS), true peak, szünetek (max 1,5 s), felirat-lefedettség, 5 képkocka rendben. Ha a "render is current" bukik, a videó régebbi a döntéseknél: renderelj újra.
