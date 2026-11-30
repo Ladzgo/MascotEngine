@@ -1,0 +1,167 @@
+{
+  "sets": [
+    {
+      "id": "street",
+      "stage": "street"
+    }
+  ],
+  "props": [
+    {
+      "id": "manhole_round",
+      "kind": "manhole",
+      "set": "street",
+      "material": "dark_metal"
+    },
+    {
+      "id": "manhole_square",
+      "kind": "manhole",
+      "set": "street",
+      "material": "dark_metal"
+    },
+    {
+      "id": "square_hole",
+      "kind": "shaft",
+      "set": "street",
+      "material": "concrete"
+    },
+    {
+      "id": "round_hole",
+      "kind": "shaft",
+      "set": "street",
+      "material": "concrete"
+    },
+    {
+      "id": "arrow_diag",
+      "kind": "arrow",
+      "set": "street"
+    },
+    {
+      "id": "arrow_short",
+      "kind": "arrow",
+      "set": "street"
+    },
+    {
+      "id": "worker_top",
+      "kind": "person",
+      "set": "street"
+    },
+    {
+      "id": "worker_bottom",
+      "kind": "person",
+      "set": "street"
+    },
+    {
+      "id": "caliper",
+      "kind": "device",
+      "set": "street"
+    }
+  ],
+  "beats": [
+    {
+      "i": 1,
+      "focus": "manhole_round",
+      "shot": "wide",
+      "action": "none"
+    },
+    {
+      "i": 2,
+      "focus": "manhole_round",
+      "shot": "close",
+      "action": "swap",
+      "target": "manhole_square"
+    },
+    {
+      "i": 3,
+      "focus": "manhole_square",
+      "shot": "medium",
+      "action": "lift",
+      "actor": "person",
+      "also": [
+        {
+          "id": "manhole_square",
+          "action": "tilt"
+        }
+      ]
+    },
+    {
+      "i": 4,
+      "focus": "arrow_diag",
+      "shot": "macro",
+      "action": "glow",
+      "also": [
+        {
+          "id": "arrow_short",
+          "action": "glow"
+        }
+      ]
+    },
+    {
+      "i": 5,
+      "focus": "manhole_square",
+      "shot": "low",
+      "action": "tilt",
+      "also": [
+        {
+          "id": "manhole_square",
+          "action": "fall"
+        }
+      ]
+    },
+    {
+      "i": 6,
+      "focus": "manhole_square",
+      "shot": "section",
+      "action": "none"
+    },
+    {
+      "i": 7,
+      "focus": "worker_bottom",
+      "shot": "overhead",
+      "action": "none"
+    },
+    {
+      "i": 8,
+      "focus": "manhole_round",
+      "shot": "medium",
+      "action": "lift",
+      "actor": "person"
+    },
+    {
+      "i": 9,
+      "focus": "caliper",
+      "shot": "close",
+      "action": "pulse"
+    },
+    {
+      "i": 10,
+      "focus": "manhole_round",
+      "shot": "low",
+      "action": "tilt"
+    },
+    {
+      "i": 11,
+      "focus": "manhole_round",
+      "shot": "wide",
+      "action": "roll",
+      "actor": "person"
+    },
+    {
+      "i": 12,
+      "focus": "manhole_round",
+      "shot": "macro",
+      "action": "fall"
+    },
+    {
+      "i": 13,
+      "focus": "manhole_round",
+      "shot": "wide",
+      "action": "none",
+      "also": [
+        {
+          "id": "worker_top",
+          "action": "walk"
+        }
+      ]
+    }
+  ]
+}

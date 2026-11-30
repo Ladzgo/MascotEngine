@@ -1,0 +1,768 @@
+{
+  "fps": 24,
+  "size": [
+    1080,
+    1920
+  ],
+  "fstop": 2.8,
+  "wear_dist": 0.141,
+  "world": {
+    "sun_elevation": 35,
+    "sun_rotation": 140,
+    "sun_strength": 4,
+    "sun_angle": 3,
+    "sky_strength": 0.4,
+    "look": "AgX - Medium High Contrast",
+    "ground": "none",
+    "reflect": "aircraft_workshop"
+  },
+  "section": {
+    "y": -1000000
+  },
+  "objects": [
+    {
+      "id": "street_stage",
+      "part": "stage",
+      "size": [
+        7.062,
+        4.943
+      ],
+      "loc": [
+        0,
+        0,
+        0
+      ],
+      "cut": true,
+      "holes": [
+        [
+          -2.156,
+          0,
+          0.37,
+          1
+        ],
+        [
+          -1.036,
+          0,
+          0.37,
+          0
+        ]
+      ],
+      "preset": "street"
+    },
+    {
+      "id": "manhole_round",
+      "part": "manhole",
+      "material": "dark_metal",
+      "radius": 0.35,
+      "thickness": 0.06,
+      "shape": "round",
+      "loc": [
+        -1.036,
+        0,
+        0.002
+      ]
+    },
+    {
+      "id": "manhole_square",
+      "part": "manhole",
+      "material": "dark_metal",
+      "radius": 0.35,
+      "thickness": 0.06,
+      "shape": "square",
+      "loc": [
+        -2.156,
+        0,
+        0.002
+      ],
+      "hidden": true
+    },
+    {
+      "id": "square_hole",
+      "part": "shaft",
+      "material": "concrete",
+      "radius": 0.37,
+      "length": 3,
+      "shape": "square",
+      "loc": [
+        -2.156,
+        0,
+        0
+      ],
+      "cut": true
+    },
+    {
+      "id": "round_hole",
+      "part": "shaft",
+      "material": "concrete",
+      "radius": 0.37,
+      "length": 3,
+      "shape": "round",
+      "loc": [
+        -1.036,
+        0,
+        0
+      ],
+      "cut": true
+    },
+    {
+      "id": "arrow_diag",
+      "part": "arrow",
+      "material": "paint_blue",
+      "radius": 0.15,
+      "length": 0.5,
+      "loc": [
+        -0.126,
+        0,
+        0.06
+      ]
+    },
+    {
+      "id": "arrow_short",
+      "part": "arrow",
+      "material": "paint_blue",
+      "radius": 0.15,
+      "length": 0.5,
+      "loc": [
+        0.574,
+        0,
+        0.06
+      ]
+    },
+    {
+      "id": "worker_top",
+      "part": "asset",
+      "loc": [
+        1.344,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        20
+      ],
+      "asset": "man"
+    },
+    {
+      "id": "worker_bottom",
+      "part": "asset",
+      "loc": [
+        2.184,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        20
+      ],
+      "asset": "man"
+    },
+    {
+      "id": "caliper",
+      "part": "device",
+      "material": "dark_metal",
+      "size": [
+        0.08,
+        0.009,
+        0.15
+      ],
+      "loc": [
+        2.66,
+        0,
+        0
+      ],
+      "device": "phone"
+    },
+    {
+      "id": "street_worker",
+      "part": "asset",
+      "loc": [
+        -3.116,
+        0.2,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        60
+      ],
+      "asset": "person",
+      "anim": "PickUp"
+    }
+  ],
+  "beats": [
+    {
+      "start": 0,
+      "end": 1.874,
+      "text": "Why are manhole covers round?",
+      "move": "glide",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          -1.036,
+          0,
+          0.03
+        ],
+        "dist": 12.554,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      }
+    },
+    {
+      "start": 1.874,
+      "end": 5.128,
+      "text": "Picture a square cover sitting on a square hole.",
+      "move": "glide",
+      "shot": {
+        "preset": "close",
+        "target": [
+          -1.036,
+          0,
+          0.03
+        ],
+        "dist": 3.457,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85
+      },
+      "actions": [
+        {
+          "id": "manhole_round",
+          "do": "hide",
+          "at": [
+            0.3,
+            0.32
+          ]
+        },
+        {
+          "id": "manhole_square",
+          "do": "show",
+          "at": [
+            0.3,
+            0.32
+          ]
+        }
+      ]
+    },
+    {
+      "start": 5.128,
+      "end": 8.381,
+      "text": "Lift it up and turn it on its edge.",
+      "move": "glide",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          -2.156,
+          0,
+          0.03
+        ],
+        "dist": 4.938,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "manhole_square",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            0.42
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        },
+        {
+          "id": "manhole_square",
+          "do": "rotate",
+          "by": [
+            0,
+            70,
+            0
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        }
+      ]
+    },
+    {
+      "start": 8.381,
+      "end": 12.324,
+      "text": "Corner to corner, the hole is wider than the cover's side.",
+      "move": "glide",
+      "shot": {
+        "preset": "macro",
+        "target": [
+          -0.126,
+          0,
+          0.03
+        ],
+        "dist": 1.764,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100
+      },
+      "actions": [
+        {
+          "id": "arrow_diag",
+          "do": "color",
+          "to": [
+            0.9,
+            0.08,
+            0.03
+          ],
+          "at": [
+            0.1,
+            0.5
+          ]
+        },
+        {
+          "id": "arrow_diag",
+          "do": "glow",
+          "to": 6,
+          "at": [
+            0.1,
+            0.5
+          ]
+        },
+        {
+          "id": "arrow_short",
+          "do": "color",
+          "to": [
+            0.9,
+            0.08,
+            0.03
+          ],
+          "at": [
+            0.1,
+            0.5
+          ]
+        },
+        {
+          "id": "arrow_short",
+          "do": "glow",
+          "to": 6,
+          "at": [
+            0.1,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "start": 12.324,
+      "end": 15.233,
+      "text": "Tilt it diagonally, and it slips right through.",
+      "move": "glide",
+      "shot": {
+        "preset": "low",
+        "target": [
+          -2.156,
+          0,
+          0.03
+        ],
+        "dist": 2.42,
+        "yaw": -30,
+        "pitch": 1.776,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "manhole_square",
+          "do": "rotate",
+          "by": [
+            0,
+            70,
+            0
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        },
+        {
+          "id": "manhole_square",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            -1.5
+          ],
+          "at": [
+            0.2,
+            0.8
+          ]
+        },
+        {
+          "id": "manhole_square",
+          "do": "rotate",
+          "by": [
+            35,
+            0,
+            0
+          ],
+          "at": [
+            0.2,
+            0.8
+          ]
+        }
+      ]
+    },
+    {
+      "start": 15.233,
+      "end": 18.831,
+      "text": "A cast iron cover can weigh up to 300 pounds.",
+      "move": "glide",
+      "shot": {
+        "preset": "section",
+        "target": [
+          -2.156,
+          0,
+          0.03
+        ],
+        "dist": 3.918,
+        "yaw": 0,
+        "pitch": 2,
+        "lens": 85
+      },
+      "actions": [
+        {
+          "id": "section",
+          "do": "move",
+          "to": [
+            0,
+            0,
+            0
+          ],
+          "at": [
+            0,
+            0.2
+          ]
+        }
+      ]
+    },
+    {
+      "start": 18.831,
+      "end": 22.429,
+      "text": "That's a lot of metal falling toward a worker below.",
+      "move": "glide",
+      "shot": {
+        "preset": "overhead",
+        "target": [
+          2.184,
+          0,
+          0.6
+        ],
+        "dist": 2.917,
+        "yaw": -10,
+        "pitch": 70,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "section",
+          "do": "move",
+          "to": [
+            0,
+            -1000000,
+            0
+          ],
+          "at": [
+            0,
+            0.2
+          ]
+        }
+      ]
+    },
+    {
+      "start": 22.429,
+      "end": 24.303,
+      "text": "Now try a round cover.",
+      "move": "glide",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          -1.036,
+          0,
+          0.03
+        ],
+        "dist": 4.938,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "manhole_round",
+          "do": "show",
+          "at": [
+            0,
+            0.02
+          ]
+        },
+        {
+          "id": "manhole_round",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            0.42
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        },
+        {
+          "id": "street_worker",
+          "do": "play",
+          "at": [
+            0.02,
+            0.05
+          ],
+          "anim": "PickUp"
+        }
+      ]
+    },
+    {
+      "start": 24.303,
+      "end": 27.557,
+      "text": "A circle is the same width in every direction.",
+      "move": "glide",
+      "shot": {
+        "preset": "close",
+        "target": [
+          2.66,
+          0,
+          0.075
+        ],
+        "dist": 0.417,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85
+      },
+      "actions": [
+        {
+          "id": "caliper",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.1,
+            0.3
+          ]
+        },
+        {
+          "id": "caliper",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "caliper",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "caliper",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 27.557,
+      "end": 32.19,
+      "text": "Turn it any way you like, and it still catches on the rim.",
+      "move": "glide",
+      "shot": {
+        "preset": "low",
+        "target": [
+          -1.036,
+          0,
+          0.03
+        ],
+        "dist": 2.42,
+        "yaw": -30,
+        "pitch": 1.776,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "manhole_round",
+          "do": "rotate",
+          "by": [
+            0,
+            70,
+            0
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        }
+      ]
+    },
+    {
+      "start": 32.19,
+      "end": 35.443,
+      "text": "Bonus: you can roll it instead of carrying it.",
+      "move": "glide",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          -1.036,
+          0,
+          0.03
+        ],
+        "dist": 12.554,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "manhole_round",
+          "do": "rotate",
+          "by": [
+            90,
+            0,
+            0
+          ],
+          "at": [
+            0.05,
+            0.2
+          ]
+        },
+        {
+          "id": "manhole_round",
+          "do": "move",
+          "by": [
+            2.8,
+            0,
+            0.35
+          ],
+          "at": [
+            0.2,
+            0.9
+          ]
+        },
+        {
+          "id": "manhole_round",
+          "do": "spin",
+          "at": [
+            0.2,
+            0.9
+          ],
+          "axis": "y",
+          "turns": 2
+        },
+        {
+          "id": "street_worker",
+          "do": "play",
+          "at": [
+            0.02,
+            0.05
+          ],
+          "anim": "Man_Walk"
+        }
+      ]
+    },
+    {
+      "start": 35.443,
+      "end": 38.697,
+      "text": "And it drops back in without lining anything up.",
+      "move": "glide",
+      "shot": {
+        "preset": "macro",
+        "target": [
+          -1.036,
+          0,
+          0.03
+        ],
+        "dist": 2.469,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100
+      },
+      "actions": [
+        {
+          "id": "manhole_round",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            -1.5
+          ],
+          "at": [
+            0.2,
+            0.8
+          ]
+        },
+        {
+          "id": "manhole_round",
+          "do": "rotate",
+          "by": [
+            35,
+            0,
+            0
+          ],
+          "at": [
+            0.2,
+            0.8
+          ]
+        }
+      ]
+    },
+    {
+      "start": 38.697,
+      "end": 43.329,
+      "text": "That's why the cover under your feet is round: it can't fall in.",
+      "move": "glide",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          -1.036,
+          0,
+          0.03
+        ],
+        "dist": 12.554,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "worker_top",
+          "do": "move",
+          "by": [
+            3.6,
+            0,
+            0
+          ],
+          "at": [
+            0.1,
+            0.9
+          ]
+        }
+      ]
+    }
+  ]
+}

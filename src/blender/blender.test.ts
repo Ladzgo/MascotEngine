@@ -28,31 +28,44 @@ test('blender: spec rejects unknown ids, parts and reversed beats', () => {
   assert.ok(!Spec.safeParse({...base, beats: [{start: 2, end: 1, shot: {target: [0, 0, 0], dist: 3}}]}).success);
 });
 
-test('blender: compilePlan lays props out, frames the focus prop, keys actions and the section cut, timing follows the beats', () => {
-  const plan = Plan.parse({world: 'clouds', props: [{id: 'sheet', kind: 'sheet'}, {id: 'nail', kind: 'nail'}],
-    beats: [{i: 1, focus: 'nail', shot: 'medium', action: 'drop'}, {i: 2, focus: 'nail', shot: 'close', action: 'slide_out'}, {i: 3, focus: 'ghost', shot: 'section', action: 'none'}]});
-  const s = compilePlan(plan, beats, MATERIALS);
-  assert.equal(s.beats.length, 3);
-  assert.deepEqual(s.beats.map(b => [b.start, b.end]), [[0, 3], [3, 5], [5, 8]]);
-  const nail = s.objects.find(o => o.id === 'nail')!;
-  assert.equal(nail.hidden, true); // drops in
-  assert.ok(nail.loc![2] > 0); // starts above its spot
-  assert.ok(s.beats[0].actions!.some(a => a.id === 'nail' && a.do === 'move'));
-  assert.ok(s.beats[1].actions!.some(a => a.do === 'move' && a.by));
-  assert.equal(s.beats[2].shot.target[0], s.objects.find(o => o.id === 'sheet')!.loc![0]); // unknown focus -> first prop
-  assert.ok(s.section && s.beats[2].actions!.some(a => a.id === 'section'));
+test('blender: compilePlan puts every set on its own stage, frames the focus, keys actions/effects/section, no framing repeats', () => {
+  const plan = Plan.parse({sets: [{id: 'bench', stage: 'workshop'}, {id: 'flight', stage: 'sky'}],
+    props: [{id: 'sheet', kind: 'sheet', set: 'bench'}, {id: 'nail', kind: 'nail', set: 'bench', place: 'in:sheet'}, {id: 'hammer', kind: 'hammer', set: 'bench'},
+      {id: 'jet', kind: 'airplane', set: 'flight'}],
+    beats: [{i: 1, focus: 'nail', shot: 'close', action: 'drop'}, {i: 2, focus: 'hammer', target: 'nail', shot: 'close', action: 'hit', actor: 'hand'},
+      {i: 3, focus: 'ghost', shot: 'section', action: 'crack'}, {i: 4, focus: 'jet', shot: 'wide', action: 'shake'}]});
+  const s = compilePlan(plan, [...beats, {start: 8, end: 10, text: 'Planes too.'}], MATERIALS);
+  assert.deepEqual(s.beats.map(b => [b.start, b.end]), [[0, 3], [3, 5], [5, 8], [8, 10]]);
+  const stage = s.objects.find(o => o.part === 'stage')!;
+  assert.equal(stage.preset, 'workshop'); // the bench set stands on a workbench, the sky set has no floor
+  assert.equal(s.objects.filter(o => o.part === 'stage').length, 1);
   assert.equal(s.world!.ground, 'clouds');
-  assert.notEqual(s.beats[0].shot.target[0], s.beats[2].shot.target[0]);
+  const nail = s.objects.find(o => o.id === 'nail')!, sheet = s.objects.find(o => o.id === 'sheet')!;
+  assert.equal(nail.hidden, true); // drops in
+  assert.ok(nail.loc![2] > sheet.loc![2]); // starts above its spot
+  assert.ok(s.beats[0].actions!.some(a => a.id === 'nail' && a.do === 'move' && a.to));
+  assert.ok(s.objects.some(o => o.part === 'hand' && o.holds === 'hammer')); // the hit has an agent
+  assert.ok(s.beats[1].actions!.filter(a => a.id === 'hammer' && a.do === 'rotate').length >= 2);
+  assert.ok(s.objects.some(o => o.part === 'crack' && o.hidden) && s.beats[2].actions!.some(a => a.do === 'grow'));
+  assert.ok(s.section && s.beats[2].actions!.some(a => a.id === 'section'));
+  assert.ok(s.objects.some(o => o.part === 'shakelines') && s.beats[3].shot.shake);
+  const jet = s.objects.find(o => o.id === 'jet')!;
+  assert.ok(Math.abs(jet.loc![1] - sheet.loc![1]) > 100); // sets are islands far apart
+  assert.deepEqual(framingRepeats(s), []);
+  // a plan that repeats one framing gets fixed, not rejected
+  const same = compilePlan(Plan.parse({sets: [{id: 'a', stage: 'studio'}], props: [{id: 'box', kind: 'box', set: 'a'}],
+    beats: [1, 2, 3].map(i => ({i, focus: 'box', shot: 'medium', action: 'none'}))}), beats, MATERIALS);
+  assert.deepEqual(framingRepeats(same), []);
 });
 
 test('blender: planSpec retries once with the validation error, then compiles', async () => {
   const prompts: string[] = [];
-  const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages[0].content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({world: 'desk', props: [{id: 'phone', kind: 'device'}], beats: [{i: 1, focus: 'phone', shot: 'close', action: 'appear'}]}); };
+  const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages[0].content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({sets: [{id: 'desk', stage: 'studio'}], props: [{id: 'phone', kind: 'device', set: 'desk'}], beats: [{i: 1, focus: 'phone', shot: 'close', action: 'appear'}]}); };
   const {spec} = await planSpec(beats, {chat, assets: ['man'], cutSec: 0});
   assert.ok(spec.beats.every(b => b.move === 'glide')); // cutSec 0: one continuous camera
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /invalid/);
-  assert.ok(spec.objects.some(o => o.part === 'desk'));
+  assert.ok(spec.objects.some(o => o.part === 'stage' && o.preset === 'studio'));
   assert.equal(spec.beats.length, 3); // missing plan beats reuse the last one
   await assert.rejects(planSpec(beats, {chat: async () => 'nope'}), /3D plan failed/);
 });

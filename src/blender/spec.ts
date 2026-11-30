@@ -3,9 +3,12 @@
 import {z} from 'zod';
 
 export const PARTS = ['box', 'plane', 'cylinder', 'cone', 'sphere', 'torus', 'hex', 'nail', 'screw', 'nut', 'washer', 'rivet', 'hammer', 'torch', 'bead', 'crack',
-  'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry', 'smoke', 'cabin', 'rivet_gun', 'sparks', 'shakelines', 'flowlines'] as const;
+  'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry', 'smoke', 'cabin', 'rivet_gun', 'sparks', 'shakelines', 'flowlines',
+  'stage', 'hand', 'wrench', 'arrow', 'manhole', 'shaft', 'caliper'] as const;
+/** stage presets (build.py stage_mesh): somewhere for a set to stand, with its own key / rim / fill lights */
+export const STAGE_PRESETS = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave'] as const;
 export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass', 'copper', 'paint_white', 'paint_blue', 'primer', 'section', 'plastic_yellow', 'rubber',
-  'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry', 'hickory', 'forged', 'matte_alu'] as const;
+  'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry', 'hickory', 'forged', 'matte_alu', 'asphalt'] as const;
 export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'glow', 'cool', 'color', 'play'] as const;
 
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
@@ -29,6 +32,9 @@ export const SpecObject = z.object({
   shape: z.enum(['square', 'round']).optional(),
   spacing: z.number().positive().optional(),
   anchor: z.enum(['start', 'center']).optional(),
+  /** crack: vertical stretch of its cross-section (default 4; 1 = a surface crack); flowlines: arrowheads (default true) */
+  depth: z.number().positive().optional(),
+  heads: z.boolean().optional(),
   /** airplane: keep only the part in front of / behind x = split_x (metres of a 38 m airliner) */
   split: z.enum(['front', 'back']).optional(),
   split_x: z.number().optional(),
@@ -42,7 +48,8 @@ export const SpecObject = z.object({
   cut: z.boolean().optional(),
   hidden: z.boolean().optional(),
   carve: z.string().optional(),
-  holes: z.array(z.array(z.number()).min(2).max(3)).optional(),
+  /** [x, y] or [x, y, countersunk]; on a stage: [x, y, radius, square] cut into its floor slab */
+  holes: z.array(z.array(z.number()).min(2).max(4)).optional(),
   hole_radius: z.number().positive().optional(),
   countersink: z.boolean().optional(),
   array: z.object({count: z.number().int().min(1), offset: v3}).optional(),
@@ -60,6 +67,16 @@ export const SpecObject = z.object({
   /** device: what kind, and the PNG shown on its screen */
   device: z.enum(['phone', 'monitor', 'laptop']).optional(),
   screen: z.string().optional(),
+  /** stage: preset and light-rig multiplier */
+  preset: z.enum(STAGE_PRESETS).optional(),
+  light: z.number().nonnegative().optional(),
+  /** hand: the tool id it grips (parented at the tool's grip point, shown/hidden with it); sleeve colour */
+  holds: z.string().optional(),
+  sleeve: rgb.optional(),
+  /** asset character: a tool part carried in the right hand (rides the hand bone), its rotation and oversize factor */
+  hold: z.enum(['hammer', 'torch', 'rivet_gun', 'wrench']).optional(),
+  hold_rot: v3.optional(),
+  hold_scale: z.number().positive().optional(),
 });
 
 export const SpecAction = z.object({
@@ -124,7 +141,8 @@ export const Spec = z.object({
   const ids = new Set(s.objects.map(o => o.id));
   if (ids.size !== s.objects.length) ctx.addIssue({code: 'custom', message: 'duplicate object id'});
   if (s.section) ids.add('section');
-  for (const o of s.objects) for (const k of ['parent', 'carve'] as const) if (o[k] && !ids.has(o[k]!)) ctx.addIssue({code: 'custom', message: `${o.id}.${k}: unknown id ${o[k]}`});
+  for (const o of s.objects) for (const k of ['parent', 'carve', 'holds'] as const) if (o[k] && !ids.has(o[k]!)) ctx.addIssue({code: 'custom', message: `${o.id}.${k}: unknown id ${o[k]}`});
+  s.objects.forEach((o, i) => { if (o.holds && s.objects.findIndex(x => x.id === o.holds) > i) ctx.addIssue({code: 'custom', message: `${o.id}: the held tool ${o.holds} must come first`}); });
   s.beats.forEach((b, i) => {
     if (b.end <= b.start) ctx.addIssue({code: 'custom', message: `beat ${i + 1}: end <= start`});
     for (const a of b.actions ?? []) if (!ids.has(a.id)) ctx.addIssue({code: 'custom', message: `beat ${i + 1}: unknown id ${a.id}`});

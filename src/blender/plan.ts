@@ -1,142 +1,321 @@
-// Script -> 3D scene. A local LLM picks WHAT is on screen per beat from a small fixed vocabulary (props, one action, a shot);
-// compilePlan() does all the geometry (layout, sizes, camera numbers, keyframe windows), so a 7B model never writes coordinates.
+// Script -> 3D scene. The LLM picks WHAT is on screen per line from a fixed vocabulary (sets on a stage, props, one shot, one action,
+// who does it); compilePlan() does all the geometry (layout in real metres, stage size, camera numbers, keyframe windows, effect
+// objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
+// from the others; the camera flies between them.
 import {z} from 'zod';
-import {Spec, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, framingRepeats, type SpecObject, type SpecBeat} from './spec.js';
 
-/** Props the planner may use, each with its nominal height (scene units) and default material. */
+/** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
-  nail: {h: 2.4, mat: 'steel'}, screw: {h: 2.6, mat: 'chrome'}, nut: {h: 0.5, mat: 'chrome'}, rivet: {h: 1.2, mat: 'aluminium'}, hammer: {h: 12, mat: 'wood'},
-  spring: {h: 4, mat: 'chrome'}, door: {h: 9, mat: 'steel'}, building: {h: 13, mat: 'facade'}, mountain: {h: 80, mat: 'rock'}, airplane: {h: 12, mat: 'paint_white'},
-  tree: {h: 9, mat: 'grass'}, box: {h: 2, mat: 'wood'}, cylinder: {h: 3, mat: 'steel'}, sphere: {h: 2, mat: 'steel'}, sheet: {h: 0.6, mat: 'aluminium'},
-  device: {h: 1.6, mat: 'dark_metal'}, stanchion: {h: 1, mat: 'brass'}, drawer: {h: 0.5, mat: 'dark_wood'}, pastry: {h: 0.15, mat: 'wood'}, asset: {h: 1.8, mat: 'steel'}, cabin: {h: 4.5, mat: 'wood'}, smoke: {h: 60, mat: 'section'},
+  nail: {w: 0.03, h: 0.1, mat: 'steel'}, screw: {w: 0.03, h: 0.1, mat: 'chrome'}, nut: {w: 0.05, h: 0.025, mat: 'chrome'}, rivet: {w: 0.03, h: 0.04, mat: 'aluminium'},
+  hammer: {w: 0.15, h: 0.33, mat: 'forged', tool: true}, torch: {w: 0.1, h: 0.2, mat: 'copper', tool: true}, rivet_gun: {w: 0.12, h: 0.3, mat: 'plastic_yellow', tool: true},
+  wrench: {w: 0.27, h: 0.02, mat: 'chrome', tool: true}, spring: {w: 0.15, h: 0.3, mat: 'chrome'}, door: {w: 3, h: 3, mat: 'steel'}, building: {w: 10, h: 10, mat: 'facade'},
+  mountain: {w: 300, h: 80, mat: 'rock'}, airplane: {w: 38, h: 12, mat: 'paint_white'}, tree: {w: 3, h: 8, mat: 'grass'}, box: {w: 0.5, h: 0.5, mat: 'wood'},
+  cylinder: {w: 0.3, h: 0.5, mat: 'steel'}, sphere: {w: 0.4, h: 0.4, mat: 'steel'}, sheet: {w: 0.6, h: 0.02, mat: 'aluminium'}, panel: {w: 1.4, h: 0.03, mat: 'aluminium'},
+  pipe: {w: 3, h: 0.2, mat: 'steel'}, device: {w: 0.08, h: 0.15, mat: 'dark_metal'}, drawer: {w: 0.5, h: 0.15, mat: 'dark_wood'}, cabin: {w: 6, h: 4.5, mat: 'wood'},
+  smoke: {w: 8, h: 30, mat: 'section'}, manhole: {w: 0.7, h: 0.06, mat: 'dark_metal'}, shaft: {w: 0.8, h: 0.1, mat: 'concrete'}, person: {w: 0.6, h: 1.8, mat: 'steel'},
+  arrow: {w: 0.5, h: 0.06, mat: 'paint_blue'}, asset: {w: 0.6, h: 0.6, mat: 'steel'},
 } as const;
 export type PropKind = keyof typeof PROPS;
-export const PLAN_ACTIONS = ['none', 'appear', 'drop', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide'] as const;
-export const SHOTS = ['close', 'medium', 'wide', 'section', 'low', 'top'] as const;
-export const WORLDS = ['sky', 'clouds', 'grass', 'desk', 'night'] as const;
+export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky'] as const;
+export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
+  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk'] as const;
+export const SHOTS = ['wide', 'medium', 'close', 'macro', 'overhead', 'low', 'section', 'dutch'] as const;
+type Shot = (typeof SHOTS)[number];
+type Action = (typeof PLAN_ACTIONS)[number];
 
+const id = z.string().regex(/^[a-z][a-z0-9_]{0,23}$/);
 export const Plan = z.object({
-  world: z.enum(WORLDS).catch('sky'),
+  sets: z.array(z.object({id, stage: z.enum(STAGES).catch('studio')})).min(1).max(6),
   props: z.array(z.object({
-    id: z.string().regex(/^[a-z][a-z0-9_]{0,23}$/),
-    kind: z.enum(Object.keys(PROPS) as [PropKind, ...PropKind[]]),
-    material: z.string().optional(),
-    asset: z.string().optional(),
-  })).min(1).max(8),
+    id, kind: z.enum(Object.keys(PROPS) as [PropKind, ...PropKind[]]), set: z.string(),
+    /** row (default) | on:<id> (stands on top of it) | in:<id> (inside it / driven into it) */
+    place: z.string().optional(),
+    material: z.string().optional(), shape: z.enum(['round', 'square']).optional(), asset: z.string().optional(),
+  })).min(1).max(14),
   beats: z.array(z.object({
-    i: z.number().int().min(1),
-    focus: z.string(),
-    shot: z.enum(SHOTS).catch('medium'),
+    i: z.number().int().min(1), focus: z.string(),
+    shot: z.preprocess(v => v === 'top' ? 'overhead' : v, z.enum(SHOTS).catch('medium')),
     action: z.enum(PLAN_ACTIONS).catch('none'),
+    /** hit: the prop the tool strikes; swap: the prop that replaces the focus */
+    target: z.string().optional(),
+    /** who does it: a gloved hand holding the tool (close-ups), or a person on the set (wide/medium) */
+    actor: z.enum(['none', 'hand', 'person']).catch('none').optional(),
+    also: z.array(z.object({id: z.string(), action: z.enum(PLAN_ACTIONS).catch('none')})).max(3).optional(),
   })).min(1),
 });
 export type Plan = z.infer<typeof Plan>;
 
 /** Scene style per script shape (Episode.style.shape, src/draft/story.ts). */
 export const SHAPE_HINT: Record<string, string> = {
-  fix_chain: 'This is a problem -> fix chain about how an object works: the props are the parts, show each fix on the same parts, prefer close and section shots, world sky or clouds.',
-  story_you_see: 'This is a story with people in one place: use "asset" props (person, man, woman) plus the place (cabin, trees), world grass, wide and medium shots, and the fact beat as a close-up.',
+  fix_chain: 'This is a problem -> fix chain about how an object works: the props are the parts, show each fix on the same parts, close/macro/section shots for the mechanism, a wide shot of the real-world place for the hook and the payoff.',
+  story_you_see: 'This is a story with people in one place: person props and actor "person", the place as the stage, wide and medium shots, the fact beat as a close-up.',
   question_bust: 'This answers a question: show the thing asked about, then the reason as a close or section shot.',
 };
 
+/** Few-shot: plans in this vocabulary for the two hand-tuned episodes (episodes/bl-rivet, bl-window: their specs were hand-written from these). */
+const EXAMPLE_RIVET = {
+  sets: [{id: 'wing', stage: 'hangar'}, {id: 'bench', stage: 'workshop'}],
+  props: [{id: 'plane', kind: 'airplane', set: 'wing'}, {id: 'skin', kind: 'sheet', set: 'bench'}, {id: 'nail', kind: 'nail', set: 'bench', place: 'in:skin'},
+    {id: 'hammer', kind: 'hammer', set: 'bench'}, {id: 'rivet', kind: 'rivet', set: 'bench', place: 'in:skin'}, {id: 'gun', kind: 'rivet_gun', set: 'bench'}],
+  beats: [{i: 1, focus: 'plane', shot: 'wide', action: 'none'}, {i: 2, focus: 'hammer', target: 'nail', shot: 'close', action: 'hit', actor: 'hand'},
+    {i: 3, focus: 'nail', shot: 'macro', action: 'slide_out', also: [{id: 'skin', action: 'shake'}]}, {i: 4, focus: 'nail', shot: 'section', action: 'none'},
+    {i: 5, focus: 'gun', target: 'rivet', shot: 'medium', action: 'hit', actor: 'hand'}, {i: 6, focus: 'rivet', shot: 'section', action: 'squash'},
+    {i: 7, focus: 'plane', shot: 'low', action: 'none'}],
+};
+const EXAMPLE = {
+  sets: [{id: 'flight', stage: 'sky'}, {id: 'lab', stage: 'studio'}, {id: 'gate', stage: 'runway'}],
+  props: [{id: 'jet', kind: 'airplane', set: 'gate'}, {id: 'comet', kind: 'airplane', set: 'flight'},
+    {id: 'panel_sq', kind: 'panel', set: 'lab', shape: 'square'}, {id: 'panel_rd', kind: 'panel', set: 'lab', shape: 'round', place: 'on:panel_sq'}],
+  beats: [{i: 1, focus: 'jet', shot: 'wide', action: 'none'}, {i: 2, focus: 'jet', shot: 'close', action: 'arrows'},
+    {i: 3, focus: 'panel_sq', shot: 'overhead', action: 'flow'}, {i: 4, focus: 'panel_sq', shot: 'macro', action: 'crack'},
+    {i: 5, focus: 'comet', shot: 'dutch', action: 'shake'}, {i: 6, focus: 'panel_sq', shot: 'medium', action: 'swap', target: 'panel_rd'}],
+};
+
 export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string): string {
-  return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short rendered in ONE modelled world with a camera that flies between set-ups.
-For the numbered narration lines, choose the props once, then for every line the prop on screen ("focus"), one camera shot and one action, so the picture shows exactly what the line says.
-Prop kinds: ${Object.keys(PROPS).join(', ')}${assets.length ? `. "asset" props need "asset": one of ${assets.join(', ')}` : ''}.
+  return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short (9:16) rendered in Blender. Each "set" is a place on a stage; the camera flies between sets.
+For the numbered narration lines choose the sets and props once, then for EVERY line: the prop on screen ("focus"), a shot, an action and who does it, so a viewer with the sound off sees exactly what the line (and its MUST SHOW note) says.
+Stages: studio (clean product-shot backdrop: abstract demos, panels, parts), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor).
+Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
+place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a building in a cave).
 Materials (optional): ${materials.join(', ')}.
-Shots: close, medium, wide, section (cut-away showing the inside), low, top.
-Actions: ${PLAN_ACTIONS.join(', ')} (unscrew = turns and backs off; slide_out = pulls out of the sheet; drop = falls in from above; glow = turns hot/lit; cool = stops glowing).
-World: sky, clouds (high above clouds), grass (outdoors), desk (dark room, desk with a lamp), night.
-Use 2-6 props, ids lowercase. Output ONLY JSON: {"world": "...", "props": [{"id": "nail", "kind": "nail", "material": "steel"}], "beats": [{"i": 1, "focus": "nail", "shot": "close", "action": "drop"}]}`;
+Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
+Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks.
+actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
+also (optional): up to 3 more {"id", "action"} happening in the same line.
+Rules: one set per real place (usually 1-3 sets); compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
+Output ONLY JSON in this form. Two examples from OTHER episodes (copy the form, not their sets or props):
+"Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
+"Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}`;
+}
+
+/** Plan problems the LLM should fix (sent back on the retry); an empty list = usable. */
+export function lintPlan(plan: Plan): string[] {
+  const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
+  for (const p of plan.props) {
+    if (!plan.sets.some(s => s.id === p.set)) err.push(`prop ${p.id}: unknown set ${p.set}`);
+    const base = p.place?.match(/^(on|in):(.+)$/)?.[2];
+    if (base && set.get(base) !== p.set) err.push(`prop ${p.id}: ${p.place} must name a prop of its own set ${p.set}`);
+  }
+  for (const s of plan.sets) if (!plan.beats.some(b => set.get(b.focus) === s.id)) err.push(`set ${s.id} is never the focus of a line: drop it or use it`);
+  for (const b of plan.beats) {
+    if (!set.has(b.focus)) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
+    if (['hit', 'swap'].includes(b.action) && !(b.target && set.get(b.target) === set.get(b.focus))) err.push(`line ${b.i}: ${b.action} needs "target", a prop of the same set`);
+  }
+  return err;
 }
 
 const r = (x: number) => Math.round(x * 1000) / 1000;
+type V3 = [number, number, number];
+/** a worker's clip per action (Quaternius rigs in scripts/blender/assets.json) */
+const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_SwordSlash'], lift: ['person', 'PickUp'], walk: ['man', 'Man_Walk'], roll: ['man', 'Man_Walk'], shake: ['person', 'RecieveHit'], tilt: ['person', 'PickUp']};
+const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
+/** framing per shot: preset + how much of the frame width the subject fills */
+const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number}> = {
+  wide: {lens: 28, frac: 0.35, yaw: -38, pitch: 18}, medium: {lens: 50, frac: 0.6, yaw: -28, pitch: 12}, close: {lens: 85, frac: 0.85, yaw: -18, pitch: 10},
+  macro: {lens: 100, frac: 1.4, yaw: -10, pitch: 6}, overhead: {lens: 35, frac: 0.6, yaw: -10, pitch: 70}, low: {lens: 35, frac: 0.5, yaw: -30, pitch: -10},
+  section: {lens: 85, frac: 0.75, yaw: 0, pitch: 2}, dutch: {lens: 40, frac: 0.55, yaw: 25, pitch: 10},
+};
 
-/** Plan + beat timing -> a validated build.py spec. Props stand on a row along X at their own scale; the camera frames the focus prop. */
+/** Plan + beat timing -> a validated build.py spec without framing repeats. */
 export function compilePlan(plan: Plan, beats: {start: number; end: number; text: string}[], materials: readonly string[], o: {cutSec?: number} = {}): Spec {
-  const ids = new Set(plan.props.map(p => p.id));
   const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k);
-  const H = (id: string) => PROPS[props.find(p => p.id === id)?.kind ?? 'box'].h;
-  // row layout: each prop gets a slot as wide as 2.2x its height
-  const xs: Record<string, number> = {}; let x = 0;
-  for (const p of props) { const w = PROPS[p.kind].h * 2.2; xs[p.id] = x + w / 2; x += w; }
-  const mid = x / 2; for (const k in xs) xs[k] = r(xs[k] - mid);
-  const used = new Set<string>(), section = plan.beats.some(b => b.shot === 'section');
-  const objects: SpecObject[] = props.map(p => {
-    const h = PROPS[p.kind].h, mat = (materials.includes(p.material ?? '') ? p.material : PROPS[p.kind].mat) as SpecObject['material'];
-    const base = {id: p.id, loc: [xs[p.id], 0, 0] as [number, number, number], material: mat, ...(section ? {cut: true} : {})};
-    switch (p.kind) {
-      case 'sheet': return {...base, part: 'box', size: [h * 8, h * 5, h], loc: [xs[p.id], 0, h / 2], bevel: h * 0.1};
-      case 'box': return {...base, part: 'box', size: [h, h, h], loc: [xs[p.id], 0, h / 2], bevel: h * 0.04};
-      case 'cylinder': return {...base, part: 'cylinder', radius: h / 4, length: h};
-      case 'sphere': return {...base, part: 'sphere', radius: h / 2, loc: [xs[p.id], 0, h / 2]};
-      case 'nail': case 'screw': return {...base, part: p.kind, radius: h / 9, length: h};
-      case 'rivet': return {...base, part: 'rivet', radius: h / 5, length: h * 0.6};
-      case 'nut': return {...base, part: 'nut', radius: h * 1.2, length: h, bevel: h * 0.06};
-      case 'hammer': return {...base, part: 'hammer', radius: h / 24, length: h, bevel: h / 200};
-      case 'spring': return {...base, part: 'spring', radius: h / 4, length: h, turns: 6, thickness: h / 25};
-      case 'door': return {...base, part: 'door', radius: h / 2, thickness: h / 8, loc: [xs[p.id] - h / 2, 0, h / 2]};
-      case 'building': return {...base, part: 'building', size: [h * 2, h * 1.5, h]};
-      case 'mountain': return {...base, part: 'mountain', size: [h * 4, h * 2, h], loc: [xs[p.id], h, -h * 0.1]};
-      case 'airplane': return {...base, part: 'airplane', length: h * 3.2, loc: [xs[p.id], 0, h]};
-      case 'tree': return {...base, part: 'tree', radius: h / 4, length: h};
-      case 'device': return {...base, part: 'device', device: 'phone', size: [h / 2, h / 20, h]};
-      case 'stanchion': return {...base, part: 'stanchion', length: h};
-      case 'drawer': return {...base, part: 'drawer', size: [h * 2.4, h * 2, h]};
-      case 'pastry': return {...base, part: 'pastry', radius: h * 1.6};
-      case 'asset': return {...base, part: 'asset', asset: p.asset ?? 'man', material: undefined};
-      case 'cabin': return {...base, part: 'cabin', size: [6, 4.5, 2.6], material: p.material === 'foil' ? 'foil' : undefined};
-      case 'smoke': return {...base, part: 'smoke', radius: h / 4, length: h * 2.5, density: 2.5, color: [0.9, 0.88, 0.85], loc: [xs[p.id], h * 3, 0]};
+  let sets = plan.sets.filter((s, k) => plan.sets.findIndex(q => q.id === s.id) === k);
+  for (const p of props) if (!sets.some(s => s.id === p.set)) p.set = sets[0].id;
+  const focused = new Set(plan.beats.map(b => props.find(p => p.id === b.focus)?.set ?? props[0].set));
+  sets = sets.filter(s => focused.has(s.id)); // a set no line looks at is not built
+  for (const p of props.splice(0)) if (focused.has(p.set)) props.push(p);
+  for (const p of props) p.shape ??= /square/.test(p.id) ? 'square' : /round|circle/.test(p.id) ? 'round' : undefined;
+  for (const p of props) if (p.kind === 'manhole' && !p.place) { // a cover sits in the hole of its shape
+    const sh = props.find(q => q.kind === 'shaft' && q.set === p.set && (q.shape ?? 'round') === (p.shape ?? 'round') && !props.some(c => c.place === `on:${q.id}`));
+    if (sh) p.place = `on:${sh.id}`;
+  }
+  const byId = new Map(props.map(p => [p.id, p]));
+  const P = (pid: string) => PROPS[byId.get(pid)!.kind];
+  const section = new Set(plan.beats.filter(b => b.shot === 'section').map(b => (byId.get(b.focus) ?? props[0]).set));
+  // ---- layout: per set a row of props on its stage; sets far apart along -Y
+  const pos: Record<string, V3> = {}, stageW: Record<string, number> = {}, setY: Record<string, number> = {};
+  let y = 0, prevW = 0;
+  for (const s of sets) {
+    const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !p.place?.match(/^(on|in):/) || !byId.has(p.place.slice(3)));
+    let x = 0; const xs: Record<string, number> = {};
+    for (const p of row) { const w = PROPS[p.kind].w * 1.4; xs[p.id] = x + w / 2; x += w; }
+    const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 2)));
+    y -= prevW ? 15 * (prevW + W) : 0; prevW = W; stageW[s.id] = W; setY[s.id] = y;
+    for (const p of row) pos[p.id] = [r(xs[p.id] - x / 2), y, 0];
+    for (const p of mine.filter(q => !row.includes(q))) {  // on: / in: stack on their base (one level is enough)
+      const base = p.place!.slice(3), bp = pos[base] ?? [0, y, 0], bh = byId.get(base)!.kind === 'shaft' ? 0 : P(base).h, h = PROPS[p.kind].h;
+      const big = ['mountain', 'building', 'cabin', 'box'].includes(byId.get(base)!.kind) && PROPS[p.kind].h < bh;
+      pos[p.id] = [bp[0], bp[1], r(p.place!.startsWith('on:') ? bp[2] + bh : big ? bp[2] + bh * 0.05 : bp[2] + bh - h * 0.7)];
     }
-  });
-  const hidden = new Set<string>(), out: SpecBeat[] = [];
+  }
+  // ---- objects
+  const objects: SpecObject[] = [];
+  for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(section.has(s.id) ? {cut: true} : {})});
+  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : PROPS[p.kind].mat) as SpecObject['material'];
+  for (const p of props) {
+    const {w, h} = PROPS[p.kind], [px, py, pz] = pos[p.id];
+    const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {})};
+    const at = (dz: number): V3 => [px, py, r(pz + dz)];
+    switch (p.kind) {
+      case 'nail': case 'screw': objects.push({...base, part: p.kind, radius: r(h / 9), length: h}); break;
+      case 'nut': objects.push({...base, part: 'nut', radius: w / 2, length: h, bevel: r(h * 0.06)}); break;
+      case 'rivet': objects.push({...base, part: 'rivet', radius: r(h / 5), length: r(h * 0.6)}); break;
+      case 'hammer': objects.push({...base, part: 'hammer', radius: r(h / 24), length: h, bevel: r(h / 200)}); break;
+      case 'torch': objects.push({...base, part: 'torch', radius: r(h / 16), length: r(h / 2), loc: at(h * 0.1)}); break;
+      case 'rivet_gun': objects.push({...base, part: 'rivet_gun', radius: r(h / 8), length: h, loc: at(h * 0.05)}); break;
+      case 'wrench': objects.push({...base, part: 'wrench', radius: 0.02, length: 0.22, loc: at(0.005)}); break;
+      case 'spring': objects.push({...base, part: 'spring', radius: w / 2, length: h, turns: 6, thickness: r(h / 25)}); break;
+      case 'door': objects.push({...base, part: 'door', radius: h / 2, thickness: r(h / 8), loc: [r(px - h / 2), py, r(pz + h / 2)]}); break;
+      case 'building': objects.push({...base, part: 'building', size: [w, w * 0.8, h]}); break;
+      case 'mountain': objects.push({...base, part: 'mountain', size: [w, w / 2, h], loc: [px, r(py + h), r(pz - h * 0.1)]}); break;
+      case 'airplane': objects.push({...base, part: 'airplane', length: 38, loc: at(sets.find(s => s.id === p.set)!.stage === 'sky' ? 0 : 3.4)}); break; // 3.4 m: on its gear
+      case 'tree': objects.push({...base, part: 'tree', radius: w / 2, length: h}); break;
+      case 'box': objects.push({...base, part: 'box', size: [w, w, h], loc: at(h / 2), bevel: r(h * 0.04)}); break;
+      case 'cylinder': objects.push({...base, part: 'cylinder', radius: w / 2, length: h}); break;
+      case 'sphere': objects.push({...base, part: 'sphere', radius: h / 2, loc: at(h / 2)}); break;
+      case 'sheet': objects.push({...base, part: 'box', size: [w, r(w * 0.66), h], loc: at(h / 2), bevel: r(h * 0.1)}); break;
+      case 'panel': {
+        const sq = p.shape === 'square', hole = r(w * 0.12);
+        objects.push({...base, part: 'box', size: [w, r(w * 0.7), h], loc: at(h / 2), bevel: r(h * 0.15), ...(sq ? {} : {holes: [[0, 0]], hole_radius: hole})});
+        if (sq) objects.push({id: `${p.id}_cut`, part: 'box', size: [hole * 2, hole * 2, h * 4], loc: at(h / 2), carve: p.id});
+        break;
+      }
+      case 'pipe': objects.push({...base, part: 'cylinder', radius: h / 2, length: w, rot: [0, 90, 0], loc: [r(px - w / 2), py, r(pz + h / 2)]}); break;
+      case 'device': objects.push({...base, part: 'device', device: 'phone', size: [w, r(w / 9), h]}); break;
+      case 'drawer': objects.push({...base, part: 'drawer', size: [w, r(w * 0.8), h]}); break;
+      case 'cabin': objects.push({...base, part: 'cabin', size: [6, 4.5, 2.6], material: p.material === 'foil' ? 'foil' : undefined}); break;
+      case 'smoke': objects.push({...base, part: 'smoke', radius: w / 2, length: h * 2.5, density: 2.5, color: [0.9, 0.88, 0.85], loc: [px, r(py + w * 3), pz]}); break;
+      case 'manhole': objects.push({...base, part: 'manhole', radius: w / 2, thickness: h, shape: p.shape ?? 'round', loc: at(0.002)}); break;
+      case 'shaft': { // an open hole down through the stage floor
+        const st = objects.find(x => x.id === `${p.set}_stage`);
+        objects.push({...base, part: 'shaft', radius: r(w / 2 - 0.03), length: 3, shape: p.shape ?? 'round', loc: at(0)});
+        if (st) (st.holes ??= []).push([px, r(py - setY[p.set]), r(w / 2 - 0.03), p.shape === 'square' ? 1 : 0]);
+        break;
+      }
+      case 'person': case 'asset': objects.push({...base, part: 'asset', asset: p.kind === 'person' ? (p.asset ?? 'man') : (p.asset ?? 'crate'), material: undefined, rot: [0, 0, 20]}); break;
+      case 'arrow': objects.push({...base, part: 'arrow', radius: r(w * 0.3), length: w, loc: at(h)}); break;
+    }
+  }
+  const obj = (oid: string) => objects.find(x => x.id === oid);
+  const top = (pid: string) => pos[pid][2] + (P(pid) === PROPS.airplane ? 6 : P(pid).h);
+  // ---- beats
+  const out: SpecBeat[] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '';
-  const count = Math.min(plan.beats.length, beats.length);
+  const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
-    const pb = plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, count - 1)];
-    const focus = ids.has(pb.focus) ? pb.focus : props[0].id, h = H(focus), fx = xs[focus];
-    const kind = props.find(p => p.id === focus)!.kind;
-    const cz = kind === 'mountain' ? h * 0.3 : kind === 'airplane' ? h : h / 2;
-    const shot = {close: {dist: h * 2.6, yaw: -25, pitch: 12}, medium: {dist: h * 4.5, yaw: -35, pitch: 16}, wide: {dist: h * 10, yaw: -40, pitch: 22},
-      section: {dist: h * 2.4, yaw: 0, pitch: 3}, low: {dist: h * 3.5, yaw: -30, pitch: -8}, top: {dist: h * 4, yaw: -10, pitch: 65}}[pb.shot];
-    const actions: NonNullable<SpecBeat['actions']> = [];
-    if (section && (pb.shot === 'section') !== sectionOn) { sectionOn = !sectionOn; actions.push({id: 'section', do: 'move', to: [0, sectionOn ? 0 : -1000, 0], at: [0, 0.25]}); }
-    const a = pb.action, loc = objects.find(o => o.id === focus)!.loc!;
-    // first appearance: anything that drops/appears/grows starts hidden
-    if (['appear', 'drop', 'grow'].includes(a) && !used.has(focus)) hidden.add(focus);
-    used.add(focus);
-    if (a === 'appear') actions.push({id: focus, do: 'show', at: [0.1, 0.12]}, {id: focus, do: 'appear', at: [0.12, 0.5]});
-    if (a === 'grow') actions.push({id: focus, do: 'show', at: [0.1, 0.12]}, {id: focus, do: 'grow', axis: 'z', at: [0.12, 0.7]});
-    if (a === 'drop') { actions.push({id: focus, do: 'show', at: [0.08, 0.1]}, {id: focus, do: 'move', to: loc, at: [0.1, 0.45]}); }
-    if (a === 'lift') actions.push({id: focus, do: 'move', by: [0, 0, h * 0.8], at: [0.15, 0.8]});
-    if (a === 'slide_out') actions.push({id: focus, do: 'move', by: [0, 0, h * 0.7], at: [0.15, 0.85]}, {id: focus, do: 'shake', amount: h * 0.01, at: [0.1, 0.9]});
-    if (a === 'spin') actions.push({id: focus, do: 'spin', turns: 2, at: [0.1, 0.9]});
-    if (a === 'unscrew') actions.push({id: focus, do: 'spin', turns: -3, by: [0, 0, h * 0.5], at: [0.1, 0.9]});
-    if (a === 'shake') actions.push({id: focus, do: 'shake', amount: h * 0.02, at: [0.1, 0.9]});
-    if (a === 'squash') actions.push({id: focus, do: 'squash', amount: 0.4, at: [0.2, 0.8]});
-    if (a === 'glow') actions.push({id: focus, do: 'glow', to: 20, at: [0.1, 0.6]});
-    if (a === 'cool') actions.push({id: focus, do: 'cool', at: [0.1, 0.8]});
-    if (a === 'open') actions.push({id: focus, do: 'open', amount: -100, at: [0.15, 0.85]});
-    if (a === 'hide') actions.push({id: focus, do: 'hide', at: [0.8, 0.85]});
-    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, move: o.cutSec !== 0 && prevFocus && prevFocus !== focus ? 'whip' : 'glide', // style.cutSec 0 = one gliding camera (ref C)
-      shot: {target: [fx, 0, r(cz)], dist: r(shot.dist), yaw: shot.yaw, pitch: shot.pitch, lens: 40, orbit: 10}, ...(actions.length ? {actions} : {})});
+    const pb = plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)];
+    const focus = byId.has(pb.focus) ? pb.focus : props[0].id, fp = byId.get(focus)!, {w, h} = P(focus), [fx, fy, fz] = pos[focus];
+    const acts: NonNullable<SpecBeat['actions']> = [];
+    const add = (oid: string, a: Action, tgt?: string) => {
+      if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
+      off.delete(oid);
+      if (['vanish', 'hide'].includes(a)) off.add(oid);
+      firstUse(oid, a);
+      const op = byId.get(oid), ph = op ? PROPS[op.kind].h : h, loc = obj(oid)?.loc ?? [fx, fy, fz], fxId = `${oid}_fx${k + 1}`;
+      const size = op ? Math.max(PROPS[op.kind].w, PROPS[op.kind].h) : w;
+      const tz = op ? top(oid) : fz + h;
+      switch (a) {
+        case 'appear': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'appear', at: [0.12, 0.45]}); break;
+        case 'grow': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'grow', axis: 'z', at: [0.12, 0.6]}); break;
+        case 'drop': acts.push({id: oid, do: 'show', at: [0.08, 0.1]}, {id: oid, do: 'move', to: loc, at: [0.1, 0.4]}); break;
+        case 'vanish': acts.push({id: oid, do: 'vanish', at: [0.15, 0.5]}, {id: oid, do: 'hide', at: [0.5, 0.52]}); break;
+        case 'hide': acts.push({id: oid, do: 'hide', at: [0.8, 0.85]}); break;
+        case 'fall': acts.push({id: oid, do: 'move', by: [0, 0, r(-Math.max(ph * 6, 1.5))], at: [0.2, 0.8]}, {id: oid, do: 'rotate', by: [35, 0, 0], at: [0.2, 0.8]}); break;
+        case 'lift': acts.push({id: oid, do: 'move', by: [0, 0, r(Math.max(ph, size * 0.6))], at: [0.15, 0.7]}); break;
+        case 'slide_out': acts.push({id: oid, do: 'move', by: [0, 0, r(ph * 0.7)], at: [0.15, 0.85]}, {id: oid, do: 'shake', amount: r(ph * 0.01), at: [0.1, 0.9]}); break;
+        case 'spin': acts.push({id: oid, do: 'spin', turns: 2, at: [0.1, 0.9]}); break;
+        case 'unscrew': acts.push({id: oid, do: 'spin', turns: -3, by: [0, 0, r(ph * 0.5)], at: [0.1, 0.9]}); break;
+        case 'squash': acts.push({id: oid, do: 'squash', amount: 0.4, at: [0.2, 0.8]}); break;
+        case 'glow': acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
+        case 'cool': acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
+        case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85]}); break;
+        case 'tilt': acts.push({id: oid, do: 'rotate', by: [0, 70, 0], at: [0.15, 0.7]}); break;
+        case 'roll': acts.push({id: oid, do: 'rotate', by: [90, 0, 0], at: [0.05, 0.2]}, {id: oid, do: 'move', by: [r(size * 4), 0, r(size / 2)], at: [0.2, 0.9]}, {id: oid, do: 'spin', axis: 'y', turns: 2, at: [0.2, 0.9]}); break;
+        case 'pulse': for (const [u0, u1, s] of [[0.1, 0.3, 1.15], [0.3, 0.5, 1], [0.5, 0.7, 1.15], [0.7, 0.9, 1]] as const) acts.push({id: oid, do: 'scale', to: s, at: [u0, u1]}); break;
+        case 'swell': acts.push({id: oid, do: 'scale', to: 1.15, at: [0.15, 0.7]}); break;
+        case 'shake': {
+          acts.push({id: oid, do: 'shake', amount: r(size * 0.02), at: [0.08, 0.92]});
+          objects.push({id: fxId, part: 'shakelines', material: 'paint_white', radius: r(size * 0.7), thickness: r(size * 0.025), loc: [loc[0], loc[1], r(loc[2] + ph / 2)], hidden: true});
+          acts.push({id: fxId, do: 'show', at: [0.08, 0.1]}, {id: fxId, do: 'shake', amount: r(size * 0.03), at: [0.1, 0.9]}, {id: fxId, do: 'hide', at: [0.95, 0.97]}); break;
+        }
+        case 'sparks': case 'hit': {
+          if (a === 'hit' && tgt && byId.has(tgt) && op && 'tool' in PROPS[op.kind] && pb.actor !== 'person') {  // tool lies above the target and strikes it twice
+            const tp = pos[tgt], tt = top(tgt), L = PROPS[op.kind].h, rr = L / 24;
+            const o2 = obj(oid)!; o2.rot = [0, 90, 0]; o2.loc = [r(tp[0] - L - rr * 0.2), tp[1], r(tt + rr * 4.4 + rr * 0.3)];
+            for (const [u0, u1, deg] of [[0.1, 0.3, 60], [0.3, 0.4, 90], [0.5, 0.7, 60], [0.7, 0.8, 90]] as const) acts.push({id: oid, do: 'rotate', to: [0, deg, 0], at: [u0, u1]});
+            if (byId.get(tgt)!.kind === 'nail') acts.push({id: tgt, do: 'move', by: [0, 0, r(-P(tgt).h * 0.3)], at: [0.4, 0.8]});
+          }
+          if (a === 'sparks' || op?.kind === 'torch') {
+            objects.push({id: fxId, part: 'sparks', radius: r(size * 0.8), count: 50, loc: [loc[0], loc[1], r(op?.kind === 'torch' ? loc[2] : tz)], hidden: true});
+            acts.push({id: fxId, do: 'show', at: [0.12, 0.14]}, {id: fxId, do: 'spin', turns: 3, at: [0.14, 0.9]}, {id: fxId, do: 'hide', at: [0.9, 0.92]});
+          }
+          break;
+        }
+        case 'crack': {
+          const len = r(size * 0.45), hole = op?.kind === 'panel' ? size * 0.12 : 0; // a panel cracks out of its hole's corner
+          objects.push({id: fxId, part: 'crack', material: 'crack', radius: r(len * 0.06), length: len, thickness: r(len * 0.03), branches: 2, anchor: 'start', depth: 1, loc: [r(loc[0] + (hole || -size * 0.1)), r(loc[1] + (hole || -size * 0.05)), r(tz + 0.001)], rot: [0, 0, hole ? 40 : 25], hidden: true});
+          acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'grow', axis: 'x', at: [0.12, 0.6]}); break;
+        }
+        case 'flow': {
+          const sq = op?.shape === 'square';
+          objects.push({id: fxId, part: 'flowlines', material: 'paint_blue', color: [0.1, 0.3, 0.85], radius: r(size * 0.12), length: r(size * 0.95), thickness: r(size * 0.005), count: 12, spacing: r(size * 0.05), shape: sq ? 'square' : 'round', loc: [loc[0], loc[1], r(tz + 0.002)], hidden: true});
+          acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'grow', axis: 'x', at: [0.12, 0.6]}, {id: fxId, do: 'hide', at: [0.97, 0.99]}); break;
+        }
+        case 'arrows': {
+          for (const [j, deg] of [0, 90, 180, 270].entries()) {
+            const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), d0 = size * 0.6;
+            objects.push({id: `${fxId}_${j}`, part: 'arrow', radius: r(size * 0.12), length: r(size * 0.35), thickness: r(size * 0.04), rot: [0, 0, deg], loc: [r(loc[0] + c * d0), r(loc[1] + s * d0), r(loc[2] + ph / 2)], hidden: true});
+            acts.push({id: `${fxId}_${j}`, do: 'show', at: [0.1, 0.12]}, {id: `${fxId}_${j}`, do: 'move', by: [r(c * size * 0.3), r(s * size * 0.3), 0], at: [0.12, 0.8]}, {id: `${fxId}_${j}`, do: 'hide', at: [0.95, 0.97]});
+          }
+          break;
+        }
+        case 'swap': if (tgt && byId.has(tgt)) { if (!seen.has(tgt)) hidden.add(tgt); seen.add(tgt); off.add(oid); off.delete(tgt); acts.push({id: oid, do: 'hide', at: [0.3, 0.32]}, {id: tgt, do: 'show', at: [0.3, 0.32]}); } break;
+        case 'walk': acts.push({id: oid, do: 'move', by: [r(size * 2), 0, 0], at: [0.1, 0.9]}); break;
+        default: break;
+      }
+    };
+    if (section.has(fp.set) && (pb.shot === 'section') !== sectionOn) { sectionOn = !sectionOn; acts.push({id: 'section', do: 'move', to: [0, sectionOn ? fy : -1e6, 0], at: [0, 0.2]}); }
+    add(focus, pb.action, pb.target);
+    for (const x of pb.also ?? []) if (byId.has(x.id)) add(x.id, x.action, pb.target);
+    // the agent: a gloved hand on the tool, or a worker on the set
+    if (pb.actor === 'hand' && P(focus) && 'tool' in P(focus) && !objects.some(x => x.holds === focus)) objects.push({id: `${focus}_hand`, part: 'hand', holds: focus, length: r(h * 0.8)});
+    if (pb.actor === 'person') {
+      const [asset, anim] = TOOL_ANIM[pb.action] ?? ['man', 'Man_Idle'], who = actors.get(fp.set) ?? `${fp.set}_worker`;
+      if (!actors.has(fp.set)) {
+        actors.set(fp.set, who); const tool = props.find(p => p.set === fp.set && 'tool' in PROPS[p.kind]);
+        if (tool && asset === 'man' && !objects.some(x => x.holds === tool.id)) hidden.add(tool.id); // the worker carries his own copy
+        objects.push({id: who, part: 'asset', asset, anim, loc: [r(fx - Math.max(w, 0.6) * 0.8 - 0.4), r(fy + 0.2), 0], rot: [0, 0, 60], ...(tool && asset === 'man' ? {hold: tool.kind as SpecObject['hold']} : {})});
+      } else acts.push({id: who, do: 'play', anim, at: [0.02, 0.05]});
+    }
+    // camera: size of what must read, framing per shot, never under the floor
+    const tool = pb.action === 'hit' && pb.target && byId.has(pb.target);
+    const subj = Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.2 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
+      pb.shot === 'wide' ? stageW[fp.set] * 0.45 : 0); // wide = the place, not just the prop
+    const f = FILL[pb.shot], dist = subj * f.lens / (20.25 * f.frac);
+    const cz = fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
+    const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
+    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
+      // style.cutSec 0 = one gliding camera (ref C); a jump to another set always whips (a glide would show the empty space between islands)
+      move: prevFocus && (byId.get(prevFocus)!.set !== fp.set || (o.cutSec !== 0 && prevFocus !== focus)) ? 'whip' : 'glide',
+      shot: {preset: pb.shot, target: [tool ? pos[pb.target!][0] : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
+      ...(acts.length ? {actions: acts} : {})});
     prevFocus = focus;
   }
-  // a dropping prop starts above its spot
-  for (const o of objects) if (hidden.has(o.id)) { o.hidden = true; const dropped = out.some(b => b.actions?.some(a => a.id === o.id && a.do === 'move' && Array.isArray(a.to))); if (dropped) o.loc = [o.loc![0], o.loc![1], o.loc![2] + H(o.id) * 3]; }
-  const world = {
-    sky: {ground: 'none' as const, sun_elevation: 35, sky_strength: 0.3},
-    clouds: {ground: 'clouds' as const, sun_elevation: 38, sky_strength: 0.22, haze: 0.4, cloud_scale: 0.4, cloud_strength: 2},
-    grass: {ground: 'grass' as const, sun_elevation: 40, sky_strength: 0.25, haze: 0.6},
-    desk: {ground: 'none' as const, sun_elevation: 8, sun_strength: 0.3, sky_strength: 0.02, look: 'AgX - Punchy'},
-    night: {ground: 'grass' as const, sun_elevation: -4, sun_strength: 0, sky_strength: 0.03},
-  }[plan.world];
-  if (plan.world === 'desk') {
-    const W = Math.max(x * 1.4, 6);
-    objects.unshift({id: 'desk', part: 'desk', size: [W, W * 0.6, 0.6], loc: [0, 0, -0.3], material: 'dark_wood'});
-    objects.push({id: 'key', part: 'light', kind: 'area', energy: 60 * W * W, radius: W * 0.5, loc: [-W * 0.3, -W * 0.3, W * 0.8], color: [1, 0.85, 0.7]});
+  // a dropping prop starts above its spot; hidden ones (and their effects) start invisible
+  for (const x of objects) if (hidden.has(x.id)) {
+    x.hidden = true;
+    if (out.some(b => b.actions?.some(a => a.id === x.id && a.do === 'move' && Array.isArray(a.to)))) x.loc = [x.loc![0], x.loc![1], r(x.loc![2] + P(x.id).h * 3 + 0.3)];
   }
-  if (plan.world === 'night') objects.push({id: 'moonlight', part: 'light', kind: 'sun', energy: 0.4, color: [0.6, 0.7, 1]});
-  return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, world: {look: 'AgX - Medium High Contrast', sun_rotation: 150, sun_strength: 4.5, ...world},
-    ...(section ? {section: {y: -1000}} : {}), objects, beats: out});
+  // variety rule: a beat that repeats the previous framing swings to the other side and changes distance
+  for (let pass = 0; pass < 3; pass++) for (const n of framingRepeats({beats: out})) {
+    const sh = out[n - 1].shot; sh.yaw = -(sh.yaw ?? 0) + (pass + 1) * 25; sh.dist = r(sh.dist * (pass % 2 ? 0.6 : 1.6)); delete sh.preset;
+  }
+  const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
+  const world = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
+    : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25};
+  const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
+  return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
+    world: {look: 'AgX - Medium High Contrast', sun_elevation: 35, sun_rotation: 140, sun_strength: outdoor ? 4 : 2.5, sun_angle: 3, reflect: 'aircraft_workshop', ...world},
+    ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
 }

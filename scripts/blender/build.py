@@ -167,6 +167,9 @@ def make_material(kind, color=None):
     elif kind == 'rubber': m, nt, b = principled(kind, c or (0.03, 0.03, 0.03), 0.0, 0.8)
     elif kind == 'rock': m, nt, b = principled(kind, c or (0.4, 0.36, 0.33), 0.0, 0.85); rock(nt, b, c)
     elif kind == 'concrete': m, nt, b = principled(kind, c or (0.58, 0.55, 0.52), 0.0, 0.9); noise_mix(nt, b, (0.48, 0.46, 0.44), c or (0.64, 0.62, 0.58), 2.0, 6, (0.8, 0.95), 0.1)
+    elif kind == 'asphalt':  # fine dark grain, faint lighter patches (roads, runways)
+        cc = c or (0.055, 0.055, 0.06); m, nt, b = principled(kind, cc, 0.0, 0.85)
+        noise_mix(nt, b, tuple(x * 0.85 for x in cc), tuple(min(1, x * 1.25) for x in cc), 9, 10, (0.75, 0.95), 0.25)
     elif kind == 'dirt': m, nt, b = principled(kind, c or (0.35, 0.27, 0.2), 0.0, 0.95); noise_mix(nt, b, (0.25, 0.19, 0.14), c or (0.45, 0.36, 0.27), 1.5, 6, None, 0.3)
     elif kind == 'wood': m, nt, b = principled(kind, c or (0.45, 0.28, 0.14), 0.0, 0.55); noise_mix(nt, b, (0.36, 0.2, 0.09), c or (0.6, 0.4, 0.22), 8, 10, (0.45, 0.65), 0.05)
     elif kind == 'grass': m, nt, b = principled(kind, c or (0.12, 0.24, 0.05), 0.0, 0.95); noise_mix(nt, b, (0.09, 0.16, 0.04), c or (0.24, 0.3, 0.1), 0.6, 8, None, 0.6)
@@ -340,6 +343,127 @@ RX = lambda d: Matrix.Rotation(math.radians(d), 4, 'X')
 RY = lambda d: Matrix.Rotation(math.radians(d), 4, 'Y')
 RZ = lambda d: Matrix.Rotation(math.radians(d), 4, 'Z')
 
+def strip(mb, m, prof, x0, x1):
+    """A surface: profile [(y, z), ...] extruded along X from x0 to x1 (cycloramas, corrugated walls)."""
+    before = set(mb.bm.faces); V = mb.bm.verts.new
+    rows = [[V((x, y, z)) for (y, z) in prof] for x in (x0, x1)]
+    for j in range(len(prof) - 1): mb.bm.faces.new((rows[0][j], rows[1][j], rows[1][j + 1], rows[0][j + 1]))
+    return mb._tag(before, m, True)
+
+def terrain(mb, m_lo, m_hi, w, d, amp, back, n=64):
+    """Rolling ground w x d (centred, top near z = 0) with fractal noise; rises by `back` towards +Y. Faces above amp*0.6 take m_hi (rock)."""
+    from mathutils import noise
+    V = mb.bm.verts.new; before = set(mb.bm.faces); grid = []
+    for i in range(n + 1):
+        row = []
+        for j in range(n + 1):
+            x, y = (i / n - 0.5) * w, (j / n - 0.5) * d; flat = max(0.0, 1 - (x * x + y * y) ** 0.5 / (min(w, d) * 0.12))  # flat pad in the middle
+            h = noise.fractal(Vector((x / w * 6, y / d * 6, 0.3)), 0.7, 2.0, 6) * amp * (1 - flat) + back * max(0.0, y / (d / 2)) ** 2
+            row.append(V((x, y, h)))
+        grid.append(row)
+    for i in range(n):
+        for j in range(n): mb.bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    new = mb._tag(before, m_lo, True); hi = mb.slot(m_hi)
+    for f in new:
+        if f.calc_center_median().z > amp * 0.6: f.material_index = hi
+
+def stage_mesh(mb, o, s):
+    """Somewhere for the scene to stand (no floating in the sky): floor top at z = 0, centred on the origin, backdrop towards +Y.
+    size [w, d] = the acting area; the set dressing scales with it. Presets: studio, workshop, hangar, runway, street, mountain, cave.
+    The lighting rig (key, rim, fill) is added by the object loop (STAGE_LIGHT)."""
+    w = s[0]; d = s[1] if len(s) > 1 else w; kind = o.get('preset', 'studio'); c = o.get('color')
+    def floor(m, size, mtx):  # the walkable slab: a separate clean box when it needs holes (booleans on the whole set mesh break)
+        if o.get('holes'): STAGE_FLOOR[o['id']] = (m, size, mtx)
+        else: mb.box(m, size, mtx)
+    if kind == 'studio':  # seamless cyclorama: the floor curves up into a back wall (product-shot look, no horizon)
+        R = d * 0.4
+        prof = [(-d * 2, 0)] + [(d / 2 - R + R * math.sin(a * math.pi / 32), R - R * math.cos(a * math.pi / 32)) for a in range(17)] + [(d / 2, d * 2.5)]
+        strip(mb, mat('paint_white', c or (0.2, 0.22, 0.26)), prof, -w * 2, w * 2)
+    elif kind == 'workshop':  # wooden workbench with a pegboard wall and a tool shelf behind
+        t = w * 0.05; wood = mat('wood', (0.5, 0.33, 0.18)); ply = mat('wood', c or (0.66, 0.52, 0.34))
+        floor(wood, [w * 1.6, d * 1.2, t], T(0, d * 0.1, -t / 2))
+        for x in (-w * 0.75, w * 0.75): mb.box(wood, [t * 1.5, t * 1.5, w * 0.8], T(x, -d * 0.4, -t - w * 0.4))
+        mb.box(ply, [w * 2.4, t * 0.5, w * 1.1], T(0, d * 0.7, w * 0.55 - t))
+        for i in range(-4, 5):  # pegboard holes rows read as texture
+            for j in range(1, 8): mb.cyl(mat('dark_metal', (0.05, 0.04, 0.03)), w * 0.006, t * 0.1, T(i * w * 0.12, d * 0.7 - t * 0.26, j * w * 0.12) @ RX(90), segs=8)
+        mb.box(wood, [w * 1.4, d * 0.18, t * 0.4], T(w * 0.2, d * 0.6, w * 0.62))  # shelf
+        for k, col in enumerate(((0.7, 0.08, 0.05), (0.08, 0.25, 0.6), (0.9, 0.6, 0.05))):
+            mb.box(mat('plastic_yellow', col), [w * 0.16, d * 0.14, w * 0.09], T(w * (k * 0.2), d * 0.6, w * 0.67))
+        mb.box(mat('concrete', (0.3, 0.29, 0.28)), [w * 6, d * 6, t], T(0, 0, -w * 0.8 - t * 1.5))  # floor far below
+    elif kind == 'hangar':  # polished concrete floor with safety lines, corrugated back wall, roof trusses, lamp strips
+        floor_m = mat('concrete', c or (0.42, 0.42, 0.42)); H = w * 0.9
+        floor(floor_m, [w * 4, d * 4, w * 0.02], T(0, d * 0.5, -w * 0.01))
+        for y in (-d * 0.55, d * 0.55): mb.box(mat('plastic_yellow'), [w * 3, w * 0.025, w * 0.002], T(0, y, 0.0005 * w))
+        wall = mat('paint_white', (0.32, 0.36, 0.4))
+        for i in range(-60, 61):  # corrugation: alternating vertical slats
+            mb.box(wall, [w * 0.034, w * 0.012, H], T(i * w * 0.033, d * 2.5 + (w * 0.012 if i % 2 else 0), H / 2))
+        for i in range(-4, 5):  # trusses + lamp strips
+            mb.box(mat('dark_metal'), [w * 0.04, d * 5, w * 0.06], T(i * w * 0.45, d * 0.5, H)); mb.box(mat('lamp'), [w * 0.02, d * 3, w * 0.01], T(i * w * 0.45 + w * 0.2, d * 0.5, H - w * 0.04))
+    elif kind == 'runway':  # dark asphalt strip with centre dashes and edge lights in grass; sky beyond
+        asph = mat('asphalt', c); paint = mat('paint_white', (0.85, 0.85, 0.82))
+        mb.box(mat('grass'), [w * 12, d * 12, w * 0.01], T(0, 0, -w * 0.006))
+        floor(asph, [w * 12, d * 1.2, w * 0.01], T(0, 0, -w * 0.004))
+        for i in range(-12, 13): mb.box(paint, [w * 0.25, d * 0.03, w * 0.002], T(i * w * 0.5, 0, w * 0.0015))
+        for sy in (-1, 1):
+            mb.box(paint, [w * 12, d * 0.02, w * 0.002], T(0, sy * d * 0.55, w * 0.0015))
+            for i in range(-6, 7): mb.sphere(mat('lamp', (1, 0.85, 0.5)), w * 0.008, T(i * w, sy * d * 0.62, w * 0.008), segs=8)
+    elif kind == 'street':  # asphalt road with lane dashes, kerbs + sidewalks, a row of facades and street lamps behind
+        asph = mat('asphalt', c); side = mat('concrete', (0.5, 0.49, 0.47)); paint = mat('paint_white', (0.85, 0.82, 0.6))
+        D = w * 0.45; floor(asph, [w * 8, d, D], T(0, 0, -D / 2))  # deep: a cutaway shows the ground around a shaft
+        for i in range(-12, 13): mb.box(paint, [w * 0.3, d * 0.02, w * 0.002], T(i * w * 0.6, 0, w * 0.001))
+        for sy in (-1, 1):
+            mb.box(side, [w * 8, d * 0.5, D], T(0, sy * d * 0.75, w * 0.0175 - D / 2))
+            mb.box(mat('concrete', (0.3, 0.29, 0.27)), [w * 8, d * 5, w * 0.02], T(0, sy * d * 3.5, w * 0.005))  # ground beyond the kerbs
+        rr = random.Random(3)
+        for i in range(-6, 7):
+            bw = w * rr.uniform(0.5, 0.8); bh = w * rr.uniform(0.8, 2.2); x = i * w * 0.7
+            mb.box(mat('facade', rr.choice(((0.75, 0.7, 0.62), (0.55, 0.36, 0.28), (0.82, 0.8, 0.76), (0.4, 0.42, 0.45)))), [bw, w * 0.6, bh], T(x, d + w * 0.3, bh / 2))
+        for i in range(-3, 4):
+            x = i * w * 1.1 + w * 0.3; mb.cyl(mat('dark_metal'), w * 0.008, w * 0.5, T(x, d * 0.85, w * 0.25), segs=12)
+            mb.box(mat('dark_metal'), [w * 0.1, w * 0.02, w * 0.012], T(x - w * 0.05, d * 0.85, w * 0.5)); mb.box(mat('lamp'), [w * 0.06, w * 0.016, w * 0.004], T(x - w * 0.07, d * 0.85, w * 0.493))
+    elif kind == 'mountain':  # rolling rocky terrain rising to a ridge behind, pines scattered
+        terrain(mb, mat('grass', (0.06, 0.1, 0.035)), mat('rock', (0.32, 0.29, 0.27)), w * 12, d * 12, w * 0.15, w * 2.5)
+        rr = random.Random(5); wood = mat('wood', (0.25, 0.15, 0.08)); pine = mat('grass', (0.05, 0.12, 0.05))
+        for _ in range(70):
+            x, y = rr.uniform(-w * 4, w * 4), rr.uniform(-d * 1, d * 4)
+            if abs(x) < w * 0.8 and abs(y) < d * 0.8: continue
+            hh = w * rr.uniform(0.15, 0.3); z0 = max(0.0, w * 2.5 * max(0.0, y / (d * 6)) ** 2) - hh * 0.05
+            mb.cyl(wood, hh * 0.03, hh * 0.3, T(x, y, z0 + hh * 0.15), segs=6)
+            for k in range(3): mb.cyl(pine, hh * (0.22 - k * 0.05), hh * 0.45, T(x, y, z0 + hh * (0.35 + k * 0.2)), r2=0.0, segs=8)
+    elif kind == 'cave':  # diorama cave: rock floor under a rock arch that covers the back and the roof, open towards the camera (-Y)
+        rk = mat('rock', c or (0.36, 0.33, 0.3)); R = d * 0.75; zc = R * 0.3
+        mb.box(rk, [w * 3, d * 1.6, w * 0.04], T(0, 0, -w * 0.02))
+        strip(mb, rk, [(R * math.cos(math.radians(a)), zc + R * math.sin(math.radians(a))) for a in range(-25, 131, 6)], -w * 1.5, w * 1.5)
+        for i in range(-4, 5): mb.box(mat('lamp', (1, 0.8, 0.55)), [w * 0.06, w * 0.03, w * 0.01], T(i * w * 0.35, R * 0.2, zc + R * 0.97))
+    else: raise SystemExit(f'unknown stage preset {kind}')
+
+# key / rim / fill area lights per stage preset: (energy per w^2 for key, rim, fill; key colour; rim colour)
+STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that gets holes
+STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
+               'hangar': (40, 50, 15, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
+               'street': (15, 30, 5, (1, 0.88, 0.7), (0.6, 0.72, 1)), 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
+               'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1))}
+
+def stage_lights(ob, o):
+    w = o.get('size', [10])[0]; ek, er, ef, ck, cr = STAGE_LIGHT[o.get('preset', 'studio')]; k = o.get('light', 1.0)
+    for name, pos, e, col, size in (('key', (-0.7, -0.9, 1.0), ek, ck, 0.6), ('rim', (0.8, 1.0, 0.7), er, cr, 0.4), ('fill', (1.0, -0.6, 0.35), ef, (1, 1, 1), 1.0)):
+        if not e: continue
+        ld = bpy.data.lights.new(f"{o['id']}_{name}", 'AREA'); ld.energy = e * w * w * k; ld.color = col; ld.size = w * size
+        lo = bpy.data.objects.new(f"{o['id']}_{name}", ld); scene.collection.objects.link(lo); lo.parent = ob
+        lo.location = Vector(pos) * w * 1.2; lo.rotation_euler = (-lo.location).to_track_quat('-Z', 'Y').to_euler()
+
+def grip(t):
+    """Where a hand holds tool spec t: (matrix in the tool's local space, handle radius)."""
+    p, r, L = t['part'], t.get('radius', 0.5), t.get('length', 1.0)
+    if p == 'hammer': return T(0, 0, L * 0.28) @ RZ(180), r * 1.0
+    if p == 'rivet_gun': return T(r * 1.9, 0, L * 0.86) @ RY(68) @ RZ(180), r * 0.5
+    if p == 'torch':
+        a = 0.81; R_ = L * 0.9; e = Vector((-R_ * (1 - math.cos(a)), 0, r * 0.7 + L * 0.5 + R_ * math.sin(a))); dv = Vector((-math.sin(a), 0, math.cos(a)))
+        return T(*(e + dv * L * 0.75)) @ dv.to_track_quat('Z', 'Y').to_matrix().to_4x4() @ RZ(180), r * 0.85
+    if p == 'wrench': return T(L * 0.75, 0, 0) @ RY(90), r * 0.45
+    if p in ('cylinder', 'nail', 'screw'): return T(0, 0, L * 0.5), r
+    return Matrix(), r
+
 # Parts. Axis conventions: long parts (nail, screw, rivet, cylinder, spring) run along local Z with the head at the top (z = length);
 # sheets/boxes are centred; tube/rails/airplane run along X; door hinges at its local origin (x = 0) and spans +X.
 def part_mesh(o):
@@ -430,6 +554,7 @@ def part_mesh(o):
             y0 = (k - (n - 1) / 2) * sp; d = abs(y0); s = 1 if y0 > 0 else -1
             pts = [(x, s * (d + edge(x) * max(0.0, 1 - d / (r * 3))), 0) for x in [L * (i / 120 - 0.5) for i in range(121)]]
             mb.sweep(M(), pts, th, rsegs=6)
+            if o.get('heads', True): mb.cyl(M(), th * 3, th * 8, T(pts[-1][0] + th * 4, pts[-1][1], 0) @ RY(90), r2=0.0, segs=12)  # arrowhead: a direction, not a neon tube
     elif p == 'torch':  # MIG welding torch pointing down -Z (tip at z = 0): contact tip, copper nozzle, chrome gooseneck bending to -X, ribbed grip, hose
         z0 = r * 0.7; z1 = z0 + L * 0.5
         mb.cyl(mat('brass'), r * 0.22, r * 0.9, T(0, 0, r * 0.45), r2=r * 0.3, segs=16)                                   # contact tip
@@ -446,7 +571,7 @@ def part_mesh(o):
         mb.cyl(M(), r * 0.8, L, F @ T(L / 2, 0, 0) @ RY(90), segs=16)
         for i in range(int(L / (r * 0.6))): mb.sphere(M(), r, F @ T(r * 0.5 + i * r * 0.6, 0, 0) @ Matrix.Diagonal((0.55, 1, 1, 1)), segs=16)
     elif p == 'crack':  # jagged dark line along X, depth Z
-        th = o.get('thickness', r * 0.25); D = Matrix.Diagonal((1, 1, 4, 1))
+        th = o.get('thickness', r * 0.25); D = Matrix.Diagonal((1, 1, o.get('depth', 4), 1))  # depth 1: a surface crack (a dark ridge, not a wall)
         ox = L / 2 if o.get('anchor') == 'start' else 0  # start: the crack runs from the origin along +X, so "grow" creeps out of a corner
         pts = [(x * L / 24 - L / 2 + ox, rnd.uniform(-r, r) * 0.6, 0) for x in range(25)]
         if ox: pts[0] = (0, 0, 0)
@@ -597,6 +722,52 @@ def part_mesh(o):
         mb.torus(M('pastry'), r * 0.6, r * 0.42, Matrix.Diagonal((1.3, 1, 0.75, 1)) @ T(0, 0, r * 0.4), segs=32, rsegs=16)
     elif p == 'smoke':  # volumetric column (material set by the caller)
         mb.cyl(smoke_material(o.get('density', 0.6), tuple(o.get('color', (0.35, 0.35, 0.36)))), r, L, T(0, 0, L / 2), segs=24)
+    elif p == 'stage': stage_mesh(mb, o, s)
+    elif p == 'hand':  # stylised work glove gripping a handle of radius r along local Z at the origin: palm behind (+Y), fingers wrap
+        # round the front (-Y, towards a yaw-0 camera), thumb over the top finger, cuff + sleeve forearm along +X (length L)
+        gl = mat(o.get('material', 'rubber'), o.get('color', (0.85, 0.42, 0.06))); sl = mat('velvet', o.get('sleeve', (0.05, 0.08, 0.2)))
+        fr = r * 0.55; W = 8.6 * fr; R_ = r + fr * 0.95; PL = 3.2 * r
+        mb.sphere(gl, 1.0, T(PL * 0.42, r + fr * 0.9, 0) @ Matrix.Diagonal((PL * 0.78, fr * 1.25, W * 0.56, 1)), segs=32)          # palm / back of hand
+        for k in range(4):  # fingers (pinky at the bottom is shorter)
+            z = (k - 1.5) * 2.1 * fr; a1 = 320 if k else 290
+            pts = [(R_ * math.cos(math.radians(a)), R_ * math.sin(math.radians(a)), z) for a in range(115, a1 + 1, 15)]
+            mb.sweep(gl, pts, fr * (0.86 if k else 0.78), rsegs=12, r1=fr * 0.72)
+            mb.sphere(gl, fr * 0.74, T(*pts[-1]), segs=16); mb.sphere(gl, fr * 0.95, T(*pts[0]), segs=16)                     # tip, knuckle
+        tp = [(R_ * 1.02 * math.cos(math.radians(a)), R_ * 1.02 * math.sin(math.radians(a)), W / 2 - fr * 0.2 + fr * 0.4 * (a - 70) / -150) for a in range(70, -81, -15)]
+        mb.sweep(gl, tp, fr * 0.95, rsegs=12, r1=fr * 0.8); mb.sphere(gl, fr * 0.8, T(*tp[-1]), segs=16)                          # thumb
+        mb.cyl(gl, W * 0.45, fr * 2.4, T(PL * 1.1, r + fr * 0.7, 0) @ RY(90), r2=W * 0.5, segs=32)                                 # cuff
+        mb.cyl(sl, W * 0.43, L, T(PL * 1.1 + fr * 1.2 + L / 2, r + fr * 0.7, 0) @ RY(90), r2=W * 0.5, segs=32)                       # sleeve
+    elif p == 'wrench':  # open-end spanner along X (jaw at the origin opening to -X), r = jaw size
+        m = M('chrome'); mb.box(m, [L, r * 0.9, r * 0.28], T(L / 2 + r * 0.9, 0, 0))
+        for sy in (-1, 1): mb.box(m, [r * 1.1, r * 0.55, r * 0.32], T(0, sy * r * 0.75, 0) @ RZ(sy * 15))
+        mb.cyl(m, r * 1.05, r * 0.32, T(r * 0.6, 0, 0), segs=32); mb.cyl(m, r * 0.85, r * 0.32, T(L + r * 1.5, 0, 0), segs=6, smooth=False)
+    elif p == 'arrow':  # flat block arrow along +X in the XY plane (direction / force / airflow), L long, r wide
+        th = o.get('thickness', r * 0.25); V = mb.bm.verts.new; before = set(mb.bm.faces)
+        outline = [(0, -r * 0.3), (L * 0.62, -r * 0.3), (L * 0.62, -r * 0.7), (L, 0), (L * 0.62, r * 0.7), (L * 0.62, r * 0.3), (0, r * 0.3)]
+        bot = [V((x, y, -th / 2)) for x, y in outline]; top = [V((x, y, th / 2)) for x, y in outline]
+        mb.bm.faces.new(top); mb.bm.faces.new(list(reversed(bot)))
+        for i in range(len(outline)): j = (i + 1) % len(outline); mb.bm.faces.new((bot[i], bot[j], top[j], top[i]))
+        mb._tag(before, M('paint_blue'), False)
+    elif p == 'manhole':  # cast-iron cover (round, or `shape` square) with a raised grip pattern, top at z = 0, radius / half-side r
+        m = M('dark_metal'); th = o.get('thickness', r * 0.12)
+        if o.get('shape') == 'square':
+            mb.box(m, [2 * r, 2 * r, th], T(0, 0, -th / 2))
+            for i in range(-3, 4): mb.box(m, [2 * r * 0.86, r * 0.05, th * 0.25], T(0, i * r * 0.25, th * 0.12))
+        else:
+            mb.cyl(m, r, th, T(0, 0, -th / 2), segs=64)
+            for k in (0.35, 0.62, 0.88): mb.torus(m, r * k, r * 0.025, T(0, 0, 0), segs=64, rsegs=6)
+            for k in range(8): mb.box(m, [r * 1.7, r * 0.04, th * 0.25], T(0, 0, th * 0.1) @ RZ(k * 22.5))
+    elif p == 'shaft':  # open concrete shaft going down from z = 0 (under a manhole): lining, dark floor, ladder rungs; r = inner radius
+        cm = M('concrete'); dk = mat('dark_metal', (0.02, 0.02, 0.02))
+        if o.get('shape') == 'square':
+            t = r * 0.2
+            for sy in (-1, 1): mb.box(cm, [2 * r + 2 * t, t, L], T(0, sy * (r + t / 2), -L / 2))
+            for sx in (-1, 1): mb.box(cm, [t, 2 * r, L], T(sx * (r + t / 2), 0, -L / 2))
+        else: mb.pipe(cm, r * 1.2, r, L, T(0, 0, -L / 2), segs=48)
+        mb.cyl(dk, r * 1.1, r * 0.05, T(0, 0, -L), segs=32)
+        for k in range(int(L / (r * 0.6))): mb.box(mat('steel'), [r * 0.7, r * 0.05, r * 0.05], T(0, r * 0.9, -r * 0.4 - k * r * 0.6))
+    elif p == 'caliper':  # vernier caliper: beam along +X, fixed jaw at x = 0 pointing -Y, length L
+        m = M('chrome'); mb.box(m, [L, L * 0.06, L * 0.012], T(L / 2, 0, 0)); mb.box(m, [L * 0.05, L * 0.28, L * 0.016], T(0, -L * 0.14, 0))
     else: raise SystemExit(f"unknown part {p}")
     return mb.finish(o['id'])
 
@@ -714,6 +885,9 @@ def nla_play(arm, name, frame):
     st.repeat = max(1.0, (sec(spec['beats'][-1]['end']) + 24 - frame) / max(1.0, act.frame_range[1] - act.frame_range[0]))
     st.blend_in = 4 if frame > 1 else 0
 ARM_ACTIONS = {}
+# real-world tool sizes (metres) for a character's "hold"
+TOOL_SIZE = {'hammer': {'radius': 0.014, 'length': 0.33}, 'torch': {'radius': 0.012, 'length': 0.1}, 'rivet_gun': {'radius': 0.035, 'length': 0.28},
+             'wrench': {'radius': 0.02, 'length': 0.22}}
 
 def load_asset(o):
     """Import a glTF into its own collection, fit it to the catalog height (base centred on the origin) and return an empty instancing it.
@@ -741,6 +915,15 @@ def load_asset(o):
         ARMS[o['id']] = arm; ARM_ACTIONS[arm.name] = [x.name for x in bpy.data.actions if x not in before_a]
         if arm.animation_data: arm.animation_data.action = None
         nla_play(arm, o.get('anim', 'Idle'), 1)
+        bn = next((b for b in ('Palm.R', 'Fist.R', 'RightHand') if b in arm.data.bones), None)
+        if o.get('hold') and bn:  # a real-size tool (metres) in the right hand, riding the hand bone through every clip
+            tl = {'id': o['id'] + '_tool', 'part': o['hold'], **TOOL_SIZE.get(o['hold'], {})}
+            tob = bpy.data.objects.new(tl['id'], part_mesh(tl)); coll.objects.link(tob)
+            tob.parent = arm; tob.parent_type = 'BONE'; tob.parent_bone = bn
+            S = k * arm.matrix_world.to_scale().x / o.get('hold_scale', 1.5)  # armature units -> metres; tools a bit oversize read on a phone
+            g_, _ = grip(tl); hr = [math.radians(x) for x in o.get('hold_rot', [90, 0, 0])]
+            tob.matrix_basis = Euler(hr).to_matrix().to_4x4() @ Matrix.Diagonal((1 / S, 1 / S, 1 / S, 1)) @ g_.inverted()
+            tob.matrix_parent_inverse = Matrix.Translation((0, -arm.data.bones[bn].length * 0.5, 0))
     root = bpy.data.objects.new(o['id'], None); root.instance_type = 'COLLECTION'; root.instance_collection = coll
     if o.get('material') == 'foil':  # wrap the whole asset in foil (the cabin in ref A)
         fm = mat('foil')
@@ -759,7 +942,16 @@ if section is not None:
     cutter.hide_render = True; cutter.hide_viewport = True; cutter.location.y = section.get('y', 0)
     OBJ['section'] = cutter; STATE['section'] = {'loc': Vector(cutter.location), 'rot': Vector((0, 0, 0)), 'scale': Vector((1, 1, 1))}
 
-SHADER_CUT = {'box', 'plane', 'mountain', 'tube', 'building', 'rails', 'floor'}
+SHADER_CUT = {'box', 'plane', 'mountain', 'tube', 'building', 'rails', 'floor', 'stage'}
+# a hand with "holds": "<tool id>" grips that tool: sized to its handle, parented at its grip point, shown/hidden with it
+HOLDERS = {}
+for o in spec['objects']:
+    if o.get('holds'):
+        t = next(x for x in spec['objects'] if x['id'] == o['holds']); HOLDERS.setdefault(t['id'], []).append(o['id'])
+        o.setdefault('radius', grip(t)[1])  # tool-local units: the hand inherits the tool's scale
+        if t.get('hidden'): o['hidden'] = True
+for b in spec['beats']:
+    if b.get('actions'): b['actions'] = [x for a in b['actions'] for x in [a] + ([{**a, 'id': h} for h in HOLDERS.get(a['id'], [])] if a['do'] in ('show', 'hide') else [])]
 needs_unique = {a['id'] for b in spec['beats'] for a in b.get('actions', []) if a['do'] in ('glow', 'color', 'cool')}
 for o in spec['objects']:
     if o['part'] == 'light':
@@ -784,6 +976,19 @@ for o in spec['objects']:
     ob.location = o.get('loc', [0, 0, 0]); ob.rotation_euler = Euler([math.radians(a) for a in o.get('rot', [0, 0, 0])])
     sc = o.get('scale', 1); ob.scale = sc if isinstance(sc, list) else [sc] * 3
     if o.get('parent'): ob.parent = OBJ[o['parent']]
+    if o.get('holds'): ob.parent = OBJ[o['holds']]; ob.matrix_basis = grip(next(x for x in spec['objects'] if x['id'] == o['holds']))[0]
+    if o['part'] == 'stage':
+        stage_lights(ob, o)
+        if o['id'] in STAGE_FLOOR:  # floor slab with holes [x, y, r, square] (manhole shafts): its own object, cut once and baked below
+            fm_, fs_, fx_ = STAGE_FLOOR[o['id']]; m_ = MB(); m_.box(fm_, fs_, fx_); fl = bpy.data.objects.new(o['id'] + '_floor', m_.finish(o['id'] + '_floor'))
+            scene.collection.objects.link(fl); fl.parent = ob
+            for k_, h in enumerate(o['holes']):
+                cm_ = MB(); hr_ = h[2] if len(h) > 2 else o.get('hole_radius', 0.4)
+                if len(h) > 3 and h[3]: cm_.box(mat('section'), [hr_ * 2, hr_ * 2, fs_[2] * 4 + 1], T(h[0], h[1], 0))
+                else: cm_.cyl(mat('section'), hr_, fs_[2] * 4 + 1, T(h[0], h[1], 0), segs=48)
+                co_ = bpy.data.objects.new(f"{o['id']}_hole{k_}", cm_.finish(f"{o['id']}_hole{k_}")); scene.collection.objects.link(co_); co_.parent = fl; co_.hide_render = co_.hide_viewport = True
+                bo = fl.modifiers.new(f'hole{k_}', 'BOOLEAN'); bo.object = co_; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
+            OBJ[o['id'] + '_floor'] = fl
     if ob.type == 'MESH':
         if o['part'] == 'mountain':
             tx = bpy.data.textures.new(o['id'] + '_n', 'CLOUDS'); tx.noise_scale = o.get('noise', 0.25) * max(o.get('size', [1, 1, 1])); tx.noise_depth = 6
@@ -795,7 +1000,7 @@ for o in spec['objects']:
         if o.get('bevel'):
             bv = ob.modifiers.new('bevel', 'BEVEL'); bv.width = o['bevel']; bv.segments = 3; bv.limit_method = 'ANGLE'; bv.angle_limit = math.radians(40)
             bv.harden_normals = False
-        if o.get('holes'):  # [[x, y], ...] through the local Z thickness; countersunk for flush rivets
+        if o.get('holes') and o['part'] != 'stage':  # [[x, y], ...] through the local Z thickness; countersunk for flush rivets
             hm = MB(); hr = o.get('hole_radius', 0.05); th = o.get('size', [1, 1, 1])[2]
             for h in o['holes']:  # [x, y] or [x, y, 1] = countersunk on the top face
                 x, y = h[0], h[1]
@@ -840,7 +1045,7 @@ for ob in list(OBJ.values()):
     for m in [m for m in ob.modifiers if m != live]: ob.modifiers.remove(m)
     if live: live.show_viewport = live.show_render = True
 for o in spec['objects']:  # cutters are baked in now
-    if o.get('holes'): bpy.data.objects.remove(bpy.data.objects[o['id'] + '_holes'])
+    if o.get('holes') and o['part'] != 'stage': bpy.data.objects.remove(bpy.data.objects[o['id'] + '_holes'])
     if o.get('carve'): bpy.data.objects.remove(OBJ.pop(o['id'])); STATE.pop(o['id'])
 
 # wear pass on every opaque PBR material (anti toy look): ambient occlusion darkens creases and contact areas, and a fine noise
