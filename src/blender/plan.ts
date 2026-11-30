@@ -534,7 +534,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   }
   const heroAt = (hb: NonNullable<Plan['beats'][number]['hero']>, at: Record<string, V3>): V3 => {
     const [px, py, pz] = at[hb.near], {w: pw} = P(hb.near);
-    switch (hb.how ?? 'beside') {
+    switch (hb.how ?? (byId.get(hb.near)?.kind === 'crowd' ? 'front' : 'beside')) { // beside a crowd he stood in its edge, people cut into him
       case 'on': return [px, py, r(top(hb.near))];
       case 'in': return [px, py, r(pz + P(hb.near).h * 0.25)];
       case 'hang': return [px, py, r(pz - 1.9)];

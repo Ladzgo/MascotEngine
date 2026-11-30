@@ -237,6 +237,9 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   world (lint rejects it). Stills (preview, EXAMPLE_COMEDY compiled with 7 dummy lines): textured brick street with long warm shadows, the
   blue-shirt `man` hero, spiral eyes + spark stars read. Weak: the splash crown is matte white tubes, the crowd is grey capsules pressed
   against the hero.
+- A hero `near` a crowd without `how` stands in front of it (the close shot now shows him clear with the cheering people behind, before a
+  crowd member cut into him). Tried and dropped (not visibly better): splash as glass (read as chrome) or half-transmissive spray (noisy,
+  same white tubes): the crown geometry (18 thick jets) is the problem, not the material.
 
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |

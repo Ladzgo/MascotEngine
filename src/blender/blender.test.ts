@@ -212,6 +212,10 @@ test('blender: comedy prompt - every example is one world on one stage, the come
   assert.ok(examples.length >= 2 && examples.some(e => e.hero));
   for (const e of examples) assert.ok(e.world && new Set(e.sets.map((s: {stage: string}) => s.stage)).size === 1, JSON.stringify(e.sets));
   assert.deepEqual(lintPlan(Plan.parse(EXAMPLE_COMEDY), [], catalog().map(a => a.name)), []);
+  // near a crowd (no "how") he stands in front of it, not cut into its edge
+  const s = compilePlan(Plan.parse(EXAMPLE_COMEDY), EXAMPLE_COMEDY.beats.map((_, k) => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  const at = s.beats[6].actions!.find(a => a.id === 'hero' && a.do === 'place')!.to as number[], fans = s.objects.find(o => o.id === 'fans')!.loc!;
+  assert.ok(at[1] < fans[1] - 2, `${at} vs ${fans}`);
 });
 
 test('blender: every PROPS model is in the asset catalog', async () => {
