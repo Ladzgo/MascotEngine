@@ -14,15 +14,9 @@ Szabályok:
 - Ügynök-promptba KÖTELEZŐ: fájl CSAK Edit/Write (SOHA sed -i/python/perl/heredoc); data/history.json soha; idegen fájlt nem checkoutol; nincs `git add -A`; nincs run_in_background + várakozás (előtér, max 600000 ms, Blender részletekben); ~30 percenként commit csak saját fájl, render nem gitbe; 4177-es Studiót nem lövi le (teszt: 4188); két Blender soha párhuzamosan; Ollama csak withOllamaLock; final rendert csak a main.
 - Sávok: C (3D + vígjáték 3D): scripts/blender/, src/blender/, docs/BLENDER.md, episodes/bl-*/blender, episodes/cg-*/blender. A (szkript/commentary/QA/Studio): src/draft, src/director, src/commentary, src/schema.ts, src/llm, src/Episode.tsx, src/fx, scripts/qa, studio/, channels/, package.json, többi doc, episodes/*/{episode.json,lines.json}, episodes/cm-*. HANG (main): src/pipeline/neural.ts, src/pipeline/tts.ts, scripts/tts/, docs/TTS.md, data/voices/.
 
-## 0. A user most a Studióban (localhost:4177) maga próbál videót generálni. ELŐSZÖR kérdezd meg, mi lett az eredmény (mi tetszett, mi nem), és abból priorizálj.
-
 # MESTERTERV – lépésről lépésre
 Sorrendben haladj. Minden lépés: megcsinálod → `npx tsc --noEmit -p .` + `npm test` → commit + push → 1-2 mondat a usernek (mi változott, hol nézze meg). Egy lépés = egy commit. A "Kész, ha" feltétel nélkül a lépés nincs kész. A háttér-részletek a lenti 1-3. fejezetekben.
 Párhuzamosítás: a main viszi a HANG + Studio-bug + redesign vezetését; A ügynök: commentary + Studio funkciók (studio/); C ügynök: 3D + vígjáték. Redesign alatt A NEM nyúl studio/web-hez (ütközés), csak a szerverhez.
-
-## FÁZIS 1 – A user próbájának eredménye (main, 5 perc)
-1.1 Kérdezd meg: melyik csatornán, milyen videót generált, mi lett (hang, kép, felirat, hiba?). Ha hibát kapott: `episodes/<id>/` + Studio log alapján javítsd ELSŐKÉNT (ez blokkolja a user saját használatát).
-1.2 Ha a videó elkészült: `npm run qa -- <id>`, eredmény + útvonal a usernek.
 
 ## FÁZIS 2 – Studio Queue bug (main, kicsi)
 2.1 `studio/web/src/Queue.tsx`: a drafting munka (ugyanaz a forrás, mint `TopBar.tsx:27` `api.running().drafting`) külön "Writing script" sorként a Running blokkban: cím, lépés ("part 1 of 3"), Open gomb. Üres állapot csak ha se render, se drafting.
