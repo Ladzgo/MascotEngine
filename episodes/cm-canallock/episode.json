@@ -1,0 +1,29 @@
+{
+  "id": "cm-canallock",
+  "title": "How water lifts a boat uphill",
+  "channel": "how-it-works",
+  "series": "how-things-work",
+  "seed": 0,
+  "format": "short",
+  "look": "fullbleed",
+  "disclaimer": false,
+  "sources": [
+    "https://en.wikipedia.org/wiki/Lock_(water_navigation)",
+    "https://www.youtube.com/watch?v=zTfchEr1HRg"
+  ],
+  "style": {"format": "commentary", "shape": "commentary", "captions": "word", "cutSec": 1.3},
+  "scenes": [
+    {"type": "talk", "narration": "How do you lift a boat uphill using nothing but water?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "First, the crew heaves the heavy gate open by hand.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The boat glides into a watertight stone chamber.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The gates swing shut behind it.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Now someone winds up a little paddle.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Water rushes in and fills the chamber.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The boat floats on that water, so it rises with it.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Inch by inch, it climbs the wet stone walls.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Once the levels match, the top gates open.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Then they push the heavy beam.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The whole lift takes 10 to 20 minutes.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Water flows down, so your boat goes up.", "emotion": "explaining", "emphasis": []}
+  ]
+}

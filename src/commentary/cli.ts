@@ -28,7 +28,7 @@ export function cutClips(id: string, list: ShotList, src: Source, srcFile: strin
   dec.scenes.forEach((d: {durSec: number}, i: number) => {
     const shots = (meta.lines[i]?.shots ?? []).map((n: number) => list.shots.find(s => s.n === n)).filter(Boolean) as Shot[];
     if (!shots.length) throw new Error(`${id}: line ${i + 1} has no shot`);
-    const segs = segmentsFor(shots, d.durSec + 0.25), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    const segs = segmentsFor(shots.map(s => ({...s, x: src.cropX ?? s.x})), d.durSec + 0.25), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
     const args = ['-y', '-loglevel', 'error', ...segs.flatMap(s => ['-ss', s.start.toFixed(2), '-t', s.len.toFixed(2), '-i', srcFile])];
     const fc = segs.map((s, k) => `[${k}:v]${crop916(list.w, list.h, s.x)},scale=1080:1920,setsar=1,fps=30,setpts=PTS-STARTPTS[v${k}]`).join(';') + `;${segs.map((_, k) => `[v${k}]`).join('')}concat=n=${segs.length}:v=1:a=0[out]`;
     const r = spawnSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '[out]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', path.join(CACHE, name)], {encoding: 'utf8', timeout: 300000});
@@ -101,8 +101,12 @@ if (process.argv[1]?.endsWith('commentary/cli.ts')) {
     const list: ShotList = JSON.parse(fs.readFileSync(path.join(dir, 'shotlist.json'), 'utf8'));
     const {checkLines, lineShots} = await import('../draft/commentary.js'), {wikiText} = await import('../draft/facts.js'), {providerClient} = await import('../llm/llm.js');
     const pages = (await Promise.all((ep.sources as string[]).filter(u => /wikipedia\.org\/wiki\//.test(u)).map(u => wikiText(decodeURIComponent(u.split('/wiki/')[1]).replace(/_/g, ' '))))).filter((p): p is NonNullable<typeof p> => !!p);
-    const lines = ep.scenes.map((s: {narration: string}, i: number) => ({say: s.narration, shots: meta.lines[i]?.shots ?? [], fact: '-', quote: meta.lines[i]?.quote ?? '-'}));
-    const r = await checkLines(providerClient(), lines, list.shots, [], pages, {runs: 3, log: m => console.error(m)});
+    const {spokenNumbers} = await import('../draft/lint.js');
+    const quote = (i: number): string => meta.lines[i]?.quote ?? '-';
+    const lines = ep.scenes.map((s: {narration: string}, i: number) => ({say: s.narration, shots: meta.lines[i]?.shots ?? [], fact: quote(i) === '-' ? '-' : `F${i + 1}`, quote: quote(i)}));
+    // each quote is its line's fact, so a spoken number must be in that line's own quote (quoteErrors checks the quote is verbatim in the article)
+    const facts = ep.scenes.map((_: unknown, i: number) => ({text: quote(i), quote: quote(i), numbers: spokenNumbers(quote(i)), source: '', title: ''}));
+    const r = await checkLines(providerClient(), lines, list.shots, facts, pages, {runs: 3, log: m => console.error(m)});
     meta.mute = r.mute; meta.openIssues = r.issues; meta.lines = meta.lines.map((l: object, i: number) => ({...l, see: lineShots(lines[i], list.shots)}));
     fs.writeFileSync(path.join(dir, 'lines.json'), `${JSON.stringify(meta, null, 2)}\n`);
     fs.writeFileSync(path.join(dir, 'sentence.json'), JSON.stringify({...r.sentence, at: new Date().toISOString()}, null, 2));

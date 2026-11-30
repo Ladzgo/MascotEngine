@@ -65,6 +65,7 @@ Refs B: 26 cuts in 34 s. Ours count fewer at scene > 0.12 because a crop of the 
 - One world per video: same location / same objects through the whole Short (A, B, C all keep ONE place).
 
 ### What it takes (free)
+- **Built 2026-11-30: B/D commentary format** = `npm run commentary` (docs/COMMENTARY.md): one CC BY YouTube video, vision shot list, lines anchored to shots, one-word captions, "Source: <channel>" top-left. Re-measured: B 220 wpm, median shot ~1.2 s; D 178 wpm, ~3.5 s.
 - **B (commentary on real footage)** is our footage-led pipeline: needs one-word caption style, 1.3 s cut rhythm, the "This guy..." script shape, and ONE long source video cut into chunks instead of many stock clips. Source must be licensed: Wikimedia Commons / Internet Archive CC video, Pexels/Pixabay videos, or footage the creator gave permission for. Reposting other YouTubers' clips without permission = Content ID / strikes.
 - **C (3D mechanical explainer)**: Blender (free) driven headless by Python: primitives + bevels, cross-section boolean, keyframed parts, one camera path, Eevee render 1080x1920. Fits topics about how objects work. Biggest new build.
 - **A (3D story with characters)**: Blender + CC0 assets (Quaternius/Kenney characters, Poly Haven HDRIs/textures) or a paid AI-video API (Veo/Kling/Runway). Hardest; character animation is the cost.

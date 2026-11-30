@@ -52,6 +52,10 @@ Length + named-claim layer (2026-11-30, `expand`, `claimErrors`, `moreFacts`):
 
 Read-only YouTube Data API (free `YOUTUBE_API_KEY`): 5 searches (`videoDuration=short`, `order=viewCount`, last 2 years; 100 quota units each) + videos/channels stats, cached a week in `data/yt-topics-cache.json`. Score = views / max(subscribers, 1000) for "why/how" titles with 100k+ views; one LLM call turns the outliers into 3D-renderable "Why/How" object questions (no weapons, people, money...), duplicates of any episode title/hook question are dropped, rank = log10(1 + ratio) x renderability. Output: `channels/how-it-works/ideas.json` (Idea format, `whyInteresting` names the source Short).
 
+## Commentary format (`npm run commentary -- "<topic>" --id cm-<name>`, docs/COMMENTARY.md)
+
+Gates on the script: script3d's local/quote/claim checks (max 6 unquoted lines that only describe the footage), `shotErrors` (1-3 existing, usable shots per line, each shot once, footage >= half the spoken time), one-sentence, and the mute test at script time (the anchored shots' vision descriptions vs the lines). `npm run commentary -- --check <id>` runs them on a hand-edited script (mute median of 3). Render QA: `cut rhythm (commentary)` = median shot between ffmpeg cuts (scene > 0.3) on the render, <= 2.5 s; the frame zoom check is skipped (source camera only).
+
 ## E2E smoke test (`npm run e2e -- ["topic"] [--keep] [--strict] [--engine auto]`)
 
 `scripts/e2e.ts` runs a fresh topic through draft, voice, direct, preview render, QA and subtitle export (via the same stage runner as `npm run batch`) and exits 1 if a stage fails, an output (`-preview.mp4`, `.srt`, `.vtt`, `qa.json`) is missing or empty. QA findings are printed as warnings; `--strict` makes them fail the run. The temporary episode is deleted on success (`--keep` keeps it, a failed run is always kept for inspection). It needs the local LLM (Ollama) and takes about 2 minutes on the 8-core Mac (draft 65 s, voice 14 s, preview 29 s).

@@ -11,7 +11,8 @@ const CACHE = path.join(ROOT, 'data/commentary-search.json');
 export const MEDIA = path.join(ROOT, 'assets/stock-cache/commentary');
 export const CC_LICENSE = 'CC BY 3.0 (YouTube Creative Commons)';
 
-export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number};
+/** cropX: hand-set subject centre (0-1) for the whole video in source.json, e.g. to keep a picture-in-picture inset out of the 9:16 window. */
+export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number; cropX?: number};
 
 /** ISO 8601 duration (PT1H2M3S) -> seconds. */
 export const isoSec = (d: string) => { const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d ?? '') ?? []; return (+(m[1] ?? 0)) * 3600 + (+(m[2] ?? 0)) * 60 + (+(m[3] ?? 0)); };

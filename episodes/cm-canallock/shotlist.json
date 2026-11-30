@@ -1,0 +1,314 @@
+{
+ "videoId": "zTfchEr1HRg",
+ "file": "../../assets/stock-cache/commentary/zTfchEr1HRg/src.mp4",
+ "w": 1280,
+ "h": 720,
+ "shots": [
+  {
+   "n": 1,
+   "start": 0,
+   "end": 3.52,
+   "desc": "Static map showing Oxford Canal route in operation, with orange line indicating covered route.",
+   "x": 0.5,
+   "text": true,
+   "quality": 7
+  },
+  {
+   "n": 2,
+   "start": 3.52,
+   "end": 7.04,
+   "desc": "Map view zooms in on Oxford Canal route from Coventry to Oxford, highlighting junctions and waterways.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 3,
+   "start": 7.04,
+   "end": 10.57,
+   "desc": "Map overlay fades to real canal view. Orange canal line remains visible over landscape.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 4,
+   "start": 10.57,
+   "end": 14.09,
+   "desc": "A canal scene with a house and trees. A 3D model of a canal boat appears in the bottom right corner.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 5,
+   "start": 14.09,
+   "end": 17.61,
+   "desc": "Three people push a heavy gate on a canal lock. A boat is visible in the inset diagram.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 6,
+   "start": 17.61,
+   "end": 21.13,
+   "desc": "Two people push a heavy box near a canal. A small inset shows a model of the box.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 7,
+   "start": 21.13,
+   "end": 24.65,
+   "desc": "Person leans over canal lock gate, pulling lever to open it. Water flows as gate lifts.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 8,
+   "start": 24.65,
+   "end": 28.18,
+   "desc": "People stand beside a canal boat; boat slightly moves forward as group watches.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 9,
+   "start": 28.18,
+   "end": 31.7,
+   "desc": "A blue narrowboat moves forward along a canal, people stand on the bank watching. Right inset shows a 3D model of the boat.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 10,
+   "start": 31.7,
+   "end": 35.22,
+   "desc": "Blue narrowboat moves forward along canal, passing Duke's Lock sign. Miniature model shown inset.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 11,
+   "start": 35.22,
+   "end": 38.74,
+   "desc": "People push a blue narrowboat through a canal lock. Boat moves forward as lock gates close behind.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 12,
+   "start": 38.74,
+   "end": 42.26,
+   "desc": "People push a boat through a canal lock; a woman on a narrowboat watches, phone to ear.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 13,
+   "start": 42.26,
+   "end": 45.78,
+   "desc": "People lift a canal gate; a blue narrowboat enters the canal. A model boat is inset.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 14,
+   "start": 45.78,
+   "end": 49.31,
+   "desc": "Blue narrowboat on canal, people on towpath. Boat remains stationary, inset shows model of boat.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 15,
+   "start": 49.31,
+   "end": 52.83,
+   "desc": "Water cascades from a wooden sluice gate into a canal. A small inset shows a model lock mechanism.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 16,
+   "start": 52.83,
+   "end": 56.35,
+   "desc": "Blue narrowboat moves slowly through canal lock, people visible on towpath.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 17,
+   "start": 56.35,
+   "end": 59.87,
+   "desc": "Narrowboat moves through canal lock; two people watch from lock gate.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 18,
+   "start": 59.87,
+   "end": 63.39,
+   "desc": "Two people sit on a canal lock gate; man leans back, woman shifts position. Lock mechanism visible.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 19,
+   "start": 63.39,
+   "end": 66.92,
+   "desc": "Two people sit on a canal lock gate; a woman steers a blue boat through the lock.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 20,
+   "start": 66.92,
+   "end": 70.44,
+   "desc": "Woman stands on blue canal boat, holding pole, navigating narrow waterway beside stone wall. Right inset shows 3D model of boat.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 21,
+   "start": 70.44,
+   "end": 73.96,
+   "desc": "Woman on boat near canal wall, holding pole. She moves pole slightly. Small inset shows boat model.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 22,
+   "start": 73.96,
+   "end": 77.48,
+   "desc": "Woman on boat operates lock mechanism, hand turning handle. Miniature model inset shows ship moving through lock.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 23,
+   "start": 77.48,
+   "end": 81,
+   "desc": "Boat moves through canal lock, people on bank. Orange lifebuoy visible. Lock gate partially open.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 24,
+   "start": 81,
+   "end": 84.53,
+   "desc": "People on a canal boat near lock; one bends down to operate a mechanism.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 25,
+   "start": 84.53,
+   "end": 88.05,
+   "desc": "People operate a canal lock's valve. A woman turns the handle. A model shows a ship passing through.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 26,
+   "start": 88.05,
+   "end": 91.57,
+   "desc": "Woman in floral shirt operates canal lock mechanism, man in check shirt assists. Boat moves through lock.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 27,
+   "start": 91.57,
+   "end": 95.09,
+   "desc": "People manually operate a canal lock gate, lowering it to let a narrowboat pass through.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 28,
+   "start": 95.09,
+   "end": 98.61,
+   "desc": "Man operates canal lock gate; people watch. Boat moves through lock as gate opens.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 29,
+   "start": 98.61,
+   "end": 102.14,
+   "desc": "People push a heavy beam across a canal lock, tilting it as they move it. A model lock is shown in inset.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 30,
+   "start": 102.14,
+   "end": 105.66,
+   "desc": "Narrowboat exits lock, people on deck. Water flows as boat moves forward.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 31,
+   "start": 105.66,
+   "end": 109.18,
+   "desc": "Boat moves forward on canal, passing under a bridge. Right inset shows 3D model of canal lock.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 32,
+   "start": 109.18,
+   "end": 112.7,
+   "desc": "A canal with lush green banks, a boat moving away. A 3D model overlay shows a canal lock mechanism.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 33,
+   "start": 112.7,
+   "end": 116.22,
+   "desc": "Person turns large metal lever on old water pump. Water flows from spout into basin. Filmed June 2018 in Wolvercote, Oxfordshire.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7
+  },
+  {
+   "n": 34,
+   "start": 116.22,
+   "end": 119.74,
+   "desc": "Person in blue pants pushes heavy metal lever on rusted machine. Text overlay states 'Filmed June 2018 In Wolvercote, Oxfordshire'.",
+   "x": 0.5,
+   "text": true,
+   "quality": 7
+  }
+ ]
+}

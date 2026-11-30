@@ -1,0 +1,141 @@
+{
+  "note": "Hand-written 2026-11-30 (Groq day quota spent; the local fallback writer failed the gates twice), anchored to shotlist.json after checking the frames. Checked with npm run commentary -- --check cm-canallock. Per line: the source shots it plays and the quote behind its claim.",
+  "topic": "How does a canal lock lift a boat",
+  "footage": {
+    "videoId": "zTfchEr1HRg",
+    "url": "https://www.youtube.com/watch?v=zTfchEr1HRg",
+    "title": "English canal narrowboat going through a lock in Oxford.",
+    "channel": "Myles Zhang",
+    "channelUrl": "https://www.youtube.com/channel/UCXj2js7Y_cctqcEDvDIT0lQ",
+    "license": "CC BY 3.0 (YouTube Creative Commons)"
+  },
+  "lines": [
+    {
+      "n": 1,
+      "shots": [
+        4,
+        13
+      ],
+      "quote": "-",
+      "see": "A canal scene with a house and trees. A 3D model of a canal boat appears in the bottom right corner. / People lift a canal gate; a blue narrowboat enters the canal. A model boat is inset."
+    },
+    {
+      "n": 2,
+      "shots": [
+        5,
+        6
+      ],
+      "quote": "-",
+      "see": "Three people push a heavy gate on a canal lock. A boat is visible in the inset diagram. / Two people push a heavy box near a canal. A small inset shows a model of the box."
+    },
+    {
+      "n": 3,
+      "shots": [
+        8,
+        9
+      ],
+      "quote": "watertight chamber connecting the upper and lower canals",
+      "see": "People stand beside a canal boat; boat slightly moves forward as group watches. / A blue narrowboat moves forward along a canal, people stand on the bank watching. Right inset shows a 3D model of the boat."
+    },
+    {
+      "n": 4,
+      "shots": [
+        11,
+        12
+      ],
+      "quote": "-",
+      "see": "People push a blue narrowboat through a canal lock. Boat moves forward as lock gates close behind. / People push a boat through a canal lock; a woman on a narrowboat watches, phone to ear."
+    },
+    {
+      "n": 5,
+      "shots": [
+        7,
+        25
+      ],
+      "quote": "a flat panel (paddle) lifted by manually winding a rack and pinion mechanism",
+      "see": "Person leans over canal lock gate, pulling lever to open it. Water flows as gate lifts. / People operate a canal lock's valve. A woman turns the handle. A model shows a ship passing through."
+    },
+    {
+      "n": 6,
+      "shots": [
+        15,
+        16
+      ],
+      "quote": "the chamber is filled by the upstream valve",
+      "see": "Water cascades from a wooden sluice gate into a canal. A small inset shows a model lock mechanism. / Blue narrowboat moves slowly through canal lock, people visible on towpath."
+    },
+    {
+      "n": 7,
+      "shots": [
+        19,
+        20
+      ],
+      "quote": "-",
+      "see": "Two people sit on a canal lock gate; a woman steers a blue boat through the lock. / Woman stands on blue canal boat, holding pole, navigating narrow waterway beside stone wall. Right inset shows 3D model of boat."
+    },
+    {
+      "n": 8,
+      "shots": [
+        21,
+        23
+      ],
+      "quote": "-",
+      "see": "Woman on boat near canal wall, holding pole. She moves pole slightly. Small inset shows boat model. / Boat moves through canal lock, people on bank. Orange lifebuoy visible. Lock gate partially open."
+    },
+    {
+      "n": 9,
+      "shots": [
+        27,
+        28
+      ],
+      "quote": "The upstream gates are opened and the boat moves in",
+      "see": "People manually operate a canal lock gate, lowering it to let a narrowboat pass through. / Man operates canal lock gate; people watch. Boat moves through lock as gate opens."
+    },
+    {
+      "n": 10,
+      "shots": [
+        29
+      ],
+      "quote": "-",
+      "see": "People push a heavy beam across a canal lock, tilting it as they move it. A model lock is shown in inset."
+    },
+    {
+      "n": 11,
+      "shots": [
+        30,
+        31
+      ],
+      "quote": "will usually take between 10 and 20 minutes",
+      "see": "Narrowboat exits lock, people on deck. Water flows as boat moves forward. / Boat moves forward on canal, passing under a bridge. Right inset shows 3D model of canal lock."
+    },
+    {
+      "n": 12,
+      "shots": [
+        32
+      ],
+      "quote": "-",
+      "see": "A canal with lush green banks, a boat moving away. A 3D model overlay shows a canal lock mechanism."
+    }
+  ],
+  "mute": {
+    "score": 5,
+    "ok": false,
+    "story": "A canal boat is lifted using the force of water through a series of gates and locks, with people manually operating the system.",
+    "invisible": [
+      2,
+      3,
+      8,
+      10
+    ],
+    "why": "Main story visible but some actions and steps are not shown, such as lifting the beam and opening the gates.",
+    "model": "openai/gpt-oss-120b",
+    "scores": [
+      4,
+      5,
+      7
+    ]
+  },
+  "openIssues": [
+    "mute test 5/10: lines 2, 3, 8, 10 say something their shots do not show (Main story visible but some actions and steps are not shown, such as lifting the beam and opening the gates.); re-anchor them to shots that show it or say what the shots show."
+  ]
+}
