@@ -15,6 +15,7 @@ test('checkRequest: host, origin, content type', () => {
   assert.equal(checkRequest({...ok, contentType: undefined, contentLength: '0'}, 4177), null); // DELETE / empty POST
   assert.equal(checkRequest({...ok, url: '/api/clips/upload?name=a.mp4', contentType: 'video/mp4'}, 4177), null);
   assert.equal(checkRequest({...ok, url: '/api/episodes/ep1/audio/3?ext=wav', contentType: 'audio/wav'}, 4177), null);
+  for (const url of ['/api/channels/default/logo', '/api/channels/default/reference', '/api/episodes/ep1/thumbnail-png']) assert.equal(checkRequest({...ok, url, contentType: 'application/octet-stream'}, 4177), null); // binary uploads (brand logo, reference video, thumbnail lab)
   assert.equal(checkRequest({...ok, method: 'GET', url: '/api/readiness', origin: 'http://evil.example'}, 4177), null);
 });
 test('underRoots resolves symlinks and ..', () => {

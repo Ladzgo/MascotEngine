@@ -26,6 +26,7 @@ import {engineState} from '../src/engine/make.js';
 import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
 import {hookVariants} from '../src/hooks/hookLab.js';
+import {measureReference, toStyle} from '../src/reference/measure.js';
 import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {fit3d} from '../src/draft/formatFit.js';
@@ -751,6 +752,22 @@ async function channelApi(req: http.IncomingMessage, res: http.ServerResponse, _
   }
   const id = p[1], dir = chDir(id);
   const cur = needChannel(id);
+  if (p[2] === 'reference') { // reference match: measure an uploaded Short -> suggested style (cutSec, wpm); apply merges it into the channel style
+    if (p.length === 3 && m === 'GET') return json(res, 200, readJson(`${dir}reference.json`));
+    if (p.length === 3 && m === 'POST') {
+      const buf = await readRaw(req, 200 * 1024 * 1024), tmp = `${dir}reference-upload.mp4`;
+      fs.writeFileSync(tmp, buf);
+      try {
+        const measure = measureReference(tmp), r = {at: new Date().toISOString(), name: String(req.headers['x-file-name'] ?? 'reference').slice(0, 120), measure, style: toStyle(measure)};
+        fs.writeFileSync(`${dir}reference.json`, JSON.stringify(r, null, 2)); return json(res, 200, r);
+      } catch (e) { throw new HttpError(422, `Could not measure that video: ${(e as Error).message.slice(0, 200)}`); } finally { fs.rmSync(tmp, {force: true}); }
+    }
+    if (p[3] === 'apply' && m === 'POST') {
+      const r = readJson<{style: StyleProfile}>(`${dir}reference.json`);
+      if (!r) throw new HttpError(404, 'Measure a reference first.');
+      const c = {...cur, style: {...cur.style, ...r.style}}; fs.writeFileSync(`${dir}channel.json`, JSON.stringify(c, null, 2)); return json(res, 200, c);
+    }
+  }
   if (p[2] === 'logo' && p.length === 3) { // brand kit logo (PNG, ≤1 MB)
     if (m === 'GET') return sendFile(req, res, `${dir}logo.png`);
     if (m === 'PUT') { const buf = await readRaw(req, 1024 * 1024); if (buf.subarray(1, 4).toString() !== 'PNG') throw new HttpError(415, 'The logo must be a PNG.'); fs.writeFileSync(`${dir}logo.png`, buf); return json(res, 200, {ok: true}); }

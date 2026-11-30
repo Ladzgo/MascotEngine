@@ -1,3 +1,4 @@
+import {RefMatch} from './RefMatch';
 import React, {useEffect, useState} from 'react';
 import {api, initial, type Channel, type ChannelRow, type PresetRow, type StyleProfile} from './api';
 import {StyleFields} from './StyleFields';
@@ -105,6 +106,7 @@ export function Channels({route, active, onChanged, onPick}: {route: Route; acti
               </div>
               {edit && edit !== 'new' ? <label className="small">Logo (PNG, ≤1 MB) <input type="file" accept="image/png" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; const r = await fetch(`/api/channels/${edit}/logo`, {method: 'PUT', body: file}); if (!r.ok) setErr((await r.json().catch(() => ({}))).error ?? 'Upload failed'); else e.target.value = ''; }} /> <img src={`/api/channels/${edit}/logo?${Date.now() >> 14}`} alt="" style={{height: 24, verticalAlign: 'middle'}} onError={ev => { ev.currentTarget.style.display = 'none'; }} /></label> : <span className="small muted">Save the channel first to add a logo.</span>}
             </fieldset>
+            {edit && edit !== 'new' && <RefMatch channel={edit} onApplied={() => void api.channels().then(cs => { const c = cs.find(x => x.id === edit); if (c) setF(x => ({...x, style: c.style})); })} />}
             <label className="field"><span>Banned topics <em>· comma separated</em></span><input value={f.banned} onChange={set('banned')} placeholder="crypto tips, stock picks" /></label>
             {err && <p className="err-text" role="alert">{err}</p>}
             <div className="row">
