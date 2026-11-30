@@ -152,7 +152,9 @@ function queueState() {
   return {
     running: all.find(j => j.status === 'running') ? jobBrief(all.find(j => j.status === 'running')!) : null,
     queued: all.filter(j => j.status === 'queued').map((j, i) => ({...jobBrief(j), position: i + 1})),
-    recent: all.filter(j => j.status === 'done' || j.status === 'error' || j.status === 'cancelled').slice(-10).reverse().map(jobBrief),
+    // one row per episode + stages (the latest), so a re-run doesn't list the episode twice
+    recent: [...new Map(all.filter(j => j.status === 'done' || j.status === 'error' || j.status === 'cancelled').map(j => [`${j.episode}|${j.stages.join(',')}`, j])).values()]
+      .sort((a, b) => a.createdAt - b.createdAt).slice(-10).reverse().map(jobBrief),
   };
 }
 function broadcastQueue() { if (!queueClients.size) return; const payload = `data: ${JSON.stringify(queueState())}\n\n`; for (const c of queueClients) c.write(payload); }

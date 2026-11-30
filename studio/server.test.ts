@@ -138,7 +138,7 @@ test('queue: 20 active runs max (429), identical queued run is 409, cancel frees
 test('interrupted job: after a restart a running run is an error with Retry text, queued runs resume', {timeout: 180000}, async () => {
   const file = `${os.tmpdir()}/studio-test-jobs-restart-${process.pid}.json`, port = 5800 + (process.pid % 1500);
   const base = {stages: ['preview'], current: 'preview', done: [], log: [], engine: 'auto', progress: 0.4};
-  fs.writeFileSync(file, JSON.stringify([{...base, id: 'j-run', episode: 'zz-x', status: 'running', createdAt: 1}, {...base, id: 'j-wait', episode: 'zz-y', status: 'queued', current: null, createdAt: 2}]));
+  fs.writeFileSync(file, JSON.stringify([{...base, id: 'j-run', episode: 'zz-x', status: 'running', createdAt: 1}, {...base, id: 'j-wait', episode: 'zz-y', status: 'queued', current: null, createdAt: 2}, {...base, id: 'j-old', episode: 'zz-z', status: 'done', current: null, createdAt: 0}, {...base, id: 'j-new', episode: 'zz-z', status: 'done', current: null, createdAt: 3}]));
   const c = spawn(`${ROOT}node_modules/.bin/tsx`, [`${ROOT}studio/server.ts`], {cwd: ROOT, env: {...process.env, STUDIO_PORT: String(port), STUDIO_TEST: '1', STUDIO_TEST_FAKE_JOBS: '1', STUDIO_JOBS_FILE: file}, stdio: ['ignore', 'pipe', 'pipe']});
   try {
     // wait for the server's own "listening" line (or its exit) instead of a fixed polling window: a loaded CI runner needed > 30 s to start tsx
@@ -152,6 +152,7 @@ test('interrupted job: after a restart a running run is an error with Retry text
     const dead = q.recent.find(j => j.jobId === 'j-run');
     assert.equal(dead?.status, 'error'); assert.match(dead?.error ?? '', /Interrupted.*Retry/);
     assert.equal(q.running?.jobId, 'j-wait');
+    assert.deepEqual(q.recent.filter(j => j.jobId.startsWith('j-old') || j.jobId === 'j-new').map(j => j.jobId), ['j-new']); // same episode + stages listed once, the latest
   } finally { c.kill(); fs.rmSync(file, {force: true}); }
 });
 
