@@ -193,6 +193,16 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   like beads, the pepper jar is a plain clay pot (nothing says "pepper"), the wide hall shot makes the table tiny, no people (the low-poly
   Quaternius figures clash with the PBR room, so the cook / noble / physician lines are told with objects only).
 
+## Street world (bl-manhole, 2026-11-30 late)
+- `street` stage is real size in metres: worn asphalt (patches, hairline cracks, far-lane puddles, `worn_paint` markings), granite kerbs,
+  `paving` sidewalks, procedural `facade` buildings (brick / tinted `plaster` photo PBR, plinth, string courses, cornice, framed windows with
+  sills and reflective glass, shopfront with door, awning, sign), metre lamps. Toon specs skip the cracks.
+- Golden-hour mood: sun 11 deg from the left (rotation 195), strength 16, warm; AgX High Contrast; `venice_sunset` HDRI for light and
+  reflections (the default hangar HDRI lit the street evenly = flat); the stage fill is cool, the key weak.
+- A `person` "in" a shaft in a realistic world is implied (hard hat, glove on a rung, work lamp); measuring arrows "on" a shaft run side vs
+  diagonal from its corner; catalog `keep` picks objects of a glTF by name (one of Poly Haven's two hydrants).
+- Comedy gags added: `bounce`, `tumble`, `stretch` (verbs boing / somersault / yanked).
+
 ## Comedy track (ref G, docs/REF-G-COMEDY.md): same planner, same renderer
 A plan with `"hero": {"asset": "human"}` (style.shape `backfire_chain` tells the LLM; hand-written: `episodes/cg-flight/blender/plan.json`,
 then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` spec:
