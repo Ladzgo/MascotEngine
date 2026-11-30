@@ -49,13 +49,23 @@ export function syncScripts(r: Remote, log: (m: string) => void = console.log): 
 }
 
 /** Pure: the remote command that renders one job (Windows paths; the Blender binary is quoted, it lives under Program Files). */
-export function renderCommand(r: Remote, job: string, preview: boolean): string {
+export function renderCommand(r: Remote, job: string, preview: boolean, extra: string[] = []): string {
   const w = (p: string) => p.replace(/\//g, '\\');
-  return `"${r.bin}" -b -P ${w(`${r.dir}/scripts/blender/build.py`)} -- ${w(`${r.dir}/jobs/${job}/spec.json`)} ${w(`${r.dir}/jobs/${job}/out.mp4`)}${preview ? ' --preview' : ''}`;
+  return `"${r.bin}" -b -P ${w(`${r.dir}/scripts/blender/build.py`)} -- ${w(`${r.dir}/jobs/${job}/spec.json`)} ${w(`${r.dir}/jobs/${job}/out.mp4`)}${preview ? ' --preview' : ''}${extra.length ? ` ${extra.join(' ')}` : ''}`;
+}
+/** Pure: the build.py options a caller may pass through (chunked renders); anything else is refused, it reaches a remote shell. */
+export function chunkArgs(argv: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--no-encode') out.push('--no-encode');
+    else if (argv[i] === '--frames' && /^\d+-\d+$/.test(argv[i + 1] ?? '')) out.push('--frames', argv[++i]);
+    else throw new Error(`unsupported option for a remote render: ${argv[i]}`);
+  }
+  return out;
 }
 
 /** Render `specFile` on the remote host into `out` (same contract as the local renderSpec; frames stay remote, so a re-run resumes). */
-export function renderRemote(r: Remote, specFile: string, out: string, o: {preview?: boolean; log?: (m: string) => void} = {}): void {
+export function renderRemote(r: Remote, specFile: string, out: string, o: {preview?: boolean; args?: string[]; log?: (m: string) => void} = {}): void {
   const log = o.log ?? console.log;
   syncScripts(r, log);
   const job = crypto.createHash('sha1').update(path.resolve(out)).digest('hex').slice(0, 12); // stable per output: resumes the same frames dir
@@ -64,8 +74,9 @@ export function renderRemote(r: Remote, specFile: string, out: string, o: {previ
   const up = spawnSync('scp', [...SSH, '-q', specFile, `${r.host}:${r.dir}/jobs/${job}/spec.json`]);
   if (up.status !== 0) throw new Error(`scp spec failed: ${String(up.stderr).slice(0, 200)}`);
   log(`remote: rendering on ${r.host} (job ${job})`);
-  const t0 = Date.now(), run = ssh(r, renderCommand(r, job, !!o.preview));
+  const t0 = Date.now(), run = ssh(r, renderCommand(r, job, !!o.preview, o.args ?? []));
   if (run.status !== 0) throw new Error(`remote Blender failed (${run.status}): ${String(run.stderr || run.stdout).slice(-600)}`);
+  if (o.args?.includes('--no-encode')) { log(`remote: chunk done in ${Math.round((Date.now() - t0) / 1000)} s (frames stay on ${r.host})`); return; }
   const down = spawnSync('scp', [...SSH, '-q', `${r.host}:${r.dir}/jobs/${job}/out.mp4`, out]);
   if (down.status !== 0 || !fs.existsSync(out)) throw new Error(`scp result failed: ${String(down.stderr).slice(0, 200)}`);
   log(`remote: done in ${Math.round((Date.now() - t0) / 1000)} s`);

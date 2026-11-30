@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {changedFiles, remoteConfig, renderCommand} from './remote.js';
+import {changedFiles, chunkArgs, remoteConfig, renderCommand} from './remote.js';
 
 test('remoteConfig: off without BLENDER_REMOTE, defaults for dir and the Windows Blender path', () => {
   assert.equal(remoteConfig({}), null);
@@ -17,4 +17,10 @@ test('changedFiles sends only new or changed files', () => {
 test('renderCommand quotes the binary and uses Windows paths', () => {
   const c = renderCommand({host: 'pc', dir: 'mascot', bin: 'C:\\Program Files\\B\\blender.exe'}, 'abc', true);
   assert.equal(c, '"C:\\Program Files\\B\\blender.exe" -b -P mascot\\scripts\\blender\\build.py -- mascot\\jobs\\abc\\spec.json mascot\\jobs\\abc\\out.mp4 --preview');
+});
+
+test('chunkArgs passes only frame ranges and --no-encode through to the remote shell', () => {
+  assert.deepEqual(chunkArgs(['--frames', '1-120', '--no-encode']), ['--frames', '1-120', '--no-encode']);
+  assert.throws(() => chunkArgs(['--frames', '1-2 & del x']), /unsupported/);
+  assert.throws(() => chunkArgs(['--still', '3']), /unsupported/);
 });
