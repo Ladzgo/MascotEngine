@@ -95,6 +95,49 @@ export const directions = (t: string) => DIRS.filter(([, re]) => re.test(t)).map
 const TEXTBOOK = /\b(simultaneously|effective radius|laterally|lateral|in order to|plays? an? (?:key|crucial|vital|important) role|it is important|utili[sz]e[sd]?|thereby|furthermore|additionally|moreover|various|significantly|ensures?|allows? for|is known as|this means that|in conclusion|due to the fact|a variety of|optimal|enhanc\w*|facilitat\w*|mitigat\w*|reduces? wear|improves? (?:safety|efficiency|stability|performance)|in summary|essentially|basically)\b/gi;
 export const fillerHits = (t: string) => [...new Set([...slopHits(t), ...(t.match(TEXTBOOK) ?? []).map(m => m.toLowerCase())])];
 
+// sentence starters and pronouns that are capitalised without being a name
+const NOT_NAME = new Set(['I', 'Why', 'How', 'What', 'When', 'Where', 'Which', 'Who', 'The', 'A', 'An', 'This', 'That', 'These', 'Those', 'So', 'But', 'And', 'Now', 'Then', 'If', 'It', 'On', 'In', 'At', 'Each', 'Every', 'Your', 'You', 'No', 'Yes', 'Its', 'Our', 'We', 'They', 'Round', 'Imagine', 'Picture', 'Try', 'Here', 'There', 'Flight', 'After', 'Before']);
+/** Pure: proper names in a spoken line ("Boston's Hancock Tower" -> Boston, Hancock Tower); a sentence's first word only when possessive or part of a longer name. */
+export function names(t: string): string[] {
+  const out: string[] = [];
+  for (const sent of t.split(/(?<=[.!?])\s+/)) {
+    const toks = sent.split(/\s+/).map(w => w.replace(/^[^\w]+|[^\w']+$/g, ''));
+    let cur: string[] = [];
+    const flush = () => { if (cur.length) out.push(cur.join(' ')); cur = []; };
+    toks.forEach((w, i) => {
+      const poss = /'s$/.test(w), base = w.replace(/'s$/, '');
+      const cap = /^[A-Z][a-zA-Z]+$/.test(base) && !(cur.length === 0 && NOT_NAME.has(base));
+      const first = i === 0 && !poss && !/^[A-Z]/.test(toks[1] ?? '');
+      if (!cap || (first && !cur.length)) { flush(); return; }
+      cur.push(base);
+      if (poss) flush();
+    });
+    flush();
+  }
+  return [...new Set(out)];
+}
+// plural-insensitive stem (ball/balls), only for the claim check
+const cstems = (t: string) => stems(t).map(w => w.replace(/(es|s)$/, ''));
+/** Pure: hook, payoff and staging lines (no quote) may only name a real building/vehicle/person/event together with a claim the source states
+ *  ABOUT that name (s3-damper v2 hook: "Boston's Hancock Tower ... giant swinging ball"; the ball is Taipei 101's, Hancock has sliding blocks).
+ *  The name must appear in a source sentence, and that same sentence must share a content word with the rest of the line. Numbers in these
+ *  lines are already checked by localErrors (fact "-" = no number allowed). */
+export function claimErrors(lines: Line3d[], pages: Page[]): string[] {
+  if (!pages.length) return [];
+  const sents = pages.flatMap(p => sentencesOf(p.text)), e: string[] = [];
+  lines.forEach((l, i) => {
+    if (l.quote !== '-' && i !== 0 && i !== lines.length - 1) return; // quoted lines are checked against their quote
+    const ns = names(l.say), nameStems = new Set(ns.flatMap(cstems));
+    const claim = cstems(l.say).filter(w => !nameStems.has(w));
+    for (const n of ns) {
+      const re = new RegExp(`\\b${n.replace(/ /g, '\\s+')}\\b`, 'i'), about = sents.filter(s => re.test(s));
+      if (!about.length) e.push(`line ${i + 1} names "${n}", which no source sentence mentions: drop the name (say it generically) or use a named example from the facts.`);
+      else if (claim.length && !about.some(s => cstems(s).some(w => claim.includes(w)))) e.push(`line ${i + 1} says something about "${n}" (${claim.join(', ')}) that no source sentence about ${n} states: the detail may belong to another ${/tower|building/i.test(n) ? 'building' : 'example'}; say only what the source says about ${n}, or drop the name.`);
+    }
+  });
+  return e;
+}
+
 /** (b2) Punch: one concrete real event/record/name from the articles (verified verbatim) + a 3-second hook built on it. */
 export async function findPunch(client: Client, model: string, plan: Plan, pages: Page[], o: {verify?: string; log?: (m: string) => void} = {}): Promise<Punch | null> {
   const kw = stems(`${plan.question} ${plan.answer}`);
@@ -104,7 +147,8 @@ export async function findPunch(client: Client, model: string, plan: Plan, pages
 Then write 3 hooks for the first 3 seconds, each from a different formula: "curiosity gap" (the reason is not what you think), "visual-first" (the dramatic action is on screen before a word; the line names it), "callout" (talks to the viewer: "you sit next to one every flight"). Every hook: ONE spoken line, max 12 words, specific (the event, a name, a year, a number) not vague, ends with a question mark (a short claim + "Why?" is fine), opens exactly the question the answer closes, no greetings or "in this video". "see" = the first frame, already in motion, works with the sound off. Pick the strongest.
 Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", "line": "...", "see": "..."}], "best": 0}`,
   [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}\nSource sentences:\n${ranked || '(none)'}`}], 3000)) as any;
-  const hooks = (Array.isArray(out?.hooks) ? out.hooks : []).map((h: any) => ({formula: str(h?.formula), line: str(h?.line), see: str(h?.see)})).filter((h: {line: string}) => /\?$/.test(h.line) && wc(h.line) <= 12);
+  const hooks = (Array.isArray(out?.hooks) ? out.hooks : []).map((h: any) => ({formula: str(h?.formula), line: str(h?.line), see: str(h?.see)}))
+    .filter((h: {line: string}) => /\?$/.test(h.line) && wc(h.line) <= 12 && !claimErrors([{say: h.line, see: '', fact: '-', quote: '-'}], pages).length);
   const h = hooks[Number(out?.best)] ?? hooks[0];
   let event = str(out?.event), quote = str(out?.quote).replace(/^["“]|["”]$/g, '');
   if (quote && !pages.some(p => qnorm(p.text).includes(qnorm(quote)))) event = quote = ''; // a model-invented event is worse than none
@@ -116,6 +160,21 @@ Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", 
   }
   if (!event && !h) return null;
   return {event, quote, hook: h?.line ?? '', hookSee: h?.see ?? '', formula: h?.formula ?? ''};
+}
+
+/** Pure: the fact step keeps only 2-6 facts, too few quotes for 11-13 quoted lines (the expand step ran out of "unused" quotes), so the
+ *  fetched article sentences that share the most topic words become extra citable facts (verbatim, so every quote check still holds). */
+export function moreFacts(facts: Fact[], pages: Page[], topic: string, max = 14): Fact[] {
+  const kw = new Set(stems(topic)), have = facts.map(f => qnorm(f.quote || f.text));
+  const cand = pages.flatMap(p => sentencesOf(p.text).map(s => ({s, p, score: new Set(stems(s).filter(w => kw.has(w))).size})))
+    .filter(c => c.score >= 2 && c.s.length >= 40 && c.s.length <= 260 && !have.some(h => h.includes(qnorm(c.s)) || qnorm(c.s).includes(h)))
+    .sort((a, b) => b.score - a.score);
+  const extra: Fact[] = [];
+  for (const c of cand) {
+    if (facts.length + extra.length >= max) break;
+    if (!extra.some(f => f.quote === c.s)) extra.push({text: c.s, quote: c.s, numbers: spokenNumbers(c.s), source: c.p.url, title: c.p.title});
+  }
+  return [...facts, ...extra];
 }
 
 /** (c) Cause-and-effect outline: each step names the reason it follows from the step before. */
@@ -142,21 +201,79 @@ export function localErrors(lines: Line3d[], facts: Fact[]): string[] {
   if (lines.length < 9 || lines.length > 15) e.push(`${lines.length} lines; write 11 to 13 (split the problem and the fix into more steps, each its own picture).`);
   if (lines[0] && !/\?\s*$/.test(lines[0].say)) e.push('line 1 must be the question.');
   if (lines[0] && wc(lines[0].say) > 12) e.push(`line 1 (the hook) has ${wc(lines[0].say)} words; max 12 to fit the first 3 seconds.`);
-  const words = lines.reduce((s, l) => s + wc(l.say), 0);
-  if (words < 85 || words > 140) e.push(`${words} words in total; the Short needs 90 to 130 (30-45 s): ${words < 85 ? 'show the problem in more steps' : 'cut tangents'}.`);
-  lines.forEach((l, i) => {
-    const n = i + 1, f = /^F(\d+)$/.exec(l.fact), fact = f ? facts[+f[1] - 1] : undefined;
-    if (wc(l.say) > 15 || wc(l.say) < 3) e.push(`line ${n} has ${wc(l.say)} words; 3 to 14.`);
-    if (wc(l.see) < 5) e.push(`line ${n}: "see" is missing or too vague.`);
-    // the mute test reads pictures, not words: an on-screen label is the script admitting the action is not visible
-    if (/\b(label|text|caption|title|reads|displays|words?)\b|\bsign\b/i.test(l.see)) e.push(`line ${n}: "see" relies on on-screen text; show the thing physically (size next to a bus, a counter is fine).`);
-    if (l.fact !== '-' && !fact) e.push(`line ${n} cites ${l.fact}, which does not exist.`);
-    const filler = fillerHits(l.say);
-    if (filler.length) e.push(`line ${n}: filler/textbook wording "${filler.join('", "')}": say it the way you would tell a friend, or cut the line.`);
-    const bad = spokenNumbers(l.say).filter(x => x > 1 && !(fact && spokenNumbers(`${fact.text} ${fact.quote ?? ''}`).includes(x)));
-    if (bad.length) e.push(`line ${n} says ${bad.join(', ')}, not in its cited fact: cite the fact that has it or drop the number.`);
-  });
+  const words = totalWords(lines);
+  if (words < MIN_WORDS || words > MAX_WORDS) e.push(`${words} words in total; the Short needs ${MIN_WORDS} to 130 (30-45 s): ${words < MIN_WORDS ? 'show the problem in more steps' : 'cut tangents'}.`);
+  lines.forEach((l, i) => e.push(...lineErrors(l, i + 1, facts)));
   return e;
+}
+export const MIN_WORDS = 90, MAX_WORDS = 140;
+export const totalWords = (lines: Line3d[]) => lines.reduce((s, l) => s + wc(l.say), 0);
+
+/** Pure: the per-line part of localErrors (length, see, fact id, filler, numbers only from the cited fact). */
+export function lineErrors(l: Line3d, n: number, facts: Fact[]): string[] {
+  const e: string[] = [], f = /^F(\d+)$/.exec(l.fact), fact = f ? facts[+f[1] - 1] : undefined;
+  if (wc(l.say) > 15 || wc(l.say) < 3) e.push(`line ${n} has ${wc(l.say)} words; 3 to 14.`);
+  if (wc(l.see) < 5) e.push(`line ${n}: "see" is missing or too vague.`);
+  // the mute test reads pictures, not words: an on-screen label is the script admitting the action is not visible
+  if (/\b(label|text|caption|title|reads|displays|words?)\b|\bsign\b/i.test(l.see)) e.push(`line ${n}: "see" relies on on-screen text; show the thing physically (size next to a bus, a counter is fine).`);
+  if (l.fact !== '-' && !fact) e.push(`line ${n} cites ${l.fact}, which does not exist.`);
+  const filler = fillerHits(l.say);
+  if (filler.length) e.push(`line ${n}: filler/textbook wording "${filler.join('", "')}": say it the way you would tell a friend, or cut the line.`);
+  const bad = spokenNumbers(l.say).filter(x => x > 1 && !(fact && spokenNumbers(`${fact.text} ${fact.quote ?? ''}`).includes(x)));
+  if (bad.length) e.push(`line ${n} says ${bad.join(', ')}, not in its cited fact: cite the fact that has it or drop the number.`);
+  return e;
+}
+
+export type Insert = {after: number; line: Line3d};
+/** Pure: how many lines an expand round asks for (~9 words each, up to 11 lines at least) and after which current lines they go: spread
+ *  evenly over the middle, never before the hook or after the payoff, so the existing chain stays intact and only gains steps. */
+export function expandPlan(lines: Line3d[], facts: Fact[]): {need: number; after: number[]; unused: string[]} | null {
+  const words = totalWords(lines);
+  if (words >= MIN_WORDS && lines.length >= 11) return null;
+  const need = Math.min(5, Math.max(Math.ceil((MIN_WORDS + 4 - words) / 9), 11 - lines.length, 1));
+  const after = Array.from({length: need}, (_, j) => Math.max(1, Math.min(lines.length - 1, Math.round(((j + 1) * (lines.length - 1)) / (need + 1)))));
+  const used = new Set(lines.map(l => l.fact));
+  return {need, after, unused: facts.map((_, i) => `F${i + 1}`).filter(id => !used.has(id))};
+}
+
+/** Pure: inserts (after = 1-based line number of the CURRENT script) merged in; later inserts at the same spot keep their order. */
+export function mergeInserts(lines: Line3d[], ins: Insert[]): Line3d[] {
+  const out: Line3d[] = [];
+  lines.forEach((l, i) => { out.push(l); for (const x of ins) if (x.after === i + 1) out.push(x.line); });
+  return out;
+}
+
+/** (d2) Deterministic length fix: the writer stops at 75-80 words and ignores "write more" feedback, so ask for exactly N new lines at named
+ *  positions, each backed by a not-yet-used fact quoted word for word; keep only inserts that pass the line + quote checks; repeat until
+ *  the script is in range (or `tries` runs out). Existing lines are never touched, so the causal steps survive. */
+export async function expand(client: Client, model: string, lines: Line3d[], facts: Fact[], pages: Page[], o: {tries?: number; log?: (m: string) => void} = {}): Promise<Line3d[]> {
+  let cur = lines;
+  for (let t = 1; t <= (o.tries ?? 3); t++) {
+    const p = expandPlan(cur, facts);
+    if (!p) break;
+    const pool = p.unused.length ? p.unused : facts.map((_, i) => `F${i + 1}`);
+    const slots = p.after.map((a, j) => `${j + 1}. right after line ${a} ("${cur[a - 1].say}") and before line ${a + 1} ("${cur[a]?.say ?? ''}")`).join('\n');
+    let raw = '';
+    try {
+      raw = await ask(client, model, `You lengthen a 3D explainer Short that is too short (${totalWords(cur)} words, needs ${MIN_WORDS}+). Write EXACTLY ${p.need} new line(s), one per slot below. Each new line is one more visible step BETWEEN its two neighbours: it follows from the line before and leads into the line after (a consequence, a closer look, the next physical event), never a summary, a benefit list or a repeat. 7 to 13 spoken words, plain words you would tell a friend. Each cites one of these facts: ${pool.join(', ')} (prefer a different fact per line) and a "quote" COPIED WORD FOR WORD from it (4-20 words that say what the line claims); the line claims nothing beyond its quote, and no direction or size word the quote does not state. ${SEE_RULES}
+Output ONLY JSON: {"lines": [{"slot": 1, "say": "<spoken line>", "see": "<visible action>", "fact": "<F-id>", "quote": "<words copied from that fact>"}]}`,
+      [{role: 'user', content: `Facts:\n${factList(facts)}\n\nScript:\n${scriptText(cur)}\n\nSlots:\n${slots}`}], 3000);
+    } catch (e) { o.log?.(`expand ${t}: call failed (${(e as Error).message.slice(0, 80)})`); continue; }
+    let j: any = null;
+    try { j = extractJson(raw); } catch { /* counted as zero inserts */ }
+    // parseLines drops empty lines, so read the slot from the same filtered list
+    const rawLines = (Array.isArray(j?.lines) ? j.lines : []).filter((x: any) => str(x?.say)), got = parseLines({lines: rawLines}), slotOf = rawLines.map((x: any) => Number(x?.slot));
+    const usedQuotes = new Set(cur.map(l => qnorm(l.quote)));
+    const ins: Insert[] = [], drop: string[] = [];
+    got.slice(0, p.need).forEach((l, j) => {
+      const s = Number.isInteger(slotOf[j]) && slotOf[j] >= 1 && slotOf[j] <= p.need ? slotOf[j] - 1 : j;
+      const errs = l.quote === '-' ? ['no quote'] : usedQuotes.has(qnorm(l.quote)) ? ['quote already used'] : [...lineErrors(l, 2, facts), ...quoteErrors([cur[0], l, cur.at(-1)!], pages)];
+      if (errs.length) drop.push(`"${l.say}": ${errs[0]}`); else { ins.push({after: p.after[s], line: l}); usedQuotes.add(qnorm(l.quote)); }
+    });
+    cur = mergeInserts(cur, ins);
+    o.log?.(`expand ${t}: +${ins.length}/${p.need} line(s) -> ${cur.length} lines, ${totalWords(cur)} words${drop.length ? `; dropped ${drop.join(' | ')}` : ''}`);
+  }
+  return cur;
 }
 
 export type JudgeIssue = {n: number; why: string};
@@ -209,7 +326,9 @@ export async function write3d(client: Client, topic: string, o: {model?: string;
   const plan = await pickPlan(client, model, topic);
   log(`plan: ${plan.question} -> ${plan.answer}`);
   const pages: Page[] = [];
-  const facts = await researchFacts(client, `${topic}: ${plan.question}`, {model: STAGE_MODELS.facts, mechanism: true, log, pages});
+  const found = await researchFacts(client, `${topic}: ${plan.question}`, {model: STAGE_MODELS.facts, mechanism: true, log, pages});
+  const facts = moreFacts(found, pages, `${topic} ${plan.question} ${plan.answer}`);
+  if (facts.length > found.length) log(`facts: +${facts.length - found.length} verbatim article sentences as extra citable facts`);
   let punch: Punch | null = null;
   try { punch = await findPunch(client, model, plan, pages, {verify: adv, log}); } catch (e) { log(`punch: failed (${(e as Error).message.slice(0, 80)})`); }
   log(`punch: ${punch?.event || '(no real event)'} | hook [${punch?.formula || '-'}]: ${punch?.hook || '-'}`);
@@ -218,7 +337,7 @@ export async function write3d(client: Client, topic: string, o: {model?: string;
   const punchNote = punch ? `${punch.event ? `\nReal event (the punch; use it as proof where the problem shows, like the Comet in the reference, and tie the last line back to it): ${punch.event}` : ''}${punch.hook ? `\nHook for line 1 (keep it, or make it tighter; max 12 words, a question): ${punch.hook}\nHook see: ${punch.hookSee}` : ''}` : '';
   const steps = await outline(client, model, plan, facts, punchNote);
   log(`outline:\n  ${steps.join('\n  ')}`);
-  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one. The last line answers it in the viewer's terms ("That's why..."). Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (only the 4-20 words that say what the line claims, not the whole sentence); the quote is the evidence, the line itself stays short spoken words, never the article's wording; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
+  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one, but a name (a building, vehicle, person, event) only together with what a fact says about THAT name (never give one example another one's device or shape), otherwise keep it generic. The last line answers it in the viewer's terms ("That's why..."). Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (only the 4-20 words that say what the line claims, not the whole sentence); the quote is the evidence, the line itself stays short spoken words, never the article's wording; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
 ${SEE_RULES}
 Reference (another topic; copy rhythm, chain logic and see style, never its facts):
 ${EXAMPLE}
@@ -230,7 +349,8 @@ Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "qu
     let out = '', lines: Line3d[] = [];
     try { out = await ask(client, model, system, messages, 6000); lines = parseLines(extractJson(out)); } catch (e) { log(`round ${r}: call/JSON failed (${(e as Error).message.slice(0, 80)})`); }
     if (!lines.length) { messages.push({role: 'assistant', content: out.slice(0, 3000) || '(empty)'}, {role: 'user', content: 'Output only the JSON object.'}); continue; }
-    const issues = [...localErrors(lines, facts), ...quoteErrors(lines, pages)];
+    if (expandPlan(lines, facts)) lines = await expand(client, model, lines, facts, pages, {log});
+    const issues = [...localErrors(lines, facts), ...quoteErrors(lines, pages), ...claimErrors(lines, pages)];
     let sentence: SentenceVerdict | undefined;
     try {
       for (const x of await judgeLines(client, judge, lines, facts)) issues.push(`line ${x.n}: ${x.why}`);
@@ -243,7 +363,8 @@ Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "qu
     log(`round ${r}: ${issues.length} issue(s)${issues.length ? `\n  - ${issues.join('\n  - ')}` : ''}`);
     // a passing one-sentence check outranks a few line issues: it is the render gate
     // a physics error or a quote not in the source is worse than a long line
-    const rank = (d: {issues: string[]; sentence: SentenceVerdict}) => d.issues.reduce((s, x) => s + (/physics check|not in the source|claim not supported/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5);
+    // too short is as bad as an unsourced claim: a 64-word draft with few issues beat a 90-word one before
+    const rank = (d: {issues: string[]; sentence: SentenceVerdict}) => d.issues.reduce((s, x) => s + (/physics check|not in the source|claim not supported|words in total|no source sentence/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5);
     if (!best || rank({issues, sentence}) < rank(best)) best = {lines, sentence, issues, rounds: r};
     if (!issues.length) break;
     messages.push({role: 'assistant', content: JSON.stringify({lines})}, {role: 'user', content: `Fix these problems and output the FULL JSON again (keep the lines that have no problem):\n- ${issues.join('\n- ')}`});
@@ -253,9 +374,11 @@ Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "qu
 }
 
 /** Draft -> the hand-written file format (episode.json + lines.json); sentence.json via the meaning.ts verdict. */
-export function toFiles(id: string, d: Draft3d, model: string) {
+/** Generated 3D Shorts belong to the 3D channel (channels/how-it-works), not 'default'. */
+export const CHANNEL_3D = 'how-it-works';
+export function toFiles(id: string, d: Draft3d, model: string, channel = CHANNEL_3D) {
   const fact = (l: Line3d) => d.facts[+(/^F(\d+)$/.exec(l.fact)?.[1] ?? 0) - 1];
-  const ep = Episode.parse({id, title: d.plan.title || d.plan.question, channel: 'default', series: 'how-things-work', seed: 0,
+  const ep = Episode.parse({id, title: d.plan.title || d.plan.question, channel, series: 'how-things-work', seed: 0,
     sources: [...new Set(d.lines.map(l => fact(l)?.source).filter((s): s is string => !!s))], disclaimer: false, format: 'short', look: 'fullbleed',
     style: {format: '3d', shape: 'fix_chain', cutSec: 0}, scenes: d.lines.map(l => ({type: 'talk', narration: l.say, emotion: 'explaining', emphasis: []}))});
   const lines = {note: `Generated by src/draft/script3d.ts (writer ${model}, ${d.rounds} round(s), ${d.issues.length} open issue(s)). Per line: what must VISIBLY happen (mute test) and the source of its claim.`,
@@ -268,7 +391,7 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   try { process.loadEnvFile(); } catch { /* .env optional */ }
   const {parseArgs} = await import('node:util');
   const {providerClient} = await import('../llm/llm.js');
-  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, model: {type: 'string'}, judge: {type: 'string'}, adversary: {type: 'string'}, rounds: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}}});
+  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, model: {type: 'string'}, judge: {type: 'string'}, adversary: {type: 'string'}, rounds: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, channel: {type: 'string'}}});
   if (v.check) { // physics check of an existing (hand-written or generated) script: --check <id>
     const ep = JSON.parse(fs.readFileSync(path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.check, 'episode.json'), 'utf8'));
     const lf = path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.check, 'lines.json'), meta = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : {lines: []};
@@ -284,7 +407,7 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   if (fs.existsSync(path.join(dir, 'episode.json')) && !v.force) { console.error(`${dir}/episode.json exists (--force overwrites)`); process.exit(2); }
   const model = v.model ?? STAGE_MODELS.draft, t0 = Date.now();
   const d = await write3d(providerClient(), topic, {model, judge: v.judge, adversary: v.adversary, rounds: v.rounds ? +v.rounds : undefined, log: m => console.error(m)});
-  const {ep, lines} = toFiles(v.id, d, model);
+  const {ep, lines} = toFiles(v.id, d, model, v.channel);
   fs.mkdirSync(dir, {recursive: true});
   fs.writeFileSync(path.join(dir, 'episode.json'), `${JSON.stringify(ep, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, 'lines.json'), `${JSON.stringify(lines, null, 2)}\n`);

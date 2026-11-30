@@ -4,13 +4,13 @@ import {activeRmsDb, sfxGain, synth} from '../../src/pipeline/audio.js';
 import type {SfxKind} from '../../src/director/types.js';
 
 const db = (v: number) => 20 * Math.log10(Math.max(v, 1e-9));
-export const KINDS: SfxKind[] = ['pop', 'whoosh', 'tick', 'ding', 'chime'];
+export const KINDS: SfxKind[] = ['pop', 'whoosh', 'tick', 'ding', 'chime', 'clank', 'clink', 'crack', 'rattle', 'ratchet', 'hiss'];
 export const LIM = {peak: -3, belowVoice: 8}; // dBFS ceiling per cue; active RMS at least this far under the voice (the sidechain duck adds more)
 
 export function audit(voiceRms: number) {
   const rows: {cue: string; peak: number; rms: number; vsVoice: number; ok: boolean}[] = [];
   for (const kind of KINDS) for (let v = 0; v < 6; v++) {
-    const x = synth(kind, v), g = sfxGain(kind);
+    const x = synth(kind, v, 1), g = sfxGain(kind);
     let pk = 0; for (const s of x) pk = Math.max(pk, Math.abs(s * g));
     const rms = activeRmsDb(x.map(s => s * g)), peak = db(pk);
     rows.push({cue: `${kind}${v}`, peak, rms, vsVoice: rms - voiceRms, ok: peak <= LIM.peak && rms - voiceRms <= -LIM.belowVoice});

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {adversary, fillerHits, localErrors, parseAdversary, parseJudge, parseLines, quoteErrors, toFiles, type Draft3d, type Line3d} from './script3d.js';
+import {adversary, claimErrors, expand, expandPlan, fillerHits, localErrors, mergeInserts, moreFacts, names, parseAdversary, parseJudge, parseLines, quoteErrors, toFiles, type Draft3d, type Line3d} from './script3d.js';
 import {sourceSentence, type Fact} from './facts.js';
 
 const facts: Fact[] = [{text: 'The Comet was tested over 16,000 pressurisation cycles.', numbers: [16000], source: 'https://en.wikipedia.org/wiki/De_Havilland_Comet', title: 'De Havilland Comet'}];
@@ -35,6 +35,55 @@ test('the reversed train-wheel cone line is caught: its direction is not in its 
   assert.match(e[0], /^line 4 claims bigger, outward but its quote does not state that/);
   // dodging the quote does not help: a direction with quote "-" is flagged too
   assert.match(quoteErrors(script.map((l, i) => i === 3 ? {...l, fact: '-', quote: '-'} : l), pages).join(), /line 4 claims a direction or size \(bigger, outward\) with no quote/);
+});
+
+// regression: s3-damper v2's hook (gpt-oss-120b punch step) gave the Hancock Tower a swinging ball; the ball is Taipei 101's
+const TMD = `Tuned mass dampers stabilize against violent motion caused by harmonic vibration. John Hancock Tower in Boston (1976) – the first building to use a tuned mass damper, which was added after the building was completed. Taipei 101 hangs a giant steel ball, a pendulum that swings against the sway of the tower.`;
+const tmdPages = [{title: 'Tuned mass damper', url: 'https://en.wikipedia.org/wiki/Tuned_mass_damper', text: TMD}];
+test('claimErrors: a named building in the hook must come with what the source says about it', () => {
+  assert.deepEqual(names("Why does Boston's Hancock Tower have a giant swinging ball?"), ['Boston', 'Hancock Tower']);
+  assert.deepEqual(names('Round the corners off. In 1954, a Comet jetliner broke apart.'), ['Comet']);
+  const hook = (s: string) => [say(s), say('That is why.')];
+  const e = claimErrors(hook("Why does Boston's Hancock Tower have a giant swinging ball?"), tmdPages);
+  assert.equal(e.length, 2, e.join('\n'));
+  assert.match(e.join('\n'), /line 1 says something about "Hancock Tower" \(giant, swing, ball\)/);
+  assert.deepEqual(claimErrors(hook('Why does Taipei 101 hide a giant swinging ball?'), tmdPages), []);
+  assert.deepEqual(claimErrors(hook("Why did Boston's Hancock Tower get a damper?"), tmdPages), []);
+  assert.deepEqual(claimErrors(hook('Why do tall towers hide a giant swinging ball?'), tmdPages), [], 'generic hook: nothing to check');
+  assert.match(claimErrors(hook('Why did the Empire State Building sway?'), tmdPages).join(), /names "Empire State Building", which no source sentence mentions/);
+  assert.deepEqual(claimErrors([say('Why?'), say("Hancock Tower got a ball.", 'F1', 'John Hancock Tower in Boston (1976)'), say('Done.')], tmdPages), [], 'quoted lines are left to quoteErrors');
+});
+
+test('expandPlan spreads the missing lines over the middle; mergeInserts keeps every old line in order', () => {
+  const short = [say('Why do airplane windows have round corners?'), ...Array.from({length: 7}, (_, i) => say(`Step ${i} happens to the skin here.`)), say('That is why.')];
+  const p = expandPlan(short, [...facts, facts[0]])!;
+  assert.equal(p.need, 4, '59 words: ceil((94-59)/9) = 4 lines');
+  assert.ok(p.after.every(a => a >= 1 && a < short.length), p.after.join());
+  assert.equal(expandPlan(ok, facts), null, 'in range: nothing to do');
+  const m = mergeInserts(short, [{after: 2, line: say('NEW A happens.')}, {after: 2, line: say('NEW B happens.')}]);
+  assert.deepEqual(m.map(l => l.say).slice(1, 5), ['Step 0 happens to the skin here.', 'NEW A happens.', 'NEW B happens.', 'Step 1 happens to the skin here.']);
+  assert.equal(m.length, short.length + 2);
+});
+
+test('expand inserts quoted lines at the planned slots and drops a line whose quote is not in the article', async () => {
+  const f: Fact[] = [{text: WIKI.split('\n')[1].slice(0, 100), quote: 'The running surface ("tread" or "rim") of most train wheels is conical', numbers: [], source: 'u', title: 't'}];
+  const short = [say('Why are train wheels cones?'), ...Array.from({length: 8}, (_, i) => say(`Step ${i} of the wheel story goes on here.`)), say('That is why.')];
+  const reply = {lines: [{slot: 1, say: 'Zoom in: the tread on train wheels is conical.', see: 'camera slides along the wheel, its tread tapers like a cone', fact: 'F1', quote: 'most train wheels is conical'},
+    {slot: 2, say: 'It is made of cheese, of course.', see: 'the wheel turns yellow and soft like cheese', fact: 'F1', quote: 'train wheels are made of cheese'}]};
+  const client = {messages: {create: async () => ({content: [{type: 'text', text: JSON.stringify(reply)}]})}};
+  const out = await expand(client, 'm', short, f, pages, {tries: 1});
+  assert.equal(out.length, short.length + 1);
+  assert.ok(out.some(l => l.say.startsWith('Zoom in')) && !out.some(l => /cheese/.test(l.say)));
+  assert.deepEqual(out.filter(l => short.includes(l)), short, 'old lines unchanged, same order');
+});
+
+test('moreFacts adds on-topic article sentences verbatim, skips ones already a fact', () => {
+  const f: Fact[] = [{text: 'x', quote: 'Tuned mass dampers stabilize against violent motion caused by harmonic vibration.', numbers: [], source: 'u', title: 't'}];
+  const out = moreFacts(f, tmdPages, 'why do towers have a tuned mass damper pendulum');
+  assert.equal(out.length, 3);
+  assert.equal(out[1].quote, out[1].text);
+  assert.ok(out.slice(1).every(x => TMD.includes(x.quote!)));
+  assert.equal(moreFacts(f, tmdPages, 'tuned mass damper tower', 1).length, 1, 'max respected');
 });
 
 test('sourceSentence picks the verbatim article sentence behind a paraphrase, decimals intact', () => {
@@ -88,6 +137,7 @@ test('toFiles writes the bl-window format with sources from cited facts', () => 
   const d: Draft3d = {plan: {question: 'Q?', answer: 'A.', title: 'T'}, facts, steps: ['s'], punch: null, lines: ok, sentence: {ok: true, summary: '', hookQuestion: '', answersHook: true, oneTakeaway: true, why: '', hash: 'h'}, issues: [], rounds: 1};
   const {ep, lines} = toFiles('s3-x', d, 'm');
   assert.equal(ep.style?.format, '3d');
+  assert.equal(ep.channel, 'how-it-works');
   assert.deepEqual(ep.sources, [facts[0].source]);
   assert.equal(ep.scenes.length, ok.length);
   assert.match(lines.lines.at(-1)!.source, /^https:\/\/en\.wikipedia\.org\/wiki\/De_Havilland_Comet \(/);

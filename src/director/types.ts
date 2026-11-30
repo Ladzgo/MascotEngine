@@ -1,5 +1,6 @@
-export type SfxKind = 'pop' | 'whoosh' | 'tick' | 'ding' | 'chime' | 'coin' | 'click' | 'thud';
-export type SfxCue = {t: number; kind: SfxKind; variant: number}; // t = seconds from scene start
+// clank..crack: 3D action sounds (src/director/sfx3d.ts); rattle/ratchet/hiss are sustained and use the cue's dur
+export type SfxKind = 'pop' | 'whoosh' | 'tick' | 'ding' | 'chime' | 'coin' | 'click' | 'thud' | 'clank' | 'clink' | 'rattle' | 'ratchet' | 'hiss' | 'crack';
+export type SfxCue = {t: number; kind: SfxKind; variant: number; dur?: number}; // t = seconds from scene start
 
 export type HookKind = 'punch_in' | 'slow_open';
 export type Hook = {kind: HookKind; atSec: number};

@@ -5,6 +5,7 @@ import type {EpisodeDecisions, SfxKind} from '../director/types.js';
 import type {Timings} from './tts.js';
 import {CATALOG} from '../assets/catalog.js';
 import {bedBpm, musicOffset} from '../director/beatSnap.js';
+import {actionCues, type Spec3d} from '../director/sfx3d.js';
 
 const SR = 44100;
 
@@ -16,20 +17,55 @@ const PENTA = [1, 1.122, 1.26, 1.498, 1.682, 1.888];
 
 /** Synthesised SFX (no sample files needed). Variants 0-5 change pitch, sweep direction and character so neighbouring cues never sound identical. */
 /** Per-kind mix gain applied to a synthesised cue (scripts/qa/sfxAudit.ts measures the result against the voice). */
-export const SFX_GAIN: Partial<Record<SfxKind, number>> = {tick: 0.3, chime: 0.55, whoosh: 0.34, pop: 0.4, ding: 0.45, coin: 0.38, click: 0.35, thud: 0.5};
+export const SFX_GAIN: Partial<Record<SfxKind, number>> = {tick: 0.3, chime: 0.55, whoosh: 0.34, pop: 0.4, ding: 0.45, coin: 0.38, click: 0.35, thud: 0.5,
+  clank: 0.42, clink: 0.27, rattle: 0.3, ratchet: 0.3, hiss: 0.17, crack: 0.35};
 export const sfxGain = (k: SfxKind) => SFX_GAIN[k] ?? 0.5;
+const SUSTAINED = new Set<SfxKind>(['rattle', 'ratchet', 'hiss']);
 
-export function synth(kind: SfxKind, variant: number): Float32Array {
-  const dur = {pop: 0.16, whoosh: 0.5, tick: 0.035, ding: 1.0, chime: 1.3, coin: 0.5, click: 0.05, thud: 0.4}[kind];
+/** `len` (seconds) only for the sustained kinds (rattle, ratchet, hiss): they last as long as the action on screen. */
+export function synth(kind: SfxKind, variant: number, len?: number): Float32Array {
+  const dur = SUSTAINED.has(kind) ? Math.max(0.15, Math.min(6, len ?? 0.8)) : {pop: 0.16, whoosh: 0.5, tick: 0.035, ding: 1.0, chime: 1.3, coin: 0.5, click: 0.05, thud: 0.4, clank: 0.7, clink: 0.3, crack: 0.5}[kind as 'pop'];
   const n = Math.floor(dur * SR);
   const out = new Float32Array(n);
   const noise = lcg(1000 + variant);
   const v6 = ((variant % 6) + 6) % 6;
-  let lp = 0, lp2 = 0;
+  let lp = 0, lp2 = 0, nextHit = 0, hitAt = -1, hitAmp = 0;
+  const fade = (t: number) => Math.min(1, t / 0.03, (dur - t) / 0.06); // sustained cues: no click at either end
+  const metal = (t: number, f: number, k: number) => // struck metal: inharmonic partials (free-free bar ratios), the high ones die first
+    (Math.sin(2 * Math.PI * f * t) * Math.exp(-t * k) + 0.6 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t * k * 1.6) + 0.35 * Math.sin(2 * Math.PI * f * 5.4 * t) * Math.exp(-t * k * 2.4) + 0.2 * Math.sin(2 * Math.PI * f * 8.93 * t) * Math.exp(-t * k * 3.2));
   for (let i = 0; i < n; i++) {
     const t = i / SR, u = t / dur;
     let v = 0;
     switch (kind) {
+      case 'clank': // hammer on metal: a hard noise transient, a low body thump and a ringing inharmonic tail
+        v = (noise() * Math.exp(-t * 350) * 0.6 + Math.sin(2 * Math.PI * (95 - v6 * 4) * t) * Math.exp(-t * 18) * 0.5 + metal(t, 520 + v6 * 45, 9) * 0.32) * Math.min(1, t * 3000) * 0.5;
+        break;
+      case 'clink': // small part seating or dropping: short bright ping
+        v = (noise() * Math.exp(-t * 900) * 0.3 + metal(t, 1900 + v6 * 170, 28) * 0.4) * Math.min(1, t * 4000);
+        break;
+      case 'crack': { // metal giving way: a sharp burst, then a few splintering ticks over 0.25 s
+        if (i >= nextHit && t < 0.28) { hitAt = t; hitAmp = 0.25 + 0.4 * Math.abs(noise()); nextHit = i + Math.floor((0.012 + 0.03 * Math.abs(noise())) * SR); }
+        lp += (noise() - lp) * 0.5;
+        v = ((noise() - lp) * Math.exp(-t * 40) * 0.8 + (hitAt >= 0 ? (noise() * hitAmp * Math.exp(-(t - hitAt) * 600)) : 0) + Math.sin(2 * Math.PI * 80 * t) * Math.exp(-t * 25) * 0.4) * 0.5;
+        break;
+      }
+      case 'rattle': { // loose parts shaking: irregular metal taps 25-70 ms apart
+        if (i >= nextHit) { hitAt = t; hitAmp = 0.4 + 0.6 * Math.abs(noise()); nextHit = i + Math.floor((0.025 + 0.045 * Math.abs(noise())) * SR); }
+        const d = t - hitAt;
+        v = (noise() * Math.exp(-d * 500) * 0.35 + metal(d, 1300 + v6 * 120 + 300 * (hitAmp - 0.7), 60) * 0.3) * hitAmp * fade(t);
+        break;
+      }
+      case 'ratchet': { // a nut turning on its thread: regular clicks every 60-80 ms
+        const step = 0.06 + v6 * 0.004, d = t % step;
+        v = (noise() * Math.exp(-d * 1400) * 0.4 + Math.sin(2 * Math.PI * (2600 + v6 * 90) * d) * Math.exp(-d * 300) * 0.25) * fade(t);
+        break;
+      }
+      case 'hiss': { // welding arc / quench: high-passed noise that flutters, with sparse crackle pops
+        lp += (noise() - lp) * 0.2;
+        if (i >= nextHit) { hitAt = t; hitAmp = Math.abs(noise()); nextHit = i + Math.floor((0.01 + 0.06 * Math.abs(noise())) * SR); }
+        v = ((noise() - lp) * (0.35 + 0.15 * Math.sin(2 * Math.PI * (7 + v6) * t)) + noise() * hitAmp * Math.exp(-(t - hitAt) * 2000) * 0.6) * fade(t);
+        break;
+      }
       case 'pop': { // soft bubble: pitch drops, tiny click on the attack, higher variants are brighter
         const f = 380 + v6 * 70 - (220 + v6 * 20) * u;
         v = Math.sin(2 * Math.PI * f * t) * Math.exp(-t * (24 + v6 * 3)) * 0.55 + noise() * Math.exp(-t * 900) * 0.12;
@@ -81,6 +117,8 @@ const SAMPLE_PREFIX: Partial<Record<SfxKind, string[]>> = {
   thud: ['sfx-rpg-book-place', 'sfx-rpg-drop-leather', 'sfx-casino-card-place'],
   tick: ['sfx-interface-tick'],
   ding: ['sfx-interface-confirmation', 'sfx-interface-bong'],
+  clank: ['sfx-scifi-impact-metal'],
+  clink: ['sfx-rpg-metal-click', 'sfx-rpg-metal-latch'],
 };
 const ASSETS = new URL('../../assets/', import.meta.url).pathname;
 export function sampleFile(kind: SfxKind, variant: number, catalog: {id: string; file: string; kind: string}[] = CATALOG): string | null {
@@ -91,8 +129,8 @@ export function sampleFile(kind: SfxKind, variant: number, catalog: {id: string;
   return pool.length ? ASSETS + pool[((variant % pool.length) + pool.length) % pool.length].file : null;
 }
 /** The recorded cue scaled to the synth's peak for the same kind, so the gains tuned by scripts/qa/sfxAudit.ts still hold. */
-function cue(kind: SfxKind, variant: number): Float32Array {
-  const syn = synth(kind, variant), f = sampleFile(kind, variant);
+function cue(kind: SfxKind, variant: number, len?: number): Float32Array {
+  const syn = synth(kind, variant, len), f = sampleFile(kind, variant);
   if (!f) return syn;
   try {
     const x = readWav16(f), peak = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0), g = peak(syn) / Math.max(1e-4, peak(x));
@@ -168,10 +206,13 @@ export async function mixAudio(dir: string, ep: Episode, dec: EpisodeDecisions, 
   let hasVoice = false;
   const takes = dec.scenes.map((_, i) => { const f = ['wav', 'mp3', 'm4a'].map(e => `${dir}audio/scene-${i + 1}.${e}`).find(p => fs.existsSync(p)); return f ? readWav16(f) : null; });
   const gains = sceneGains(takes.map(t => t ?? new Float32Array(0))); // voice level consistency between scenes
+  // 3D: the spec is written after `direct`, so its action sounds (hammer clank, rattle, weld hiss...) are added here, on the same timeline
+  const spec = ep.style?.format === '3d' ? (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/spec.json`, 'utf8')) as Spec3d; } catch { return null; } })() : null;
   dec.scenes.forEach((d, i) => {
-    for (const c of d.sfx) {
-      const k = `${c.kind}${c.variant}`;
-      if (!cache.has(k)) cache.set(k, cue(c.kind, c.variant));
+    const cues = spec ? [...d.sfx.filter(c => c.kind !== 'whoosh'), ...actionCues(spec, i, d.durSec)] : d.sfx; // actionCues brings the whip whoosh too
+    for (const c of cues) {
+      const k = `${c.kind}${c.variant}:${c.dur ?? ''}`;
+      if (!cache.has(k)) cache.set(k, cue(c.kind, c.variant, c.dur));
       add(sfx, cache.get(k)!, d.startSec + c.t, sfxGain(c.kind));
     }
     if (takes[i]) { hasVoice = true; add(voice, takes[i]!, d.startSec + d.speechStart, gains[i]); }

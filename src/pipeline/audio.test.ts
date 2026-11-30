@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import {synth} from './audio.js';
 import type {SfxKind} from '../director/types.js';
 
-const kinds: SfxKind[] = ['pop', 'whoosh', 'tick', 'ding', 'chime'];
+const kinds: SfxKind[] = ['pop', 'whoosh', 'tick', 'ding', 'chime', 'clank', 'clink', 'crack', 'rattle', 'ratchet', 'hiss'];
 for (const kind of kinds) {
   for (const v of [0, 1, 2, 3, 4, 5]) {
     test(`synth ${kind}/${v}`, () => {
-      const a = synth(kind, v), b = synth(kind, v);
+      const a = synth(kind, v, 1.2), b = synth(kind, v, 1.2);
+      if (['rattle', 'ratchet', 'hiss'].includes(kind)) assert.equal(a.length, Math.floor(1.2 * 44100), 'sustained cue lasts as long as the action');
       assert.deepEqual(a, b);
       assert.ok(a.length > 0);
       let peak = 0;
