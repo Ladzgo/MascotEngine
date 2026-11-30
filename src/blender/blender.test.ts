@@ -124,7 +124,7 @@ test('blender: the line verb fills a static action / idle pose (verb -> action t
 
 test('blender: comedy gags - each type builds its own effect, verbs pick one, lint rejects a gag repeated within 4 lines', () => {
   const sets = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({id, stage: 'street'}));
-  const plan = Plan.parse({hero: {}, sets, props: sets.map(s => ({id: `${s.id}_box`, kind: 'box', set: s.id})),
+  const plan = Plan.parse({hero: {}, world: 'street', sets, props: sets.map(s => ({id: `${s.id}_box`, kind: 'barrel', set: s.id})),
     beats: ['squash', 'spin', 'launch', 'shiver', 'boom', undefined].map((gag, k) => ({i: k + 1, focus: 'hero', shot: ['wide', 'medium', 'low', 'close', 'dutch', 'medium'][k], action: 'none', hero: {pose: 'idle', near: `${sets[k].id}_box`, ...(gag ? {gag} : {})}}))});
   assert.deepEqual(lintPlan(plan), []);
   const s = compilePlan(plan, [0, 1, 2, 3, 4, 5].map(k => ({start: k * 2, end: k * 2 + 2, text: k === 5 ? 'The sign hits you and you see stars, dizzy.' : `line ${k + 1}`})), MATERIALS);
@@ -154,8 +154,8 @@ test('blender: PBR variants - same kind, different ids get different materials; 
 });
 
 test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, toon look', () => {
-  const plan = Plan.parse({hero: {}, sets: [{id: 'home', stage: 'room'}, {id: 'river', stage: 'water'}, {id: 'sky', stage: 'water'}],
-    props: [{id: 'bed', kind: 'bed', set: 'home'}, {id: 'phone', kind: 'phone', set: 'home', text: '7:20'}, {id: 'kerb', kind: 'box', set: 'river'},
+  const plan = Plan.parse({hero: {}, world: 'street', sets: [{id: 'home', stage: 'street'}, {id: 'river', stage: 'street'}, {id: 'sky', stage: 'street'}],
+    props: [{id: 'bed', kind: 'bike', set: 'home'}, {id: 'phone', kind: 'phone', set: 'home', text: '7:20'}, {id: 'kerb', kind: 'barrier', set: 'river'},
       {id: 'heli', kind: 'helicopter', set: 'sky', place: 'air'}],
     beats: [{i: 1, focus: 'phone', shot: 'macro', action: 'none', hero: {pose: 'jump', near: 'bed', how: 'front'}},
       {i: 2, focus: 'hero', shot: 'dutch', action: 'splash', hero: {pose: 'fall', near: 'kerb', go: [6, 0, -1], arc: 3, state: ['wet']}},
@@ -182,14 +182,16 @@ test('blender: comedy track (hero): one rigged character teleports between sets,
 
 test('blender: planSpec retries once with the validation error, then compiles', async () => {
   const prompts: string[] = [];
-  const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages[0].content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({sets: [{id: 'desk', stage: 'studio'}], props: [{id: 'phone', kind: 'device', set: 'desk'}], beats: [{i: 1, focus: 'phone', shot: 'close', action: 'appear'}]}); };
+  const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages[0].content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({world: 'studio', sets: [{id: 'desk', stage: 'studio'}], props: [{id: 'phone', kind: 'device', set: 'desk'}], beats: ['close', 'wide', 'macro'].map((shot, k) => ({i: k + 1, focus: 'phone', shot, action: 'appear'}))}); };
   const {spec} = await planSpec(beats, {chat, assets: ['man'], cutSec: 0});
   assert.ok(spec.beats.every(b => b.move === 'glide')); // cutSec 0: one continuous camera
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /invalid/);
   assert.ok(spec.objects.some(o => o.part === 'stage' && o.preset === 'studio'));
-  assert.equal(spec.beats.length, 3); // missing plan beats reuse the last one
+  assert.equal(spec.beats.length, 3);
   await assert.rejects(planSpec(beats, {chat: async () => 'nope'}), /3D plan failed/);
+  // lint gate: a parseable plan that keeps a lint error (no world) is never returned
+  await assert.rejects(planSpec(beats, {chat: async () => JSON.stringify({sets: [{id: 'desk', stage: 'studio'}], props: [{id: 'p', kind: 'device', set: 'desk'}], beats: ['close', 'wide', 'macro'].map((shot, k) => ({i: k + 1, focus: 'p', shot, action: 'appear'}))})}), /lint gate.*no "world"/);
 });
 
 test('blender: the planner never falls back to the local model, and every line needs a beat', () => {

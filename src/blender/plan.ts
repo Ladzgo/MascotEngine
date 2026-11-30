@@ -46,7 +46,7 @@ export const WORLDS = {
   hangar: {stage: 'hangar', about: 'an aircraft hangar: airliners, skin panels, rivets, tools',
     kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring']},
   street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
-    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier']},
+    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier', 'helicopter']},
   mountain: {stage: 'mountain', about: 'rocky mountain terrain with a forest: cabins, smoke, bunker doors',
     kit: ['mountain', 'tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall']},
   bunker: {stage: 'cave', about: 'a rock tunnel / bunker interior: blast doors, springs, pipes, crates',
@@ -183,7 +183,7 @@ const EXAMPLE = {
 
 export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string): string {
   const comedy = shape === 'backfire_chain';
-  const worlds = comedy ? '' : `ONE WORLD for the whole video: put "world": one of ${Object.keys(WORLDS).join(', ')} at the top. Worlds:
+  const worlds = `ONE WORLD for the whole video: put "world": one of ${Object.keys(WORLDS).join(', ')} at the top. Worlds:
 ${Object.entries(WORLDS).map(([k, w]) => `- ${k} (stage ${w.stage}): ${w.about}. Props ONLY from: ${w.kit.join(', ')}`).join('\n')}
 Every set uses that world's stage: the sets are corners of the SAME place (the hearth, the shelf, the table, the door), one palette, one light, one mood. Variety comes from the camera (shot, which corner is in frame), never from changing the place.
 Props must belong to the world and to the line: when a MUST SHOW note names a thing the kit has (meat, coins, map, scale, sack, jar, book, fire...), that line's focus (or "also") IS that prop. The same hero props recur across lines (the same pepper sack, the same table, the same coins): plan 6-14 props, not one per line. People are not in the historical kit: show what a person does through the objects (a lifted cloth = the cut "lift", a weighing = "tilt" on the balance).
@@ -199,7 +199,7 @@ Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
-Rules: ${comedy ? 'one set per real place (never more than 2 lines in a row in the same set);' : 'one world, 1-3 sets (corners of it);'} compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
+Rules: one world, 1-3 sets (corners of it)${comedy ? '; the hero stays in that one place and the gag chain happens there' : ''}; compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
 Output ONLY JSON in this form. Two examples from OTHER episodes (copy the form, not their sets or props):
 "Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
 "Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}${comedy ? '' : `
@@ -273,9 +273,9 @@ const beatProp = (b: Plan['beats'][number]) => b.focus === 'hero' && b.hero ? b.
 export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []): string[] {
   const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
   for (let i = 1; i <= lines.length; i++) if (!plan.beats.some(b => b.i === i)) err.push(`line ${i} has no beat: answer one beat per narration line`);
-  // one world per video (comedy excepted): one stage, props from its kit, and the line's MUST SHOW thing on screen
+  // one world per video, comedy too (user: cg-flight's 16 sets in 4 places read as chaos): one stage, props from its kit, the MUST SHOW thing on screen
   const kindOf = new Map(plan.props.map(p => [p.id, p.kind as string]));
-  if (!plan.hero) {
+  {
     const w = plan.world && WORLDS[plan.world];
     if (!w) err.push(`no "world": pick ONE of ${Object.keys(WORLDS).join(', ')} for the whole video`);
     else {
@@ -307,13 +307,11 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
     else if (!set.has(beatProp(b))) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
     if (['hit', 'swap'].includes(b.action) && !(b.target && set.get(b.target) === set.get(b.focus))) err.push(`line ${b.i}: ${b.action} needs "target", a prop of the same set`);
   }
-  // variety rule (user): every line a different shot; comedy only: no place holds the camera for more than 2 lines in a row
-  // (realistic plans stay in their one world: the camera, not the place, changes)
+  // variety rule (user): every line a different shot, gags don't repeat; the place stays (one world): the camera changes, not the set
   plan.beats.forEach((b, k) => {
-    const p = plan.beats[k - 1], s = set.get(beatProp(b));
+    const p = plan.beats[k - 1];
     if (p && b.shot === p.shot && b.shot !== 'section') err.push(`line ${b.i}: shot ${b.shot} repeats line ${p.i}: pick another shot`);
     if (b.hero?.gag && plan.beats.slice(Math.max(0, k - 3), k).some(q => q.hero?.gag === b.hero!.gag)) err.push(`line ${b.i}: gag ${b.hero.gag} was used 3 lines ago or less: pick another gag`);
-    if (plan.hero && k >= 2 && s && plan.beats.slice(k - 2, k).every(q => set.get(beatProp(q)) === s)) err.push(`line ${b.i}: third line in a row in set ${s}: move one line to another set (a second place / a cutaway)`);
   });
   return err;
 }
@@ -347,7 +345,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k);
   let sets = plan.sets.filter((s, k) => plan.sets.findIndex(q => q.id === s.id) === k);
   for (const p of props) if (!sets.some(s => s.id === p.set)) p.set = sets[0].id;
-  const world = !plan.hero && plan.world ? plan.world : undefined;
+  const world = plan.world;
   if (world) sets = sets.map(s => ({...s, stage: WORLDS[world].stage})); // one place, one mood
   const focused = new Set(plan.beats.map(b => props.find(p => p.id === beatProp(b))?.set ?? props[0].set));
   sets = sets.filter(s => focused.has(s.id)); // a set no line looks at is not built

@@ -63,7 +63,6 @@ export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]
   const user = beats.map((b, i) => `${i + 1}. ${b.text}${b.see ? `\n   MUST SHOW: ${b.see}` : ''}`).join('\n');
   let err = '', best: {plan: Plan; spec: Spec} | undefined;
   for (let k = 0; k < 3 && !(best && !err); k++) {
-    if (k === 2 && best) break; // a compiled plan with lint notes beats a third call
     const txt = await ask({system, json: true, model: STAGE_MODELS.draft, ...(env ? {env} : {}), messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});
     try {
       const plan = Plan.parse(extractJson(txt));
@@ -72,8 +71,8 @@ export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]
       err = lintPlan(plan, beats).join('; ').slice(0, 600);
     } catch (e) { err = (e as Error).message.slice(0, 300); }
   }
-  if (best) return best;
-  throw new Error(`3D plan failed: ${err}`);
+  if (best && !err) return best;
+  throw new Error(`3D plan failed the lint gate after 3 answers (a plan with lint errors is never rendered): ${err}`);
 }
 
 /** Render a spec to <out>.mp4 with Blender (resumable: frames already rendered are kept). */
@@ -111,7 +110,7 @@ export function writeStock(epDir: string, recs: StockRecord[]): void {
 }
 
 /** The whole path for one episode. Writes blender/plan.json + spec.json (reused when present: edit spec.json and re-run to re-render). */
-export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?: Chat; log?: (m: string) => void; replan?: boolean} = {}): Promise<StockRecord[]> {
+export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?: Chat; log?: (m: string) => void; replan?: boolean; force?: boolean} = {}): Promise<StockRecord[]> {
   const log = o.log ?? (() => {}), id = path.basename(path.resolve(epDir)), dir = path.join(epDir, 'blender');
   fs.mkdirSync(dir, {recursive: true});
   const beats = episodeBeats(epDir), specFile = path.join(dir, 'spec.json');
@@ -122,6 +121,10 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
     fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     fs.writeFileSync(specFile, JSON.stringify(spec, null, 2));
   } else { // a kept spec follows the current voice timing (re-voiced episode)
+    // gate: a kept plan must pass today's lint (cg-flight re-rendered a stale 16-set plan); --force renders it anyway
+    const planFile = path.join(dir, 'plan.json');
+    const lint = fs.existsSync(planFile) ? lintPlan(Plan.parse(JSON.parse(fs.readFileSync(planFile, 'utf8'))), beats) : ['plan.json is missing next to spec.json'];
+    if (lint.length && !o.force) throw new Error(`kept plan fails the lint gate (re-plan with --replan, or --force): ${lint.slice(0, 8).join('; ')}`);
     const s = Spec.parse(JSON.parse(fs.readFileSync(specFile, 'utf8')));
     if (s.beats.length === beats.length) { s.beats.forEach((b, i) => { b.start = beats[i].start; b.end = beats[i].end; }); fs.writeFileSync(specFile, JSON.stringify(s, null, 2)); }
   }

@@ -23,5 +23,5 @@ if (flags.includes('--recompile')) { // plan.json (LLM answer or hand-edited) ->
   fs.writeFileSync(path.join(dir, 'blender', 'spec.json'), JSON.stringify(spec, null, 2));
   console.log(JSON.stringify(plan, null, 2));
 } else {
-  await blenderEpisode(dir, {preview: flags.includes('--preview'), replan: flags.includes('--replan'), log: m => console.log(m)});
+  await blenderEpisode(dir, {preview: flags.includes('--preview'), replan: flags.includes('--replan'), force: flags.includes('--force'), log: m => console.log(m)});
 }
