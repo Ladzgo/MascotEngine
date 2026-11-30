@@ -4,15 +4,17 @@ import {call} from './api';
 // Engine v2 (docs/ENGINE.md): each stage's gate + the storyboard approval grid. Read-only state; the run itself is the 'make' job.
 type Gate = {ok: boolean; at: string; forced?: boolean; problems: string[]};
 type StageState = {name: string; run: boolean; gate: Gate | null; block: string | null};
+type Score = {total: number; scores: Record<string, number | null>; flag?: {median: number; drop: number} | null};
 type Card = {beat: number; still: string | null; approved: boolean | null; note: string};
 
 export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMake: () => void}) {
   const [st, setSt] = useState<StageState[] | null>(null);
+  const [score, setScore] = useState<Score | null>(null);
   const [board, setBoard] = useState<Card[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [v, setV] = useState(0);
   const load = useCallback(() => {
-    call<{stages: StageState[]}>(`/api/episodes/${id}/engine`).then(r => setSt(r.stages)).catch(e => setErr(e.message));
+    call<{stages: StageState[]; score: Score | null}>(`/api/episodes/${id}/engine`).then(r => { setSt(r.stages); setScore(r.score); }).catch(e => setErr(e.message));
     call<{beats: Card[]} | null>(`/api/episodes/${id}/storyboard`).then(r => { setBoard(r?.beats ?? null); setV(Date.now()); }).catch(() => setBoard(null));
   }, [id]);
   useEffect(() => { load(); }, [load, busy]); // busy flips when a run ends: refresh the gates
@@ -31,6 +33,12 @@ export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMa
         <button type="button" className="btn primary" onClick={onMake} disabled={busy} title="Runs every stage; stops at the first failed gate">{busy ? 'Working…' : 'Make video'}</button>
       </div>
       {err && <p className="warn" role="alert">{err}</p>}
+      {score && (
+        <p className="eng-score" title="Quality ledger (docs/ENGINE.md): 0-10 per check, total = average x10">
+          <b>Quality {score.total}</b>{score.flag ? <span className="warn"> · below channel median {score.flag.median}</span> : null}
+          {Object.entries(score.scores).filter(([, v]) => v !== null).map(([k, v]) => <span key={k} className={(v as number) < 6 ? 'lo' : ''}>{k} {Math.round((v as number) * 10) / 10}</span>)}
+        </p>
+      )}
       <ol className="eng-stages">
         {st?.map(s => (
           <li key={s.name} className={`eng-st ${label(s).replace(' ', '-')}`} title={s.block ?? s.gate?.problems.join('\n') ?? ''}>

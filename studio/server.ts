@@ -23,6 +23,7 @@ import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
 import {acquire, etaMs, laneOf, release} from './lanes.js';
 import {engineState} from '../src/engine/make.js';
+import {ledgerFor, scoreCard} from '../src/engine/ledger.js';
 import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {fit3d} from '../src/draft/formatFit.js';
@@ -571,7 +572,7 @@ async function episodeDataApi(req: http.IncomingMessage, res: http.ServerRespons
     fs.renameSync(d, `${EPISODES}_trash/${id}-${Date.now()}`);
     json(res, 200, {ok: true}); return true;
   }
-  if (p[2] === 'engine' && p.length === 3 && m === 'GET') { json(res, 200, engineState(id)); return true; }
+  if (p[2] === 'engine' && p.length === 3 && m === 'GET') { json(res, 200, {...engineState(id), score: ledgerFor(id).at(-1) ?? scoreCard(d)}); return true; } // score: last ledger row, else scored live from the files
   if (p[2] === 'storyboard') {
     if (p.length === 3 && m === 'GET') { json(res, 200, listStoryboard(id)); return true; }
     if (p.length === 4 && m === 'GET') { sendFile(req, res, `${d}build/storyboard/${path.basename(p[3])}`); return true; }

@@ -162,3 +162,6 @@
 .ved-form label.chk{flex-direction:row;align-items:center;gap:6px}
 .ved-form input:not([type=checkbox]),.ved-form select{padding:6px 8px;border-radius:6px;border:1px solid var(--line,#8884);background:transparent;color:inherit}
 .ved-line{grid-column:1/-1;margin:0;font-size:13px}
+.eng-score{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;font-size:12px;align-items:baseline}
+.eng-score b{font-size:14px}
+.eng-score .lo{color:#d9482a}
