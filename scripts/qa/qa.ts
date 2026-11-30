@@ -12,7 +12,7 @@ import {frameZoomRows} from './zoomFrames.js';
 
 /** Thresholds (documented in docs/QA.md). */
 export const LIMITS = {
-  lufs: [-16, -12.5], truePeak: -1.0, lra: 14,
+  lufs: [-15.5, -12.5], truePeak: -1.0, lra: 14, // -14 LUFS integrated +-1.5 LU (ffmpeg ebur128), true peak <= -1 dBTP
   maxPause: 1.5, pauseShare: 0.25, // voice track: longest silence, silence / total
   blankStd: 4, marginEdge: 0.12, captionEdge: 0.02, captionCover: 0.9,
   minSec: 45, maxSec: 20 * 60, shortSec: [15, 62], shortWpm: [175, 225], shortChange: 3, wideChange: 6, // Shorts: duration, speaking pace, seconds per visual change
@@ -97,12 +97,15 @@ export function captionCoverage(words: {start: number; end: number}[], phrases: 
   return tot ? cov / tot : 1;
 }
 
+/** Pure: the Summary of ffmpeg `ebur128=peak=true` -> integrated loudness (LUFS), true peak (dBTP), loudness range (LU). */
+export function parseEbur128(log: string): {lufs: number; tp: number; lra: number} {
+  const s = log.slice(log.lastIndexOf('Summary:')), num = (re: RegExp) => Number(re.exec(s)?.[1] ?? NaN);
+  const r = {lufs: num(/I:\s+(-?[\d.]+) LUFS/), tp: num(/Peak:\s+(-?[\d.]+) dBFS/), lra: num(/LRA:\s+(-?[\d.]+) LU/)};
+  if (!log.includes('Summary:') || Number.isNaN(r.lufs)) throw new Error('loudness measurement failed (silent audio?)');
+  return r;
+}
 export function loudness(file: string) {
-  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'loudnorm=print_format=json', '-f', 'null', '-']);
-  const m = r.err.match(/\{[^{}]*"input_i"[^{}]*\}/);
-  if (!m) throw new Error('loudness measurement failed');
-  const j = JSON.parse(m[0]);
-  return {lufs: parseFloat(j.input_i), tp: parseFloat(j.input_tp), lra: parseFloat(j.input_lra)};
+  return parseEbur128(run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-']).err);
 }
 
 function gray(file: string, t: number, w: number, h: number): Uint8Array {

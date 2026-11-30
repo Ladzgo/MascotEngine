@@ -1,10 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {captionCoverage, edgeDensity, parseSilence, pauseStats, stdDev} from './qa.js';
+import {LIMITS, captionCoverage, edgeDensity, parseEbur128, parseSilence, pauseStats, stdDev} from './qa.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {sourceShotFrames} from './meaning.js';
+
+test('loudness: ebur128 summary parsed (last Summary wins), -14 LUFS +-1.5 LU limit', () => {
+  const log = '[Parsed_ebur128_0 @ 0x1] t: 1.0 M: -20.0 S: -21.0 I: -30.0 LUFS\n[Parsed_ebur128_0 @ 0x1] Summary:\n\n  Integrated loudness:\n    I:         -14.4 LUFS\n    Threshold: -24.5 LUFS\n\n  Loudness range:\n    LRA:         1.2 LU\n\n  True peak:\n    Peak:       -1.9 dBFS\n';
+  assert.deepEqual(parseEbur128(log), {lufs: -14.4, tp: -1.9, lra: 1.2});
+  assert.throws(() => parseEbur128('no audio'));
+  assert.deepEqual(LIMITS.lufs, [-15.5, -12.5]);
+});
 
 test('mute test before render (commentary): 3 frames per line from its anchored source shots, mix shots from their own file', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mute-src-')), dir = `${tmp}/ep/`, media = `${tmp}/media`;

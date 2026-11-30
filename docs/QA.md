@@ -7,7 +7,7 @@ Runs on `episodes/<id>/build/<id>-final.mp4` (else `-preview.mp4`), needs `decis
 | render is current | video mtime >= decisions/timings | a stale render makes every other result meaningless |
 | duration | 45 s .. 20 min | below 45 s it is a Short, above 20 min the pipeline was not built for it |
 | audio stream | present | |
-| loudness (ffmpeg loudnorm, integrated) | -16 .. -12.5 LUFS | mix target -14; YouTube normalises down, not up |
+| loudness (ffmpeg ebur128, integrated) | -15.5 .. -12.5 LUFS (-14 +-1.5 LU) | mix target -14 (audio.ts: music ducked under the voice by sidechain, two-pass loudnorm, limiter); YouTube normalises down, not up |
 | true peak | <= -1.0 dBTP | codec headroom |
 | loudness range | <= 14 LU | no jumps between music and voice |
 | longest pause (voice.wav, silencedetect -38 dB, 0.35 s, leading/trailing ignored) | <= 1.5 s | pacing rule from Item 27/31 (avg gap ~0.4 s) |
