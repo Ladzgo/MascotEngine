@@ -202,7 +202,9 @@ if (process.argv[1]?.endsWith('qa.ts')) {
   const fi = process.argv.indexOf('--file');
   try {
     const r = qa(id, fi > 0 ? process.argv[fi + 1] : undefined);
-    if (r.checks.some(c => c.name === 'camera zoom') && !process.argv.includes('--no-frames')) { // the same bar measured on rendered frames (~30 s: one bundle + 2 stills per sub-shot)
+    // 3D: the Blender camera is the only camera (clips play unzoomed), and the marker colours collide with deep-blue sky (bl-window beat 8 failed)
+    const is3d = loadEpisode(id).style?.format === '3d';
+    if (r.checks.some(c => c.name === 'camera zoom') && !process.argv.includes('--no-frames') && !is3d) { // the same bar measured on rendered frames (~30 s: one bundle + 2 stills per sub-shot)
       const z = await frameZoomRows(id), over = z.filter(x => x.over.length);
       r.checks.push({name: 'camera zoom (frames)', ok: !over.length, value: over.length ? over.slice(0, 3).map(x => `beat ${x.beat} ${x.kind}: ${x.over.join(', ')}`).join('; ') : `max move ${(Math.max(...z.map(x => x.move)) * 100).toFixed(1)}%, max cut ${(Math.max(...z.map(x => x.cut)) * 100).toFixed(1)}%, one layer at a time`, limit: 'clip 0%, photo <= 4.5%, push <= 6%, cut <= 5%'});
       r.ok = r.checks.every(c => c.ok);

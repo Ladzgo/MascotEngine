@@ -43,3 +43,11 @@ test('oneSentence / muteJudge parse model output, hash tracks the script', async
   const m = await muteJudge(mk('```json\n{"story":"a nail falls out","score":4,"invisible":[1]}\n```'), ['shot'], ['line']);
   assert.deepEqual([m.score, m.ok, m.invisible], [4, false, [1]]);
 });
+
+test('muteJudge: median of 3 runs on one model; a failed call is retried, never skipped', async () => {
+  const replies = ['err', '{"score":8,"invisible":[]}', '{"score":3,"invisible":[2]}', '{"score":7,"invisible":[1]}'], models: string[] = [];
+  const client = {messages: {create: async (a: any) => { models.push(a.model); const r = replies.shift()!; if (r === 'err') throw new Error('Groq HTTP 429'); return {content: [{type: 'text', text: r}]}; }}};
+  const m = await muteJudge(client, ['s'], ['a', 'b'], {model: 'openai/gpt-oss-120b', waitMs: 1});
+  assert.deepEqual([m.score, m.scores, m.invisible, m.model], [7, [8, 3, 7], [1], 'openai/gpt-oss-120b']);
+  assert.deepEqual(new Set(models), new Set(['openai/gpt-oss-120b']));
+});

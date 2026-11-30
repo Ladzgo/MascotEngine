@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {episodeDir, loadEpisode} from '../../src/schema.js';
-import {providerClient, resolveProvider, ollamaReachable} from '../../src/llm/llm.js';
+import {providerClient, resolveProvider, ollamaReachable, STAGE_MODELS} from '../../src/llm/llm.js';
 import {withOllamaLock} from '../../src/llm/ollamaLock.js';
 import {muteJudge, oneSentence, scriptHash, MUTE_PASS, type SentenceVerdict} from '../../src/draft/meaning.js';
 import {resolveVlm} from '../../src/stock/index.js';
@@ -76,8 +76,14 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
     }
   } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
   let v;
-  try { await resolveProvider(); v = await muteJudge(providerClient(), shots, lines); }
-  catch (e) { return {name, ok: true, skipped: true, value: `skipped (judge LLM failed: ${(e as Error).message.slice(0, 100)})`, limit}; }
+  // inside full QA a Groq 429 used to fall through to another model or local Ollama (7/7/7 standalone, 3 in QA): pin one judge, retry instead
+  const saved = {fb: process.env.LLM_FALLBACK, gm: process.env.GROQ_MODEL};
+  try {
+    await resolveProvider();
+    process.env.LLM_FALLBACK = '0'; process.env.GROQ_MODEL ||= STAGE_MODELS.judge;
+    v = await muteJudge(providerClient(), shots, lines, {model: process.env.GROQ_MODEL, log: m => console.error(m)});
+  } catch (e) { return {name, ok: true, skipped: true, value: `skipped (judge LLM failed: ${(e as Error).message.slice(0, 100)})`, limit}; }
+  finally { for (const [k, val] of [['LLM_FALLBACK', saved.fb], ['GROQ_MODEL', saved.gm]] as const) if (val === undefined) delete process.env[k]; else process.env[k] = val; }
   fs.writeFileSync(out, JSON.stringify({...v, hash: scriptHash(lines), vlm: model, source: clips.some(Boolean) ? 'clean clips' : 'render', at: Date.now(), shots, lines}, null, 2));
   return {name, ok: v.ok, value: `${v.score}/10${v.ok ? '' : `, NOT DONE: lines ${v.invisible.join(', ') || '?'} not visible`} | ${v.why}`, limit};
 }

@@ -46,8 +46,26 @@ export function parseMute(j: any, nLines: number): MuteVerdict {
 }
 
 /** Text step of the mute test: `shots` come from the vision model (frames only), one per beat in order. */
-export async function muteJudge(client: Client, shots: string[], lines: string[], o: {model?: string} = {}): Promise<MuteVerdict> {
-  const out = text(await client.messages.create({model: o.model ?? STAGE_MODELS.judge, max_tokens: 1500, system: [
+/** One judge call scores the same shots 8 one time and 4 the next, so the verdict is the median of `runs` (default 3) calls on ONE model;
+ *  a failed call waits and retries (`retries`, `waitMs`) instead of being skipped, so a rate limit cannot swap in a different judge. */
+export async function muteJudge(client: Client, shots: string[], lines: string[], o: {model?: string; runs?: number; retries?: number; waitMs?: number; log?: (m: string) => void} = {}): Promise<MuteVerdict & {model: string; scores: number[]}> {
+  const model = o.model ?? STAGE_MODELS.judge, runs: MuteVerdict[] = [];
+  for (let r = 0; r < (o.runs ?? 3); r++) {
+    for (let k = 0; ; k++) {
+      try { runs.push(await muteOnce(client, model, shots, lines)); break; } catch (e) {
+        if (k >= (o.retries ?? 3)) throw e;
+        o.log?.(`mute judge ${model}: ${(e as Error).message.slice(0, 80)}; retry in ${((o.waitMs ?? 30000) * (k + 1)) / 1000} s`);
+        await new Promise(res => setTimeout(res, (o.waitMs ?? 30000) * (k + 1)));
+      }
+    }
+  }
+  const sorted = [...runs].sort((a, b) => a.score - b.score), mid = sorted[Math.floor((sorted.length - 1) / 2)];
+  o.log?.(`mute judge ${model}: scores ${runs.map(x => x.score).join(', ')} -> median ${mid.score}`);
+  return {...mid, model, scores: runs.map(x => x.score)};
+}
+
+async function muteOnce(client: Client, model: string, shots: string[], lines: string[]): Promise<MuteVerdict> {
+  const out = text(await client.messages.create({model, max_tokens: 1500, system: [
     'A viewer watches a vertical explainer Short with the SOUND OFF and NO CAPTIONS. Below are shot-by-shot descriptions written by someone who saw only the frames, then the narration script the video was made for.',
     'First write "story": the story the pictures ALONE tell, in 2-3 sentences (use only the shot descriptions, never the script).',
     'Then score 0-10 how much of the script\'s story the muted viewer gets: 10 = the pictures alone tell the same story (where we are, each problem and fix visibly happening in order, the answer); 7 = the main story is clear with small gaps; 4 = the right objects are on screen but the actions, causes or order are not visible; 1 = pictures unrelated to the script.',
