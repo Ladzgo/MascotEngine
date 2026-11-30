@@ -8,6 +8,7 @@ Setup: `npm run setup:voice` (uv + Python 3.12 venv `.venv-tts`, about 700 MB of
 | `piper` | local, MIT | Hungarian (anna, berta, imre medium), English (ryan high) | Best offline Hungarian. Voice via `TTS_VOICE_PIPER=hu_HU-imre-medium`. |
 | `edge` | online, keyless Microsoft neural voices | en (Andrew Multilingual default, male; Ava, Brian), hu (Noemi, Tamas), de, es | Sends the script text to Microsoft. Never chosen by `auto` unless `TTS_ONLINE=1`; select it explicitly in Studio > Settings. Voice via `TTS_VOICE_EDGE`. |
 | `chatterbox` | local, MIT (Resemble AI), own torch venv `data/models/chatterbox-venv` + ~6 GB weights in `~/.cache/huggingface` | English | Most expressive in the proxy test; ~4x slower than real time on Apple MPS; outputs carry Resemble's inaudible Perth watermark. Never picked by `auto`; choose it in the Studio or `--engine chatterbox`. |
+| `qwen` | local, Apache-2.0 (Qwen3-TTS 12Hz 1.7B Base) via mlx-audio 0.6.8 (MIT, Apple-native) in `data/models/mlx-venv` | English | Clones one designed voice from `data/voices/<name>.json` so every call sounds the same. ~1 min per sentence on M1 next to Blender. Speed via ffmpeg `atempo`. Picked when the voice id is `qwen:<name>`. |
 | `say` | macOS built-in | many | Robotic. Last fallback. |
 
 `auto` order: English kokoro, piper; other languages piper; then `say`.
@@ -74,3 +75,18 @@ Refs A/C/E put a sound on every visible action (hammer hits, metal clinks, whoos
 | beat `move: "whip"` (not beat 1) | `whoosh` | synth |
 
 Same kind within 0.15 s merges, clinks under a rattle are dropped. Gains (`SFX_GAIN`) keep every new cue's active RMS 8+ dB under a real narration (`npx tsx scripts/qa/sfxAudit.ts episodes/<id>/build/voice.wav`), and the voice sidechain ducks the SFX bus further; the music bed stays at -18 dB, ducked. Measured on bl-rivet (its voice and spec re-mixed in a scratch copy, nothing of the episode touched): **-14.4 LUFS integrated, true peak -1.7 dBTP, voice minus SFX 10.7 dB** (`scripts/audio-check.sh`), the hammer clank lands on the frame the hammer meets the nail (2.27 s).
+
+## Voice per channel: designed Qwen3 voices (2026-11-30, user approved)
+
+Resolution (`episodeVoice` in `src/pipeline/tts.ts`): the episode's `style.voice`, else the format's (`FORMAT_VOICE`: commentary = `qwen:hype`), else the channel's `style.voice` in `channels/<id>/channel.json`. The engine comes from the voice id prefix (`qwen:` / `chatterbox:`) unless `--engine` names one (`engineFor`).
+
+| voice id | ref | description (prompt to Qwen3-TTS VoiceDesign, not a real person) | used for |
+|---|---|---|---|
+| `qwen:storyteller` | designs/q1.wav | confident male, late 20s, slightly husky, brisk | how-it-works (3D facts) |
+| `qwen:magnetic` | designs/q2.wav | deep attractive male ~30, a bit mischievous, documentary YouTuber | curious, default (Money Myths) |
+| `qwen:hype` | designs/q3.wav | energetic ~25, amazed, viral Shorts narrator | every commentary episode |
+| `qwen:deadpan` | designs/q4.wav | dry, fast, sarcastic, slightly nasal sitcom narrator | comedy (Backfire) |
+
+How a voice is made: `data/models/mlx-venv/bin/python scripts/tts/voiceDesign.py text.txt outdir tag="description"` (VoiceDesign model, one paragraph take, 24 kHz wav) -> pick by ear -> `data/voices/<name>.json` `{ref, ref_text, design}`. VoiceDesign itself draws a new speaker on every call, so it is never used for episodes; the Base model clones the chosen take (`ref_audio` + `ref_text`). Check 2026-11-30: three separate calls with new text, speaker-embedding cosine to q1 0.993-0.994 against 0.978 to q2, so the same voice every call.
+
+Whole-take lesson: chatterbox and qwen restart their melody on every call, and per-sentence takes sounded AI to the user. Both are "whole-take" engines (`WHOLE_TAKE` in neural.ts): consecutive scenes up to ~300 chars are voiced in one take and cut apart midway between the aligner's words (`voiceTogether`). bl-window: 12 scenes in 3 takes, 34.8 s, ~9 min with Blender running; cm-forge 13 scenes 2.5 min.
