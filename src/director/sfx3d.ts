@@ -30,8 +30,9 @@ export function actionCues(spec: Spec3d, i: number, dur: number): SfxCue[] {
     else if (a.do === 'squash') cue('clank', s);
     else if (a.do === 'move' && SMALL.has(p) && e - s > 0.05 && !acts.some(h => part.get(h.id) === 'hammer' && Math.abs(h.at[1] - e) <= 0.05)) cue('clink', e);
   }
-  // one sound per moment: identical kinds within 0.15 s merge (two rivets set together), clinks under a rattle are inaudible anyway
-  const sustained = out.filter(c => c.dur !== undefined && c.kind === 'rattle');
+  // one sound per moment: identical kinds within 0.15 s merge (two rivets set together), clinks under a rattle or ratchet are inaudible
+  // anyway (bl-rivet beat 3: a clink stacked on the nut's ratchet start was mud in the listen check)
+  const sustained = out.filter(c => c.dur !== undefined && (c.kind === 'rattle' || c.kind === 'ratchet'));
   return out.sort((a, b) => a.t - b.t).filter((c, k, all) =>
     !all.slice(0, k).some(d => d.kind === c.kind && Math.abs(d.t - c.t) < 0.15) &&
     !(c.kind === 'clink' && sustained.some(r => c.t >= r.t && c.t <= r.t + r.dur!)));

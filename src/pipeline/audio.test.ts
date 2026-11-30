@@ -74,3 +74,12 @@ test('recorded CC0 cues: picked per kind and variant from the catalog, synth fal
   assert.equal(sampleFile('whoosh', 0, cat), null); // no recorded whoosh
   process.env.SFX_SAMPLES = '0'; assert.equal(sampleFile('click', 0), null); delete process.env.SFX_SAMPLES;
 });
+
+test('matchGain: a sample is levelled by loudness (active RMS), its peak capped at +3 dB over the synth', async () => {
+  const {matchGain} = await import('./audio.js');
+  const syn = Float32Array.from({length: 4410}, (_, i) => 0.2 * Math.sin(i / 3)); // steady tone, peak 0.2
+  const click = Float32Array.from({length: 4410}, (_, i) => (i === 10 ? 0.8 : i < 400 ? 0.05 * Math.sin(i / 3) : 0)); // one spike + quiet tail
+  const g = matchGain(syn, click);
+  assert.ok(Math.abs(g * 0.8 - 0.2 * 1.41) < 1e-6, `peak cap: ${g}`); // RMS match would need ~4x, the spike caps it at 1.41x the synth peak
+  assert.ok(Math.abs(matchGain(new Float32Array(100).fill(0.2), new Float32Array(100).fill(0.1)) - 2) < 0.01); // same shape, half level -> x2
+});

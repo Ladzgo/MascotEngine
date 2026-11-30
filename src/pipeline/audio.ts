@@ -128,14 +128,17 @@ export function sampleFile(kind: SfxKind, variant: number, catalog: {id: string;
   const pool = catalog.filter(a => a.kind === 'sfx' && pre.some(p => a.id === p || a.id.startsWith(`${p}-`)) && fs.existsSync(ASSETS + a.file));
   return pool.length ? ASSETS + pool[((variant % pool.length) + pool.length) % pool.length].file : null;
 }
-/** The recorded cue scaled to the synth's peak for the same kind, so the gains tuned by scripts/qa/sfxAudit.ts still hold. */
+/** The recorded cue scaled to the synth's active RMS (what the ear hears) for the same kind, peak at most +3 dB over the synth's, so the
+ *  gains tuned by scripts/qa/sfxAudit.ts still hold. Peak matching left transient-only samples up to 9 dB quieter (coin, metal click). */
+export function matchGain(syn: Float32Array, x: Float32Array): number {
+  const peak = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0), byPeak = peak(syn) / Math.max(1e-4, peak(x));
+  const rs = activeRmsDb(syn), rx = activeRmsDb(x);
+  return Number.isFinite(rs) && Number.isFinite(rx) ? Math.min(10 ** ((rs - rx) / 20), byPeak * 1.41) : byPeak;
+}
 function cue(kind: SfxKind, variant: number, len?: number): Float32Array {
   const syn = synth(kind, variant, len), f = sampleFile(kind, variant);
   if (!f) return syn;
-  try {
-    const x = readWav16(f), peak = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0), g = peak(syn) / Math.max(1e-4, peak(x));
-    return x.map(v => v * g);
-  } catch { return syn; }
+  try { const x = readWav16(f), g = matchGain(syn, x); return x.map(v => v * g); } catch { return syn; }
 }
 
 function readWav16(file: string): Float32Array {
