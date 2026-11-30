@@ -64,6 +64,8 @@ export const BLOCKED: string[] = JSON.parse(fs.readFileSync(new URL('./blocklist
  *  and "original footage?" signals: a blocklisted channel, a listicle title ("10 amazing inventions"), a channel uploading thousands of videos. */
 export const rejectReason = (s: Source, blocked = BLOCKED): string => /podcast|interview|lecture|webinar|slideshow|slide show|presentation|reaction|compilation|top \d+|lyrics|music video|news\b|reupload/i.test(s.title) ? 'talking head / slideshow / compilation title'
   : s.definition === 'sd' ? 'below HD'
+  // cm-rollingmill: a 28 s source gave 8 near-identical shots for 10 lines (each shot once) -> reused shots, 88 words
+  : s.durSec < 40 ? 'under 40 s (too little footage for a 30 s Short)'
   : blocked.some(b => b.toLowerCase() === s.channel.trim().toLowerCase()) ? 'blocklisted channel (reuploads other people\'s footage as CC)'
   : /\b(amazing|incredible|ingenious|genius|unbelievable|crazy|clever|coolest|smartest|best|satisfying|oddly)\b.{0,30}\b(inventions|gadgets|machines|tools|workers|ideas|tricks|moments|people|videos|clips)\b/i.test(s.title) ? 'listicle title (clips gathered from other channels)'
   // a mill reposts several clips a day; shortcut: 5000 is a guess from the two known mills, tune when a real footage channel trips it
@@ -74,6 +76,9 @@ export function notOriginal(shots: {desc: string; logo?: string}[], channel: str
   const own = channel.toLowerCase().replace(/[^a-z0-9]/g, '');
   const foreign = shots.map(s => (s.logo ?? '').trim()).filter(l => l && !(own && l.toLowerCase().replace(/[^a-z0-9]/g, '').includes(own)));
   if (foreign.length >= Math.max(2, shots.length * 0.25)) return `other channels' watermarks in ${foreign.length} shots (${[...new Set(foreign)].slice(0, 3).join(', ')})`;
+  // "lava in water #shorts" was Minecraft: the title-only scroll-stop score let it through, the frames do not
+  const game = shots.filter(s => /minecraft|video ?game|game (?:interface|screen|hud)|pixelated|blocky|voxel|inventory (?:menu|screen)|animated|cartoon|cgi|3d render/i.test(s.desc)).length;
+  if (game >= Math.max(2, shots.length * 0.25)) return `${game} shots look like a game / animation, not real footage`;
   // compilation: neighbouring shots share almost no content words (same-place footage shares workers/canal/mold/...)
   const words = (d: string) => new Set(d.toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !STOP.has(w)) ?? []);
   const sets = shots.map(s => words(s.desc)), pairs = sets.slice(1).map((b, i) => { const a = sets[i], inter = [...a].filter(w => b.has(w)).length; return inter / Math.max(1, new Set([...a, ...b]).size); });

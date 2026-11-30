@@ -78,6 +78,7 @@ test('original footage?: blocklist, listicle title, upload volume, foreign water
   assert.match(notOriginal(same.map((x, i) => (i < 3 ? {...x, logo: '@machinesdaily'} : x)), 'RamG360'), /watermarks in 3 shots/);
   const mixed = ['Farmer drives tractor across wheat field', 'Robot welds car doors inside factory', 'Glassblower shapes glowing vase', 'Ship crane lifts container at harbour', 'Baker kneads dough on wooden table', 'Excavator digs trench beside road', 'Woman paints pottery bowl', 'Train crosses steel bridge over river', 'Chef slices salmon with knife', 'Drone films waterfall in jungle'].map(desc => ({desc}));
   assert.match(notOriginal(mixed, 'x'), /unrelated/);
+  assert.match(notOriginal(same.map((x, i) => (i < 4 ? {desc: 'Minecraft player places a lava bucket in blocky water'} : x)), 'x'), /game/);
 });
 
 test('rankSources: a small channel with many views (outlier) and a striking title rank higher', () => {
