@@ -28,8 +28,16 @@ const VOICES: Record<NeuralName, Record<string, string>> = {
 /** Speed factor per voice so every voice lands near af_heart's pace at the same clause speeds (measured on 3 Short scripts at speed 0.89:
  *  af_heart 148 wpm, am_fenrir 170, am_puck 175, bm_george 145, am_michael 135, bf_emma 164, piper ryan 174; kokoro's rate is not linear in speed, so these are rounded). */
 export const VOICE_RATE: Record<string, number> = {chatterbox: 0.85, am_fenrir: 0.94, am_puck: 0.92, bf_emma: 0.95, am_michael: 1.06, 'en_US-ryan-high': 0.9};
+const rateOf = (voice: string) => VOICE_RATE[voice] ?? VOICE_RATE[voice.split(':')[0]] ?? 1;
+/** `chatterbox:<name>` clones the reference in data/voices/<name>.json ({ref: wav path relative to data/voices, exaggeration, cfg, rate?, source}); plain `chatterbox` is the built-in voice. */
+export function chatterboxVoice(voice: string): {ref: string; exaggeration: number; cfg: number} | undefined {
+  const m = /^chatterbox:([a-z0-9-]+)$/.exec(voice);
+  if (!m) return undefined;
+  const dir = path.join(ROOT, 'data/voices'), c = JSON.parse(fs.readFileSync(path.join(dir, `${m[1]}.json`), 'utf8'));
+  return {ref: path.join(dir, c.ref), exaggeration: c.exaggeration ?? 0.5, cfg: c.cfg ?? 0.5};
+}
 /** An episode's style voice, only when it is a voice id of this engine (a kokoro "am_fenrir" must not reach piper after a fallback). */
-export const styleVoice = (e: NeuralName, v?: string) => v && ({kokoro: /^[a-z][fm]_[a-z]+$/, piper: /^[a-z]{2}_[A-Z]{2}-[a-z_]+-[a-z]+$/, edge: /^[a-z]{2}-[A-Z]{2}-\w+Neural$/, chatterbox: /^chatterbox$/}[e]).test(v) ? v : undefined;
+export const styleVoice = (e: NeuralName, v?: string) => v && ({kokoro: /^[a-z][fm]_[a-z]+$/, piper: /^[a-z]{2}_[A-Z]{2}-[a-z_]+-[a-z]+$/, edge: /^[a-z]{2}-[A-Z]{2}-\w+Neural$/, chatterbox: /^chatterbox(:[a-z0-9-]+)?$/}[e]).test(v) ? v : undefined;
 export const neuralVoice =(e: NeuralName, lang: string, env: NodeJS.ProcessEnv = process.env) => env[`TTS_VOICE_${e.toUpperCase()}`] || env.TTS_VOICE_ALL || VOICES[e][lang] || VOICES[e].en;
 
 /** Why an engine can or cannot run for a language, and the one command that fixes it (shown by doctor and the Studio). */
@@ -74,7 +82,7 @@ export function renderSpeech(engine: NeuralName, text: string, lang: string, out
   fs.mkdirSync(tmp, {recursive: true});
   const ext = engine === 'edge' ? 'mp3' : 'wav';
   const voice = o.voice ?? neuralVoice(engine, lang);
-  const job = {engine, voice, lang, models: modelsDir(), segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * (VOICE_RATE[voice] ?? 1) * (o.pace ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`}))};
+  const job = {engine, voice, lang, models: modelsDir(), cb: engine === 'chatterbox' ? chatterboxVoice(voice) : undefined, segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * rateOf(voice) * (o.pace ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`}))};
   const run = () => spawnSync(engine === 'chatterbox' ? cbPy() : py(), [path.join(ROOT, 'scripts/tts/bridge.py')], {input: JSON.stringify(job), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 24});
   let r = run();
   if (r.status !== 0 && /LibsndfileError|System error/.test(r.stderr ?? '')) { fs.mkdirSync(tmp, {recursive: true}); r = run(); } // a transient write error seen once on ep011; a second try passes
@@ -112,8 +120,8 @@ export class NeuralTTS implements TTSAdapter {
     const scenes: SceneTiming[] = [], short = ep.format === 'short', pace = ep.style?.wpm ? paceFor(ep.style.wpm) : short ? SHORT_PACE : 1, gap = short ? SHORT_GAP : SCENE_GAP;
     for (const [index, s] of ep.scenes.entries()) {
       const file = `${outDir}audio/scene-${index + 1}.mp3`, wav = `${outDir}audio/scene-${index + 1}.wav`;
-      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${VOICE_RATE[voice] ?? 1}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
-      const key = audioKey(this.name, voice, 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs), cached = cacheGet(file, key);
+      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${rateOf(voice)}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
+      const key = audioKey(this.name, voice + JSON.stringify(this.name === 'chatterbox' ? chatterboxVoice(voice) ?? '' : ''), 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs), cached = cacheGet(file, key);
       let dur: number, rel: RelWord[];
       if (cached) { dur = cached.dur; rel = cached.rel; console.log(`scene ${index + 1}: audio cached`); } else {
         renderSpeech(this.name, s.narration, L, wav, {seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : [], pace, voice});

@@ -28,8 +28,11 @@ elif eng == "chatterbox":
     import numpy as np, soundfile as sf, librosa, torch
     from chatterbox.tts import ChatterboxTTS
     m = ChatterboxTTS.from_pretrained(device="mps" if torch.backends.mps.is_available() else "cpu")
+    cb = job.get("cb") or {}  # reference voice clone + expressiveness (data/voices/<name>.json)
+    kw = {"audio_prompt_path": cb["ref"], "exaggeration": cb["exaggeration"], "cfg_weight": cb["cfg"]} if cb else {}
     for s in segs:
-        a = m.generate(s["text"]).squeeze(0).cpu().numpy().astype(np.float32)
+        torch.manual_seed(7)
+        a = m.generate(s["text"], **kw).squeeze(0).cpu().numpy().astype(np.float32)
         sp = s.get("speed", 1.0)
         if abs(sp - 1.0) > 0.01: a = librosa.effects.time_stretch(a, rate=sp)
         sf.write(s["out"], a, m.sr)
