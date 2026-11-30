@@ -97,7 +97,7 @@ export function SlideView({s, n, total, theme, edit}: {s: Slide; n: number; tota
 // ---------- new deck ----------
 function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
   const [b, setB] = useState<Brief>({topic: '', audience: '', goal: '', slides: 10, tone: 'confident, clear', theme: 'vhs'});
-  const [files, setFiles] = useState<{name: string; text: string}[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [drag, setDrag] = useState(false);
+  const [files, setFiles] = useState<{name: string; text: string}[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [drag, setDrag] = useState(false), [alsoVideo, setAlsoVideo] = useState(false);
   const add = async (fl: FileList | null) => {
     if (!fl) return;
     const ok = [...fl].filter(f => /\.(csv|tsv|json|md|txt)$/i.test(f.name) && f.size < 3e6);
@@ -107,7 +107,13 @@ function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
   };
   const go = async () => {
     setBusy(true); setErr(null);
-    try { onMade(await api.create({...b, audience: b.audience || 'general', goal: b.goal || 'inform'}, files)); } catch (e) { setErr((e as Error).message); }
+    try {
+      const d = await api.create({...b, audience: b.audience || 'general', goal: b.goal || 'inform'}, files);
+      if (!alsoVideo) { onMade(d); return; }
+      const r = await fetch(`/api/decks/${d.id}/video`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({format: 'short'})}), j = await r.json(); // docs -> video: same upload, narrated Short
+      if (!r.ok) throw new Error(`Deck made, video failed: ${j.error ?? r.status}`);
+      location.hash = `#/ep/${j.episode}/script`; return;
+    } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
   return (
@@ -130,7 +136,8 @@ function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
         {files.length > 0 && <ul className="dk-files">{files.map(f => <li key={f.name}>{f.name}<button aria-label={`Remove ${f.name}`} onClick={e => { e.preventDefault(); setFiles(files.filter(x => x !== f)); }}>×</button></li>)}</ul>}
       </label>
       {err && <div className="alert" role="alert"><span>{err}</span></div>}
-      <button className="btn primary" disabled={busy || !b.topic.trim()} onClick={go}>{busy ? 'Writing the deck…' : 'Generate deck'}</button>
+      <label className="small"><input type="checkbox" checked={alsoVideo} onChange={e => setAlsoVideo(e.target.checked)} /> Also make a narrated 9:16 video from it (opens the video editor)</label>
+      <button className="btn primary" disabled={busy || !b.topic.trim()} onClick={go}>{busy ? (alsoVideo ? 'Writing the deck and the video…' : 'Writing the deck…') : alsoVideo ? 'Generate deck + video' : 'Generate deck'}</button>
     </section>
   );
 }
