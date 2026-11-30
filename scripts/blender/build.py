@@ -214,6 +214,26 @@ def make_material(kind, color=None):
         e0.color, e1.color = (*(x * 0.8 for x in cc), 1), (*cc, 1); nt.links.new(vo.outputs['Color'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], b.inputs['Base Color'])
     elif kind == 'cast_iron':  # sand-cast: near-black, rough, fine pitted bump (manhole covers, engine blocks)
         m, nt, b = principled(kind, c or (0.08, 0.08, 0.085), 0.85, 0.7); noise_mix(nt, b, (0.05, 0.05, 0.055), c or (0.12, 0.115, 0.11), 60, 6, (0.6, 0.85), 0.35)
+    # everyday / historical scenes (medieval_kitchen world): organic, cloth, paper, precious metal; stone + flagstone get photo sets
+    elif kind == 'meat':  # raw muscle: dark red with thin cream fat veins (a narrow ramp band, linear mixing read as pink soap), wet sheen, fibre bump
+        cc = c or (0.36, 0.035, 0.03); m, nt, b = principled(kind, cc, 0.0, 0.3, Subsurface_Weight=0.2); L = nt.links.new
+        n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = 3.5; n_.inputs['Detail'].default_value = 10; n_.inputs['Distortion'].default_value = 2.5
+        L(tex_coord(nt, 1.0), n_.inputs['Vector']); rp = nt.nodes.new('ShaderNodeValToRGB'); els = rp.color_ramp.elements
+        vein = (0.85, 0.75, 0.6) if not c else tuple(min(1, x * 1.6 + 0.12) for x in c)
+        for pos_, col in ((0.0, tuple(x * 0.7 for x in cc)), (0.46, cc), (0.5, vein), (0.54, cc), (1.0, tuple(min(1, x * 1.25) for x in cc))):
+            e = els.new(pos_) if pos_ not in (0.0, 1.0) else (els[0] if pos_ == 0.0 else els[-1]); e.position = pos_; e.color = (*col, 1)
+        L(n_.outputs['Fac'], rp.inputs['Fac']); L(rp.outputs['Color'], b.inputs['Base Color'])
+        f2 = nt.nodes.new('ShaderNodeTexWave'); f2.inputs['Scale'].default_value = 40; f2.inputs['Distortion'].default_value = 6; L(tex_coord(nt, 1.0), f2.inputs['Vector'])
+        bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.25; L(f2.outputs['Fac'], bp.inputs['Height']); L(bp.outputs['Normal'], b.inputs['Normal'])
+    elif kind == 'fat': m, nt, b = principled(kind, c or (0.88, 0.8, 0.66), 0.0, 0.4, Subsurface_Weight=0.3); noise_mix(nt, b, (0.8, 0.7, 0.55), c or (0.93, 0.87, 0.75), 6, 4, None, 0.1)
+    elif kind == 'gold':
+        m, nt, b = principled(kind, c or (1.0, 0.71, 0.29), 1.0, 0.22); noise_mix(nt, b, (0.85, 0.58, 0.22), c or (1.0, 0.76, 0.36), 30, 4, (0.15, 0.35), 0.05)
+    elif kind == 'parchment': m, nt, b = principled(kind, c or (0.8, 0.67, 0.45), 0.0, 0.8); noise_mix(nt, b, (0.62, 0.47, 0.28), c or (0.86, 0.75, 0.55), 2.5, 8, None, 0.04)
+    elif kind == 'burlap': m, nt, b = principled(kind, c or (0.32, 0.23, 0.13), 0.0, 0.95); noise_mix(nt, b, (0.2, 0.14, 0.08), c or (0.36, 0.27, 0.16), 120, 3, None, 0.8)
+    elif kind == 'terracotta': m, nt, b = principled(kind, c or (0.55, 0.26, 0.14), 0.0, 0.75); noise_mix(nt, b, (0.45, 0.2, 0.1), c or (0.62, 0.33, 0.19), 5, 6, (0.65, 0.85), 0.08)
+    elif kind == 'leather': m, nt, b = principled(kind, c or (0.22, 0.1, 0.05), 0.0, 0.55); noise_mix(nt, b, (0.15, 0.07, 0.03), c or (0.3, 0.15, 0.07), 25, 6, (0.45, 0.7), 0.2)
+    elif kind == 'stone': m, nt, b = principled(kind, c or (0.42, 0.38, 0.33), 0.0, 0.9); rock(nt, b, c)
+    elif kind == 'flagstone': m, nt, b = principled(kind, c or (0.36, 0.34, 0.31), 0.0, 0.85); noise_mix(nt, b, (0.28, 0.26, 0.24), c or (0.44, 0.41, 0.37), 1.5, 8, (0.7, 0.9), 0.2)
     elif kind == 'cloud_sea':
         m, nt, b = principled(kind, (1, 1, 1), 0.0, 0.9)
         v = tex_coord(nt, spec.get('world', {}).get('cloud_scale', 0.004)); n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Detail'].default_value = 12; n.inputs['Roughness'].default_value = 0.6
@@ -231,7 +251,7 @@ def make_material(kind, color=None):
 MATERIAL_TEX = {'asphalt': ('tex_asphalt', 3.0, None), 'concrete': ('tex_concrete', 2.5, None), 'rock': ('tex_rock', 6.0, None),
                 'wood': ('tex_wood', 1.2, None), 'dark_wood': ('tex_wood', 1.2, (0.15, 0.15, 0.15)),
                 'rust': ('tex_rust', 1.5, None), 'brick': ('tex_brick', 2.0, None), 'corrugated': ('tex_corrugated', 2.0, None),
-                'painted_steel': ('tex_paint_metal', 1.5, None)}  # grass: tex_grass tiled visibly over km-wide terrain, kept procedural
+                'painted_steel': ('tex_paint_metal', 1.5, None), 'stone': ('tex_stone', 2.5, None), 'flagstone': ('tex_flagstone', 3.0, None)}  # grass: tex_grass tiled visibly over km-wide terrain, kept procedural
 
 def photo_tex(nt, b, name, tile, tint, c):
     d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', name)
@@ -511,6 +531,37 @@ def stage_mesh(mb, o, s):
         mb.box(mat('lamp', (0.75, 0.9, 1.0)), [w * 0.34, w * 0.01, w * 0.28], T(w * 0.3, d * 0.68, H * 0.58))                    # window glow
         for x_ in (-0.17, 0, 0.17): mb.box(mat('paint_white', (0.98, 0.98, 0.96)), [w * 0.015, w * 0.02, w * 0.3], T(w * (0.3 + x_), d * 0.67, H * 0.58))
         mb.box(mat('paint_white', (0.98, 0.98, 0.96)), [w * 0.36, w * 0.02, w * 0.015], T(w * 0.3, d * 0.67, H * 0.58))
+    elif kind == 'kitchen':  # medieval stone kitchen (real metres): flagstone floor, rough stone back wall with a hearth arch (fire inside,
+        # timber lintel), a deep window, a plank shelf of clay jars, a short left wall, dark ceiling beams; the fire's point light is in stage_lights
+        H, back, left, hx, hw, hh = kitchen_dims(w, d); st = mat('stone', c); t = 0.4; dw = mat('dark_wood'); x1 = -left; front = -8.0  # a closed room: no void in any shot
+        floor(mat('flagstone'), [x1 - left + 2, back - front + 2, 0.1], T(0, (back + front) / 2, -0.05))
+        for sx in (left - t / 2, x1 + t / 2): mb.box(st, [t, back - front, H], T(sx, (back + front) / 2, H / 2))  # side walls
+        mb.box(mat('dark_wood', (0.08, 0.05, 0.03)), [x1 - left + 2 * t, back - front, 0.08], T(0, (back + front) / 2, H + 0.04))  # plank ceiling
+        mb.box(st, [hx - hw / 2 - left, t, H], T((left + hx - hw / 2) / 2, back + t / 2, H / 2))                # back wall left of the hearth
+        mb.box(st, [x1 - hx - hw / 2, t, H], T((hx + hw / 2 + x1) / 2, back + t / 2, H / 2))                   # ... right of it
+        mb.box(st, [hw, t, H - hh], T(hx, back + t / 2, hh + (H - hh) / 2))                                   # above the opening
+        mb.box(mat('stone', (0.06, 0.05, 0.045)), [hw, 0.2, hh], T(hx, back + t + 0.6, hh / 2))                # sooty back of the recess
+        for sx in (-1, 1): mb.box(mat('stone', (0.1, 0.09, 0.08)), [0.05, 0.8, hh], T(hx + sx * hw / 2, back + t / 2 + 0.2, hh / 2))
+        for sx in (-1, 1): mb.box(st, [0.32, 0.5, hh + 0.12], T(hx + sx * (hw / 2 + 0.16), back - 0.1, (hh + 0.12) / 2))  # stone jambs
+        mb.box(mat('stone', (0.36, 0.32, 0.28)), [hw + 1.0, 0.5, 0.34], T(hx, back - 0.1, hh + 0.17))          # stone lintel (glossy timber mirrored the area light)
+        mb.box(st, [hw + 0.7, 0.7, 0.1], T(hx, back - 0.1, 0.05))                                              # hearth stone
+        wx = left + 0.9                                                                                       # deep window, cool daylight
+        mb.box(mat('lamp', (0.62, 0.76, 1.0)), [0.55, 0.05, 0.85], T(wx, back + t * 0.6, H * 0.6))
+        mb.box(st, [0.75, 0.3, 0.08], T(wx, back - 0.1, H * 0.6 - 0.46))
+        for dx, dz, sw, sh in ((0, 0, 0.05, 0.85), (0, 0, 0.55, 0.05)): mb.box(dw, [sw, 0.06, sh], T(wx + dx, back + t * 0.5, H * 0.6 + dz))
+        sx0, sx1 = left + 1.6, hx - hw / 2 - 0.55                                                              # plank shelf with clay jars
+        if sx1 - sx0 > 0.6:
+            rr = random.Random(12)
+            for z in (1.25, 1.75):
+                mb.box(dw, [sx1 - sx0, 0.32, 0.04], T((sx0 + sx1) / 2, back - 0.16, z))
+                x = sx0 + 0.12
+                while x < sx1 - 0.12:
+                    jr = rr.uniform(0.06, 0.1); jh = rr.uniform(0.16, 0.3); jm = mat('terracotta', rr.choice(((0.55, 0.26, 0.14), (0.3, 0.33, 0.2), (0.62, 0.48, 0.25), (0.42, 0.2, 0.12))))
+                    mb.sphere(jm, 1.0, T(x, back - 0.16, z + 0.02 + jh * 0.42) @ Matrix.Diagonal((jr, jr, jh * 0.42, 1)), segs=20)
+                    mb.cyl(jm, jr * 0.5, jh * 0.2, T(x, back - 0.16, z + 0.02 + jh * 0.9), segs=16); x += jr * 2 + rr.uniform(0.04, 0.1)
+            for sx in (sx0 + 0.05, sx1 - 0.05): mb.box(dw, [0.05, 0.05, 0.6], T(sx, back - 0.05, 1.45))
+        for i in range(0, int((back - front) / 1.3)): mb.box(dw, [x1 - left, 0.22, 0.28], T(0, back - 0.3 - i * 1.3, H - 0.14))  # ceiling beams
+        STAGE_EXTRA.setdefault(o['id'], []).append({'id': f"{o['id']}_fire", 'part': 'fire', 'radius': 0.3, 'loc': [hx, back + t / 2 + 0.2, 0.1]})
     elif kind == 'water':  # open water (river, harbour, sea): a wide water surface with soft wave bumps, a quay strip at the back
         wm = mat('water', c); mb.box(wm, [w * 14, d * 14, w * 0.02], T(0, 0, -w * 0.01))
         rr = random.Random(6)
@@ -525,7 +576,8 @@ STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop
                'hangar': (18, 30, 5, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'street': (15, 30, 5, (1, 0.88, 0.7), (0.6, 0.72, 1)), 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
                'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1)), 'room': (45, 40, 14, (1, 0.9, 0.75), (0.7, 0.8, 1)),
-               'water': (6, 0, 0, (1, 0.92, 0.8), (0.7, 0.8, 1))}  # no rim on water: its mirror image read as a white card
+               'water': (6, 0, 0, (1, 0.92, 0.8), (0.7, 0.8, 1)),  # no rim on water: its mirror image read as a white card
+               'kitchen': (30, 16, 6, (1, 0.72, 0.48), (0.55, 0.68, 1))}  # dim warm key + cool window rim; the hearth fire is the main light
 
 def stage_lights(ob, o):
     w = o.get('size', [10])[0]; ek, er, ef, ck, cr = STAGE_LIGHT[o.get('preset', 'studio')]; k = o.get('light', 1.0)
@@ -533,7 +585,15 @@ def stage_lights(ob, o):
         if not e: continue
         ld = bpy.data.lights.new(f"{o['id']}_{name}", 'AREA'); ld.energy = e * w * w * k; ld.color = col; ld.size = w * size
         lo = bpy.data.objects.new(f"{o['id']}_{name}", ld); scene.collection.objects.link(lo); lo.parent = ob
-        lo.location = Vector(pos) * w * 1.2; lo.rotation_euler = (-lo.location).to_track_quat('-Z', 'Y').to_euler()
+        lo.location = Vector(pos) * w * 1.2
+        if o.get('preset') == 'kitchen': lo.location = Vector({'key': (-2.2, -2.8, 2.9), 'rim': (2.6, 1.0, 2.7), 'fill': (2.8, -2.6, 1.6)}[name]); ld.size = 1.2  # inside the closed room
+        lo.rotation_euler = (Vector((0, 0, 0.8)) - lo.location).to_track_quat('-Z', 'Y').to_euler() if o.get('preset') == 'kitchen' else (-lo.location).to_track_quat('-Z', 'Y').to_euler()
+    if o.get('preset') == 'kitchen':  # firelight from the hearth: warm, flickering a little (keyed energy)
+        H, back, left, hx, hw, hh = kitchen_dims(w, o.get('size', [w, w])[1] if len(o.get('size', [])) > 1 else w)
+        ld = bpy.data.lights.new(f"{o['id']}_fire_light", 'POINT'); ld.color = (1, 0.5, 0.18); ld.shadow_soft_size = 0.35
+        lo = bpy.data.objects.new(f"{o['id']}_fire_light", ld); scene.collection.objects.link(lo); lo.parent = ob; lo.location = (hx, back + 0.1, 0.6)
+        rr = random.Random(2)
+        for f in range(1, int(spec['beats'][-1]['end'] * FPS) + 2, 5): ld.energy = 150 * k * rr.uniform(0.8, 1.1); ld.keyframe_insert('energy', frame=f)
 
 def grip(t):
     """Where a hand holds tool spec t: (matrix in the tool's local space, handle radius)."""
@@ -554,6 +614,12 @@ def cabin_window(mb, x, y, z, r):
     n = Vector((0, y, z)).normalized(); tilt = math.copysign(math.degrees(math.atan2(z, abs(y))), y)
     m_ = lambda rr, d, c, q: mb.cyl(c, rr, d, T(x, *q) @ RX(tilt) @ Matrix.Diagonal((1, 1, 1.4, 1)) @ RX(90), segs=20)
     m_(r * 1.3, r * 0.2, mat('paint_white', (0.42, 0.43, 0.45)), (y, z)); m_(r, r * 0.5, mat('dark_glass'), (y - n.y * r * 0.1, z - n.z * r * 0.1))
+
+def kitchen_dims(w, d):  # kitchen stage: wall height, back wall y, left wall x, hearth centre x / opening width / height (metres)
+    return max(3.2, w * 0.45), max(1.4, d * 0.55), -max(5.0, w * 1.2), max(0.6, w * 0.2), 1.7, 1.45  # half width + front y=-8 mirrored in plan.ts (camera stays inside)
+
+def balance_ends(L, tilt):  # (x, z) of the beam ends of a 'balance' of height L; + tilt = the -X pan sinks (planner mirrors this in plan.ts)
+    h = L * 0.42; a = math.radians(tilt); return [(-h * math.cos(a), L * 0.95 - h * math.sin(a)), (h * math.cos(a), L * 0.95 + h * math.sin(a))]
 
 def part_mesh(o):
     p = o['part']; mb = MB(); M = lambda k=None: mat(k or o.get('material', 'steel'), o.get('color'))
@@ -932,6 +998,77 @@ def part_mesh(o):
         mb.box(mat('rubber', (0.05, 0.05, 0.05)), [r * 0.45, r * 0.2, r * 0.08], T(sd[0], 0, sd[2] + r * 0.06))                 # saddle
         mb.sweep(mat('chrome'), [(hb_[0], -r * 0.4, hb_[2]), (hb_[0], r * 0.4, hb_[2])], t_ * 0.8, rsegs=8)                   # handlebar
         mb.sweep(fm_, [(r * 0.9, 0, r * 1.95), hb_], t_, rsegs=8)
+    # ---- everyday / historical props (medieval_kitchen world): origin = base centre, z up, real metres
+    elif p == 'meat':  # a raw cut (r = half length) with a fat rim; `bone`: a cured ham with its shank bone sticking out +X
+        bone = o.get('bone'); mm = M('meat'); fm_ = mat('fat'); bn = mat('fat', (0.93, 0.9, 0.82))
+        mb.sphere(mm, 1.0, T(0, 0, r * 0.25) @ Matrix.Diagonal((r, r * 0.72, r * 0.3, 1)), segs=40)
+        mb.sphere(mm, 1.0, T(-r * 0.35, -r * 0.15, r * 0.24) @ Matrix.Diagonal((r * 0.6, r * 0.5, r * 0.28, 1)), segs=32)  # second lobe: a cut, not an egg
+        mb.sphere(fm_, 1.0, T(0, r * 0.42, r * 0.26) @ Matrix.Diagonal((r * 0.92, r * 0.32, r * 0.27, 1)), segs=40)  # fat band along the back edge
+        if bone:
+            mb.sphere(mm, 1.0, T(r * 0.7, 0, r * 0.3) @ Matrix.Diagonal((r * 0.55, r * 0.45, r * 0.3, 1)), segs=32)  # tapering shank
+            mb.cyl(bn, r * 0.1, r * 0.7, T(r * 1.35, 0, r * 0.32) @ RY(90), segs=16); mb.sphere(bn, r * 0.15, T(r * 1.72, 0, r * 0.32), segs=16)
+    elif p == 'coins':  # a stack of `count` gold coins (radius r, slight jitter) + loose coins fanned round it
+        gm = M('gold'); n = o.get('count', 12); th = r * 0.15; rr = random.Random(o.get('seed', 7))
+        for i in range(n):
+            x, y = rr.uniform(-1, 1) * r * 0.07, rr.uniform(-1, 1) * r * 0.07
+            mb.cyl(gm, r, th * 0.9, T(x, y, th * (i + 0.5)), segs=40); mb.torus(gm, r * 0.86, th * 0.12, T(x, y, th * (i + 0.95)), segs=40, rsegs=6)
+        for _ in range(6):
+            a = rr.uniform(0, 2 * math.pi); d_ = r * rr.uniform(1.6, 3.2); mb.cyl(gm, r, th * 0.9, T(math.cos(a) * d_, math.sin(a) * d_, th * 0.5) @ RX(rr.uniform(-6, 6)), segs=40)
+    elif p == 'pile':  # a heap of small grains (radius r, height L, grain size `thickness`): peppercorns, salt, cloves; `color` + `material`
+        g = o.get('thickness', r * 0.07); rr = random.Random(o.get('seed', 3)); pts = []
+        for _ in range(min(4000, int(2.2 * (r / g) ** 2))):
+            u = r * math.sqrt(rr.random()); a = rr.uniform(0, 2 * math.pi); zt = L * (1 - (u / r) ** 1.6)
+            pts.append((math.cos(a) * u, math.sin(a) * u, g * 0.6 + max(0.0, zt - g) * rr.uniform(0.85, 1.0)))
+        mb.dots(mat(o.get('material', 'rubber'), o.get('color', (0.07, 0.05, 0.035))), pts, g, 0.9, 8)
+    elif p == 'sack':  # burlap sack (radius r, height L), rolled rim, open top heaped with its contents (`fill` colour, e.g. peppercorns)
+        bm_ = M('burlap')
+        mb.sphere(bm_, 1.0, T(0, 0, L * 0.4) @ Matrix.Diagonal((r, r * 0.93, L * 0.42, 1)), segs=40)
+        mb.cyl(bm_, r * 0.95, L * 0.35, T(0, 0, L * 0.68), r2=r * 0.86, segs=40, caps=False)
+        mb.torus(bm_, r * 0.88, r * 0.09, T(0, 0, L * 0.86), segs=48, rsegs=10)
+        if o.get('fill'):
+            rr = random.Random(5); g = r * 0.05; pts = [(math.cos(a) * u, math.sin(a) * u, L * 0.8 + r * 0.55 * (1 - (u / (r * 0.85)) ** 2) * rr.uniform(0.9, 1.0)) for a, u in ((rr.uniform(0, 6.283), r * 0.85 * math.sqrt(rr.random())) for _ in range(1400))]
+            mb.dots(mat('rubber', tuple(o['fill'])), pts, g, 0.9, 8); mb.cyl(mat('rubber', tuple(o['fill'])), r * 0.86, r * 0.02, T(0, 0, L * 0.79), segs=40)
+    elif p == 'map':  # parchment map lying flat (size [w, d]) with rolled ends, inked lands and a dotted red route from India (+X) to Europe (-X)
+        w, d, _ = sz((0.6, 0.42, 0)); pm = M('parchment'); t = 0.003; land = mat('parchment', (0.55, 0.42, 0.24)); ink = mat('paint_white', (0.6, 0.06, 0.04))
+        mb.box(pm, [w, d, t], T(0, 0, t / 2))
+        for sx in (-1, 1): mb.cyl(pm, d * 0.045, d * 1.01, T(sx * w / 2, 0, d * 0.045) @ RX(90), segs=24)
+        for x, y, a, b_ in ((-0.3, 0.24, 0.17, 0.16), (-0.12, 0.3, 0.12, 0.1), (-0.17, -0.22, 0.13, 0.22), (0.04, 0.02, 0.09, 0.12), (0.27, 0.2, 0.18, 0.18), (0.31, -0.08, 0.06, 0.13)):
+            mb.cyl(land, 1.0, t * 0.5, T(x * w, y * d, t * 1.2) @ Matrix.Diagonal((a * w, b_ * d, 1, 1)), segs=40)
+        route = [(0.31, -0.14), (0.2, -0.05), (0.08, -0.08), (0.0, 0.05), (-0.1, 0.14), (-0.22, 0.2), (-0.32, 0.24)]
+        pts = []
+        for (x0, y0), (x1, y1) in zip(route, route[1:]):
+            for i in range(6): u = i / 6; pts.append(((x0 + (x1 - x0) * u) * w, (y0 + (y1 - y0) * u) * d, t * 1.8))
+        mb.dots(ink, pts, d * 0.011, 0.35, 8)
+        for x, y in (route[0], route[-1]): mb.cyl(ink, d * 0.025, t, T(x * w, y * d, t * 1.8), segs=24)
+    elif p == 'balance':  # brass beam balance, height L: wooden foot, post, beam tilted `tilt` degrees (+ = the -X pan sinks), pans on three cords
+        br = M('brass'); wd = mat('dark_wood'); tl = math.radians(o.get('tilt', 0)); cord = mat('dark_metal', (0.08, 0.07, 0.06))
+        mb.box(wd, [L * 0.55, L * 0.3, L * 0.06], T(0, 0, L * 0.03)); mb.cyl(br, L * 0.025, L * 0.9, T(0, 0, L * 0.51), segs=24); mb.sphere(br, L * 0.045, T(0, 0, L * 0.97), segs=24)
+        for ex, ez in balance_ends(L, o.get('tilt', 0)):
+            mb.sweep(br, [(0, 0, L * 0.95), (ex, 0, ez)], L * 0.013, rsegs=10); mb.sphere(br, L * 0.02, T(ex, 0, ez), segs=12)
+            pz = ez - L * 0.45; mb.cyl(br, L * 0.17, L * 0.025, T(ex, 0, pz), r2=L * 0.2, segs=48)
+            for k in range(3): a = k * 2.094; mb.sweep(cord, [(ex, 0, ez), (ex + math.cos(a) * L * 0.18, math.sin(a) * L * 0.18, pz + L * 0.012)], L * 0.003, rsegs=6)
+    elif p == 'book':  # open book lying flat (size [w, d] when open): leather cover, two page blocks tilted up to the spine, ink lines
+        w, d, _ = sz((0.36, 0.26, 0)); pg = mat('parchment', (0.88, 0.82, 0.68)); ink = mat('paint_white', (0.1, 0.07, 0.05))
+        mb.box(M('leather'), [w * 1.05, d * 1.07, 0.008], T(0, 0, 0.004))
+        for sx in (-1, 1):
+            tilt = T(sx * w * 0.25, 0, 0.02) @ RY(-sx * 4)
+            mb.box(pg, [w * 0.48, d, 0.024], tilt)
+            for i in range(13): mb.box(ink, [w * 0.36 * (0.55 if i % 6 == 5 else 1), d * 0.011, 0.001], tilt @ T(0, d * (0.4 - i * 0.065), 0.0125))
+    elif p == 'bread':  # a round crusty loaf (radius r) with three scores across the top
+        mb.sphere(M('pastry'), 1.0, T(0, 0, r * 0.5) @ Matrix.Diagonal((r * 1.25, r, r * 0.6, 1)), segs=40)
+        for k in (-1, 0, 1): mb.box(mat('pastry', (0.92, 0.78, 0.52)), [r * 0.12, r * 1.2, r * 0.05], T(k * r * 0.45, 0, r * 1.08 - abs(k) * r * 0.12) @ RY(-k * 22))
+    elif p == 'fire':  # open fire (radius r): crossed logs, glowing embers, a cluster of flame tongues (light it with a point light)
+        lg = mat('dark_wood', (0.07, 0.045, 0.03)); rr = random.Random(o.get('seed', 9))
+        for k in range(4): mb.cyl(lg, r * 0.12, r * 1.8, T(0, 0, r * 0.14) @ RZ(k * 45 + 10) @ RY(90), segs=12)
+        mb.dots(mat('hot', (1, 0.22, 0.03)), [(rr.uniform(-0.7, 0.7) * r, rr.uniform(-0.7, 0.7) * r, r * 0.04) for _ in range(50)], r * 0.06, 0.6, 8)
+        for k in range(13):
+            a = rr.uniform(0, 2 * math.pi); d_ = r * rr.uniform(0, 0.5); hh = r * rr.uniform(0.8, 2.1) * (1.2 if d_ < r * 0.2 else 1)
+            mb.cyl(mat('hot', (1.0, 0.75, 0.3) if k % 3 == 0 else (1.0, 0.42, 0.08)), r * rr.uniform(0.12, 0.24), hh, T(math.cos(a) * d_, math.sin(a) * d_, r * 0.2 + hh / 2) @ RX(rr.uniform(-10, 10)), r2=0.0, segs=12)
+    elif p == 'jar':  # glazed clay spice jar (radius r, height L): belly, neck, lip, wooden stopper
+        tc = M('terracotta')
+        mb.sphere(tc, 1.0, T(0, 0, L * 0.42) @ Matrix.Diagonal((r, r, L * 0.42, 1)), segs=40)
+        mb.cyl(tc, r * 0.55, L * 0.2, T(0, 0, L * 0.86), r2=r * 0.5, segs=32); mb.torus(tc, r * 0.52, r * 0.07, T(0, 0, L * 0.96), segs=32, rsegs=8)
+        mb.cyl(mat('wood'), r * 0.45, L * 0.1, T(0, 0, L * 1.0), segs=24)
     elif p == 'stateprop':  # a character state prop in head-bone metres (y up the head from the neck top, -z = face side): see HEAD_PROPS
         HEAD_PROPS[o['kind']](mb)
     else: raise SystemExit(f"unknown part {p}")
