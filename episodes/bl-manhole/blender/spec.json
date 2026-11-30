@@ -12,7 +12,8 @@
     "sun_strength": 4,
     "sun_angle": 3,
     "sky_strength": 0.4,
-    "look": "AgX - Medium High Contrast",
+    "haze": 0.35,
+    "look": "AgX - Punchy",
     "ground": "none",
     "reflect": "aircraft_workshop"
   },
@@ -178,8 +179,8 @@
       "id": "street_worker",
       "part": "asset",
       "loc": [
-        -3.116,
-        0.2,
+        -2.856,
+        -0.35,
         0
       ],
       "rot": [

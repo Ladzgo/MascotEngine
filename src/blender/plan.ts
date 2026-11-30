@@ -10,7 +10,7 @@ export const PROPS = {
   nail: {w: 0.03, h: 0.1, mat: 'steel'}, screw: {w: 0.03, h: 0.1, mat: 'chrome'}, nut: {w: 0.05, h: 0.025, mat: 'chrome'}, rivet: {w: 0.03, h: 0.04, mat: 'aluminium'},
   hammer: {w: 0.15, h: 0.33, mat: 'forged', tool: true}, torch: {w: 0.1, h: 0.2, mat: 'copper', tool: true}, rivet_gun: {w: 0.12, h: 0.3, mat: 'plastic_yellow', tool: true},
   wrench: {w: 0.27, h: 0.02, mat: 'chrome', tool: true}, spring: {w: 0.15, h: 0.3, mat: 'chrome'}, door: {w: 3, h: 3, mat: 'steel'}, building: {w: 10, h: 10, mat: 'facade'},
-  mountain: {w: 300, h: 80, mat: 'rock'}, airplane: {w: 38, h: 12, mat: 'paint_white'}, tree: {w: 3, h: 8, mat: 'grass'}, box: {w: 0.5, h: 0.5, mat: 'wood'},
+  mountain: {w: 400, h: 160, mat: 'rock'}, airplane: {w: 38, h: 12, mat: 'paint_white'}, tree: {w: 3, h: 8, mat: 'grass'}, box: {w: 0.5, h: 0.5, mat: 'wood'},
   cylinder: {w: 0.3, h: 0.5, mat: 'steel'}, sphere: {w: 0.4, h: 0.4, mat: 'steel'}, sheet: {w: 0.6, h: 0.02, mat: 'aluminium'}, panel: {w: 1.4, h: 0.03, mat: 'aluminium'},
   pipe: {w: 3, h: 0.2, mat: 'steel'}, device: {w: 0.08, h: 0.15, mat: 'dark_metal'}, drawer: {w: 0.5, h: 0.15, mat: 'dark_wood'}, cabin: {w: 6, h: 4.5, mat: 'wood'},
   smoke: {w: 8, h: 30, mat: 'section'}, manhole: {w: 0.7, h: 0.06, mat: 'dark_metal'}, shaft: {w: 0.8, h: 0.1, mat: 'concrete'}, person: {w: 0.6, h: 1.8, mat: 'steel'},
@@ -29,7 +29,7 @@ export const Plan = z.object({
   sets: z.array(z.object({id, stage: z.enum(STAGES).catch('studio')})).min(1).max(6),
   props: z.array(z.object({
     id, kind: z.enum(Object.keys(PROPS) as [PropKind, ...PropKind[]]), set: z.string(),
-    /** row (default) | on:<id> (stands on top of it) | in:<id> (inside it / driven into it) */
+    /** row (default) | on:<id> (stands on top of it) | in:<id> (inside it / driven into it) | under:<id> (holds it up) */
     place: z.string().optional(),
     material: z.string().optional(), shape: z.enum(['round', 'square']).optional(), asset: z.string().optional(),
   })).min(1).max(14),
@@ -77,7 +77,7 @@ export function planPrompt(materials: readonly string[], assets: string[] = [], 
 For the numbered narration lines choose the sets and props once, then for EVERY line: the prop on screen ("focus"), a shot, an action and who does it, so a viewer with the sound off sees exactly what the line (and its MUST SHOW note) says.
 Stages: studio (clean product-shot backdrop: abstract demos, panels, parts), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor).
 Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
-place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a building in a cave).
+place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
 Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks.
@@ -94,7 +94,7 @@ export function lintPlan(plan: Plan): string[] {
   const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
   for (const p of plan.props) {
     if (!plan.sets.some(s => s.id === p.set)) err.push(`prop ${p.id}: unknown set ${p.set}`);
-    const base = p.place?.match(/^(on|in):(.+)$/)?.[2];
+    const base = p.place?.match(/^(on|in|under):(.+)$/)?.[2];
     if (base && set.get(base) !== p.set) err.push(`prop ${p.id}: ${p.place} must name a prop of its own set ${p.set}`);
   }
   for (const s of plan.sets) if (!plan.beats.some(b => set.get(b.focus) === s.id)) err.push(`set ${s.id} is never the focus of a line: drop it or use it`);
@@ -134,28 +134,34 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const P = (pid: string) => PROPS[byId.get(pid)!.kind];
   const section = new Set(plan.beats.filter(b => b.shot === 'section').map(b => (byId.get(b.focus) ?? props[0]).set));
   // ---- layout: per set a row of props on its stage; sets far apart along -Y
-  const pos: Record<string, V3> = {}, stageW: Record<string, number> = {}, setY: Record<string, number> = {};
+  const pos: Record<string, V3> = {}, stageW: Record<string, number> = {}, setY: Record<string, number> = {}, grow: Record<string, number> = {};
   let y = 0, prevW = 0;
   for (const s of sets) {
-    const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !p.place?.match(/^(on|in):/) || !byId.has(p.place.slice(3)));
+    const rel = (p: Plan['props'][number]) => { const m = p.place?.match(/^(on|in|under):(.+)$/); return m && byId.has(m[2]) && m[2] !== p.id ? {how: m[1], base: m[2]} : null; };
+    const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !rel(p) || rel(byId.get(rel(p)!.base)!));
     let x = 0; const xs: Record<string, number> = {};
     for (const p of row) { const w = PROPS[p.kind].w * 1.4; xs[p.id] = x + w / 2; x += w; }
-    const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 2)));
+    const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 1.4)));
     y -= prevW ? 15 * (prevW + W) : 0; prevW = W; stageW[s.id] = W; setY[s.id] = y;
     for (const p of row) pos[p.id] = [r(xs[p.id] - x / 2), y, 0];
-    for (const p of mine.filter(q => !row.includes(q))) {  // on: / in: stack on their base (one level is enough)
-      const base = p.place!.slice(3), bp = pos[base] ?? [0, y, 0], bh = byId.get(base)!.kind === 'shaft' ? 0 : P(base).h, h = PROPS[p.kind].h;
-      const big = ['mountain', 'building', 'cabin', 'box'].includes(byId.get(base)!.kind) && PROPS[p.kind].h < bh;
-      pos[p.id] = [bp[0], bp[1], r(p.place!.startsWith('on:') ? bp[2] + bh : big ? bp[2] + bh * 0.05 : bp[2] + bh - h * 0.7)];
+    const stacked = mine.filter(q => !row.includes(q)).sort((a, b) => Number(rel(b)!.how === 'under') - Number(rel(a)!.how === 'under'));
+    for (const p of stacked) {  // under: first (it lifts the base), then on: / in: (one level is enough)
+      const {how, base} = rel(p)!, bp = pos[base], bh = byId.get(base)!.kind === 'shaft' ? 0 : P(base).h;
+      if (how === 'under') { // a spring under a building: sized to the base (giant springs), the base rides on top
+        grow[p.id] = Math.max(1, (bh * 0.15) / PROPS[p.kind].h); pos[p.id] = [bp[0], bp[1], bp[2]]; bp[2] = r(bp[2] + PROPS[p.kind].h * grow[p.id]); continue;
+      }
+      const h = PROPS[p.kind].h, big = ['mountain', 'building', 'cabin', 'box'].includes(byId.get(base)!.kind) && h < bh;
+      if (how === 'in' && big && !section.has(s.id)) { pos[p.id] = [r(bp[0] + P(base).w * 0.3), r(bp[1] - P(base).w * 0.6), bp[2]]; continue; } // inside an opaque thing without a cutaway = invisible: stand in front
+      pos[p.id] = [bp[0], bp[1], r(how === 'on' ? bp[2] + bh : big ? bp[2] + bh * 0.05 : bp[2] + bh - h * 0.7)];
     }
   }
   // ---- objects
   const objects: SpecObject[] = [];
-  for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(section.has(s.id) ? {cut: true} : {})});
+  for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(section.has(s.id) && ['street', 'hangar', 'workshop', 'runway'].includes(s.stage) ? {cut: true} : {})}); // solid floors only: a cut terrain surface shows sky
   const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : PROPS[p.kind].mat) as SpecObject['material'];
   for (const p of props) {
     const {w, h} = PROPS[p.kind], [px, py, pz] = pos[p.id];
-    const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {})};
+    const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {}), ...(grow[p.id] ? {scale: r(grow[p.id])} : {})};
     const at = (dz: number): V3 => [px, py, r(pz + dz)];
     switch (p.kind) {
       case 'nail': case 'screw': objects.push({...base, part: p.kind, radius: r(h / 9), length: h}); break;
@@ -168,7 +174,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       case 'spring': objects.push({...base, part: 'spring', radius: w / 2, length: h, turns: 6, thickness: r(h / 25)}); break;
       case 'door': objects.push({...base, part: 'door', radius: h / 2, thickness: r(h / 8), loc: [r(px - h / 2), py, r(pz + h / 2)]}); break;
       case 'building': objects.push({...base, part: 'building', size: [w, w * 0.8, h]}); break;
-      case 'mountain': objects.push({...base, part: 'mountain', size: [w, w / 2, h], loc: [px, r(py + h), r(pz - h * 0.1)]}); break;
+      case 'mountain': objects.push({...base, part: 'mountain', color: [0.3, 0.27, 0.25], size: [w, w * 0.7, h], peak: 1.4, roughness: 0.03, loc: [px, r(py + h), r(pz - h * 0.05)]}); break;
       case 'airplane': objects.push({...base, part: 'airplane', length: 38, loc: at(sets.find(s => s.id === p.set)!.stage === 'sky' ? 0 : 3.4)}); break; // 3.4 m: on its gear
       case 'tree': objects.push({...base, part: 'tree', radius: w / 2, length: h}); break;
       case 'box': objects.push({...base, part: 'box', size: [w, w, h], loc: at(h / 2), bevel: r(h * 0.04)}); break;
@@ -285,20 +291,23 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (!actors.has(fp.set)) {
         actors.set(fp.set, who); const tool = props.find(p => p.set === fp.set && 'tool' in PROPS[p.kind]);
         if (tool && asset === 'man' && !objects.some(x => x.holds === tool.id)) hidden.add(tool.id); // the worker carries his own copy
-        objects.push({id: who, part: 'asset', asset, anim, loc: [r(fx - Math.max(w, 0.6) * 0.8 - 0.4), r(fy + 0.2), 0], rot: [0, 0, 60], ...(tool && asset === 'man' ? {hold: tool.kind as SpecObject['hold']} : {})});
+        const off = Math.max(w * 0.35, 0.7); // beside the focus and a little towards the camera, so a wide/medium shot holds both
+        objects.push({id: who, part: 'asset', asset, anim, loc: [r(fx - off), r(fy - off * 0.5), 0], rot: [0, 0, 60], ...(tool && asset === 'man' ? {hold: tool.kind as SpecObject['hold']} : {})});
       } else acts.push({id: who, do: 'play', anim, at: [0.02, 0.05]});
     }
     // camera: size of what must read, framing per shot, never under the floor
-    const tool = pb.action === 'hit' && pb.target && byId.has(pb.target);
-    const subj = Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.2 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
+    const tool = pb.action === 'hit' && !!pb.target && byId.has(pb.target) && 'tool' in P(focus) && pb.actor !== 'person';
+    const worker = pb.actor === 'person' && w > 5 && pb.shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
+    const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       pb.shot === 'wide' ? stageW[fp.set] * 0.45 : 0); // wide = the place, not just the prop
-    const f = FILL[pb.shot], dist = subj * f.lens / (20.25 * f.frac);
-    const cz = fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
+    const f = FILL[pb.shot], dist = subj * f.lens / (20.25 * (pb.shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
+    const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set always whips (a glide would show the empty space between islands)
       move: prevFocus && (byId.get(prevFocus)!.set !== fp.set || (o.cutSec !== 0 && prevFocus !== focus)) ? 'whip' : 'glide',
-      shot: {preset: pb.shot, target: [tool ? pos[pb.target!][0] : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
+      // a hit frames the hand, the tool and the target
+      shot: {preset: pb.shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
       ...(acts.length ? {actions: acts} : {})});
     prevFocus = focus;
   }
@@ -313,7 +322,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   }
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
   const world = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
-    : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25};
+    : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {})}; // default haze washes terrain out
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
     world: {look: 'AgX - Medium High Contrast', sun_elevation: 35, sun_rotation: 140, sun_strength: outdoor ? 4 : 2.5, sun_angle: 3, reflect: 'aircraft_workshop', ...world},

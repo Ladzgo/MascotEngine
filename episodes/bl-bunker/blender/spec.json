@@ -1,0 +1,788 @@
+{
+  "fps": 24,
+  "size": [
+    1080,
+    1920
+  ],
+  "fstop": 2.8,
+  "wear_dist": 0.073,
+  "world": {
+    "sun_elevation": 35,
+    "sun_rotation": 140,
+    "sun_strength": 4,
+    "sun_angle": 3,
+    "sky_strength": 0.4,
+    "haze": 0.35,
+    "look": "AgX - Punchy",
+    "ground": "none",
+    "reflect": "aircraft_workshop"
+  },
+  "section": {
+    "y": -1000000
+  },
+  "objects": [
+    {
+      "id": "peak_stage",
+      "part": "stage",
+      "size": [
+        728,
+        509.6
+      ],
+      "loc": [
+        0,
+        0,
+        0
+      ],
+      "preset": "mountain"
+    },
+    {
+      "id": "cave_stage",
+      "part": "stage",
+      "size": [
+        30,
+        21
+      ],
+      "loc": [
+        0,
+        -11370,
+        0
+      ],
+      "preset": "cave"
+    },
+    {
+      "id": "lab_stage",
+      "part": "stage",
+      "size": [
+        3.64,
+        2.548
+      ],
+      "loc": [
+        0,
+        -11874.6,
+        0
+      ],
+      "preset": "studio"
+    },
+    {
+      "id": "mountain",
+      "part": "mountain",
+      "material": "rock",
+      "color": [
+        0.3,
+        0.27,
+        0.25
+      ],
+      "size": [
+        400,
+        280,
+        160
+      ],
+      "peak": 1.4,
+      "loc": [
+        0,
+        160,
+        -8
+      ],
+      "cut": true,
+      "roughness": 0.03
+    },
+    {
+      "id": "smoke",
+      "part": "smoke",
+      "material": "section",
+      "color": [
+        0.9,
+        0.88,
+        0.85
+      ],
+      "radius": 4,
+      "length": 75,
+      "loc": [
+        0,
+        24,
+        160
+      ],
+      "density": 2.5
+    },
+    {
+      "id": "building_bolted",
+      "part": "building",
+      "material": "facade",
+      "size": [
+        10,
+        8,
+        10
+      ],
+      "loc": [
+        -4.305,
+        -11370,
+        0
+      ]
+    },
+    {
+      "id": "building_spring",
+      "part": "building",
+      "material": "facade",
+      "size": [
+        10,
+        8,
+        10
+      ],
+      "loc": [
+        -4.305,
+        -11370,
+        10
+      ]
+    },
+    {
+      "id": "spring",
+      "part": "spring",
+      "material": "chrome",
+      "radius": 0.075,
+      "length": 0.3,
+      "thickness": 0.012,
+      "turns": 6,
+      "loc": [
+        2.8,
+        -11370,
+        0
+      ]
+    },
+    {
+      "id": "pipe",
+      "part": "cylinder",
+      "material": "steel",
+      "radius": 0.1,
+      "length": 3,
+      "loc": [
+        3.505,
+        -11370,
+        0.1
+      ],
+      "rot": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "id": "door",
+      "part": "door",
+      "material": "steel",
+      "radius": 1.5,
+      "thickness": 0.375,
+      "loc": [
+        7.705,
+        -11370,
+        1.5
+      ]
+    },
+    {
+      "id": "ruler",
+      "part": "asset",
+      "loc": [
+        -0.98,
+        -11874.6,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        20
+      ],
+      "hidden": true,
+      "asset": "smartphone"
+    },
+    {
+      "id": "panel",
+      "part": "box",
+      "material": "aluminium",
+      "size": [
+        1.4,
+        0.98,
+        0.03
+      ],
+      "loc": [
+        0.42,
+        -11874.6,
+        0.015
+      ],
+      "bevel": 0.005
+    },
+    {
+      "id": "panel_cut",
+      "part": "box",
+      "size": [
+        0.336,
+        0.336,
+        0.12
+      ],
+      "loc": [
+        0.42,
+        -11874.6,
+        0.015
+      ],
+      "carve": "panel"
+    },
+    {
+      "id": "mountain_fx4",
+      "part": "shakelines",
+      "material": "paint_white",
+      "radius": 280,
+      "thickness": 10,
+      "loc": [
+        0,
+        160,
+        72
+      ],
+      "hidden": true
+    },
+    {
+      "id": "building_bolted_fx5",
+      "part": "shakelines",
+      "material": "paint_white",
+      "radius": 7,
+      "thickness": 0.25,
+      "loc": [
+        -4.305,
+        -11370,
+        5
+      ],
+      "hidden": true
+    }
+  ],
+  "beats": [
+    {
+      "start": 0,
+      "end": 3.943,
+      "text": "How do you protect a command center from a nuclear blast?",
+      "move": "glide",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          0,
+          0,
+          48
+        ],
+        "dist": 850.902,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      },
+      "actions": [
+        {
+          "id": "smoke",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.15,
+            0.7
+          ]
+        }
+      ]
+    },
+    {
+      "start": 3.943,
+      "end": 6.507,
+      "text": "First, you dig deep inside a mountain.",
+      "move": "glide",
+      "shot": {
+        "preset": "section",
+        "target": [
+          0,
+          0,
+          48
+        ],
+        "dist": 2238.683,
+        "yaw": 0,
+        "pitch": 2,
+        "lens": 85
+      },
+      "actions": [
+        {
+          "id": "section",
+          "do": "move",
+          "to": [
+            0,
+            0,
+            0
+          ],
+          "at": [
+            0,
+            0.2
+          ]
+        }
+      ]
+    },
+    {
+      "start": 6.507,
+      "end": 9.76,
+      "text": "Now 2,000 feet of rock sits over your head.",
+      "move": "whip",
+      "shot": {
+        "preset": "overhead",
+        "target": [
+          0.42,
+          -11874.6,
+          0.015
+        ],
+        "dist": 4.033,
+        "yaw": -10,
+        "pitch": 70,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "ruler",
+          "do": "show",
+          "at": [
+            0.1,
+            0.12
+          ]
+        },
+        {
+          "id": "ruler",
+          "do": "grow",
+          "at": [
+            0.12,
+            0.6
+          ],
+          "axis": "z"
+        }
+      ]
+    },
+    {
+      "start": 9.76,
+      "end": 13.014,
+      "text": "But a big explosion still shakes the whole mountain.",
+      "move": "whip",
+      "shot": {
+        "preset": "dutch",
+        "target": [
+          0,
+          0,
+          48
+        ],
+        "dist": 1436.588,
+        "yaw": 25,
+        "pitch": 10,
+        "lens": 40,
+        "shake": 0.006
+      },
+      "actions": [
+        {
+          "id": "section",
+          "do": "move",
+          "to": [
+            0,
+            -1000000,
+            0
+          ],
+          "at": [
+            0,
+            0.2
+          ]
+        },
+        {
+          "id": "mountain",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 8
+        },
+        {
+          "id": "mountain_fx4",
+          "do": "show",
+          "at": [
+            0.08,
+            0.1
+          ]
+        },
+        {
+          "id": "mountain_fx4",
+          "do": "shake",
+          "at": [
+            0.1,
+            0.9
+          ],
+          "amount": 12
+        },
+        {
+          "id": "mountain_fx4",
+          "do": "hide",
+          "at": [
+            0.95,
+            0.97
+          ]
+        }
+      ]
+    },
+    {
+      "start": 13.014,
+      "end": 17.302,
+      "text": "Bolt your buildings to the cave floor, and they shake with it.",
+      "move": "whip",
+      "shot": {
+        "preset": "low",
+        "target": [
+          -4.305,
+          -11370,
+          5
+        ],
+        "dist": 34.568,
+        "yaw": -30,
+        "pitch": -5.811,
+        "lens": 35,
+        "shake": 0.006
+      },
+      "actions": [
+        {
+          "id": "building_bolted",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 0.2
+        },
+        {
+          "id": "building_bolted_fx5",
+          "do": "show",
+          "at": [
+            0.08,
+            0.1
+          ]
+        },
+        {
+          "id": "building_bolted_fx5",
+          "do": "shake",
+          "at": [
+            0.1,
+            0.9
+          ],
+          "amount": 0.3
+        },
+        {
+          "id": "building_bolted_fx5",
+          "do": "hide",
+          "at": [
+            0.95,
+            0.97
+          ]
+        }
+      ]
+    },
+    {
+      "start": 17.302,
+      "end": 21.59,
+      "text": "So you don't bolt them down. You stand them on giant springs.",
+      "move": "glide",
+      "shot": {
+        "preset": "medium",
+        "target": [
+          -4.305,
+          -11370,
+          15
+        ],
+        "dist": 41.152,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50
+      },
+      "actions": [
+        {
+          "id": "building_spring",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            10
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        },
+        {
+          "id": "spring",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            0.21
+          ],
+          "at": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "id": "spring",
+          "do": "shake",
+          "at": [
+            0.1,
+            0.9
+          ],
+          "amount": 0.003
+        }
+      ]
+    },
+    {
+      "start": 21.59,
+      "end": 24.843,
+      "text": "Fifteen buildings, three stories tall, sit inside the caves.",
+      "move": "glide",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          -4.305,
+          -11370,
+          15
+        ],
+        "dist": 53.333,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      }
+    },
+    {
+      "start": 24.843,
+      "end": 29.131,
+      "text": "When the rock jolts, the springs squeeze, and the buildings barely move.",
+      "move": "glide",
+      "shot": {
+        "preset": "close",
+        "target": [
+          2.8,
+          -11370,
+          0.15
+        ],
+        "dist": 0.833,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85
+      },
+      "actions": [
+        {
+          "id": "spring",
+          "do": "squash",
+          "at": [
+            0.2,
+            0.8
+          ],
+          "amount": 0.4
+        },
+        {
+          "id": "building_spring",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.1,
+            0.3
+          ]
+        },
+        {
+          "id": "building_spring",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "building_spring",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "building_spring",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 29.131,
+      "end": 33.764,
+      "text": "Over a thousand springs keep each building from shifting more than an inch.",
+      "move": "whip",
+      "shot": {
+        "preset": "macro",
+        "target": [
+          -0.98,
+          -11874.6,
+          0.3
+        ],
+        "dist": 2.116,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100
+      },
+      "actions": [
+        {
+          "id": "ruler",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.1,
+            0.3
+          ]
+        },
+        {
+          "id": "ruler",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "ruler",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "ruler",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
+        },
+        {
+          "id": "spring",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.1,
+            0.3
+          ]
+        },
+        {
+          "id": "spring",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "spring",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "spring",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "start": 33.764,
+      "end": 36.328,
+      "text": "Even the pipes bend, so nothing snaps.",
+      "move": "whip",
+      "shot": {
+        "preset": "close",
+        "target": [
+          5.005,
+          -11370,
+          0.1
+        ],
+        "dist": 14.815,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85
+      },
+      "actions": [
+        {
+          "id": "pipe",
+          "do": "rotate",
+          "by": [
+            0,
+            70,
+            0
+          ],
+          "at": [
+            0.15,
+            0.7
+          ]
+        }
+      ]
+    },
+    {
+      "start": 36.328,
+      "end": 39.926,
+      "text": "And the front door is a 25-ton steel blast door.",
+      "move": "glide",
+      "shot": {
+        "preset": "low",
+        "target": [
+          9.205,
+          -11370,
+          1.5
+        ],
+        "dist": 10.37,
+        "yaw": -30,
+        "pitch": -5.811,
+        "lens": 35
+      },
+      "actions": [
+        {
+          "id": "door",
+          "do": "open",
+          "at": [
+            0.15,
+            0.85
+          ],
+          "amount": -100
+        }
+      ]
+    },
+    {
+      "start": 39.926,
+      "end": 43.179,
+      "text": "That's Cheyenne Mountain, the bunker that floats on springs.",
+      "move": "whip",
+      "shot": {
+        "preset": "wide",
+        "target": [
+          0,
+          0,
+          48
+        ],
+        "dist": 850.902,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
+      }
+    }
+  ]
+}

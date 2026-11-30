@@ -34,6 +34,8 @@ export const SpecObject = z.object({
   anchor: z.enum(['start', 'center']).optional(),
   /** crack: vertical stretch of its cross-section (default 4; 1 = a surface crack); flowlines: arrowheads (default true) */
   depth: z.number().positive().optional(),
+  /** mountain: peaked massif, height ~ (1 - radius)^peak (default: a displaced dome) */
+  peak: z.number().positive().optional(),
   heads: z.boolean().optional(),
   /** airplane: keep only the part in front of / behind x = split_x (metres of a 38 m airliner) */
   split: z.enum(['front', 'back']).optional(),

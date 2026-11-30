@@ -1,0 +1,174 @@
+{
+  "sets": [
+    {
+      "id": "peak",
+      "stage": "mountain"
+    },
+    {
+      "id": "cave",
+      "stage": "cave"
+    },
+    {
+      "id": "lab",
+      "stage": "studio"
+    }
+  ],
+  "props": [
+    {
+      "id": "mountain",
+      "kind": "mountain",
+      "set": "peak",
+      "material": "rock"
+    },
+    {
+      "id": "smoke",
+      "kind": "smoke",
+      "set": "peak",
+      "place": "on:mountain"
+    },
+    {
+      "id": "building_bolted",
+      "kind": "building",
+      "set": "cave"
+    },
+    {
+      "id": "building_spring",
+      "kind": "building",
+      "set": "cave",
+      "place": "on:building_bolted"
+    },
+    {
+      "id": "spring",
+      "kind": "spring",
+      "set": "cave",
+      "place": "in:building_spring"
+    },
+    {
+      "id": "pipe",
+      "kind": "pipe",
+      "set": "cave",
+      "place": "in:building_spring"
+    },
+    {
+      "id": "door",
+      "kind": "door",
+      "set": "cave"
+    },
+    {
+      "id": "ruler",
+      "kind": "asset",
+      "set": "lab",
+      "asset": "smartphone"
+    },
+    {
+      "id": "panel",
+      "kind": "panel",
+      "set": "lab",
+      "shape": "square"
+    }
+  ],
+  "beats": [
+    {
+      "i": 1,
+      "focus": "mountain",
+      "shot": "wide",
+      "action": "none",
+      "also": [
+        {
+          "id": "smoke",
+          "action": "swell"
+        }
+      ]
+    },
+    {
+      "i": 2,
+      "focus": "mountain",
+      "shot": "section",
+      "action": "none"
+    },
+    {
+      "i": 3,
+      "focus": "panel",
+      "shot": "overhead",
+      "action": "none",
+      "also": [
+        {
+          "id": "ruler",
+          "action": "grow"
+        }
+      ]
+    },
+    {
+      "i": 4,
+      "focus": "mountain",
+      "shot": "dutch",
+      "action": "shake"
+    },
+    {
+      "i": 5,
+      "focus": "building_bolted",
+      "shot": "low",
+      "action": "shake"
+    },
+    {
+      "i": 6,
+      "focus": "building_spring",
+      "shot": "medium",
+      "action": "lift",
+      "also": [
+        {
+          "id": "spring",
+          "action": "slide_out"
+        }
+      ]
+    },
+    {
+      "i": 7,
+      "focus": "building_spring",
+      "shot": "wide",
+      "action": "none"
+    },
+    {
+      "i": 8,
+      "focus": "spring",
+      "shot": "close",
+      "action": "squash",
+      "also": [
+        {
+          "id": "building_spring",
+          "action": "pulse"
+        }
+      ]
+    },
+    {
+      "i": 9,
+      "focus": "ruler",
+      "shot": "macro",
+      "action": "pulse",
+      "also": [
+        {
+          "id": "spring",
+          "action": "pulse"
+        }
+      ]
+    },
+    {
+      "i": 10,
+      "focus": "pipe",
+      "shot": "close",
+      "action": "tilt"
+    },
+    {
+      "i": 11,
+      "focus": "door",
+      "shot": "low",
+      "action": "open"
+    },
+    {
+      "i": 12,
+      "focus": "mountain",
+      "shot": "wide",
+      "action": "none"
+    }
+  ]
+}

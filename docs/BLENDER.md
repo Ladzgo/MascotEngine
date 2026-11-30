@@ -27,10 +27,23 @@ the camera whip-pans when the subject changes.
 1. `episodeBeats(dir)`: beat i = scene i. Times from the director timeline `build/decisions.json`: beat i = `[startSec, startSec + durSec]`
    (they tile; clip i is exactly durSec_i long and starts on the scene's first frame). Fallbacks: `build/timings.json` (beat i runs from scene i's
    start to scene i+1's start), then a ~2.9 words/s estimate.
-2. `planSpec()`: the local LLM (src/llm `chat`, Ollama under `withOllamaLock`, keep_alive 30 s) answers a small plan: world, 2-6 props from a fixed list,
-   and per beat `{focus, shot, action}`. zod-validated, one retry with the error. `compilePlan()` (src/blender/plan.ts) does all geometry: props in a
-   row at their own scale, camera distance/angle per shot type, keyframe windows per action, section cut on/off. -> `episodes/<id>/blender/plan.json`, `spec.json`.
-   A kept `spec.json` is reused (hand edits survive) and re-timed to the current voice. `--replan` asks the LLM again.
+2. `planSpec()`: the configured LLM (src/llm `chat`; cli.ts loads `.env`, so `LLM_PROVIDER=groq` plans on gpt-oss-120b in ~10 s; without it local Ollama
+   7B, ~2 min and much worse) answers a plan in a fixed vocabulary (src/blender/plan.ts, few-shot from the bl-rivet/bl-window hand specs):
+   - `sets`: places, each on a **stage** preset (studio, workshop, hangar, runway, street, mountain, cave, or sky = in flight, no floor);
+   - `props`: kind from PROPS (real sizes in metres, small parts oversize), `set`, `place` row | `on:<id>` | `in:<id>` | `under:<id>` (springs under a
+     building: sized to it, the building rides on top), `shape` round|square (panel holes, manholes, shafts);
+   - per line `{focus, shot (8 presets), action, target, actor: hand|person, also: [{id, action}]}`. Actions with effects: `hit` (tool swings onto
+     `target` twice, a nail sinks), `crack` (dark surface crack grows; on a panel out of the hole corner), `flow` (blue force lines with arrowheads
+     bend around the panel hole), `arrows` (4 block arrows push out), `shake` (+ shakelines + camera shake), `sparks`, `swap` (focus -> target),
+     `pulse`, `swell`, `fall`, `roll`, `tilt`, `walk`, ... `actor: "hand"` puts a glove hand on the focus tool, `"person"` a Quaternius worker on the
+     set (clip per action: hit = Man_SwordSlash with the set's tool in his hand, lift = PickUp, walk = Man_Walk).
+   zod-validated, then `lintPlan()` (props in unknown sets, on:/in:/swap/hit across sets, unused sets, missing targets) -> one retry with the
+   errors (a compiled plan with lint notes beats a third call). `compilePlan()` does all geometry: every set is an island far from the others
+   (15 x stage widths apart along -Y) on its stage, props in a row or stacked, a covered manhole gets its shaft and a hole in the stage floor,
+   camera distance from the subject size and the shot's lens/fill (wide frames the whole stage), never below the floor, whip between sets (a glide
+   would fly through empty sky), `framingRepeats` fixed by swinging the yaw/distance. -> `episodes/<id>/blender/plan.json`, `spec.json`.
+   A kept `spec.json` is reused (hand edits survive) and re-timed to the current voice. `--replan` asks the LLM again; `--recompile` rebuilds
+   spec.json from a (hand-edited) plan.json without the LLM.
 3. `renderSpec()`: one continuous Blender render -> `episodes/<id>/build/blender-final.mp4` (frames in `...mp4.frames/`, resumable).
 4. `cutClips()`: one clip per beat, frame-exact re-encode (24 fps, 1080x1920, no audio):
    - `episodes/<id>/blender/beat-01.mp4`, `beat-02.mp4`, ... (beat number = scene index + 1)
@@ -100,17 +113,33 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   hole, `hole`), washer, rivet (`head` round|flush), hammer (claw hammer: oval hickory handle, forged head, polished face +X, split claw -X),
   torch (MIG: copper nozzle, chrome gooseneck, ribbed grip, hose), rivet_gun (pneumatic, tip at origin pointing -Z, `material` = body colour),
   sparks (`count` glowing streaks, `radius`; spin it for flicker), shakelines (vibration marks ")))" in XZ, `radius`, `thickness`),
-  bead (rippled weld seam from the origin along +X), crack (`thickness`, `branches`, `anchor: "start"` = grows out of its origin along +X),
-  flowlines (force/stress lines along X in the XY plane bending around a hole of half-size `radius`: `shape` square|round, `count`, `spacing`;
-  use emissive `lamp` + `color`), spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building
+  bead (rippled weld seam from the origin along +X), crack (`thickness`, `branches`, `anchor: "start"` = grows out of its origin along +X,
+  `depth` vertical stretch, default 4; use `depth: 1` with its centre on the surface = a dark line in the skin, not a standing black wall),
+  flowlines (force/stress lines along X in the XY plane bending around a hole of half-size `radius`: `shape` square|round, `count`, `spacing`,
+  arrowheads at +X unless `heads: false`; use matte `paint_blue` + `color`, NOT emissive: with bloom they read as "neon" to the mute judge), spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building
   (window bands), mountain (displaced rock massif), airplane (rounded cabin windows; `split` front|back at `split_x` = a jet breaking apart), tree (pine), cabin (log cabin), lamp (emissive box), light (`kind` point|area|spot|sun, `energy`),
   smoke (volumetric column: `radius`, `length`, `density`, `color`), asset (`asset`: catalog name, `height`, `anim`: clip name),
   device (`device` phone|monitor|laptop, `screen`: PNG path shown emissive on the screen), desk (top at z=0), stanchion (`length`), rope (velvet,
-  `length` span, `radius`), drawer, cable (tangle in `size`), pastry.
+  `length` span, `radius`), drawer, cable (tangle in `size`), pastry,
+  **stage** (somewhere to stand, see Stages), **hand** (stylised work glove gripping a handle of `radius` along local Z: palm +Y, fingers wrap round
+  the front -Y, thumb on top, cuff + sleeve forearm along +X of `length`; `color` glove, `sleeve`; with `holds: "<tool id>"` it is sized to the
+  tool's handle, parented at its grip point (hammer, rivet_gun, torch, wrench, cylinder/nail/screw) and shown/hidden with it: the tool must come
+  first in `objects`), wrench (open-end spanner along X), arrow (flat block arrow along +X in XY: `length`, `radius` = width, `thickness`),
+  manhole (cast-iron cover, top at z = 0, `shape` round|square, `thickness`), shaft (open concrete shaft down from z = 0 with ladder rungs,
+  `radius` inner, `length` depth, `shape`), caliper (minimal beam + jaw).
+  An `asset` character takes `hold: hammer|torch|rivet_gun|wrench`: a real-size tool on its right hand bone (Palm.R / Fist.R / RightHand) that
+  rides through every clip (`hold_rot` degrees, `hold_scale` default 1.5 so it reads on a phone). man + `Man_SwordSlash` = hammering.
+- **Stages** (`part: "stage"`, `preset`, `size: [w, d]` = acting area, floor top at z = 0, backdrop towards +Y, dressing scales with w; each
+  adds its own key (warm, front-left high), rim (cool, back-right) and fill area lights scaled by w^2, `light` multiplies them):
+  studio (seamless cyclorama, `color`), workshop (wooden bench, pegboard wall with holes, shelf with bins), hangar (concrete floor, safety
+  lines, corrugated wall, trusses, lamp strips), runway (asphalt strip, dashes, edge lights, grass), street (deep asphalt road, lane dashes,
+  kerbs, sidewalks, facades, street lamps), mountain (fractal terrain rising to a rocky ridge, pines), cave (rock floor under a rock arch open
+  towards the camera, ceiling lamps). `holes: [[x, y, r, square]]` cut the floor slab (a separate clean box: a boolean on the whole set mesh
+  deletes the road). A stage with `cut: true` is cut by the section in the shader (cutaway of a shaft in the street).
 - **Materials**: aluminium, steel, chrome, dark_metal, brass, copper, paint_white, paint_blue, primer (green zinc chromate), section (beige cut),
   plastic_yellow, rubber, rock, concrete, dirt, wood, dark_wood, grass, glass, dark_glass, water, hot (glowing orange), lamp (emissive), crack,
   facade, velvet, foil, pastry, hickory (tool-handle wood, grain along Z), forged (dark mottled steel), matte_alu (bead-blasted: rivet heads
-  read by shading, not mirror highlights). `color` overrides the base colour.
+  read by shading, not mirror highlights), asphalt (fine dark grain). `color` overrides the base colour.
 - **Actions** (window `at` = fraction of the beat, default [0.15, 0.85], eased): show, hide (instant), move (`to` or `by`), rotate (`to`/`by` degrees),
   scale (`to`), spin (`turns`, `axis`, optional `by` travel = unscrew), squash (`amount`: shorter in Z, fatter in XY), grow (from nothing along `axis`),
   appear / vanish (scale pop), open (door swing, `amount` degrees), shake (`amount`, `axis`; ends where it started), glow / cool / color (per-object

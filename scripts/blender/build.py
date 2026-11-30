@@ -380,7 +380,7 @@ def stage_mesh(mb, o, s):
         prof = [(-d * 2, 0)] + [(d / 2 - R + R * math.sin(a * math.pi / 32), R - R * math.cos(a * math.pi / 32)) for a in range(17)] + [(d / 2, d * 2.5)]
         strip(mb, mat('paint_white', c or (0.2, 0.22, 0.26)), prof, -w * 2, w * 2)
     elif kind == 'workshop':  # wooden workbench with a pegboard wall and a tool shelf behind
-        t = w * 0.05; wood = mat('wood', (0.5, 0.33, 0.18)); ply = mat('wood', c or (0.66, 0.52, 0.34))
+        t = w * 0.05; wood = mat('wood', (0.5, 0.33, 0.18)); ply = mat('paint_white', c or (0.55, 0.45, 0.32))  # painted hardboard: wood grain at this scale read as sponge
         floor(wood, [w * 1.6, d * 1.2, t], T(0, d * 0.1, -t / 2))
         for x in (-w * 0.75, w * 0.75): mb.box(wood, [t * 1.5, t * 1.5, w * 0.8], T(x, -d * 0.4, -t - w * 0.4))
         mb.box(ply, [w * 2.4, t * 0.5, w * 1.1], T(0, d * 0.7, w * 0.55 - t))
@@ -391,8 +391,8 @@ def stage_mesh(mb, o, s):
             mb.box(mat('plastic_yellow', col), [w * 0.16, d * 0.14, w * 0.09], T(w * (k * 0.2), d * 0.6, w * 0.67))
         mb.box(mat('concrete', (0.3, 0.29, 0.28)), [w * 6, d * 6, t], T(0, 0, -w * 0.8 - t * 1.5))  # floor far below
     elif kind == 'hangar':  # polished concrete floor with safety lines, corrugated back wall, roof trusses, lamp strips
-        floor_m = mat('concrete', c or (0.42, 0.42, 0.42)); H = w * 0.9
-        floor(floor_m, [w * 4, d * 4, w * 0.02], T(0, d * 0.5, -w * 0.01))
+        floor_m = mat('concrete', c or (0.26, 0.27, 0.28)); H = w * 0.9
+        floor(floor_m, [w * 4, d * 7, w * 0.02], T(0, -d, -w * 0.01))  # runs far towards the camera: wide shots stand well back
         for y in (-d * 0.55, d * 0.55): mb.box(mat('plastic_yellow'), [w * 3, w * 0.025, w * 0.002], T(0, y, 0.0005 * w))
         wall = mat('paint_white', (0.32, 0.36, 0.4))
         for i in range(-60, 61):  # corrugation: alternating vertical slats
@@ -422,12 +422,12 @@ def stage_mesh(mb, o, s):
             x = i * w * 1.1 + w * 0.3; mb.cyl(mat('dark_metal'), w * 0.008, w * 0.5, T(x, d * 0.85, w * 0.25), segs=12)
             mb.box(mat('dark_metal'), [w * 0.1, w * 0.02, w * 0.012], T(x - w * 0.05, d * 0.85, w * 0.5)); mb.box(mat('lamp'), [w * 0.06, w * 0.016, w * 0.004], T(x - w * 0.07, d * 0.85, w * 0.493))
     elif kind == 'mountain':  # rolling rocky terrain rising to a ridge behind, pines scattered
-        terrain(mb, mat('grass', (0.06, 0.1, 0.035)), mat('rock', (0.32, 0.29, 0.27)), w * 12, d * 12, w * 0.15, w * 2.5)
+        terrain(mb, mat('grass', (0.06, 0.1, 0.035)), mat('rock', (0.22, 0.2, 0.19)), w * 12, d * 12, w * 0.1, w * 1.2)
         rr = random.Random(5); wood = mat('wood', (0.25, 0.15, 0.08)); pine = mat('grass', (0.05, 0.12, 0.05))
-        for _ in range(70):
+        for _ in range(90):
             x, y = rr.uniform(-w * 4, w * 4), rr.uniform(-d * 1, d * 4)
             if abs(x) < w * 0.8 and abs(y) < d * 0.8: continue
-            hh = w * rr.uniform(0.15, 0.3); z0 = max(0.0, w * 2.5 * max(0.0, y / (d * 6)) ** 2) - hh * 0.05
+            hh = min(w * 0.25, 20) * rr.uniform(0.6, 1.2); z0 = max(0.0, w * 1.2 * max(0.0, y / (d * 6)) ** 2) - hh * 0.05  # pines stay pine-sized (metres)
             mb.cyl(wood, hh * 0.03, hh * 0.3, T(x, y, z0 + hh * 0.15), segs=6)
             for k in range(3): mb.cyl(pine, hh * (0.22 - k * 0.05), hh * 0.45, T(x, y, z0 + hh * (0.35 + k * 0.2)), r2=0.0, segs=8)
     elif kind == 'cave':  # diorama cave: rock floor under a rock arch that covers the back and the roof, open towards the camera (-Y)
@@ -440,7 +440,7 @@ def stage_mesh(mb, o, s):
 # key / rim / fill area lights per stage preset: (energy per w^2 for key, rim, fill; key colour; rim colour)
 STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that gets holes
 STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
-               'hangar': (40, 50, 15, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
+               'hangar': (18, 30, 5, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'street': (15, 30, 5, (1, 0.88, 0.7), (0.6, 0.72, 1)), 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
                'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1))}
 
@@ -605,6 +605,12 @@ def part_mesh(o):
         mb.box(mat('dark_metal'), [s[0] * 1.02, s[1] * 1.02, s[2] * 0.03], T(0, 0, s[2]))
     elif p == 'mountain':  # rough rock massif, base at z = 0 (half below)
         mb.ico(M('rock'), 1.0, 6, Matrix.Diagonal((s[0] / 2, s[1] / 2, s[2], 1)))
+        if o.get('peak'):  # a peaked massif instead of a dome: height falls off as (1 - radius)^peak, ridged by noise
+            from mathutils import noise
+            for v in mb.bm.verts:
+                if v.co.z > 0:
+                    rho = min(1.0, math.hypot(v.co.x / (s[0] / 2), v.co.y / (s[1] / 2)))
+                    v.co.z = s[2] * (1 - rho) ** o['peak'] * (0.75 + 0.5 * abs(noise.noise(v.co / (s[0] * 0.15))))
     elif p == 'airplane':  # airliner along +X (nose), wings along Y, ~L long
         # lofted fuselage (ogive nose, upswept tapered tail), cabin window row, swept tapered wings with dihedral, high-bypass engines
         # (nacelle, dark fan, spinner), swept fin and stabilisers. k = 1 m for a 38 m airliner.
