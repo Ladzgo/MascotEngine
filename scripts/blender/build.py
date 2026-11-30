@@ -993,25 +993,21 @@ def part_mesh(o):
         before, vb = set(mb.bm.faces), set(mb.bm.verts); mb.bm.from_mesh(me_); bpy.data.meshes.remove(me_)
         bmesh.ops.transform(mb.bm, matrix=RX(90), verts=[v for v in mb.bm.verts if v not in vb])
         mb._tag(before, M('paint_white'), False)
-    elif p == 'splash':  # water crown: a ring of tapered jets curling out + flying drops around the origin, radius r, height L
-        wm = mat(o.get('material', 'paint_white'), o.get('color', (0.72, 0.87, 1.0))); rr = random.Random(o.get('seed', 4))
-        mb.torus(wm, r, r * 0.14, segs=48, rsegs=10)
-        for k in range(18):
-            a = 2 * math.pi * (k + rr.uniform(-0.3, 0.3)) / 18; hh = L * rr.uniform(0.55, 1.0); c_, s_ = math.cos(a), math.sin(a)
-            pts = [(c_ * r * (1 + 0.45 * u * u), s_ * r * (1 + 0.45 * u * u), hh * math.sin(u * math.pi * 0.55)) for u in [i / 8 for i in range(9)]]
-            mb.sweep(wm, pts, r * 0.14, rsegs=8, r1=r * 0.04); mb.sphere(wm, r * 0.05, T(*pts[-1]), segs=10)
-        for _ in range(26):
-            a = rr.uniform(0, 2 * math.pi); d_ = r * rr.uniform(0.6, 1.8); mb.sphere(wm, r * rr.uniform(0.03, 0.07), T(math.cos(a) * d_, math.sin(a) * d_, L * rr.uniform(0.3, 1.4)), segs=10)
-    elif p == 'crowd':  # simple stylised people standing in an area size [w, d] around the origin (count), some cheering with arms up
-        rr = random.Random(o.get('seed', 11)); dark = mat('paint_white', (0.1, 0.1, 0.16))
-        for i in range(o.get('count', 12)):
-            x, y = rr.uniform(-s[0] / 2, s[0] / 2), rr.uniform(-s[1] / 2, s[1] / 2); h = rr.uniform(1.55, 1.9)
-            shirt = mat('paint_white', rr.choice(CROWD_COLORS)); skin = mat('paint_white', rr.choice(SKIN_TONES))
-            for sx in (-1, 1): mb.cyl(dark, h * 0.05, h * 0.46, T(x + sx * h * 0.055, y, h * 0.23), segs=10)                 # legs
-            mb.cyl(shirt, h * 0.12, h * 0.34, T(x, y, h * 0.62), r2=h * 0.1, segs=16)                                       # torso
-            mb.sphere(skin, h * 0.075, T(x, y, h * 0.89), segs=16)                                                          # head
-            up = rr.random() < 0.5
-            for sx in (-1, 1): mb.sweep(shirt, [(x + sx * h * 0.11, y, h * 0.76), (x + sx * h * 0.2, y, h * (1.05 if up else 0.5))], h * 0.035, rsegs=8)
+    elif p == 'splash':  # water burst around the origin (rim radius r, height L): droplets flung along ballistic arcs from the rim, each
+        # stretched along its flight and smaller further out, a fine mist and a thin ripple ring (18 thick swept jets read as plaster tubes)
+        wm = mat(o.get('material', 'paint_white'), o.get('color', (0.78, 0.9, 1.0))); rr = random.Random(o.get('seed', 4))
+        for k in range(60):
+            a = 2 * math.pi * (k + rr.uniform(-0.4, 0.4)) / 60; c_, s_ = math.cos(a), math.sin(a)
+            vh, vz = r * rr.uniform(0.4, 1.0), L * rr.uniform(2.2, 4.0)  # horizontal reach, launch speed (apex = vz / 4: 0.55..1 L)
+            for j in range(rr.randint(4, 8)):
+                t = 0.12 + 0.13 * j + rr.uniform(-0.04, 0.04); z = vz * t - vz * t * t
+                if z <= 0: break
+                vel = Vector((c_ * vh, s_ * vh, vz * (1 - 2 * t))); rad = r * 0.024 * (1 - 0.1 * j) * rr.uniform(0.6, 1.2)
+                rot = Vector((0, 0, 1)).rotation_difference(vel).to_matrix().to_4x4()
+                mb.sphere(wm, 1.0, T(c_ * (r + vh * t), s_ * (r + vh * t), z) @ rot @ Matrix.Diagonal((rad, rad, rad * 2.6, 1)), segs=8)
+        for _ in range(90):  # mist: tiny drops inside the crown
+            a = rr.uniform(0, 2 * math.pi); d_ = r * rr.uniform(0.2, 1.6); q = r * rr.uniform(0.008, 0.018)
+            mb.sphere(wm, q, T(math.cos(a) * d_, math.sin(a) * d_, L * rr.uniform(0.05, 0.6)), segs=6)
     elif p == 'gauge':  # round dial facing -Y (thermometer / pressure insert): rim, face, ticks with a red zone; the needle is a separate box
         fm_ = mat('paint_white', (0.95, 0.94, 0.9)); mb.cyl(M('chrome'), r * 1.12, r * 0.3, RX(90), segs=64); mb.cyl(fm_, r, r * 0.32, RX(90), segs=64)
         for k in range(11):
@@ -1130,7 +1126,7 @@ def part_mesh(o):
     return mb.finish(o['id'])
 
 FONT_PATHS = ['/System/Library/Fonts/Supplemental/Arial Black.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']
-CROWD_COLORS = [(0.85, 0.15, 0.12), (0.12, 0.35, 0.8), (0.95, 0.75, 0.1), (0.15, 0.6, 0.3), (0.6, 0.2, 0.6), (0.95, 0.45, 0.1), (0.9, 0.9, 0.9)]
+CROWD_COLORS = [(0.85, 0.15, 0.12), (0.95, 0.75, 0.1), (0.15, 0.6, 0.3), (0.6, 0.2, 0.6), (0.95, 0.45, 0.1), (0.9, 0.9, 0.9)]
 SKIN_TONES = [(0.92, 0.72, 0.58), (0.75, 0.52, 0.38), (0.45, 0.3, 0.2), (0.98, 0.82, 0.68)]
 HEAD_FWD = 1  # head-bone axis the face looks along (z sign); checked on stills of the 'human' rig
 
@@ -1282,7 +1278,7 @@ def load_asset(o):
     if a.get('keep'):  # catalog "keep": a regex of object names to use (Poly Haven ships variants side by side: two hydrants)
         for x in [x for x in new if not re.search(a['keep'], x.name)]: bpy.data.objects.remove(x)
         new = [x for x in bpy.data.objects if x not in before_o]
-    hit_ = set()
+    hit_ = set(); a = {**a, 'recolor': o.get('recolor', a.get('recolor'))}  # a crowd member's own colours win over the catalog's
     for x in new if a.get('recolor') else []:  # catalog "recolor": {material name: rgb} (the comedy hero's blue t-shirt)
         for sl in getattr(x, 'material_slots', []):
             col_ = a['recolor'].get(sl.material.name.split('.')[0]) if sl.material else None
@@ -1333,6 +1329,27 @@ def load_asset(o):
             if x.type == 'MESH': x.data.materials.clear(); x.data.materials.append(fm)
     return root
 
+CROWD_ANIMS = ['Man_Clapping', 'Man_Clapping', 'Man_Clapping', 'Man_Jump', 'Man_Idle']
+PANTS = [(0.08, 0.1, 0.2), (0.15, 0.13, 0.12), (0.35, 0.3, 0.22), (0.05, 0.05, 0.06), (0.25, 0.28, 0.35)]
+HAIR = [(0.03, 0.02, 0.015), (0.2, 0.1, 0.04), (0.5, 0.35, 0.15), (0.12, 0.12, 0.12), (0.6, 0.6, 0.58)]
+
+def crowd(o):
+    """Cheering crowd in area `size` [w, d] around the origin: `count` CC0 Quaternius people (assets man / woman) on a jittered grid, each
+    with its own height, shirt / trousers / skin / hair, facing forward (-Y) +-30 deg, clapping / jumping / idle at its own phase and speed."""
+    rr = random.Random(o.get('seed', 11)); w, d = o.get('size', [6, 2.4])[:2]; n = o.get('count', 12)
+    rows = 2 if d < 2.5 else 3; cols = math.ceil(n / rows); root = bpy.data.objects.new(o['id'], None)
+    for i in range(n):
+        r_, c = divmod(i, cols); woman = rr.random() < 0.25
+        m = {'id': f"{o['id']}_{i}", 'asset': 'woman' if woman else 'man', 'height': rr.uniform(1.58, 1.9),
+             'anim': rr.choice(['Jump', 'Idle', 'Idle']) if woman else rr.choice(CROWD_ANIMS),
+             **({} if woman else {'recolor': {'Shirt': rr.choice(CROWD_COLORS), 'Pants': rr.choice(PANTS), 'Skin': rr.choice(SKIN_TONES), 'Hair': rr.choice(HAIR)}})}
+        ch = load_asset(m); scene.collection.objects.link(ch); ch.parent = root
+        ch.location = ((c + 0.5 + (0.5 if r_ % 2 else 0)) / (cols + 0.5) * w - w / 2 + rr.uniform(-0.15, 0.15), (r_ + 0.5) / rows * d - d / 2 + rr.uniform(-0.15, 0.15), 0)
+        ch.rotation_euler.z = math.radians(rr.uniform(-30, 30))
+        for t_ in ARMS[m['id']].animation_data.nla_tracks:  # own phase and tempo: a crowd in lockstep reads as copies
+            for s_ in t_.strips: s_.scale = rr.uniform(0.85, 1.15); s_.frame_start_ui = 1 - rr.randint(0, 20)
+    return root
+
 # ---------------------------------------------------------------- objects
 OBJ = {}; STATE = {}; UNIQUE = {}
 section = spec.get('section')  # {"y": 0}: objects with "cut": true lose everything in front of this plane (y < value)
@@ -1362,6 +1379,8 @@ for o in spec['objects']:
         ob = bpy.data.objects.new(o['id'], ld)
     elif o['part'] == 'asset':
         ob = load_asset(o)
+    elif o['part'] == 'crowd':
+        ob = crowd(o)
     else:
         # big, many-holed parts are cut in the shader (free per frame); small parts get a real boolean so their cap is a true solid face
         # in front of overlapping hole walls (a rivet in a sheet's hole)
@@ -1515,8 +1534,9 @@ ACTION_PATHS = {'move': ('location',), 'rotate': ('rotation_euler',), 'open': ('
                 'scale': ('scale',), 'squash': ('scale',), 'grow': ('scale',), 'appear': ('scale',), 'vanish': ('scale',)}
 
 def key_visible(oid, frame, visible):
-    ob = OBJ[oid]; ob.hide_render = not visible; ob.hide_viewport = not visible
-    ob.keyframe_insert('hide_render', frame=frame); ob.keyframe_insert('hide_viewport', frame=frame)
+    for ob in [OBJ[oid], *(OBJ[oid].children_recursive if OBJ[oid].type == 'EMPTY' else [])]:  # a crowd root: its people too
+        ob.hide_render = not visible; ob.hide_viewport = not visible
+        ob.keyframe_insert('hide_render', frame=frame); ob.keyframe_insert('hide_viewport', frame=frame)
 
 def key_mat(oid, frame, sock, value):
     m = UNIQUE.get(oid)

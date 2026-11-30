@@ -212,8 +212,11 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   a hero on/in/under a vehicle that `drive`s / `fly`s rides along. `focus: "hero"` frames him.
 - **state props** on the head bone (`props: [...]` on the asset, object ids `hero_<prop>`, hidden until shown, kept to the end):
   `spiral_eyes`, `headband`, `wet` (drops).
-- **props**: car, boat, ferry, port, bed, helicopter, suitcase (CC0 assets), bike (procedural `bicycle`), crowd (simple cheering people),
-  splash (water crown; action `splash`, on a hero line it splashes where he lands), gauge (+ `<id>_needle`, action `needle`), sign (3D text),
+- **props**: car, boat, ferry, port, bed, helicopter, suitcase (CC0 assets), bike (procedural `bicycle`), crowd (CC0 Quaternius `man` / `woman`
+  figures on a jittered grid, each with its own height, shirt / trousers / skin / hair (never the hero's blue), +-30 deg facing,
+  Man_Clapping / Jump / Idle at its own phase and tempo; asset `recolor` on an object overrides the catalog's),
+  splash (droplets on ballistic arcs from the rim, stretched along their flight, plus mist; glass drops render as dark dots in Eevee,
+  matte pale-blue reads as spray; action `splash`, on a hero line it splashes where he lands), gauge (+ `<id>_needle`, action `needle`), sign (3D text),
   phone / card (upright slab with `text`: lock screen, passport). `place: "air"` hangs a prop above the set's tallest prop.
 - **stages** `room` (interior corner with a window) and `water` (sea/river surface + quay); a hero plan gives every stage >= 6 m.
 - **toon look** (`"toon": true`): no photo textures / wear / grain / handheld; ink outline = inverted hull (solidify, flipped normals, black
