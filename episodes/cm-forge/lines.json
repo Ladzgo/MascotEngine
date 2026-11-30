@@ -1,0 +1,147 @@
+{
+  "note": "Hand-written 2026-11-30 (Groq day quota spent on every model; the writer had pulled off-topic facts: Adiabatic process, Alec Steele), story arc hook -> setup (cold bars, heat) -> die + hammer -> escalation (flash, 20-45% lost) -> twist (the flash cools first and seals the die) -> answer, anchored to shotlist.json after checking the frames. Source picked over 'Blacksmith Power Hammer Restoration!' by Crafted History (vertical crops of 1970s TV craft footage: blocklisted). Checked with npm run commentary -- --check cm-forge. Per line: the source shots it plays and the quote behind its claim.",
+  "topic": "glowing steel die forging",
+  "footage": {
+    "videoId": "AW_sgdZgFCU",
+    "url": "https://www.youtube.com/watch?v=AW_sgdZgFCU",
+    "title": "Our process of closed-impression die forging",
+    "channel": "TrentonForging",
+    "channelUrl": "https://www.youtube.com/channel/UCK1lJJtI8Xle8M4c6DIbRkA",
+    "license": "CC BY 3.0 (YouTube Creative Commons)"
+  },
+  "hooks": [
+    "Why does this forge squeeze out extra steel, then cut it off?",
+    "Why is the wasted steel the secret to this part?",
+    "What happens when a giant hammer hits glowing steel?"
+  ],
+  "lines": [
+    {
+      "n": 1,
+      "shots": [
+        11
+      ],
+      "quote": "-",
+      "see": "Hot glowing metal bar in forging press, being struck by hammer. Metal glows brighter as it's compressed."
+    },
+    {
+      "n": 2,
+      "shots": [
+        1
+      ],
+      "quote": "-",
+      "see": "Worker in helmet operates large forging press, glowing hot metal bar moves under hammer."
+    },
+    {
+      "n": 3,
+      "shots": [
+        2
+      ],
+      "quote": "-",
+      "see": "Metal rods rotate in circular furnace. No visible change between frames."
+    },
+    {
+      "n": 4,
+      "shots": [
+        3,
+        4
+      ],
+      "quote": "Forging temperatures for aluminum are around 430 °C (806 °F), while steels and super alloys can be 930 to 1,260 °C (1,710 to 2,300 °F).",
+      "see": "Worker operates heavy forging press, glowing hot metal is hammered. Machine parts move, metal glows brightly. / Worker in helmet manipulates glowing hot metal under heavy forging press. Another worker visible in background."
+    },
+    {
+      "n": 5,
+      "shots": [
+        5
+      ],
+      "quote": "The main advantage of hot forging is that it can be done more quickly and precisely, and as the metal is deformed work hardening effects are negated by the recrystallization process.",
+      "see": "Worker in helmet and gloves handles glowing hot metal bar near industrial machinery in dimly lit factory."
+    },
+    {
+      "n": 6,
+      "shots": [
+        6,
+        7
+      ],
+      "quote": "In impression-die forging, the metal is placed in a die resembling a mold, which is attached to an anvil.",
+      "see": "Hot metal bar glows intensely as it moves through a forging press in a factory. / Worker in protective gear operates industrial forging machine, manipulating glowing hot metal piece within furnace."
+    },
+    {
+      "n": 7,
+      "shots": [
+        8,
+        9
+      ],
+      "quote": "The hammer is then dropped on the workpiece, causing the metal to flow and fill the die cavities.",
+      "see": "Hot metal glowing orange is being forged between heavy machinery in a factory. Metal moves slightly as it's pressed. / Two workers in a forging plant operate a large machine, heating and shaping glowing metal."
+    },
+    {
+      "n": 8,
+      "shots": [
+        10
+      ],
+      "quote": "Excess metal is squeezed out of the die cavities, forming what is referred to as \"flash\".",
+      "see": "Two workers in hard hats stand near a glowing furnace in a factory. One moves slightly forward."
+    },
+    {
+      "n": 9,
+      "shots": [
+        12,
+        13
+      ],
+      "quote": "Flash can account for 20 to 45% of the starting material.",
+      "see": "Worker in helmet operates large forging press, glowing hot metal piece being hammered between dies. / Worker in helmet operates large forging press, glowing hot metal piece moves into machine."
+    },
+    {
+      "n": 10,
+      "shots": [
+        14
+      ],
+      "quote": "The flash cools more rapidly than the rest of the material; this cool metal is stronger than the metal in the die, so it helps prevent more flash from forming.",
+      "see": "Worker in helmet operates large forging machine. Hot metal glows as press descends. Worker moves slightly."
+    },
+    {
+      "n": 11,
+      "shots": [
+        15
+      ],
+      "quote": "This also forces the metal to completely fill the die cavity.",
+      "see": "Worker in forge, handling glowing hot metal with tongs, preparing to place it under heavy press."
+    },
+    {
+      "n": 12,
+      "shots": [
+        16
+      ],
+      "quote": "The flash is trimmed, then the part is quench hardened.",
+      "see": "Workers in a foundry operate machinery, handling glowing hot metal. One worker moves slightly right."
+    },
+    {
+      "n": 13,
+      "shots": [
+        17
+      ],
+      "quote": "-",
+      "see": "Workers in helmets handle glowing hot metal near a forging press. One worker moves metal with tongs."
+    }
+  ],
+  "mute": {
+    "score": 7,
+    "ok": true,
+    "story": "A hot metal bar is forged under a hammer in a factory, with workers operating the machinery. Excess metal flows out as flash and is later trimmed off.",
+    "invisible": [
+      3,
+      5,
+      9,
+      11
+    ],
+    "why": "Some steps and their purpose are not visually clear, like the initial cold bars and the trimming process.",
+    "model": "ollama:qwen2.5:7b",
+    "scores": [
+      7,
+      7,
+      7
+    ],
+    "hash": "344e6d535691"
+  },
+  "openIssues": []
+}

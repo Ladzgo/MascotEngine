@@ -1,0 +1,184 @@
+{
+ "videoId": "AW_sgdZgFCU",
+ "file": "../../assets/stock-cache/commentary/AW_sgdZgFCU/src.mp4",
+ "w": 1920,
+ "h": 1080,
+ "shots": [
+  {
+   "n": 1,
+   "start": 0,
+   "end": 3.02,
+   "desc": "Worker in helmet operates large forging press, glowing hot metal bar moves under hammer.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 8.4
+  },
+  {
+   "n": 2,
+   "start": 3.02,
+   "end": 6.05,
+   "desc": "Metal rods rotate in circular furnace. No visible change between frames.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 10.4
+  },
+  {
+   "n": 3,
+   "start": 6.05,
+   "end": 9.97,
+   "desc": "Worker operates heavy forging press, glowing hot metal is hammered. Machine parts move, metal glows brightly.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 16.2
+  },
+  {
+   "n": 4,
+   "start": 9.97,
+   "end": 13.89,
+   "desc": "Worker in helmet manipulates glowing hot metal under heavy forging press. Another worker visible in background.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 10.4
+  },
+  {
+   "n": 5,
+   "start": 13.89,
+   "end": 18.23,
+   "desc": "Worker in helmet and gloves handles glowing hot metal bar near industrial machinery in dimly lit factory.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 17.6
+  },
+  {
+   "n": 6,
+   "start": 18.23,
+   "end": 20.85,
+   "desc": "Hot metal bar glows intensely as it moves through a forging press in a factory.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 5.3
+  },
+  {
+   "n": 7,
+   "start": 20.85,
+   "end": 24.32,
+   "desc": "Worker in protective gear operates industrial forging machine, manipulating glowing hot metal piece within furnace.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 16.1
+  },
+  {
+   "n": 8,
+   "start": 24.32,
+   "end": 27.82,
+   "desc": "Hot metal glowing orange is being forged between heavy machinery in a factory. Metal moves slightly as it's pressed.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "logo": "TRENTON FORGING",
+   "motion": 9
+  },
+  {
+   "n": 9,
+   "start": 27.82,
+   "end": 32.16,
+   "desc": "Two workers in a forging plant operate a large machine, heating and shaping glowing metal.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "logo": "TRENTON FORGING",
+   "motion": 11.6
+  },
+  {
+   "n": 10,
+   "start": 32.16,
+   "end": 36.49,
+   "desc": "Two workers in hard hats stand near a glowing furnace in a factory. One moves slightly forward.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "logo": "TRENTON FORGING",
+   "motion": 7.3
+  },
+  {
+   "n": 11,
+   "start": 36.49,
+   "end": 39.79,
+   "desc": "Hot glowing metal bar in forging press, being struck by hammer. Metal glows brighter as it's compressed.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "logo": "TRENTON FORGING",
+   "motion": 16.4
+  },
+  {
+   "n": 12,
+   "start": 39.79,
+   "end": 43.08,
+   "desc": "Worker in helmet operates large forging press, glowing hot metal piece being hammered between dies.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "logo": "TRENTON FORGING",
+   "motion": 13
+  },
+  {
+   "n": 13,
+   "start": 43.08,
+   "end": 46.38,
+   "desc": "Worker in helmet operates large forging press, glowing hot metal piece moves into machine.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 8.8
+  },
+  {
+   "n": 14,
+   "start": 46.38,
+   "end": 49.67,
+   "desc": "Worker in helmet operates large forging machine. Hot metal glows as press descends. Worker moves slightly.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 10.2
+  },
+  {
+   "n": 15,
+   "start": 49.67,
+   "end": 52.97,
+   "desc": "Worker in forge, handling glowing hot metal with tongs, preparing to place it under heavy press.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "logo": "TRENTON FORGING",
+   "motion": 10.9
+  },
+  {
+   "n": 16,
+   "start": 52.97,
+   "end": 55.6,
+   "desc": "Workers in a foundry operate machinery, handling glowing hot metal. One worker moves slightly right.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 12.1
+  },
+  {
+   "n": 17,
+   "start": 55.6,
+   "end": 59.93,
+   "desc": "Workers in helmets handle glowing hot metal near a forging press. One worker moves metal with tongs.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 16.6
+  }
+ ]
+}

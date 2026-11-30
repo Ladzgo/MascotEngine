@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "summary": "Excess metal cools faster and plugs the die, ensuring the part is perfect.",
+  "hookQuestion": "Why does the forge cut off excess metal?",
+  "answersHook": true,
+  "oneTakeaway": true,
+  "why": "The explanation jumps between steps without a clear, singular takeaway.",
+  "hash": "344e6d535691",
+  "model": "ollama:qwen2.5:7b",
+  "at": "2026-11-30T13:11:52.026Z"
+}

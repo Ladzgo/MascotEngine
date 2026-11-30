@@ -1,0 +1,35 @@
+{
+  "id": "cm-forge",
+  "title": "Why forges squeeze out steel on purpose",
+  "channel": "how-it-works",
+  "series": "how-things-work",
+  "seed": 0,
+  "format": "short",
+  "look": "fullbleed",
+  "disclaimer": false,
+  "sources": [
+    "https://en.wikipedia.org/wiki/Forging",
+    "https://www.youtube.com/watch?v=AW_sgdZgFCU"
+  ],
+  "style": {
+    "format": "commentary",
+    "shape": "commentary",
+    "captions": "word",
+    "cutSec": 1.2
+  },
+  "scenes": [
+    {"type": "talk", "narration": "Why does this forge squeeze out extra steel, then cut it off?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Watch him feed glowing steel under a giant hammer.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "It all starts as plain cold bars in a feeder.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Steel gets forged at 930 to 1,260 degrees.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Hot, it can be shaped more quickly and precisely.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The glowing bar goes into a die that works like a mold.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The hammer drops, and the metal flows into every cavity.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "But the excess metal squeezes out as flash.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Flash can eat 20 to 45 percent of the steel.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Here's the twist: that rim cools faster and gets stronger.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So it plugs the gap and forces the die to fill completely.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Afterwards they trim that rim away and harden the part.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The steel they cut off is what makes the part perfect.", "emotion": "explaining", "emphasis": []}
+  ]
+}
