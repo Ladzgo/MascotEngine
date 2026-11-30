@@ -231,6 +231,12 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   `card` / `sign` as a line's focus, a phone in macro or without `text`. Compile: the hero is always `man`; a jump to another set is a hard
   `cut` (no whip through the void). build.py stops when a catalog `recolor` matches no material (white figure). `hero.near` counts as shown
   for MUST SHOW.
+- Comedy prompt: one place for the whole chain (`EXAMPLE_COMEDY`, bus-stop corner in the street world); the multi-stage advice is gone.
+- Comedy look: a hero plan with a `world` compiles like any world plan (MOOD + the world's extras: golden-hour street = sun 11 deg x16,
+  `venice_sunset` reflections, AgX High Contrast, PBR textures and wear); `toon` + flat cartoon daylight only for a legacy plan without a
+  world (lint rejects it). Stills (preview, EXAMPLE_COMEDY compiled with 7 dummy lines): textured brick street with long warm shadows, the
+  blue-shirt `man` hero, spiral eyes + spark stars read. Weak: the splash crown is matte white tubes, the crowd is grey capsules pressed
+  against the hero.
 
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |
