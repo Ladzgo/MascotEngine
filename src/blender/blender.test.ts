@@ -225,6 +225,15 @@ test('blender: comedy prompt - every example is one world on one stage, the come
   assert.ok(crowd.loc![0] + cw < bus.loc![0] - half || crowd.loc![0] - cw > bus.loc![0] + by[0] + half, `bus ${bus.loc} +${by} vs crowd ${crowd.loc}`);
 });
 
+test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {
+  const plan = Plan.parse({world: 'bunker', sets: [{id: 'vault', stage: 'cave'}],
+    props: [{id: 'door', kind: 'door', set: 'vault'}, {id: 'crate', kind: 'crate', set: 'vault'}, {id: 'pipe', kind: 'pipe', set: 'vault'}, {id: 'barrel', kind: 'barrel', set: 'vault'}, {id: 'beam', kind: 'beam', set: 'vault'}],
+    beats: [{i: 1, focus: 'door', shot: 'wide', action: 'none'}, {i: 2, focus: 'crate', shot: 'overhead', action: 'none'}, {i: 3, focus: 'pipe', shot: 'wide', action: 'none'}, {i: 4, focus: 'pipe', shot: 'wide', action: 'none'}]});
+  const s = compilePlan(plan, [0, 1, 2, 3].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  const W = s.objects.find(o => o.id === 'vault_stage')!.size![0];
+  for (const b of s.beats) assert.ok(b.shot.dist <= W * 0.7 * 0.45 + 1e-3, `${b.shot.preset} dist ${b.shot.dist} > cave mouth (W ${W})`);
+});
+
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {
   const p = structuredClone(EXAMPLE_COMEDY) as unknown as Plan;
   p.beats[2].hero!.gag = 'squash'; p.props.push({id: 'cask', kind: 'barrel', set: 'crossing', place: 'on:bus'});

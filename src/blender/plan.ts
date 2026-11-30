@@ -561,7 +561,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
   };
   // ---- beats
-  const out: SpecBeat[] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
+  const out: SpecBeat[] = [], caps: number[] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '', prevShot = '';
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
@@ -740,7 +740,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     // kitchen = a closed room (build.py kitchen_dims: half width max(5, 1.2 W), open front at y = -8): the camera stays inside its walls
     const half = Math.max(5, stageW[fp.set] * 1.2) - 0.6, ya = Math.abs(f.yaw) * Math.PI / 180, pc = Math.cos(f.pitch * Math.PI / 180);
-    const dist = world === 'medieval_kitchen' ? Math.min(dist0, half / Math.max(0.05, Math.sin(ya)) / pc, 7.4 / Math.cos(ya) / pc, (3.0 - 0.3) / Math.max(0.05, Math.sin(Math.max(0, f.pitch) * Math.PI / 180))) : dist0;
+    // cave (world bunker; build.py cave: arch R = 0.75 d, roof front at y ~ -0.48 d, d = 0.7 W): the camera stays under the rock, at most 0.45 d from
+    // the set centre whatever the yaw/pitch/orbit (a wide shot at 1.8 W left the cave and made the props dots)
+    caps[k] = sets.find(s => s.id === fp.set)?.stage === 'cave' ? r(stageW[fp.set] * 0.7 * 0.45) : Infinity;
+    const dist = Math.min(caps[k], world === 'medieval_kitchen' ? Math.min(dist0, half / Math.max(0.05, Math.sin(ya)) / pc, 7.4 / Math.cos(ya) / pc, (3.0 - 0.3) / Math.max(0.05, Math.sin(Math.max(0, f.pitch) * Math.PI / 180))) : dist0);
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroFocus ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
@@ -768,6 +771,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   for (let pass = 0; pass < 3; pass++) for (const n of framingRepeats({beats: out})) {
     const sh = out[n - 1].shot; sh.yaw = -(sh.yaw ?? 0) + (pass + 1) * 25; sh.dist = r(sh.dist * (pass % 2 ? 0.6 : 1.6)); delete sh.preset;
     if (world === 'medieval_kitchen') sh.dist = Math.min(sh.dist, 4.5); // still inside the room
+    sh.dist = Math.min(sh.dist, caps[n - 1]); // still inside the cave
   }
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
   // one light mood for the whole video (user, 2026-11-30: the per-beat light switch read as unrelated places); beats differ by camera only
