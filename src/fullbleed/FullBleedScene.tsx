@@ -423,7 +423,8 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   const heroTop = h * 0.62 + (groundY - 0.825 * hs - h * 0.62) * 1.12;
   const showHook = !!hook && tall && !hasCallouts && !versus && scene.type !== 'big_number';
   // 16:9 talk beat: rule of thirds, the hero on the right third and the key phrase as a side title on the left (a centred object left both sides empty)
-  const sideTitle = !tall && plan.layout === 'hero' && scene.type === 'talk' && !scene.stockFile;
+  const popWord = scene.pop?.text ?? kineticWord(scene.narration, scene.emphasis, plan.headline ?? scene.shot?.label);
+  const sideTitle = !scene.pop?.off && !tall && plan.layout === 'hero' && scene.type === 'talk' && !scene.stockFile;
   const hx = hasCallouts && !tall ? w * 0.7 : sideTitle ? w * 0.66 : w / 2;
   const sweepX = (((t * 0.32) % 1.7) - 0.35) * w;
   return (
@@ -477,7 +478,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
           });
         })}
       </div>
-      {lay === 'kinetic' && !showHook && (() => { const top = tall ? h * 0.115 : h * 0.08, {fs, lines} = fitText(kineticWord(scene.narration, scene.emphasis, plan.headline ?? scene.shot?.label).toUpperCase(), w * 0.84, (tall ? heroTop - 30 : h * 0.3) - top, Math.min(w * 0.18, 220), 1), e2 = easeOut((t - 0.1) / 0.3); return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top, textAlign: 'center', fontFamily: DISPLAY, fontSize: fs, lineHeight: 1, color: '#fff', textShadow: `0 8px 0 ${accent}, 0 18px 40px rgba(0,0,0,0.55)`, WebkitTextStroke: '4px rgba(0,0,0,0.3)', opacity: e2, transform: `scale(${0.7 + 0.3 * e2}) rotate(${-2 * e2}deg)`}}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>; })()}
+      {lay === 'kinetic' && !showHook && !scene.pop?.off && (() => { const top = tall ? h * 0.115 : h * 0.08, {fs, lines} = fitText(popWord.toUpperCase(), w * 0.84, (tall ? heroTop - 30 : h * 0.3) - top, Math.min(w * 0.18, 220), 1), e2 = easeOut((t - 0.1) / 0.3); return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top, textAlign: 'center', fontFamily: DISPLAY, fontSize: fs, lineHeight: 1, color: '#fff', textShadow: `0 8px 0 ${accent}, 0 18px 40px rgba(0,0,0,0.55)`, WebkitTextStroke: '4px rgba(0,0,0,0.3)', opacity: e2, transform: `scale(${0.7 + 0.3 * e2}) rotate(${-2 * e2}deg)`}}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>; })()}
       {showHook && <HookOverlay text={hook!} t={t} w={w} h={h} top={h * 0.115} bottom={heroTop - 30} accent={accent} />}
       {/* the moving glint belongs to the drawn set; on a photo it read as a lens fake and broke the still-photo check (wr-lightning3 beat 7) */}
       {!scene.stockFile && <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', mixBlendMode: 'screen', background: 'linear-gradient(105deg, rgba(255,255,255,0) 40%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0) 60%)', transform: `translateX(${sweepX}px)`, width: w * 0.9}} />}
@@ -507,7 +508,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
         const perm = tall ? rows.map((_, i) => i) : uncross(rows.map(r => [r.x + r.wp, r.yy + size * 0.8]), rows.map(r => [r.tx, r.ty]));
         return rows.map((r, i) => <Callout key={i} text={r.txt} t={t} at={r.at} x={r.x} y={r.yy} tx={rows[perm[i]].tx} ty={rows[perm[i]].ty} size={size} accent={accent} align={tall || onFootage ? 'down' : 'left'} maxW={maxW} hp={tall && !onFootage && i === rows.length - 1 ? hOf(r.txt) - size * 0.5 : undefined} />);
       })()}
-      {sideTitle && (() => { const kw = kineticWord(scene.narration, scene.emphasis, plan.headline ?? scene.shot?.label).toUpperCase().slice(0, 28), e2 = easeOut((t - 0.15) / 0.35), fs = Math.min(h * 0.13, (w * 0.4) / (Math.max(4, ...kw.split(/\s+/).map(x => x.length)) * 0.62));
+      {sideTitle && (() => { const kw = popWord.toUpperCase().slice(0, 28), e2 = easeOut((t - 0.15) / 0.35), fs = Math.min(h * 0.13, (w * 0.4) / (Math.max(4, ...kw.split(/\s+/).map(x => x.length)) * 0.62));
         return <div style={{position: 'absolute', left: w * 0.06, width: w * 0.42, top: h * 0.2, fontFamily: DISPLAY, fontSize: fs, lineHeight: 1.02, color: '#fff', textShadow: `0 6px 0 ${accent}, 0 16px 36px rgba(0,0,0,0.5)`, opacity: e2, transform: `translateX(${(1 - e2) * -40}px)`}}>{kw}<div style={{marginTop: fs * 0.25, height: fs * 0.12, width: `${60 * easeOut((t - 0.35) / 0.4)}%`, background: accent, borderRadius: fs * 0.06}} /></div>; })()}
       {techBanner(scene, plan) && !showHook && !sideTitle && <Notification {...notice(scene.narration)} t={t} w={w} h={h} />}
       {/* reaction after the detail: in a beat with sub-shots the character enters on the last one (wide -> close -> reaction) */}

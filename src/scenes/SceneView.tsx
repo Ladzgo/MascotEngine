@@ -106,7 +106,7 @@ export const SceneView: React.FC<{
   const flip = !!toward && !!poseDir && poseDir !== toward;
   const talking = words.some(w => t >= w.start && t <= w.end);
   // callout word: first emphasis word, else a number, else the longest content word (never a stopword tail like "or two")
-  const keyword = pickKeyword(scene.narration, scene.emphasis);
+  const keyword = scene.pop?.off ? '' : scene.pop?.text ?? pickKeyword(scene.narration, scene.emphasis);
   return (
     <>
     {scene.art && (

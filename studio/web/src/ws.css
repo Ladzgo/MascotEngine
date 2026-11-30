@@ -146,3 +146,19 @@
 .eng-card figcaption button{border:1px solid var(--line,#8884);background:none;border-radius:6px;padding:2px 7px;cursor:pointer;color:inherit}
 .eng-card figcaption button[aria-pressed=true]{background:var(--ep,#2e6fdb);color:var(--on-ep,#fff)}
 .eng-card small{display:block;padding:0 4px 4px;font-size:11px}
+
+/* Video editor (VideoEditor) */
+.ved{display:flex;flex-direction:column;gap:10px;padding:14px;margin-top:12px}
+.ved-tl{display:flex;flex-direction:column;gap:4px;overflow-x:auto}
+.ved-row{display:flex;align-items:stretch;gap:6px;min-width:560px}
+.ved-name{width:58px;flex:none;font-size:11px;opacity:.7;align-self:center}
+.ved-lane{display:flex;gap:2px;flex:1}
+.ved-cell{flex-basis:0;min-width:22px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;padding:5px 4px;border:1px solid var(--line,#8884);border-radius:5px;background:none;color:inherit;cursor:pointer;position:relative}
+.ved-cell.on{border-color:var(--ep,#2e6fdb);background:color-mix(in srgb,var(--ep,#2e6fdb) 18%,transparent)}
+.ved-cell.off{opacity:.45;text-decoration:line-through}
+.ved-cell.dirty::after{content:'';position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:#c98600}
+.ved-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;align-items:end}
+.ved-form label{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.ved-form label.chk{flex-direction:row;align-items:center;gap:6px}
+.ved-form input:not([type=checkbox]),.ved-form select{padding:6px 8px;border-radius:6px;border:1px solid var(--line,#8884);background:transparent;color:inherit}
+.ved-line{grid-column:1/-1;margin:0;font-size:13px}
