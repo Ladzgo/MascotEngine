@@ -40,7 +40,7 @@ export function syncScripts(r: Remote, log: (m: string) => void = console.log): 
   const now = listFiles('scripts/blender'), files = changedFiles(now, prev);
   if (!files.length) return;
   log(`remote: sending ${files.length} file(s) of scripts/blender to ${r.host}`);
-  const tar = spawnSync('tar', ['-czf', '-', '-C', ROOT, ...files], {maxBuffer: 1 << 31});
+  const tar = spawnSync('tar', ['-czf', '-', '-C', ROOT, ...files], {maxBuffer: 2 ** 31});
   if (tar.status !== 0) throw new Error(`tar failed: ${String(tar.stderr).slice(0, 200)}`);
   // cmd.exe (Windows OpenSSH default shell): mkdir errors when it exists, so silence it; bsdtar ships with Windows 10+
   const x = ssh(r, `mkdir ${r.dir} 2>nul & tar -xzf - -C ${r.dir}`, tar.stdout);
