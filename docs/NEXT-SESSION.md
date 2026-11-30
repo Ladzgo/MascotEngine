@@ -16,6 +16,60 @@ Szabályok:
 
 ## 0. A user most a Studióban (localhost:4177) maga próbál videót generálni. ELŐSZÖR kérdezd meg, mi lett az eredmény (mi tetszett, mi nem), és abból priorizálj.
 
+# MESTERTERV – lépésről lépésre
+Sorrendben haladj. Minden lépés: megcsinálod → `npx tsc --noEmit -p .` + `npm test` → commit + push → 1-2 mondat a usernek (mi változott, hol nézze meg). Egy lépés = egy commit. A "Kész, ha" feltétel nélkül a lépés nincs kész. A háttér-részletek a lenti 1-3. fejezetekben.
+Párhuzamosítás: a main viszi a HANG + Studio-bug + redesign vezetését; A ügynök: commentary + Studio funkciók (studio/); C ügynök: 3D + vígjáték. Redesign alatt A NEM nyúl studio/web-hez (ütközés), csak a szerverhez.
+
+## FÁZIS 1 – A user próbájának eredménye (main, 5 perc)
+1.1 Kérdezd meg: melyik csatornán, milyen videót generált, mi lett (hang, kép, felirat, hiba?). Ha hibát kapott: `episodes/<id>/` + Studio log alapján javítsd ELSŐKÉNT (ez blokkolja a user saját használatát).
+1.2 Ha a videó elkészült: `npm run qa -- <id>`, eredmény + útvonal a usernek.
+
+## FÁZIS 2 – Studio Queue bug (main, kicsi)
+2.1 `studio/web/src/Queue.tsx`: a drafting munka (ugyanaz a forrás, mint `TopBar.tsx:27` `api.running().drafting`) külön "Writing script" sorként a Running blokkban: cím, lépés ("part 1 of 3"), Open gomb. Üres állapot csak ha se render, se drafting.
+2.2 Recent duplikátum (ep017 kétszer): nézd meg a szerver queue-history forrását (`studio/server.ts`), episode+mód szerint egyet mutasson (a legutóbbit).
+Kész, ha: szkriptírás közben a Queue oldal mutatja a munkát; teszt a server.test.ts-ben a duplikátum-szűrésre.
+
+## FÁZIS 3 – Csatornánkénti hang (main, HANG sáv)
+3.1 A/B: q3 (hype) és q4 (deadpan) mp3 -14 LUFS-ra → feltenni az 5. kör oldalára (Artifact `read` az URL-re, aztán publish ugyanoda), user jóváhagyja a 4 hang ↔ csatorna párosítást (lenti tábla). Ha valamelyik nem jó: `scripts/tts/voiceDesign.py` új leírással, 2-3 jelölt.
+3.2 Qwen3 Base klón próba (scratchpad): `mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16`, ref_audio = `data/voices/designs/q1.wav`, ref_text = `ref_text.txt`, másik szöveggel (pl. cm-forge 3 sora). Ellenőrizd: ugyanaz a hang 3 külön hívásban? Ha nem elég stabil: 0.6B Base vagy VoxCPM2/Chatterbox klón ugyanazzal a reffel; user dönt fülre.
+3.3 `scripts/tts/bridge.py`: `qwen` ág (mlx-venv python, modell egyszer betöltve, szegmensenként generate ref_audio+ref_text-tel; sebesség ≠1 → ffmpeg `atempo`).
+3.4 `src/pipeline/neural.ts`: `NeuralName` += 'qwen'; `qwenPy()` (data/models/mlx-venv/bin/python); `neuralStatus('qwen')`; `styleVoice` regex `qwen:[a-z0-9-]+`; `qwenVoice()` olvassa `data/voices/<név>.json` {ref, ref_text, design}; `VOICE_RATE.qwen`; a `voiceTogether` minden "egészben generáló" engine-re (chatterbox, qwen) – nevezd át/általánosítsd, a cache-kulcs tartalmazza a ref-et.
+3.5 `src/pipeline/tts.ts` `getEngine`: `case 'qwen'`; `src/pipeline/cli.ts:65`: engine = `--engine` ?? hang-id előtag (`qwen:`/`chatterbox:`) ?? 'auto'. Studio ugyanígy (keresd, hol hívja a szerver a tts-t).
+3.6 `data/voices/{storyteller,magnetic,hype,deadpan}.json` + a wav-ok áthelyezése/hivatkozása; `channels/<id>/channel.json` `style.voice` beállítása (how-it-works=qwen:storyteller, curious+default=qwen:magnetic, commentary epizódok=qwen:hype, comedy=qwen:deadpan). Ellenőrizd, hogy a draft/új videó a csatorna `style.voice`-t az epizódba viszi (src/draft, studio/server.ts) – ha nem, ott pótold (A sáv fájl → egyeztess, vagy a main csinálja amikor A nem fut).
+3.7 Próba: bl-window újragenerálása qwen:storyteller-rel (ügynökök leállítva!), `npm run render -- bl-window --final`, `npm run qa -- bl-window`, user meghallgatja. Utána egy commentary (cm-forge, qwen:hype).
+3.8 `docs/TTS.md`: mlx-audio, qwen engine, egészben-generálás tanulsága, hang ↔ csatorna tábla. Teszt: `qwenVoice` json-olvasás + engine-választás a hang-id-ből (unit).
+Kész, ha: két különböző csatorna videója két különböző, stabil hanggal szól, a user jóváhagyta.
+
+## FÁZIS 4 – Függő renderek (main egyedül, ügynökök leállítva)
+4.1 bl-window final (új hang + 6/11 újrarender), 4.2 cm-forge final, 4.3 bl-rivet (beatek ellenőrzése a loosen után, hiányzók renderelése, final; `old-nohands.frames` törlése ha kész), 4.4 cg-flight Blender beatek befejezése + final. Mindegyiknél QA + útvonal + idő a usernek.
+
+## FÁZIS 5 – Frontend redesign (main vezeti; részletek: 2c fejezet)
+5.1 Kutatás: impeccable + design-taste-frontend SKILL.md; arcmarumo.com és flowai.studio élőben (claude-in-chrome/playwright-cli): képernyőkép, a loading screen felvétele GIF-ben, mikro-interakciók listája. Kérdezd meg a usert, ha a loading screen forrása kétséges.
+5.2 Design-irány dokumentum `docs/DESIGN.md`: színtokenek (sötét alap + 1 akcent), betűk (display serif / sans / mono / pixel – ingyenes Google/open fontok), térközök, mozgás-szabályok (időtartamok, easing, `prefers-reduced-motion`), komponens-lista. 1 statikus prototípus-képernyő (pl. Queue) → user jóváhagyja, CSAK utána tovább.
+5.3 Tokenek + alap: `studio/web/src/styles.css`, `data.css`, `ws.css`, `theme.ts` átírása tokenekre (régi kék/aláhúzott link stílusok törlése).
+5.4 Loading screen: `studio/web/src/Loading.tsx` (VHS/CRT: timecode, szemcse, statikus zaj, "Loading" – a ref alapján, saját kivitelben), reduced-motion változat.
+5.5 Váz: `Rail.tsx`, `TopBar.tsx` (timecode óra, Jobs chip új stílusban), `App.tsx` layout.
+5.6 Oldalanként (mindegyik külön commit + képernyőkép a usernek): Queue → Library → NewVideo → Player/Workspace/Storyboard → Pipeline → Ideas/Calendar → Channels → Settings/Onboarding → Analytics/Clipper/Publish.
+5.7 Ellenőrzés: playwright-cli képernyőképek 4188-on (világos+sötét, 1440 px + mobil szélesség), `web-design-guidelines` audit (fókusz, kontraszt, billentyűzet), régi CSS-maradványok törlése.
+Kész, ha: a user minden fő oldalt látott és elfogadta; nincs régi stílus.
+
+## FÁZIS 6 – Tartalom-minőség (ügynökök, a fázisokkal párhuzamosan)
+C ügynök (3D + vígjáték), sorrendben: 6.1 bl-rivet/cg-flight beatek befejezése; 6.2 minden beat más shot/fény/környezet (a planner ellenőrizze és tiltsa az ismétlést); 6.3 animáció a sor jelentéséhez kötve (ige → akció táblázat bővítése, stills-szel ellenőrizve); 6.4 több PBR anyag/prop variáció; 6.5 vígjáték: több különböző gag-típus a backfire-láncban; 6.6 bl-bunker/foilcabin/manhole/bridgejoint planjei.
+A ügynök (commentary), sorrendben: 6.7 `--mix` éles próba egy erős témán (pl. extrém időjárás, gyári megaszerkezetek, állati szuperképességek – CC BY, harmadik fél nélkül), hook az 1. mp-ben, ~1.2 s vágás mozgásra; 6.8 szkriptig, final rendert a main; 6.9 néma QA Groq-on (`qa:meaning --mute-only`); 6.10 a vision peek pontszámába "scroll-stop" erősség súlyozása.
+
+## FÁZIS 7 – App-funkciók (A ügynök a szerver/logika, a main a UI-t a redesign stílusában; részletek: 3. fejezet)
+7.1 Hangválasztó + előhallgatás csatornánként (Channels oldal), "új hang leírásból" (voiceDesign → 3 jelölt → mentés data/voices).
+7.2 Erőforrás-őr + egységes munkasor: Blender/Remotion/TTS/Ollama sorban, szabad RAM-küszöb, haladás + ETA a Queue-n; Ollama `keep_alive: 0`.
+7.3 Egygombos "Make video" csatornánként (ötlet→szkript→hang→kép→render→QA), lépésenként megállítható, a végén QA-riport + lejátszó.
+7.4 Beat-szintű javítás a lejátszóban: "nem jó" + megjegyzés → csak az a beat (szöveg/hang/kép) generálódik újra.
+7.5 Commentary forrásböngésző: peek képkockák rácsban, jóváhagy/eldob, mix összeállítás, licenc + jóváírás.
+7.6 Zene + SFX formátumonként (CC0) ducking-gal; thumbnail a legjobb képkockából + cím.
+7.7 YouTube feltöltés ütemezve (Data API, ingyenes) + analitika vissza (hook-megtartás).
+Mindegyik: user-teszt a Studióban, utána a következő.
+
+## FÁZIS 8 – Később
+Long form 16:9 csak ha a Shortok stabilan jók; más nyelv csak ha a user kéri.
+
 ## 1. HANG – állapot (2026-11-30)
 - A user ítélete: chatterbox egyben generált bekezdés (M1, exaggeration 0.5 / cfg 0.5) "jó", de a referencia-felolvasó "túl öreges"; "sokkal attraktívabb, karakteresebb hang kell". Utána: "most már jó a hang" + **"mivel több csatorna, több hang kell, és videótípusonként változzon a hang"**.
 - Tanulság: mondatonkénti/tagmondatonkénti generálás = AI-hangzás (minden mondat újrakezdi a dallamot). Egy bekezdés egyben = jó. Kész: `d22cd5e` a chatterbox 300 karakteres jelenetcsoportokat egyben mond fel és a whisper szóidőknél vágja szét (`voiceTogether`, `sceneGroups` + teszt). Valós epizódon még NEM futott.
