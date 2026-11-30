@@ -18,6 +18,8 @@ if (-not (Test-Path $file) -or -not (Select-String -Path $file -SimpleMatch $Mac
 if ($isAdmin) { icacls $file /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F' | Out-Null }
 
 Write-Host '3/5 Blender 5.3 and ffmpeg (winget, free)'
+$ErrorActionPreference = 'Continue'  # a package that is already installed or a winget hiccup must not stop the rest
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Write-Warning 'winget is missing: install "App Installer" from the Microsoft Store, then run this script again' }
 winget install --id BlenderFoundation.Blender --version 5.3.0 -e --accept-source-agreements --accept-package-agreements --silent
 winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements --silent
 
@@ -27,5 +29,5 @@ Write-Host '   -> open Tailscale from the Start menu and sign in with the SAME a
 
 Write-Host '5/5 Check'
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
-if (Test-Path $blender) { & $blender -v | Select-Object -First 1 } else { Write-Warning "Blender not found at $blender: set BLENDER_REMOTE_BIN on the Mac to its path" }
+if (Test-Path $blender) { & $blender -v | Select-Object -First 1 } else { Write-Warning "Blender not found at ${blender} - set BLENDER_REMOTE_BIN on the Mac to its path" }
 Write-Host "Done. PC user name: $env:USERNAME   Tailscale name: run 'tailscale status' after signing in."
