@@ -46,3 +46,31 @@ Először olvasd el: `docs/NEXT-SESSION.md` (a végén az esti ROADMAP a jóváh
   5. Élő munkaszámláló a felső sávban.
   6. Hover-videóelőnézet a kazettákon.
   7. Megtervezett üres állapotok.
+
+**FŐ CÉL: maga a videógenerálás minősége (a user szerint ez a legfontosabb, rengeteg van még hátra)**
+Minden körben legyen legalább egy sáv, amelyik közvetlenül a kész videót teszi jobbá. Ezek a felületi funkciók mellett futnak, nem utánuk.
+- **Élethűbb grafika:**
+  - PBR anyagok, jobb fények (HDRI, volumetrika, bloom), mélységélesség, mozgási elmosódás, színkorrekció.
+  - Részletes CC0 modellek és textúrák (Poly Haven, ambientCG, Quaternius, Kenney).
+  - Egy epizód = egy egységes világ.
+- **Élethűbb mozgás:**
+  - Easing, másodlagos mozgás, súly és lendület.
+  - Fizika (rigid body, cloth, részecskék).
+  - Kameramozgás: dolly, kézi remegés, parallax, motivált vágás mozgásra.
+- **Karakterek:**
+  - Kifejezőbb riggelt figurák: arcmimika, szájmozgás a hangra, gesztusok, ritmusra ülő gag-időzítés.
+  - Visszatérő hős karakter csatornánként.
+- **Elemek:**
+  - Kinetikus tipográfia, infografikák, nyilak és kiemelések.
+  - Ikonikus hős-kellékek, átmenetek, SFX-re szinkronizált effektek.
+- **Profibb vágás:**
+  - Hook az első 1 mp-ben, kb. 1–1,5 mp-es motivált vágások, J/L-vágások, beat-re vágás a zenére, pattern interrupt.
+  - Feliratstílus (caption-styling skill).
+  - Hangkeverés: ducking, SFX, zene.
+  - Visszatérő loop a végén.
+- **Hang:** természetesebb hangsúly és tempó, érzelemcímkék, kevesebb robothang.
+- **Mérés:**
+  - Minden javítás után QA (mute-teszt, tempó, vizuális változatosság).
+  - Állókép-ellenőrzés: egy hely, egy hangulat.
+  - A user saját szemével nézze meg a végeredményt. Őszinte minőségi léc: ne mondd jobbnak, ha nem az.
+- **Referenciák:** a docs/REF-*.md fájlok és a memória (3D nem stock, változatos, de egy világ, comedy ref G).
