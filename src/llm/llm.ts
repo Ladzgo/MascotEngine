@@ -174,6 +174,11 @@ async function rankOpenAiModels(p: keyof typeof OPENAI_COMPAT, key: string): Pro
   ranked.set(ck, out);
   return out;
 }
+/** Pure: seconds from Groq's "Please try again in 1m5.664s" / "in 7.2s" / "in 850ms" (0 when absent). */
+export const retryIn = (msg: string): number => {
+  const m = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?(?:([\d.]+)ms)?/.exec(msg);
+  return m ? Math.ceil(+(m[1] ?? 0) * 3600 + +(m[2] ?? 0) * 60 + +(m[3] ?? 0) + +(m[4] ?? 0) / 1000) : 0;
+};
 /** Groq (gsk_ keys, free tier), Cerebras (csk- keys, free tier) and OpenRouter speak the OpenAI chat format. */
 async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages: ChatMsg[], json: boolean, env: NodeJS.ProcessEnv, stageModel?: string): Promise<string> {
   const c = OPENAI_COMPAT[p], key = env[c.key]?.trim();
@@ -193,14 +198,15 @@ async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages
       // extractJson anyway, so retry once without JSON mode and with room to finish instead of falling back to a weak local model
       if (res.status === 400 && json && !relaxed && /json_validate_failed|Failed to validate JSON/.test(await res.clone().text().catch(() => ''))) { body = mk(false, 8192); relaxed = true; attempt--; continue; }
       if (res.status !== 429 || attempt === 3) break;
-      const daily = /per day|\b(?:TPD|RPD)\b/i.test(await res.clone().text().catch(() => ''));
-      if (daily) break;
-      const after = Number(res.headers.get('retry-after'));
-      await sleep(env.LLM_RETRY_MS ? Number(env.LLM_RETRY_MS) : Math.min(60, after > 0 ? after + 1 : 5 * (attempt + 1)) * 1000);
+      // the day limit is a rolling 24 h window: "Used 199339, Requested 813, try again in 1m5s" frees up in a minute, so only a long wait means spent
+      const msg = await res.clone().text().catch(() => ''), after = Number(res.headers.get('retry-after')) || retryIn(msg);
+      if (/per day|\b(?:TPD|RPD)\b/i.test(msg) && !(after > 0 && after <= 120)) break;
+      await sleep(env.LLM_RETRY_MS ? Number(env.LLM_RETRY_MS) : Math.min(125, after > 0 ? after + 1 : 5 * (attempt + 1)) * 1000);
     }
     if (res!.status !== 429) break; // 429 on this model: its quota is used up, try the next one
   }
-  if (res!.status === 429) throw new Error(`${c.name} free quota reached for every model, try later`);
+  // Groq's own words say which limit (TPD/RPD/TPM, used vs limit): without them a big request that does not fit today's rest looks like a spent quota
+  if (res!.status === 429) throw new Error(`${c.name} free quota reached for every model, try later (${models.at(-1)}: ${(await res!.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)})`);
   if (res!.status === 401 || res!.status === 403) throw new Error(`${c.name} rejected the key (HTTP ${res!.status}). Check it is copied completely.`);
   if (!res!.ok) throw new Error(`${c.name} HTTP ${res!.status}: ${(await res!.text()).slice(0, 200)}`);
   const text = ((await res!.json()) as any).choices?.[0]?.message?.content;

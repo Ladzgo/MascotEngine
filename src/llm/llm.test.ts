@@ -1,6 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chat, resolveProvider, extractJson, pickModel, pickGemini, testProvider} from './llm.js';
+import {chat, resolveProvider, extractJson, pickModel, pickGemini, testProvider, retryIn} from './llm.js';
+
+test('retryIn reads Groq wait times (a rolling-window TPD 429 that frees in a minute is not a spent quota)', () => {
+  assert.equal(retryIn('tokens per day (TPD): Limit 200000, Used 199339, Requested 813. Please try again in 1m5.664s. Need more'), 66);
+  assert.equal(retryIn('Please try again in 7.2s'), 8);
+  assert.equal(retryIn('Please try again in 850ms'), 1);
+  assert.equal(retryIn('Please try again in 2h3m'), 7380);
+  assert.equal(retryIn('no hint'), 0);
+});
 
 const realFetch = globalThis.fetch;
 process.env.OLLAMA_LOCK_FILE ??= `${(await import('node:os')).tmpdir()}/ollama-llm-test-${process.pid}.lock`; // a real draft holding data/ollama.lock made the mocked chat tests wait 15 min

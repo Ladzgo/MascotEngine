@@ -52,7 +52,7 @@ export function parseMute(j: any, nLines: number): MuteVerdict {
 export async function muteJudge(client: Client, shots: string[], lines: string[], o: {model?: string; runs?: number; retries?: number; waitMs?: number; log?: (m: string) => void; fallback?: {client: Client; model: string}} = {}): Promise<MuteVerdict & {model: string; scores: number[]}> {
   try { return await judgeRuns(client, o.model ?? STAGE_MODELS.judge, shots, lines, o); } catch (e) {
     if (!o.fallback || !isQuota(e)) throw e;
-    o.log?.(`mute judge: ${(e as Error).message.slice(0, 80)}; judging on ${o.fallback.model} instead`);
+    o.log?.(`mute judge: ${(e as Error).message.slice(0, 400)}; judging on ${o.fallback.model} instead`);
     return judgeRuns(o.fallback.client, o.fallback.model, shots, lines, o);
   }
 }
