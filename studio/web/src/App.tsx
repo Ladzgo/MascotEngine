@@ -6,13 +6,13 @@ import {NewVideo} from './NewVideo';
 import {Overview} from './Overview';
 import {Toasts} from './toast';
 import {Palette} from './Palette';
-import {Rail} from './Rail';
+import {SubNav} from './Rail';
 import {Settings} from './Settings';
 import {ShortcutSheet, useGlobalShortcuts} from './Shortcuts';
 import {TopBar, useJobs} from './TopBar';
 import {PAGE_LABEL, STEP_LABEL, hasPage, nextStep, optionalPages, setRoute, useRoute, type RouteInput} from './router';
 import {t, useLang} from './i18n';
-import {Loading} from './Loading';
+import {BootScreen, Loading} from './Loading';
 
 // rarely visited pages load on demand (smaller first bundle)
 const lazyNamed = <T extends React.ComponentType<any>>(f: () => Promise<Record<string, unknown>>, n: string) => React.lazy(() => f().then(m => ({default: m[n] as T})));
@@ -125,12 +125,13 @@ export function App() {
   return (
     <div className="app" key={lang}>
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
-      <Rail route={route} chans={chans} />
-      <TopBar route={route} chans={chans} epTitle={ep?.title} epChannel={ep?.channel} jobs={jobs} onPalette={openPalette} />
+      <TopBar route={route} chans={chans} jobs={jobs} onPalette={openPalette} />
+      <SubNav route={route} epTitle={ep?.title} />
       {body}
       <Palette open={pal} onClose={() => setPal(false)} eps={eps} chans={chans} ch={route.ch} onHelp={() => setHelp(true)} />
       <ShortcutSheet open={help} onClose={() => setHelp(false)} />
       <Toasts />
+      <BootScreen ready={epsLoaded || !!err} />
     </div>
   );
 }

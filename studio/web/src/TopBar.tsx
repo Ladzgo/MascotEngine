@@ -1,7 +1,8 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {api, type ChannelRow, type JobState, type QueueItem} from './api';
-import {PAGE_LABEL, STEP_LABEL, hashFor, type Route} from './router';
-import {Search} from './icons';
+import {hashFor, type Route} from './router';
+import {Plus, Search} from './icons';
+import {Rail} from './Rail';
 import {t} from './i18n';
 
 // ---- jobs ----
@@ -93,22 +94,16 @@ function useModalLite(pop: React.RefObject<HTMLElement | null>, open: boolean, c
   }, [open, close, wrap, pop]);
 }
 
-// ---- top bar ----
-export function TopBar({route, chans, epTitle, epChannel, jobs, onPalette}: {route: Route; chans: ChannelRow[]; epTitle?: string; epChannel?: string; jobs: Jobs; onPalette: () => void}) {
+// ---- top bar: deck nav (places, timecode, channel), search, new video, jobs ----
+export function TopBar({route, chans, jobs, onPalette}: {route: Route; chans: ChannelRow[]; jobs: Jobs; onPalette: () => void}) {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const chId = route.page === 'ep' && epChannel ? epChannel : route.ch;
-  const chName = chId === 'all' ? 'All channels' : chans.find(c => c.id === chId)?.name ?? chId;
-  const crumbs: {label: string; href?: string}[] = [{label: chName, href: hashFor({page: 'today', ch: chId})}];
-  if (route.page === 'ep') { crumbs.push({label: epTitle ?? route.ep ?? 'Episode', href: route.step ? hashFor({page: 'ep', ep: route.ep, ch: route.chRaw}) : undefined}); if (route.step) crumbs.push({label: t(STEP_LABEL[route.step])}); }
-  else crumbs.push({label: t(PAGE_LABEL[route.page])});
   return (
     <header className="top">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <ol>{crumbs.map((c, i) => <li key={i} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.href && i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span>{c.label}</span>}</li>)}</ol>
-      </nav>
+      <Rail route={route} chans={chans} rec={!!(jobs.running || jobs.drafting)} />
       <button type="button" className="pal-btn" onClick={onPalette} aria-keyshortcuts="Control+K Meta+K" aria-label="Search and commands">
-        <Search size={15} /><span className="pal-ph">Search or run a command</span><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
+        <Search size={14} /><span className="pal-ph">{t('Search')}</span><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
+      <a className="btn primary sm new-btn" href={hashFor({page: 'new', ch: route.ch})}><Plus size={14} />{t('New video')}</a>
       <JobsChip jobs={jobs} />
     </header>
   );

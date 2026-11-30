@@ -27,7 +27,7 @@ export const HU: Record<string, string> = {
   // Pipeline / Calendar / Analytics / Clipper / Publish
   'Every idea and episode by stage': 'Minden ötlet és epizód szakaszonként', in: 'ebben:', Idea: 'Ötlet', scene: 'jelenet', scenes: 'jelenet', Voiced: 'Felmondva',
   'No open ideas.': 'Nincs nyitott ötlet.', 'No episode is waiting on voice.': 'Egy epizód sem vár hangra.', 'Nothing voiced and unrendered.': 'Nincs felmondott, renderelésre váró epizód.', 'Nothing rendered, awaiting publish.': 'Nincs renderelt, kiadásra váró epizód.', 'Nothing published yet.': 'Még nincs kiadott epizód.',
-  'Open library': 'Könyvtár megnyitása', 'Open calendar': 'Naptár megnyitása', 'Open pipeline': 'Folyamat megnyitása', 'Open': 'Megnyitás',
+  'Open library': 'Könyvtár megnyitása', 'Open calendar': 'Naptár megnyitása', 'Open pipeline': 'Folyamat megnyitása', 'Open': 'Megnyitás', Loading: 'Betöltés', Studio: 'Stúdió', 'All channels': 'Minden csatorna', 'Dark mode': 'Sötét mód', 'Light mode': 'Világos mód', Tapes: 'Kazetták', Section: 'Szakasz', Make: 'Készítés', Start: 'Kezdés',
   'Which scene types keep viewers, and which hooks hold them. Needs YouTube Studio exports.': 'Mely jelenettípusok tartják meg a nézőket, és mely felvezetők. YouTube Studio exportot igényel.',
   'How to import': 'Az importálás menete', 'No retention data yet': 'Még nincs megtartási adat',
   'After a video has been public for a few days, export its numbers from YouTube Studio and import them here.': 'Miután egy videó pár napja nyilvános, exportáld a számait a YouTube Studióból, és importáld ide.',
