@@ -518,7 +518,7 @@ def stage_mesh(mb, o, s):
         for _ in range(9):
             x, y = rr.uniform(-X * 0.4, X * 0.4), rr.uniform(-R * 0.8, R * 0.8)
             if not busy(x, y): mb.box(patch, [rr.uniform(0.8, 2.5), rr.uniform(0.6, 1.6), 0.006], T(x, y, 0.003) @ RZ(rr.uniform(-8, 8)))
-        for _ in range(18):
+        for _ in range(0 if spec.get('toon') else 18):  # hairline cracks read as scribbles in the cartoon look
             x, y = rr.uniform(-X * 0.4, X * 0.4), rr.uniform(-R * 0.9, R * 0.9); pts = [(x, y, 0.002)]
             for _ in range(6): x += rr.uniform(-0.25, 0.4); y += rr.uniform(-0.2, 0.2); pts.append((x, y, 0.002))
             mb.sweep(crack, pts, 0.004, rsegs=4)

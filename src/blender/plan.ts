@@ -76,7 +76,9 @@ export type PropKind = keyof typeof PROPS;
 export const MAT_VARIANTS: Partial<Record<PropKind, string[]>> = {
   box: ['wood', 'dark_wood', 'corrugated'], pipe: ['steel', 'galvanized', 'rust', 'copper'], cylinder: ['steel', 'galvanized', 'painted_steel', 'rust'],
   sheet: ['aluminium', 'galvanized', 'matte_alu'], manhole: ['cast_iron'], door: ['steel', 'painted_steel', 'galvanized'], spring: ['chrome', 'steel', 'painted_steel'],
-  barrel: ['painted_steel', 'rust', 'galvanized', 'plastic_yellow'], beam: ['rust', 'painted_steel', 'galvanized'], wall: ['brick', 'concrete', 'corrugated'],
+  barrel: ['painted_steel', 'rust', 'galvanized', 'plastic_yellow'], beam: ['rust', 'painted_steel', 'galvanized'], wall: ['brick', 'concrete', 'corrugated', 'plaster', 'stone'],
+  panel: ['aluminium', 'matte_alu', 'primer', 'painted_steel'], nut: ['chrome', 'galvanized', 'brass'], screw: ['chrome', 'galvanized', 'brass', 'steel'],
+  nail: ['steel', 'galvanized'], drawer: ['dark_wood', 'wood'],
 };
 export function matVariant(kind: PropKind, pid: string): string {
   const v = MAT_VARIANTS[kind];
@@ -98,7 +100,7 @@ const HeroBeat = z.object({
   /** state props added in this line; they stay for the rest of the video */
   state: z.array(z.enum(HERO_STATES)).optional(),
   /** cartoon gag on him this line (compilePlan builds it from existing parts): flattened, whirling, shot skywards, shivering, blast, stars */
-  gag: z.enum(['squash', 'spin', 'launch', 'shiver', 'boom', 'dizzy']).optional().catch(undefined),
+  gag: z.enum(['squash', 'spin', 'launch', 'shiver', 'boom', 'dizzy', 'bounce', 'tumble', 'stretch']).optional().catch(undefined),
 });
 export type Gag = NonNullable<z.infer<typeof HeroBeat>['gag']>;
 export const SHOTS = ['wide', 'medium', 'close', 'macro', 'overhead', 'low', 'section', 'dutch'] as const;
@@ -144,7 +146,7 @@ Use a NEW small set for nearly every line (up to 24 sets; stages room, street, w
 "hero": {"pose": ${Object.keys(HERO_POSES).join('|')}, "near": "<prop id in that line's set>", "how": "beside|front|on|in|hang|swim", "go": [x, y, z] metres travelled (optional), "arc": jump height (optional), "turn": yaw degrees (optional), "state": ["spiral_eyes"|"headband"|"wet"] added from this line on}
 and "focus": "hero" when the line is about what he does. Inserts: a "phone" / "card" prop with "text" (lock screen, passport, ticket) or a "gauge" with action "needle", shot macro. Locations jump = wide shot; reactions = close on the hero; never the same shot twice in a row.
 Vehicles (car, boat, ferry, helicopter, bike) "drive" / "fly"; a hero "on"/"in"/"hang" rides along. "sign" props show words (AIRPORT, 2,000 F). Big events: action "splash", a "crowd" prop.
-Every backfire needs its OWN kind of gag - never the same one twice within 4 lines: a hero "gag" (squash = flattened like a pancake, spin = whirls round, launch = shot into the sky, shiver = freezing/scared shaking, boom = blast knocks him over, dizzy = stars circle his head), a splash, a fall, a crowd, a sign, a gauge needle into the red, a phone insert, a vehicle driving off without him.`,
+Every backfire needs its OWN kind of gag - never the same one twice within 4 lines: a hero "gag" (squash = flattened like a pancake, spin = whirls round, launch = shot into the sky, shiver = freezing/scared shaking, boom = blast knocks him over, dizzy = stars circle his head, bounce = boings off the ground three times, tumble = flips head over heels, stretch = yanked tall and thin like rubber), a splash, a fall, a crowd, a sign, a gauge needle into the red, a phone insert, a vehicle driving off without him.`,
 };
 
 /** Few-shot: plans in this vocabulary for the two hand-tuned episodes (episodes/bl-rivet, bl-window: their specs were hand-written from these). */
@@ -245,6 +247,9 @@ export const VERB_GAGS: [RegExp, Gag][] = [
   [/\bfreez|\bshiver|\bcold\b|\bicy|\bshak(e|ing) with/, 'shiver'],
   [/\bdizzy|\bseeing stars|\bknocked out|\bbonk/, 'dizzy'],
   [/\bspin|\bwhirl|\btwirl|\btornado/, 'spin'],
+  [/\bbounc|\bboing|\brebound|\btrampoline/, 'bounce'],
+  [/\btumbl|\bsomersault|\bcartwheel|\bhead over heels|\bflips? over/, 'tumble'],
+  [/\bstretch|\byank|\bpulled (up|apart)|\brubber/, 'stretch'],
 ];
 const firstVerb = <T>(table: [RegExp, T][], text: string) => { const t = asserted(text); return table.find(([re]) => re.test(t))?.[1]; };
 export const verbAction = (text: string) => /\?\s*$/.test(text.trim()) ? undefined : firstVerb(VERB_ACTIONS, text);
@@ -641,10 +646,17 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'dizzy': // stars circling his head: a small spark ring spinning above him for the whole line
           objects.push({id: gfx, part: 'sparks', radius: 0.35, count: 10, loc: head, hidden: true});
           acts.push({id: gfx, do: 'show', at: [0.05, 0.07]}, {id: gfx, do: 'spin', turns: 5, at: [0.07, 0.95]}, {id: gfx, do: 'hide', at: [0.97, 0.99]}); break;
+        case 'bounce': // boing: three hops, each lower (1.2, 0.6, 0.25 m)
+          for (const [k2, hh] of [1.2, 0.6, 0.25].entries()) { const u0 = 0.1 + k2 * 0.2; acts.push({id: 'hero', do: 'move', by: [0, 0, hh], at: [r(u0), r(u0 + 0.1)]}, {id: 'hero', do: 'move', by: [0, 0, -hh], at: [r(u0 + 0.1), r(u0 + 0.2)]}); }
+          break;
+        case 'tumble': // head over heels: one flip in the air
+          acts.push({id: 'hero', do: 'move', by: [0, 0, 0.9], at: [0.15, 0.45]}, {id: 'hero', do: 'move', by: [0, 0, -0.9], at: [0.45, 0.75]}, {id: 'hero', do: 'rotate', by: [0, 360, 0], at: [0.15, 0.75]}); break;
+        case 'stretch': // yanked like rubber: tall and thin, then snaps back
+          acts.push({id: 'hero', do: 'scale', to: [0.7, 0.7, 1.6], at: [0.2, 0.4]}, {id: 'hero', do: 'scale', to: [1, 1, 1], at: [0.75, 0.88]}); break;
         default: break;
       }
       heroPos = end;
-      if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = 1.8; /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
+      if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = hb.gag === 'stretch' ? 2.9 : hb.gag === 'bounce' ? 3.0 : 1.8; /* a stretched / bouncing hero needs the headroom */ /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
     }
     // the agent: a gloved hand on the tool, or a worker on the set
     if (pb.actor === 'hand' && P(focus) && 'tool' in P(focus) && !objects.some(x => x.holds === focus)) objects.push({id: `${focus}_hand`, part: 'hand', holds: focus, length: r(h * 0.8)});

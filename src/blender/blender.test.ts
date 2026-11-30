@@ -135,6 +135,13 @@ test('blender: comedy gags - each type builds its own effect, verbs pick one, li
   assert.ok(s.objects.some(o => o.id === 'hero_shiver4' && o.part === 'shakelines') && acts[3].some(a => a.do === 'shake'));
   assert.ok(s.objects.some(o => o.id === 'hero_boom5' && o.part === 'sparks') && acts[4].some(a => a.do === 'play' && a.anim === 'Death'));
   assert.ok(s.objects.some(o => o.id === 'hero_dizzy6' && o.part === 'sparks')); // from the verb "see stars, dizzy"
+  // bounce / tumble / stretch: from the verb, built from moves, a flip and a non-uniform scale
+  const more = compilePlan(Plan.parse({...plan, beats: plan.beats.slice(0, 3).map(b => ({...b, hero: {...b.hero!, gag: undefined}}))}),
+    ['He bounces off the trampoline.', 'He tumbles down the stairs.', 'The rope stretches him like rubber.'].map((text, k) => ({start: k * 2, end: k * 2 + 2, text})), MATERIALS);
+  const ha = more.beats.map(b => (b.actions ?? []).filter(a => a.id === 'hero'));
+  assert.equal(ha[0].filter(a => a.do === 'move').length, 6);
+  assert.ok(ha[1].some(a => a.do === 'rotate' && a.by?.[1] === 360));
+  assert.ok(ha[2].some(a => a.do === 'scale' && Array.isArray(a.to) && a.to[2] === 1.6));
   const again = Plan.parse({...plan, beats: plan.beats.map((b, k) => k === 3 ? {...b, hero: {...b.hero!, gag: 'squash' as const}} : b)});
   assert.ok(lintPlan(again).some(e => /line 4: gag squash/.test(e)));
 });
@@ -143,7 +150,7 @@ test('blender: PBR variants - same kind, different ids get different materials; 
   const mats = new Set(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => matVariant('pipe', id)));
   assert.ok(mats.size >= 2);
   for (const v of Object.values(MAT_VARIANTS).flat()) assert.ok((MATERIALS as readonly string[]).includes(v!), v);
-  assert.equal(matVariant('nail', 'x'), 'steel'); // kinds without variants keep their default
+  assert.equal(matVariant('rivet', 'x'), 'aluminium'); // kinds without variants keep their default
 });
 
 test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, toon look', () => {
