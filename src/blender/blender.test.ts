@@ -11,8 +11,10 @@ const root = new URL('../../', import.meta.url).pathname;
 const beats = [{start: 0, end: 3, text: 'Two sheets nailed together.'}, {start: 3, end: 5, text: 'The nail slides out.'}, {start: 5, end: 8, text: 'Inside, it only holds by friction.'}];
 
 test('blender: the hand-written demo specs validate against the zod mirror of build.py', () => {
-  for (const f of fs.readdirSync(`${root}scripts/blender/demos`).filter(f => f.endsWith('.json'))) {
-    const raw = JSON.parse(fs.readFileSync(`${root}scripts/blender/demos/${f}`, 'utf8'));
+  const files = [...fs.readdirSync(`${root}scripts/blender/demos`).filter(f => f.endsWith('.json')).map(f => `scripts/blender/demos/${f}`),
+    'episodes/bl-window/blender/spec.json', 'episodes/bl-rivet/blender/spec.json']; // hand-tuned episode specs (rivets, windows, hands)
+  for (const f of files) {
+    const raw = JSON.parse(fs.readFileSync(`${root}${f}`, 'utf8'));
     const r = Spec.safeParse(raw);
     assert.ok(r.success, `${f}: ${r.success ? '' : r.error.message}`);
     // a kept spec is re-written through Spec.parse (re-timing): no field build.py reads may be stripped

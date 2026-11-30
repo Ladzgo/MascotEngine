@@ -390,6 +390,7 @@
       ],
       "bevel": 0.06
     },
+    {"id": "hammerHand", "part": "hand", "holds": "hammer", "color": [0.42, 0.27, 0.15], "sleeve": [0.12, 0.16, 0.22], "length": 9},
     {
       "id": "shake1",
       "part": "shakelines",
@@ -461,6 +462,7 @@
       ],
       "hidden": true
     },
+    {"id": "torchHand", "part": "hand", "holds": "torch", "color": [0.42, 0.27, 0.15], "sleeve": [0.12, 0.16, 0.22], "length": 3},
     {
       "id": "spark",
       "part": "sphere",
@@ -591,6 +593,7 @@
       "bevel": 0.06,
       "hidden": true
     },
+    {"id": "gunHand", "part": "hand", "holds": "gun", "color": [0.42, 0.27, 0.15], "sleeve": [0.12, 0.16, 0.22], "length": 6},
     {
       "id": "bar",
       "part": "box",

@@ -79,6 +79,9 @@ export const SpecObject = z.object({
   hold: z.enum(['hammer', 'torch', 'rivet_gun', 'wrench']).optional(),
   hold_rot: v3.optional(),
   hold_scale: z.number().positive().optional(),
+  /** box: rivet row pitch along the top face's edges; tube: cabin windows per side (a fuselage section) */
+  rivets: z.number().positive().optional(),
+  windows: z.number().int().positive().optional(),
 });
 
 export const SpecAction = z.object({
