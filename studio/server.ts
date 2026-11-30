@@ -1072,6 +1072,21 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       }
       if (m === 'DELETE' && p.length === 2) { try { deletePreset(p[1]); } catch (e) { throw new HttpError(422, (e as Error).message); } return json(res, 200, {ok: true}); }
     }
+    if (p[0] === 'assets' && p.length === 1 && m === 'GET') { // asset browser: the 2D/audio/video catalog + the Blender 3D catalog, searchable, licence shown
+      const q = (url.searchParams.get('q') ?? '').toLowerCase().trim(), kind = url.searchParams.get('kind') ?? '';
+      type Row = {id: string; kind: string; name: string; tags: string[]; license: string; by: string; file?: string; page?: string; cached?: boolean};
+      const flat = (readJson<{id: string; file: string; format: string; tags: string[]; license: string; attribution: string}[]>(`${ROOT}src/assets/catalog.json`) ?? []).map((a): Row => ({id: a.id, kind: a.format, name: a.id.replace(/^[a-z]+-/, '').replace(/-/g, ' '), tags: a.tags, license: a.license, by: a.attribution, file: a.file}));
+      const b3 = (readJson<{assets: {name: string; kind: string; tags: string[]; author: string; license: string; page?: string}[]}>(`${ROOT}scripts/blender/assets.json`)?.assets ?? []).map((a): Row => ({id: `3d-${a.name}`, kind: `3d ${a.kind}`, name: a.name.replace(/_/g, ' '), tags: a.tags, license: a.license, by: a.author, page: a.page, cached: fs.existsSync(`${ROOT}scripts/blender/cache/${a.name}`)}));
+      const music = fs.readdirSync(`${ROOT}assets/music`).filter(x => x.endsWith('.mp3')).map((x): Row => ({id: `music-${x}`, kind: 'music', name: x.replace('.mp3', ''), tags: [x.split('-')[0]], license: 'original', by: 'generated (scripts/music)', file: `music/${x}`}));
+      const all = [...b3, ...music, ...flat].filter(r => (!kind || r.kind.startsWith(kind)) && (!q || r.name.includes(q) || r.tags.some(t => t.toLowerCase().includes(q))));
+      const kinds = [...new Set([...b3, ...music, ...flat].map(r => r.kind.split(' ')[0]))];
+      return json(res, 200, {total: all.length, kinds, rows: all.slice(0, 240)});
+    }
+    if (p[0] === 'assetfile' && m === 'GET') { // a file under assets/ (previews); path checked to stay inside
+      const rel = decodeURIComponent(url.pathname.replace(/^\/api\/assetfile\//, '')), abs = path.resolve(`${ROOT}assets`, rel);
+      if (!abs.startsWith(path.resolve(`${ROOT}assets`) + path.sep)) throw new HttpError(400, 'Bad path.');
+      sendFile(req, res, abs); return true;
+    }
     if (p[0] === 'quality' && p.length === 1 && m === 'GET') { // quality dashboard: ledger history + a live card for every final not in the ledger yet
       const rows = readLedger(), have = new Set(rows.map(r => r.id));
       for (const id of fs.readdirSync(EPISODES).filter(x => ID_RE.test(x) && !have.has(x))) { const c = scoreCard(`${EPISODES}${id}`); if (c) rows.push({...c, id, at: c.qaAt, flag: null}); }

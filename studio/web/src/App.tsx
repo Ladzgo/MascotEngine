@@ -18,6 +18,7 @@ import {BootScreen, Loading} from './Loading';
 const lazyNamed = <T extends React.ComponentType<any>>(f: () => Promise<Record<string, unknown>>, n: string) => React.lazy(() => f().then(m => ({default: m[n] as T})));
 const Analytics = lazyNamed(() => import('./Analytics'), 'Analytics');
 const Clipper = lazyNamed(() => import('./Clipper'), 'Clipper');
+const Assets = lazyNamed<typeof import('./Assets').Assets>(() => import('./Assets'), 'Assets');
 const Decks = lazyNamed<typeof import('./Deck').Decks>(() => import('./Deck'), 'Decks');
 const Channels = lazyNamed<typeof import('./Channels').Channels>(() => import('./Channels'), 'Channels');
 const Ideas = lazyNamed<typeof import('./Ideas').Ideas>(() => import('./Ideas'), 'Ideas');
@@ -116,6 +117,7 @@ export function App() {
       case 'calendar': page = optional(Calendar, 'Calendar', 'The publishing calendar is being built. Use the Library for now.'); break;
       case 'analytics': page = <Boundary name="Analytics"><Analytics /></Boundary>; break;
       case 'clipper': page = <Boundary name="Clipper"><Clipper /></Boundary>; break;
+      case 'assets': page = <Boundary name="Assets"><Assets /></Boundary>; break;
       case 'decks': page = <Boundary name="Decks"><Decks f={route.f || undefined} /></Boundary>; break;
       case 'queue': page = optional(Queue, 'Queue', 'The render queue is being built. The Jobs chip shows the current run.'); break;
       default: page = Workspace && route.ep
