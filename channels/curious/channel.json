@@ -8,5 +8,8 @@
   "language": "en",
   "bannedTopics": [],
   "postingPerWeek": 2,
-  "createdAt": "2026-11-28T17:02:08.392Z"
+  "createdAt": "2026-11-28T17:02:08.392Z",
+  "style": {
+    "voice": "qwen:magnetic"
+  }
 }

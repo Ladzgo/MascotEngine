@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """TTS bridge: reads a JSON job on stdin, writes one wav/mp3 per segment.
-job = {"engine": "kokoro|piper|edge|chatterbox", "voice": str, "lang": "en|hu|...", "models": dir, "segments": [{"text": str, "speed": 1.0, "out": path}]}
+job = {"engine": "kokoro|piper|edge|chatterbox|qwen", "voice": str, "lang": "en|hu|...", "models": dir, "segments": [{"text": str, "speed": 1.0, "out": path}]}
 Prints OK <n> on success; errors go to stderr with exit code 1."""
 import sys, json, os, asyncio, wave
 
@@ -36,6 +36,22 @@ elif eng == "chatterbox":
         sp = s.get("speed", 1.0)
         if abs(sp - 1.0) > 0.01: a = librosa.effects.time_stretch(a, rate=sp)
         sf.write(s["out"], a, m.sr)
+elif eng == "qwen":
+    # Qwen3-TTS Base (Apache) via mlx-audio, run from data/models/mlx-venv: clones one designed voice (data/voices/<name>.json) so every call sounds the same
+    import subprocess, numpy as np, soundfile as sf, mlx.core as mx
+    from mlx_audio.tts.utils import load_model
+    m = load_model(job.get("qwenModel") or "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16")
+    q = job["qwen"]
+    ra, sr = sf.read(q["ref"])
+    if sr != m.sample_rate: sys.exit(f"qwen ref must be {m.sample_rate} Hz, got {sr}: {q['ref']}")
+    ra = mx.array(ra.astype(np.float32))
+    for s in segs:
+        a = np.concatenate([np.array(x.audio) for x in m.generate(text=s["text"], ref_audio=ra, ref_text=q["ref_text"], language="English")])
+        sp = s.get("speed", 1.0)
+        if abs(sp - 1.0) <= 0.01: sf.write(s["out"], a, m.sample_rate); continue
+        tmp = s["out"] + ".raw.wav"; sf.write(tmp, a, m.sample_rate)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-filter:a", f"atempo={min(2.0, max(0.5, sp))}", s["out"]], check=True)
+        os.remove(tmp)
 elif eng == "edge":
     import edge_tts
     async def go():

@@ -12,5 +12,8 @@
     "specific stock picks"
   ],
   "postingPerWeek": 2,
-  "createdAt": "2026-11-23T19:17:22.346Z"
+  "createdAt": "2026-11-23T19:17:22.346Z",
+  "style": {
+    "voice": "qwen:magnetic"
+  }
 }

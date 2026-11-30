@@ -11,10 +11,12 @@ import {paceFor} from '../draft/style.js';
 import {FPS, LEAD_IN, MIN_SCENE, SCENE_GAP, TRIM_AF, alignLang, audioKey, cacheGet, cachePut, episodeLang, type SceneTiming, type TTSAdapter, type Timings} from './tts.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
-export type NeuralName = 'kokoro' | 'piper' | 'edge' | 'chatterbox';
+export type NeuralName = 'kokoro' | 'piper' | 'edge' | 'chatterbox' | 'qwen';
 const py = () => process.env.TTS_PYTHON || path.join(ROOT, '.venv-tts/bin/python');
 /** Chatterbox (Resemble AI, MIT) needs torch, so it lives in its own venv: python3 -m venv data/models/chatterbox-venv && data/models/chatterbox-venv/bin/pip install chatterbox-tts 'setuptools<81' (weights ~6 GB in ~/.cache/huggingface). */
 const cbPy = () => process.env.CHATTERBOX_PYTHON || path.join(ROOT, 'data/models/chatterbox-venv/bin/python');
+/** Qwen3-TTS (Apache) runs through mlx-audio (MIT, Apple-native) in its own venv: data/models/mlx-venv (pip install mlx-audio soundfile). */
+const qwenPy = () => process.env.QWEN_PYTHON || path.join(ROOT, 'data/models/mlx-venv/bin/python');
 const modelsDir = () => (process.env.TTS_MODELS || path.join(ROOT, 'data/models/tts')).replace(/\/?$/, '/');
 const hasPkg = (mod: string) => fs.existsSync(py()) && spawnSync(py(), ['-c', `import importlib.util as u,sys;sys.exit(0 if u.find_spec("${mod}") else 1)`]).status === 0;
 
@@ -23,11 +25,12 @@ const VOICES: Record<NeuralName, Record<string, string>> = {
   kokoro: {en: 'am_fenrir', gb: 'bf_emma'}, // male narrator by default: 12-voice bake-off in docs/TTS.md (161 wpm, pitch var 4.36 st through the clause pipeline)
   piper: {en: 'en_US-ryan-high', hu: 'hu_HU-anna-medium'},
   chatterbox: {en: 'chatterbox'},
+  qwen: {en: 'qwen:storyteller'},
   edge: {en: 'en-US-AndrewMultilingualNeural', hu: 'hu-HU-NoemiNeural', de: 'de-DE-ConradNeural', es: 'es-ES-ElviraNeural'},
 };
 /** Speed factor per voice so every voice lands near af_heart's pace at the same clause speeds (measured on 3 Short scripts at speed 0.89:
  *  af_heart 148 wpm, am_fenrir 170, am_puck 175, bm_george 145, am_michael 135, bf_emma 164, piper ryan 174; kokoro's rate is not linear in speed, so these are rounded). */
-export const VOICE_RATE: Record<string, number> = {chatterbox: 0.85, am_fenrir: 0.94, am_puck: 0.92, bf_emma: 0.95, am_michael: 1.06, 'en_US-ryan-high': 0.9};
+export const VOICE_RATE: Record<string, number> = {chatterbox: 0.85, qwen: 1, am_fenrir: 0.94, am_puck: 0.92, bf_emma: 0.95, am_michael: 1.06, 'en_US-ryan-high': 0.9};
 const rateOf = (voice: string) => VOICE_RATE[voice] ?? VOICE_RATE[voice.split(':')[0]] ?? 1;
 /** `chatterbox:<name>` clones the reference in data/voices/<name>.json ({ref: wav path relative to data/voices, exaggeration, cfg, rate?, source}); plain `chatterbox` is the built-in voice. */
 export function chatterboxVoice(voice: string): {ref: string; exaggeration: number; cfg: number} | undefined {
@@ -36,8 +39,19 @@ export function chatterboxVoice(voice: string): {ref: string; exaggeration: numb
   const dir = path.join(ROOT, 'data/voices'), c = JSON.parse(fs.readFileSync(path.join(dir, `${m[1]}.json`), 'utf8'));
   return {ref: path.join(dir, c.ref), exaggeration: c.exaggeration ?? 0.5, cfg: c.cfg ?? 0.5};
 }
+/** `qwen:<name>` clones the designed voice in data/voices/<name>.json ({ref: 24 kHz wav relative to data/voices, ref_text: its transcript, design: the prompt it was made from}). */
+export function qwenVoice(voice: string, dir = path.join(ROOT, 'data/voices')): {ref: string; ref_text: string} | undefined {
+  const m = /^qwen:([a-z0-9-]+)$/.exec(voice);
+  if (!m) return undefined;
+  const c = JSON.parse(fs.readFileSync(path.join(dir, `${m[1]}.json`), 'utf8'));
+  if (typeof c.ref !== 'string' || typeof c.ref_text !== 'string' || !c.ref_text.trim()) throw new Error(`data/voices/${m[1]}.json needs "ref" and "ref_text"`);
+  return {ref: path.join(dir, c.ref), ref_text: c.ref_text.trim()};
+}
+/** Engines that restart their melody on every call, so a scene group is voiced in one take (see voiceTogether). */
+const WHOLE_TAKE: NeuralName[] = ['chatterbox', 'qwen'];
+const cloneOf = (e: NeuralName, v: string) => e === 'chatterbox' ? chatterboxVoice(v) : e === 'qwen' ? qwenVoice(v) : undefined;
 /** An episode's style voice, only when it is a voice id of this engine (a kokoro "am_fenrir" must not reach piper after a fallback). */
-export const styleVoice = (e: NeuralName, v?: string) => v && ({kokoro: /^[a-z][fm]_[a-z]+$/, piper: /^[a-z]{2}_[A-Z]{2}-[a-z_]+-[a-z]+$/, edge: /^[a-z]{2}-[A-Z]{2}-\w+Neural$/, chatterbox: /^chatterbox(:[a-z0-9-]+)?$/}[e]).test(v) ? v : undefined;
+export const styleVoice = (e: NeuralName, v?: string) => v && ({kokoro: /^[a-z][fm]_[a-z]+$/, piper: /^[a-z]{2}_[A-Z]{2}-[a-z_]+-[a-z]+$/, edge: /^[a-z]{2}-[A-Z]{2}-\w+Neural$/, chatterbox: /^chatterbox(:[a-z0-9-]+)?$/, qwen: /^qwen:[a-z0-9-]+$/}[e]).test(v) ? v : undefined;
 export const neuralVoice =(e: NeuralName, lang: string, env: NodeJS.ProcessEnv = process.env) => env[`TTS_VOICE_${e.toUpperCase()}`] || env.TTS_VOICE_ALL || VOICES[e][lang] || VOICES[e].en;
 
 /** Why an engine can or cannot run for a language, and the one command that fixes it (shown by doctor and the Studio). */
@@ -45,6 +59,7 @@ export function neuralStatus(e: NeuralName, lang = 'en'): {ok: boolean; detail: 
   const fix = 'npm run setup:voice';
   if (process.env.TTS_NEURAL === '0') return {ok: false, detail: 'disabled (TTS_NEURAL=0)', fix: ''};
   if (e === 'chatterbox') return lang === 'en' && fs.existsSync(cbPy()) ? {ok: true, detail: 'Chatterbox (local, MIT; most expressive in our test, ~4x slower than real time on Apple MPS; output carries Resemble\'s inaudible Perth watermark)', fix: ''} : {ok: false, detail: 'Chatterbox venv is not installed (English only)', fix: 'python3 -m venv data/models/chatterbox-venv && data/models/chatterbox-venv/bin/pip install chatterbox-tts "setuptools<81"'};
+  if (e === 'qwen') return lang === 'en' && fs.existsSync(qwenPy()) ? {ok: true, detail: 'Qwen3-TTS Base 1.7B via mlx-audio (local, Apache; clones a designed voice from data/voices, ~1 min per sentence on M1)', fix: ''} : {ok: false, detail: 'mlx-audio venv is not installed (English only here)', fix: 'python3 -m venv data/models/mlx-venv && data/models/mlx-venv/bin/pip install mlx-audio soundfile'};
   if (!fs.existsSync(py())) return {ok: false, detail: 'Python voice environment (.venv-tts) is not installed', fix};
   if (e === 'kokoro') {
     if (lang !== 'en') return {ok: false, detail: 'Kokoro is used for English only here', fix: ''};
@@ -82,8 +97,8 @@ export function renderSpeech(engine: NeuralName, text: string, lang: string, out
   fs.mkdirSync(tmp, {recursive: true});
   const ext = engine === 'edge' ? 'mp3' : 'wav';
   const voice = o.voice ?? neuralVoice(engine, lang);
-  const job = {engine, voice, lang, models: modelsDir(), cb: engine === 'chatterbox' ? chatterboxVoice(voice) : undefined, segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * rateOf(voice) * (o.pace ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`}))};
-  const run = () => spawnSync(engine === 'chatterbox' ? cbPy() : py(), [path.join(ROOT, 'scripts/tts/bridge.py')], {input: JSON.stringify(job), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 24});
+  const job = {engine, voice, lang, models: modelsDir(), cb: engine === 'chatterbox' ? chatterboxVoice(voice) : undefined, qwen: engine === 'qwen' ? qwenVoice(voice) : undefined, segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * rateOf(voice) * (o.pace ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`}))};
+  const run = () => spawnSync(engine === 'chatterbox' ? cbPy() : engine === 'qwen' ? qwenPy() : py(), [path.join(ROOT, 'scripts/tts/bridge.py')], {input: JSON.stringify(job), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 24});
   let r = run();
   if (r.status !== 0 && /LibsndfileError|System error/.test(r.stderr ?? '')) { fs.mkdirSync(tmp, {recursive: true}); r = run(); } // a transient write error seen once on ep011; a second try passes
   if (r.status !== 0) throw new Error(`${engine} failed: ${(r.stderr || r.error?.message || '').split('\n').filter(Boolean).slice(-2).join(' ').slice(0, 300)}${engine === 'edge' ? ' (edge-tts needs an internet connection)' : ''}`);
@@ -115,16 +130,16 @@ export const sceneGroups = (lens: number[], max = 300): number[][] => lens.reduc
   return gs;
 }, []);
 
-/** Chatterbox restarts its melody on every call (user A/B 2026-11-30: per-sentence takes sounded AI, the paragraph take M1 did not), so
+/** Chatterbox and Qwen restart their melody on every call (user A/B 2026-11-30: per-sentence takes sounded AI, the paragraph take M1 did not), so
  *  consecutive scenes are voiced in one take (~300 chars, under its ~40 s limit) and cut apart midway between the aligner's words.
  *  Fills each scene's audio cache; a group that fails falls back to the per-scene path in synthesize. */
-function voiceTogether(ep: Episode, outDir: string, L: string, lang: string, aligner: NonNullable<ReturnType<typeof detectAligner>>, voice: string, pace: number, keyOf: (i: number) => string): void {
+function voiceTogether(engine: NeuralName, ep: Episode, outDir: string, L: string, lang: string, aligner: NonNullable<ReturnType<typeof detectAligner>>, voice: string, pace: number, keyOf: (i: number) => string): void {
   for (const g of sceneGroups(ep.scenes.map(s => s.narration.length))) {
     const files = g.map(i => `${outDir}audio/scene-${i + 1}.mp3`);
     if (g.every((i, k) => cacheGet(files[k], keyOf(i)))) continue;
     const base = `${outDir}audio/group-${g[0] + 1}`, narr = g.map(i => ep.scenes[i].narration);
     try {
-      renderSpeech('chatterbox', narr.join(' '), L, `${base}.wav`, {pace, voice, whole: true});
+      renderSpeech(engine, narr.join(' '), L, `${base}.wav`, {pace, voice, whole: true});
       const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', `${base}.wav`, '-af', neuralPost(), '-ar', '44100', `${base}.post.wav`], {encoding: 'utf8'});
       if (c.status !== 0) throw new Error((c.stderr || '').slice(0, 200));
       const rel = mapSpoken(narr.join(' '), L, runAligner(aligner, `${base}.post.wav`, lang)), total = probeDuration(`${base}.post.wav`);
@@ -137,8 +152,8 @@ function voiceTogether(ep: Episode, outDir: string, L: string, lang: string, ali
         if (e.status !== 0) throw new Error((e.stderr || '').slice(0, 200));
         cachePut(files[k], {key: keyOf(i), dur: probeDuration(files[k]), rel: parts[k].map(w => ({w: w.w, start: w.start - cuts[k], end: w.end - cuts[k]}))});
       });
-      console.log(`scenes ${g[0] + 1}-${g.at(-1)! + 1}: voiced in one chatterbox take`);
-    } catch (e) { console.warn(`chatterbox group ${g[0] + 1}: ${(e as Error).message.slice(0, 160)}; voicing these scenes one by one`); }
+      console.log(`scenes ${g[0] + 1}-${g.at(-1)! + 1}: voiced in one ${engine} take`);
+    } catch (e) { console.warn(`${engine} group ${g[0] + 1}: ${(e as Error).message.slice(0, 160)}; voicing these scenes one by one`); }
     for (const f of ['wav', 'post.wav']) fs.rmSync(`${base}.${f}`, {force: true});
   }
 }
@@ -156,9 +171,10 @@ export class NeuralTTS implements TTSAdapter {
     const keyOf = (index: number) => {
       const s = ep.scenes[index];
       const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${rateOf(voice)}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
-      return audioKey(this.name, voice + JSON.stringify(this.name === 'chatterbox' ? chatterboxVoice(voice) ?? '' : ''), this.name === 'chatterbox' ? 'neural5w' : 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs);
+      const whole = WHOLE_TAKE.includes(this.name);
+      return audioKey(this.name, voice + JSON.stringify(whole ? cloneOf(this.name, voice) ?? '' : ''), whole ? 'neural5w' : 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs);
     };
-    if (this.name === 'chatterbox' && aligner && lang) voiceTogether(ep, outDir, L, lang, aligner, voice, pace, keyOf);
+    if (WHOLE_TAKE.includes(this.name) && aligner && lang) voiceTogether(this.name, ep, outDir, L, lang, aligner, voice, pace, keyOf);
     for (const [index, s] of ep.scenes.entries()) {
       const file = `${outDir}audio/scene-${index + 1}.mp3`, wav = `${outDir}audio/scene-${index + 1}.wav`;
       const key = keyOf(index), cached = cacheGet(file, key);

@@ -287,6 +287,16 @@ export function autoEngineName(lang = 'en'): string {
   return hasBin('say') ? 'say' : 'silent';
 }
 
+/** Voice per format when neither the episode nor its channel names one (user 2026-11-30: commentary = hype, whatever the channel). */
+export const FORMAT_VOICE: Partial<Record<string, string>> = {commentary: 'qwen:hype'};
+/** The voice an episode is spoken with: its own style.voice, else its format's, else its channel's style.voice. */
+export function episodeVoice(ep: Pick<Episode, 'channel' | 'style'>, chanVoice = (id: string) => { try { return loadChannel(id).style?.voice; } catch { return undefined; } }): string | undefined {
+  return ep.style?.voice ?? FORMAT_VOICE[ep.style?.format ?? ''] ?? chanVoice(ep.channel);
+}
+
+/** The engine a run uses: an explicit choice, else the episode voice's engine prefix (qwen:storyteller -> qwen), else auto. */
+export const engineFor = (flag: string | undefined, voice?: string) => flag && flag !== 'auto' ? flag : /^(qwen|chatterbox)(:|$)/.exec(voice ?? '')?.[1] ?? 'auto';
+
 export function getEngine(name: string, lang = 'en'): TTSAdapter {
   switch (name) {
     case 'auto': return getEngine(autoEngineName(lang));
@@ -294,7 +304,7 @@ export function getEngine(name: string, lang = 'en'): TTSAdapter {
     case 'eleven': return new ElevenLabsTTS();
     case 'local': return new LocalRecordingTTS();
     case 'say': return new SayTTS();
-    case 'kokoro': case 'edge': case 'chatterbox': return new NeuralTTS(name);
+    case 'kokoro': case 'edge': case 'chatterbox': case 'qwen': return new NeuralTTS(name);
     case 'piper': return neuralReady('piper') ? new NeuralTTS('piper') : new CliTTS('piper');
     case 'espeak-ng': return new CliTTS(name);
     default: throw new Error(`Unknown TTS engine: ${name}`);
