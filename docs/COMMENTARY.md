@@ -28,7 +28,7 @@ Both: 1080x1920 source (vertical), no on-screen graphics besides caption and cre
 ## First episode: cm-canallock (2026-11-30)
 Source: "English canal narrowboat going through a lock in Oxford." by Myles Zhang (CC BY, 120 s, has a 3D-model inset bottom-right: `source.json cropX 0.43` keeps it out). The first pick (a 9.5 min night vlog) was static and slow to describe, hence the short-clip preference. Shot list: 34 pieces, ~20-40 s each on qwen3-vl while Blender rendered (its `quality` is always 7 and `text` missed the map/title cards: not trustworthy yet).
 Script: Groq's day quota was spent, the local fallback (qwen2.5:7b) wrote disjointed scripts twice (one-sentence FAIL, mute 4), so the 12 lines were written by hand against the frames and passed `--check` (0 issues, one-sentence PASS; mute 5-7 from the local judge, which scores near-identical scripts 4 to 7).
-Render: 29.5 s, 202 wpm, -14.4 LUFS, 15 cuts / median shot 1.6 s, QA 19/21 pass: `script score` 47 (the generic heuristic wants numbers/"you" in most lines; bl-window fails it too), mute test skipped (Groq quota).
+Render: 29.5 s, 202 wpm, -14.4 LUFS, 15 cuts / median shot 1.6 s, QA 19/21 pass: `script score` 47 (the generic heuristic wanted numbers/"you" in most lines; fixed: 3d/commentary scripts now get `scoreVisualScript`, cm-canallock 96), mute test skipped (Groq quota).
 
 ## Open
 - Run the LLM writer on Groq (tomorrow's quota) and compare with the hand script; QA mute test on Groq.

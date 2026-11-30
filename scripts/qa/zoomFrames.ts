@@ -85,6 +85,9 @@ export async function frameZoomRows(id: string, log: (m: string) => void = () =>
 }
 
 if (process.argv[1]?.endsWith('zoomFrames.ts')) {
+  const fmt = loadEpisode(process.argv[2] ?? '').style?.format ?? '';
+  // same skip as the QA run: 3D/commentary clips play unzoomed (the Blender/source camera is the only camera) and the markers collide with deep-blue sky
+  if (['3d', 'commentary'].includes(fmt)) { console.log(`frame zoom: skipped (format ${fmt}: the clip's own camera is the only camera)`); process.exit(0); }
   const rows = await frameZoomRows(process.argv[2] ?? '', console.log);
   console.log(`frame zoom: max move ${(Math.max(...rows.map(r => r.move)) * 100).toFixed(1)}%, max cut ${(Math.max(...rows.map(r => r.cut)) * 100).toFixed(1)}%, beats over: ${rows.filter(r => r.over.length).length}/${rows.length}`);
 }

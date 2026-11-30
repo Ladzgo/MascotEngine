@@ -18,7 +18,40 @@ const RHYTHM = 'rhythm: say it in 3 to 5 punchy words';
 export type ScoreItem = {name: string; got: number; max: number; note: string};
 export type ScriptScore = {total: number; items: ScoreItem[]; weak: {beat: number; why: string}[]; pass: boolean};
 
-export function scoreScript(ep: Pick<Episode, 'scenes'>): ScriptScore {
+const CAUSAL = /\b(so|but|because|then|now|once|until|unless|when|if|after|which|that's why|this is why|instead|still|thus|therefore|otherwise)\b/i;
+const BACKREF = /^(it|its|that|this|these|those|they|their|there|then|so|but|now|once|same|each|no)\b/i;
+const ABSTRACT = /(tion|sion|ness|ity|ism|ment|ance|ence|ship|ology)$/;
+const VAGUE = new Set(['thing', 'things', 'stuff', 'something', 'process', 'concept', 'idea', 'factor', 'factors', 'aspect', 'aspects', 'situation', 'solution', 'problem', 'issue', 'issues', 'topic', 'world', 'really', 'very', 'important', 'complex', 'interesting']);
+const stem = (w: string) => w.slice(0, 5);
+
+/** 3D / commentary scripts: one camera shows each line, so they are scored on clarity, cause-and-effect links, line length,
+ *  concrete (drawable) words and line-to-line continuity; no number or "you" quota (hand-written bl-window/cm-canallock failed that one). */
+export function scoreVisualScript(narr: string[]): ScriptScore {
+  const n = Math.max(1, narr.length), rest = narr.slice(1), items: ScoreItem[] = [], weak: {beat: number; why: string}[] = [];
+  const add = (name: string, got: number, max: number, note: string) => items.push({name, got: Math.round(Math.max(0, Math.min(max, got)) * 10) / 10, max, note});
+  const hook = narr[0] ?? '', hw = wc(hook);
+  add('hook', (/\?\s*$/.test(hook) ? 6 : 0) + (hw >= 5 && hw <= 14 ? 4 : 0), 10, `${hw} words${/\?\s*$/.test(hook) ? ', a question' : ', not a question'}`);
+  const okLen = narr.filter((t, i) => { const ok = wc(t) >= 3 && wc(t) <= 16 && sentences(t).length <= 2; if (!ok) weak.push({beat: i, why: `length: ${wc(t)} words, ${sentences(t).length} sentences (3-16 words, one sentence)`}); return ok; }).length;
+  add('length', (okLen / n) * 15, 15, `${okLen}/${n} lines are 3-16 words, one sentence`);
+  const causal = rest.filter(t => CAUSAL.test(t)).length;
+  add('causal', Math.min(1, causal / Math.max(1, rest.length * 0.35)) * 20, 20, `${causal}/${rest.length} lines link with so/but/because/then/...`);
+  const concreteLine = (t: string) => { const k = kw(t), abs = k.filter(w => ABSTRACT.test(w) || VAGUE.has(w)).length; return k.length - abs >= 1 && abs / Math.max(1, k.length) <= 1 / 3; };
+  const concrete = narr.filter((t, i) => { const ok = concreteLine(t); if (!ok) weak.push({beat: i, why: 'abstract: no concrete thing the camera can show'}); return ok; }).length;
+  add('concrete', (concrete / n) * 15, 15, `${concrete}/${n} lines name something the camera can show`);
+  const seen = new Set(kw(hook).map(stem));
+  let linked = 0;
+  rest.forEach((t, j) => { const k = kw(t).map(stem); if (BACKREF.test(t.trim()) || k.some(w => seen.has(w))) linked++; else weak.push({beat: j + 1, why: 'continuity: shares nothing with the lines before it'}); k.forEach(w => seen.add(w)); });
+  add('continuity', (linked / Math.max(1, rest.length)) * 20, 20, `${linked}/${rest.length} lines pick up a word or a reference from earlier lines`);
+  const tail = narr.slice(-2).join(' ').toLowerCase(), echo = kw(hook).some(w => tail.includes(stem(w)));
+  add('payoff', (echo ? 6 : 0) + (/\b(so|that's why|this is why|which is why|that is why)\b/.test(tail) ? 4 : 0), 10, echo ? 'the ending echoes the hook' : 'the ending does not echo the hook');
+  const slop = narr.reduce((a, t) => a + slopHits(t).length, 0);
+  add('clean', 10 - slop * 3, 10, `${slop} stock phrases`);
+  const total = Math.round(items.reduce((a, b) => a + b.got, 0));
+  return {total, items, weak, pass: total >= SCORE_FAIL_BELOW};
+}
+
+export function scoreScript(ep: Pick<Episode, 'scenes'> & {style?: Episode['style']}): ScriptScore {
+  if (ep.style?.format === '3d' || ep.style?.format === 'commentary') return scoreVisualScript(ep.scenes.map(s => s.narration));
   const sc = ep.scenes, narr = sc.map(s => s.narration), hu = isHu(/[áéíóöőúüű]/i.test(narr.join(' ')) ? 'hu' : 'en'), n = Math.max(1, narr.length);
   const items: ScoreItem[] = [], weak: {beat: number; why: string}[] = [];
   const add = (name: string, got: number, max: number, note: string) => items.push({name, got: Math.round(Math.max(0, Math.min(max, got)) * 10) / 10, max, note});

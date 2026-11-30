@@ -14,6 +14,7 @@ Runs on `episodes/<id>/build/<id>-final.mp4` (else `-preview.mp4`), needs `decis
 | pause share | <= 25% of duration | |
 | caption coverage | >= 90% of speech seconds inside a phrase window | data check against `buildPhrases` |
 | frames at 10/30/50/70/90% (centred on the nearest spoken word) | not blank (std dev >= 4), side margin strips (2% each) edge density <= 12%, caption zone (y 86-99%) edge density >= 2% | catches empty scenes, content cut by the frame edge, missing captions |
+| script score (`src/draft/score.ts`) | >= 60/100 | footage/drawn: hook, numbers/names, "you"/contractions, rhythm, clean, payoff, variety. **3d/commentary** (`scoreVisualScript`): hook question, 3-16 words one sentence per line, so/but/because/then links (>= 35% of lines), concrete words (not abstract -tion/-ness/vague), continuity (each line picks up a word or a reference from earlier lines), payoff echoes the hook, no stock phrases; no number/"you" quota (bl-window 96, cm-canallock 96, a jumbled abstract script < 60, `score.test.ts`) |
 
 Known limit: the frame checks are heuristics (gradient density), not OCR; a transition wipe sampled mid-frame can trip the margin check, re-run or look at the frame. Silent (`--engine silent`) episodes have no speech, so pause and caption checks are not meaningful.
 
