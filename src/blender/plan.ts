@@ -194,8 +194,9 @@ function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beat
 const beatProp = (b: Plan['beats'][number]) => b.focus === 'hero' && b.hero ? b.hero.near : b.focus;
 
 /** Plan problems the LLM should fix (sent back on the retry); an empty list = usable. */
-export function lintPlan(plan: Plan): string[] {
+export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []): string[] {
   const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
+  for (let i = 1; i <= lines.length; i++) if (!plan.beats.some(b => b.i === i)) err.push(`line ${i} has no beat: answer one beat per narration line`);
   for (const p of plan.props) {
     if (!plan.sets.some(s => s.id === p.set)) err.push(`prop ${p.id}: unknown set ${p.set}`);
     const base = p.place?.match(/^(on|in|under):(.+)$/)?.[2];

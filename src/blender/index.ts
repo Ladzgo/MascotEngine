@@ -24,7 +24,14 @@ export const blenderBin = (env = process.env) => env.BLENDER_BIN || ['/Applicati
 
 /** see: the visible action the shot must show (lines.json, hand-written scripts) - the planner stages it */
 export type Beat = {start: number; end: number; text: string; see?: string};
-type Chat = (o: {system: string; messages: {role: 'user'; content: string}[]; json: boolean; model?: string}) => Promise<string>;
+type Chat = (o: {system: string; messages: {role: 'user'; content: string}[]; json: boolean; model?: string; env?: NodeJS.ProcessEnv}) => Promise<string>;
+/** the planner's env: never the local 7B (s3-spices: 9 box-only beats for 11 lines); BLENDER_PLAN_LOCAL=1 allows it on purpose */
+export function planEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const p = env.LLM_PROVIDER?.trim().toLowerCase();
+  if (env.BLENDER_PLAN_LOCAL === '1') return env;
+  if (!p || p === 'ollama') throw new Error('3D planning needs a cloud LLM (LLM_PROVIDER=groq or cerebras in .env); the local model plans boxes. BLENDER_PLAN_LOCAL=1 forces it.');
+  return {...env, LLM_NO_LOCAL: '1'};
+}
 
 /** Beat timing: the director timeline build/decisions.json (beat i = [startSec, startSec + durSec], what the video plays), else raw TTS
  *  build/timings.json (each beat runs to the next one's start, so the clips tile the voice track), else ~2.9 words/s. */
@@ -52,17 +59,17 @@ function timedBeats(epDir: string): Beat[] {
 /** Ask the LLM for a plan (one retry with the validation error), then compile it. Throws when both answers are unusable. */
 export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]; shape?: string; cutSec?: number} = {}): Promise<{plan: Plan; spec: Spec}> {
   const assets = o.assets ?? catalog().filter(a => a.kind !== 'hdri').map(a => a.name);
-  const ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, assets, o.shape);
+  const env = o.chat ? undefined : planEnv(), ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, assets, o.shape);
   const user = beats.map((b, i) => `${i + 1}. ${b.text}${b.see ? `\n   MUST SHOW: ${b.see}` : ''}`).join('\n');
   let err = '', best: {plan: Plan; spec: Spec} | undefined;
   for (let k = 0; k < 3 && !(best && !err); k++) {
     if (k === 2 && best) break; // a compiled plan with lint notes beats a third call
-    const txt = await ask({system, json: true, model: STAGE_MODELS.draft, messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});
+    const txt = await ask({system, json: true, model: STAGE_MODELS.draft, ...(env ? {env} : {}), messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});
     try {
       const plan = Plan.parse(extractJson(txt));
       for (const p of plan.props) if (p.kind === 'asset' && !assets.includes(p.asset ?? '')) p.asset = assets.includes('man') ? 'man' : assets[0];
       best = {plan, spec: compilePlan(plan, beats, MATERIALS, {cutSec: o.cutSec})};
-      err = lintPlan(plan).join('; ').slice(0, 600);
+      err = lintPlan(plan, beats).join('; ').slice(0, 600);
     } catch (e) { err = (e as Error).message.slice(0, 300); }
   }
   if (best) return best;
@@ -109,7 +116,7 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
   fs.mkdirSync(dir, {recursive: true});
   const beats = episodeBeats(epDir), specFile = path.join(dir, 'spec.json');
   if (o.replan || !fs.existsSync(specFile)) {
-    log(`planning ${beats.length} beats with the local LLM`);
+    log(`planning ${beats.length} beats with ${o.chat ? 'the injected chat' : `${process.env.LLM_PROVIDER || 'ollama'} (${STAGE_MODELS.draft}, no local fallback)`}`);
     const st = episodeStyle(epDir);
     const {plan, spec} = await planSpec(beats, {chat: o.chat, shape: st.shape, cutSec: st.cutSec});
     fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));

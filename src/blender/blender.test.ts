@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, framingRepeats} from './spec.js';
 import {compilePlan, lintPlan, MAT_VARIANTS, matVariant, Plan, verbAction} from './plan.js';
-import {episodeBeats, planSpec, writeStock} from './index.js';
+import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
 const root = new URL('../../', import.meta.url).pathname;
 const beats = [{start: 0, end: 3, text: 'Two sheets nailed together.'}, {start: 3, end: 5, text: 'The nail slides out.'}, {start: 5, end: 8, text: 'Inside, it only holds by friction.'}];
@@ -156,6 +156,14 @@ test('blender: planSpec retries once with the validation error, then compiles', 
   assert.ok(spec.objects.some(o => o.part === 'stage' && o.preset === 'studio'));
   assert.equal(spec.beats.length, 3); // missing plan beats reuse the last one
   await assert.rejects(planSpec(beats, {chat: async () => 'nope'}), /3D plan failed/);
+});
+
+test('blender: the planner never falls back to the local model, and every line needs a beat', () => {
+  assert.throws(() => planEnv({}), /cloud LLM/);
+  assert.equal(planEnv({LLM_PROVIDER: 'groq'}).LLM_NO_LOCAL, '1');
+  assert.equal(planEnv({BLENDER_PLAN_LOCAL: '1'}).LLM_NO_LOCAL, undefined);
+  const plan = Plan.parse({sets: [{id: 'a', stage: 'studio'}], props: [{id: 'p', kind: 'box', set: 'a'}], beats: [{i: 1, focus: 'p', shot: 'wide', action: 'none'}]});
+  assert.ok(lintPlan(plan, [{text: 'one'}, {text: 'two'}]).some(e => /line 2 has no beat/.test(e)));
 });
 
 test('blender: episode beats tile the voice track; stock.json keeps other scenes and drops credits for own renders', () => {
