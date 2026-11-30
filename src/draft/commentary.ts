@@ -87,11 +87,12 @@ export async function checkLines(client: Client, lines: LineCm[], shots: Shot[],
   return {issues, sentence, mute};
 }
 
-export async function writeCommentary(client: Client, topic: string, shots: Shot[], o: {model?: string; judge?: string; rounds?: number; log?: (m: string) => void} = {}): Promise<DraftCm> {
+export async function writeCommentary(client: Client, topic: string, shots: Shot[], o: {model?: string; judge?: string; rounds?: number; log?: (m: string) => void; /** the source video's title */ footage?: string} = {}): Promise<DraftCm> {
   const model = o.model ?? STAGE_MODELS.draft, judge = o.judge ?? STAGE_MODELS.judge, log = o.log ?? (() => {});
   if (shots.filter(usable).length < 6) throw new Error(`commentary: only ${shots.filter(usable).length} usable shots (need 6+): pick another source video`);
   const pages: Page[] = [];
-  const found = await researchFacts(client, topic, {model: STAGE_MODELS.facts, mechanism: true, log, pages});
+  // the topic alone ("glowing steel die forging") got Adiabatic process + Alec Steele; the video title names the process ("closed-impression die forging")
+  const found = await researchFacts(client, o.footage ? `${topic} (the video: "${o.footage}")` : topic, {model: STAGE_MODELS.facts, mechanism: true, log, pages});
   const facts = moreFacts(found, pages, topic);
   const messages: {role: 'user' | 'assistant'; content: string}[] = [{role: 'user', content: `Topic: ${topic}\nSHOTS of the footage (vision descriptions, in source order):\n${shotText(shots)}\nFACTS:\n${factList(facts) || '(none: describe only, no numbers)'}`}];
   type Best = Omit<DraftCm, 'facts'>;

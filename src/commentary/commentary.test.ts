@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {isoSec, rankSources, rankPeeked, type Peek} from './source.js';
-import {pieces, peekVideo} from './shots.js';
+import {mixLists, pieces, peekVideo} from './shots.js';
 import {crop916, segmentsFor} from './cli.js';
 import {shotErrors, parseLinesCm, checkLines} from '../draft/commentary.js';
 
@@ -39,6 +39,13 @@ test('crop916 centres the 9:16 window on the subject and stays inside the frame'
   assert.equal(crop916(1920, 1080, 0), 'crop=606:1080:0:0');
   assert.equal(crop916(1920, 1080, 1), 'crop=606:1080:1314:0');
   assert.equal(crop916(1080, 1920, 0.2), 'crop=1080:1920:0:0');
+});
+
+test('mixLists renumbers shots across sources and tags each with its video; segments keep the tag', () => {
+  const sh = (n: number, start: number) => ({n, start, end: start + 2, desc: 'd', x: 0.5, text: false, quality: 8});
+  const m = mixLists([{videoId: 'A', file: 'a', w: 1920, h: 1080, shots: [sh(1, 0), sh(2, 2)]}, {videoId: 'B', file: 'b', w: 1080, h: 1920, shots: [sh(1, 5)]}]);
+  assert.deepEqual(m.shots.map(s => [s.n, s.v, s.start]), [[1, 'A', 0], [2, 'A', 2], [3, 'B', 5]]);
+  assert.deepEqual(segmentsFor([m.shots[2]], 2).map(g => g.v), ['B']);
 });
 
 test('segmentsFor splits a beat evenly over its shots', () => {

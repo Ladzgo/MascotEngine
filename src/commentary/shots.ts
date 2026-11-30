@@ -10,7 +10,7 @@ import {resolveVlm} from '../stock/index.js';
 import type {Peek} from './source.js';
 
 /** start/end in source seconds; x = subject centre (0 left - 1 right) for the 9:16 crop; text = burned-in captions/titles (never used). */
-export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** watermark / channel logo / @handle text the vision model read (original-footage check) */ logo?: string; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number};
+export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** watermark / channel logo / @handle text the vision model read (original-footage check) */ logo?: string; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number; /** mix episodes: the source videoId this shot comes from */ v?: string};
 
 /** Deterministic motion score of a time range (qwen3-vl's quality was 7 on every shot of two videos, so the hook shot is picked with this). */
 export function motionOf(file: string, a: number, b: number): number {
@@ -19,6 +19,12 @@ export function motionOf(file: string, a: number, b: number): number {
   return d.length ? Math.round((d.reduce((s, x) => s + x, 0) / d.length) * 10) / 10 : 0;
 }
 export type ShotList = {videoId: string; file: string; w: number; h: number; shots: Shot[]};
+
+/** Pure: several sources' shot lists -> one list (videoId "mix"), shots renumbered 1..n in source-then-time order and tagged with their videoId. */
+export function mixLists(lists: ShotList[]): ShotList {
+  const shots = lists.flatMap(l => l.shots.map(s => ({...s, v: l.videoId}))).map((s, i) => ({...s, n: i + 1}));
+  return {videoId: 'mix', file: '', w: lists[0]?.w ?? 0, h: lists[0]?.h ?? 0, shots};
+}
 
 const run = (cmd: string, args: string[]) => spawnSync(cmd, args, {encoding: 'utf8', maxBuffer: 64 << 20, timeout: 600000});
 export const probe = (f: string) => { const [w, h, d] = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'default=nw=1:nk=1', f]).stdout.trim().split('\n').map(Number); return {w, h, dur: d}; };
