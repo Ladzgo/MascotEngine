@@ -5,7 +5,7 @@
     1920
   ],
   "fstop": 2.8,
-  "wear_dist": 0.073,
+  "wear_dist": 0.18,
   "world": {
     "sun_elevation": 24,
     "sun_rotation": 140,
@@ -30,8 +30,8 @@
       "id": "peak_stage",
       "part": "stage",
       "size": [
-        728,
-        509.6
+        742.56,
+        519.792
       ],
       "loc": [
         0,
@@ -41,7 +41,49 @@
       "preset": "mountain"
     },
     {
+      "id": "portal_stage",
+      "part": "stage",
+      "size": [
+        9,
+        6.3
+      ],
+      "loc": [
+        0,
+        -11273.400000000001,
+        0
+      ],
+      "preset": "cave"
+    },
+    {
       "id": "cave_stage",
+      "part": "stage",
+      "size": [
+        41.86,
+        29.302
+      ],
+      "loc": [
+        0,
+        -12036.300000000001,
+        0
+      ],
+      "preset": "cave"
+    },
+    {
+      "id": "row_stage",
+      "part": "stage",
+      "size": [
+        54.6,
+        38.22
+      ],
+      "loc": [
+        0,
+        -13483.2,
+        0
+      ],
+      "preset": "cave"
+    },
+    {
+      "id": "base_stage",
       "part": "stage",
       "size": [
         30,
@@ -49,24 +91,10 @@
       ],
       "loc": [
         0,
-        -11370,
+        -14752.2,
         0
       ],
       "preset": "cave"
-    },
-    {
-      "id": "lab_stage",
-      "part": "stage",
-      "size": [
-        3.64,
-        2.548
-      ],
-      "loc": [
-        0,
-        -11874.6,
-        0
-      ],
-      "preset": "studio"
     },
     {
       "id": "mountain",
@@ -84,7 +112,7 @@
       ],
       "peak": 1.4,
       "loc": [
-        0,
+        -5.6,
         160,
         -8
       ],
@@ -103,11 +131,23 @@
       "radius": 4,
       "length": 75,
       "loc": [
-        0,
+        280,
         24,
-        160
+        0
       ],
       "density": 2.5
+    },
+    {
+      "id": "door",
+      "part": "door",
+      "material": "steel",
+      "radius": 1.5,
+      "thickness": 0.375,
+      "loc": [
+        -1.5,
+        -11273.400000000001,
+        1.5
+      ]
     },
     {
       "id": "building_bolted",
@@ -119,10 +159,26 @@
         10
       ],
       "loc": [
-        -4.305,
-        -11370,
+        -9.1,
+        -12036.300000000001,
         0
       ]
+    },
+    {
+      "id": "crate",
+      "part": "box",
+      "material": "wood",
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "loc": [
+        -9.1,
+        -12036.300000000001,
+        10.25
+      ],
+      "bevel": 0.02
     },
     {
       "id": "building_spring",
@@ -134,9 +190,9 @@
         10
       ],
       "loc": [
-        -4.305,
-        -11370,
-        10
+        4.9,
+        -12036.300000000001,
+        1.5
       ]
     },
     {
@@ -148,10 +204,12 @@
       "thickness": 0.012,
       "turns": 6,
       "loc": [
-        2.8,
-        -11370,
+        4.9,
+        -12036.300000000001,
         0
-      ]
+      ],
+      "scale": 5,
+      "hidden": true
     },
     {
       "id": "pipe",
@@ -160,8 +218,8 @@
       "radius": 0.1,
       "length": 3,
       "loc": [
-        3.505,
-        -11370,
+        12.5,
+        -12036.300000000001,
         0.1
       ],
       "rot": [
@@ -171,63 +229,79 @@
       ]
     },
     {
-      "id": "door",
-      "part": "door",
-      "material": "steel",
-      "radius": 1.5,
-      "thickness": 0.375,
+      "id": "block1",
+      "part": "building",
+      "material": "facade",
+      "size": [
+        10,
+        8,
+        10
+      ],
       "loc": [
-        7.705,
-        -11370,
+        -14,
+        -13483.2,
+        0
+      ]
+    },
+    {
+      "id": "block2",
+      "part": "building",
+      "material": "facade",
+      "size": [
+        10,
+        8,
+        10
+      ],
+      "loc": [
+        0,
+        -13483.2,
+        0
+      ]
+    },
+    {
+      "id": "block3",
+      "part": "building",
+      "material": "facade",
+      "size": [
+        10,
+        8,
+        10
+      ],
+      "loc": [
+        14,
+        -13483.2,
+        0
+      ]
+    },
+    {
+      "id": "block4",
+      "part": "building",
+      "material": "facade",
+      "size": [
+        10,
+        8,
+        10
+      ],
+      "loc": [
+        0,
+        -14752.2,
         1.5
       ]
     },
     {
-      "id": "ruler",
-      "part": "asset",
+      "id": "springs",
+      "part": "spring",
+      "material": "chrome",
+      "radius": 0.075,
+      "length": 0.3,
+      "thickness": 0.012,
+      "turns": 6,
       "loc": [
-        -0.98,
-        -11874.6,
+        0,
+        -14752.2,
         0
       ],
-      "rot": [
-        0,
-        0,
-        20
-      ],
-      "hidden": true,
-      "asset": "smartphone"
-    },
-    {
-      "id": "panel",
-      "part": "box",
-      "material": "aluminium",
-      "size": [
-        1.4,
-        0.98,
-        0.03
-      ],
-      "loc": [
-        0.42,
-        -11874.6,
-        0.015
-      ],
-      "bevel": 0.005
-    },
-    {
-      "id": "panel_cut",
-      "part": "box",
-      "size": [
-        0.336,
-        0.336,
-        0.12
-      ],
-      "loc": [
-        0.42,
-        -11874.6,
-        0.015
-      ],
-      "carve": "panel"
+      "scale": 5
     },
     {
       "id": "mountain_fx4",
@@ -236,7 +310,7 @@
       "radius": 280,
       "thickness": 10,
       "loc": [
-        0,
+        -5.6,
         160,
         72
       ],
@@ -249,9 +323,35 @@
       "radius": 7,
       "thickness": 0.25,
       "loc": [
-        -4.305,
-        -11370,
+        -9.1,
+        -12036.300000000001,
         5
+      ],
+      "hidden": true
+    },
+    {
+      "id": "pipe_fx8",
+      "part": "shakelines",
+      "material": "paint_white",
+      "radius": 2.1,
+      "thickness": 0.075,
+      "loc": [
+        12.5,
+        -12036.300000000001,
+        0.2
+      ],
+      "hidden": true
+    },
+    {
+      "id": "building_spring_fx10",
+      "part": "shakelines",
+      "material": "paint_white",
+      "radius": 7,
+      "thickness": 0.25,
+      "loc": [
+        4.9,
+        -12036.300000000001,
+        6.5
       ],
       "hidden": true
     }
@@ -265,7 +365,7 @@
       "shot": {
         "preset": "wide",
         "target": [
-          0,
+          -5.6,
           0,
           48
         ],
@@ -290,11 +390,28 @@
       "start": 3.943,
       "end": 6.507,
       "text": "First, you dig deep inside a mountain.",
-      "move": "glide",
+      "move": "whip",
+      "shot": {
+        "target": [
+          0,
+          -11273.400000000001,
+          1.5
+        ],
+        "dist": 25.6,
+        "yaw": 63,
+        "pitch": 18,
+        "lens": 28
+      }
+    },
+    {
+      "start": 6.507,
+      "end": 9.76,
+      "text": "Now 2,000 feet of rock sits over your head.",
+      "move": "whip",
       "shot": {
         "preset": "section",
         "target": [
-          0,
+          -5.6,
           0,
           48
         ],
@@ -320,51 +437,14 @@
       ]
     },
     {
-      "start": 6.507,
-      "end": 9.76,
-      "text": "Now 2,000 feet of rock sits over your head.",
-      "move": "whip",
-      "shot": {
-        "preset": "overhead",
-        "target": [
-          0.42,
-          -11874.6,
-          0.015
-        ],
-        "dist": 4.033,
-        "yaw": -10,
-        "pitch": 70,
-        "lens": 35
-      },
-      "actions": [
-        {
-          "id": "ruler",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "ruler",
-          "do": "grow",
-          "at": [
-            0.12,
-            0.6
-          ],
-          "axis": "z"
-        }
-      ]
-    },
-    {
       "start": 9.76,
       "end": 13.014,
       "text": "But a big explosion still shakes the whole mountain.",
-      "move": "whip",
+      "move": "glide",
       "shot": {
         "preset": "dutch",
         "target": [
-          0,
+          -5.6,
           0,
           48
         ],
@@ -432,8 +512,8 @@
       "shot": {
         "preset": "low",
         "target": [
-          -4.305,
-          -11370,
+          -9.1,
+          -12036.300000000001,
           5
         ],
         "dist": 34.568,
@@ -476,6 +556,32 @@
             0.95,
             0.97
           ]
+        },
+        {
+          "id": "crate",
+          "do": "move",
+          "by": [
+            0,
+            0,
+            -3
+          ],
+          "at": [
+            0.2,
+            0.8
+          ]
+        },
+        {
+          "id": "crate",
+          "do": "rotate",
+          "by": [
+            35,
+            0,
+            0
+          ],
+          "at": [
+            0.2,
+            0.8
+          ]
         }
       ]
     },
@@ -487,9 +593,9 @@
       "shot": {
         "preset": "medium",
         "target": [
-          -4.305,
-          -11370,
-          15
+          4.9,
+          -12036.300000000001,
+          6.5
         ],
         "dist": 41.152,
         "yaw": -28,
@@ -512,25 +618,19 @@
         },
         {
           "id": "spring",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            0.21
-          ],
+          "do": "show",
           "at": [
-            0.15,
-            0.85
+            0.1,
+            0.12
           ]
         },
         {
           "id": "spring",
-          "do": "shake",
+          "do": "appear",
           "at": [
-            0.1,
-            0.9
-          ],
-          "amount": 0.003
+            0.12,
+            0.45
+          ]
         }
       ]
     },
@@ -538,15 +638,15 @@
       "start": 21.59,
       "end": 24.843,
       "text": "Fifteen buildings, three stories tall, sit inside the caves.",
-      "move": "glide",
+      "move": "whip",
       "shot": {
         "preset": "wide",
         "target": [
-          -4.305,
-          -11370,
-          15
+          0,
+          -13483.2,
+          5
         ],
-        "dist": 53.333,
+        "dist": 97.067,
         "yaw": -38,
         "pitch": 18,
         "lens": 28
@@ -556,15 +656,15 @@
       "start": 24.843,
       "end": 29.131,
       "text": "When the rock jolts, the springs squeeze, and the buildings barely move.",
-      "move": "glide",
+      "move": "whip",
       "shot": {
         "preset": "close",
         "target": [
-          2.8,
-          -11370,
-          0.15
+          4.9,
+          -12036.300000000001,
+          0.75
         ],
-        "dist": 0.833,
+        "dist": 4.167,
         "yaw": -18,
         "pitch": 10,
         "lens": 85
@@ -580,39 +680,37 @@
           "amount": 0.4
         },
         {
-          "id": "building_spring",
-          "do": "scale",
-          "to": 1.15,
+          "id": "pipe",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 0.06
+        },
+        {
+          "id": "pipe_fx8",
+          "do": "show",
+          "at": [
+            0.08,
+            0.1
+          ]
+        },
+        {
+          "id": "pipe_fx8",
+          "do": "shake",
           "at": [
             0.1,
-            0.3
-          ]
-        },
-        {
-          "id": "building_spring",
-          "do": "scale",
-          "to": 1,
-          "at": [
-            0.3,
-            0.5
-          ]
-        },
-        {
-          "id": "building_spring",
-          "do": "scale",
-          "to": 1.15,
-          "at": [
-            0.5,
-            0.7
-          ]
-        },
-        {
-          "id": "building_spring",
-          "do": "scale",
-          "to": 1,
-          "at": [
-            0.7,
             0.9
+          ],
+          "amount": 0.09
+        },
+        {
+          "id": "pipe_fx8",
+          "do": "hide",
+          "at": [
+            0.95,
+            0.97
           ]
         }
       ]
@@ -625,18 +723,18 @@
       "shot": {
         "preset": "macro",
         "target": [
-          -0.98,
-          -11874.6,
-          0.3
+          0,
+          -14752.2,
+          0.75
         ],
-        "dist": 2.116,
+        "dist": 2.976,
         "yaw": -10,
         "pitch": 6,
         "lens": 100
       },
       "actions": [
         {
-          "id": "ruler",
+          "id": "springs",
           "do": "scale",
           "to": 1.15,
           "at": [
@@ -645,7 +743,7 @@
           ]
         },
         {
-          "id": "ruler",
+          "id": "springs",
           "do": "scale",
           "to": 1,
           "at": [
@@ -654,7 +752,7 @@
           ]
         },
         {
-          "id": "ruler",
+          "id": "springs",
           "do": "scale",
           "to": 1.15,
           "at": [
@@ -663,7 +761,7 @@
           ]
         },
         {
-          "id": "ruler",
+          "id": "springs",
           "do": "scale",
           "to": 1,
           "at": [
@@ -672,7 +770,7 @@
           ]
         },
         {
-          "id": "spring",
+          "id": "block4",
           "do": "scale",
           "to": 1.15,
           "at": [
@@ -681,7 +779,7 @@
           ]
         },
         {
-          "id": "spring",
+          "id": "block4",
           "do": "scale",
           "to": 1,
           "at": [
@@ -690,7 +788,7 @@
           ]
         },
         {
-          "id": "spring",
+          "id": "block4",
           "do": "scale",
           "to": 1.15,
           "at": [
@@ -699,7 +797,7 @@
           ]
         },
         {
-          "id": "spring",
+          "id": "block4",
           "do": "scale",
           "to": 1,
           "at": [
@@ -717,8 +815,8 @@
       "shot": {
         "preset": "close",
         "target": [
-          5.005,
-          -11370,
+          14,
+          -12036.300000000001,
           0.1
         ],
         "dist": 14.815,
@@ -739,6 +837,40 @@
             0.15,
             0.7
           ]
+        },
+        {
+          "id": "building_spring",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 0.2
+        },
+        {
+          "id": "building_spring_fx10",
+          "do": "show",
+          "at": [
+            0.08,
+            0.1
+          ]
+        },
+        {
+          "id": "building_spring_fx10",
+          "do": "shake",
+          "at": [
+            0.1,
+            0.9
+          ],
+          "amount": 0.3
+        },
+        {
+          "id": "building_spring_fx10",
+          "do": "hide",
+          "at": [
+            0.95,
+            0.97
+          ]
         }
       ]
     },
@@ -746,12 +878,12 @@
       "start": 36.328,
       "end": 39.926,
       "text": "And the front door is a 25-ton steel blast door.",
-      "move": "glide",
+      "move": "whip",
       "shot": {
         "preset": "low",
         "target": [
-          9.205,
-          -11370,
+          0,
+          -11273.400000000001,
           1.5
         ],
         "dist": 10.37,
@@ -777,16 +909,16 @@
       "text": "That's Cheyenne Mountain, the bunker that floats on springs.",
       "move": "whip",
       "shot": {
-        "preset": "wide",
+        "preset": "overhead",
         "target": [
-          0,
+          -5.6,
           0,
           48
         ],
-        "dist": 850.902,
-        "yaw": -38,
-        "pitch": 18,
-        "lens": 28
+        "dist": 1152.263,
+        "yaw": -10,
+        "pitch": 70,
+        "lens": 35
       }
     }
   ]

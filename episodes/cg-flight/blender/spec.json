@@ -982,7 +982,7 @@
           -212.604,
           0.9
         ],
-        "dist": 14.495,
+        "dist": 15.802,
         "yaw": -38,
         "pitch": 18,
         "lens": 28
@@ -1274,7 +1274,7 @@
           -604.608,
           1.65
         ],
-        "dist": 10.667,
+        "dist": 15.802,
         "yaw": -38,
         "pitch": 18,
         "lens": 28
@@ -1861,16 +1861,16 @@
       "text": "You land in a luggage cart, and it rolls onto the runway.",
       "move": "whip",
       "shot": {
-        "preset": "medium",
+        "preset": "wide",
         "target": [
           -26.225,
           -13151.418,
           1.3
         ],
-        "dist": 4.167,
-        "yaw": -28,
-        "pitch": 12,
-        "lens": 50
+        "dist": 15.802,
+        "yaw": -38,
+        "pitch": 18,
+        "lens": 28
       },
       "actions": [
         {
@@ -2087,16 +2087,16 @@
       "text": "He saw the whole chase, and he's your biggest fan.",
       "move": "glide",
       "shot": {
-        "preset": "macro",
+        "preset": "close",
         "target": [
           27.02,
           -17524.332000000002,
           0.08
         ],
-        "dist": 0.317,
-        "yaw": -10,
-        "pitch": 6,
-        "lens": 100,
+        "dist": 0.444,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
         "shake": 0.006
       },
       "actions": [
@@ -2142,14 +2142,13 @@
       "text": "So now you fly in the cockpit, no passport, still wet.",
       "move": "whip",
       "shot": {
-        "preset": "close",
         "target": [
           -1.1,
           -18670.596,
           0.8
         ],
-        "dist": 5,
-        "yaw": -18,
+        "dist": 8,
+        "yaw": 43,
         "pitch": 10,
         "lens": 85
       },

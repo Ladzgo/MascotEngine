@@ -1,174 +1,38 @@
 {
   "sets": [
-    {
-      "id": "peak",
-      "stage": "mountain"
-    },
-    {
-      "id": "cave",
-      "stage": "cave"
-    },
-    {
-      "id": "lab",
-      "stage": "studio"
-    }
+    {"id": "peak", "stage": "mountain"},
+    {"id": "portal", "stage": "cave"},
+    {"id": "cave", "stage": "cave"},
+    {"id": "row", "stage": "cave"},
+    {"id": "base", "stage": "cave"}
   ],
   "props": [
-    {
-      "id": "mountain",
-      "kind": "mountain",
-      "set": "peak",
-      "material": "rock"
-    },
-    {
-      "id": "smoke",
-      "kind": "smoke",
-      "set": "peak",
-      "place": "on:mountain"
-    },
-    {
-      "id": "building_bolted",
-      "kind": "building",
-      "set": "cave"
-    },
-    {
-      "id": "building_spring",
-      "kind": "building",
-      "set": "cave",
-      "place": "on:building_bolted"
-    },
-    {
-      "id": "spring",
-      "kind": "spring",
-      "set": "cave",
-      "place": "in:building_spring"
-    },
-    {
-      "id": "pipe",
-      "kind": "pipe",
-      "set": "cave",
-      "place": "in:building_spring"
-    },
-    {
-      "id": "door",
-      "kind": "door",
-      "set": "cave"
-    },
-    {
-      "id": "ruler",
-      "kind": "asset",
-      "set": "lab",
-      "asset": "smartphone"
-    },
-    {
-      "id": "panel",
-      "kind": "panel",
-      "set": "lab",
-      "shape": "square"
-    }
+    {"id": "mountain", "kind": "mountain", "set": "peak", "material": "rock"},
+    {"id": "smoke", "kind": "smoke", "set": "peak"},
+    {"id": "door", "kind": "door", "set": "portal"},
+    {"id": "building_bolted", "kind": "building", "set": "cave"},
+    {"id": "crate", "kind": "box", "set": "cave", "place": "on:building_bolted"},
+    {"id": "building_spring", "kind": "building", "set": "cave"},
+    {"id": "spring", "kind": "spring", "set": "cave", "place": "under:building_spring"},
+    {"id": "pipe", "kind": "pipe", "set": "cave"},
+    {"id": "block1", "kind": "building", "set": "row"},
+    {"id": "block2", "kind": "building", "set": "row"},
+    {"id": "block3", "kind": "building", "set": "row"},
+    {"id": "block4", "kind": "building", "set": "base"},
+    {"id": "springs", "kind": "spring", "set": "base", "place": "under:block4"}
   ],
   "beats": [
-    {
-      "i": 1,
-      "focus": "mountain",
-      "shot": "wide",
-      "action": "none",
-      "also": [
-        {
-          "id": "smoke",
-          "action": "swell"
-        }
-      ]
-    },
-    {
-      "i": 2,
-      "focus": "mountain",
-      "shot": "section",
-      "action": "none"
-    },
-    {
-      "i": 3,
-      "focus": "panel",
-      "shot": "overhead",
-      "action": "none",
-      "also": [
-        {
-          "id": "ruler",
-          "action": "grow"
-        }
-      ]
-    },
-    {
-      "i": 4,
-      "focus": "mountain",
-      "shot": "dutch",
-      "action": "shake"
-    },
-    {
-      "i": 5,
-      "focus": "building_bolted",
-      "shot": "low",
-      "action": "shake"
-    },
-    {
-      "i": 6,
-      "focus": "building_spring",
-      "shot": "medium",
-      "action": "lift",
-      "also": [
-        {
-          "id": "spring",
-          "action": "slide_out"
-        }
-      ]
-    },
-    {
-      "i": 7,
-      "focus": "building_spring",
-      "shot": "wide",
-      "action": "none"
-    },
-    {
-      "i": 8,
-      "focus": "spring",
-      "shot": "close",
-      "action": "squash",
-      "also": [
-        {
-          "id": "building_spring",
-          "action": "pulse"
-        }
-      ]
-    },
-    {
-      "i": 9,
-      "focus": "ruler",
-      "shot": "macro",
-      "action": "pulse",
-      "also": [
-        {
-          "id": "spring",
-          "action": "pulse"
-        }
-      ]
-    },
-    {
-      "i": 10,
-      "focus": "pipe",
-      "shot": "close",
-      "action": "tilt"
-    },
-    {
-      "i": 11,
-      "focus": "door",
-      "shot": "low",
-      "action": "open"
-    },
-    {
-      "i": 12,
-      "focus": "mountain",
-      "shot": "wide",
-      "action": "none"
-    }
+    {"i": 1, "focus": "mountain", "shot": "wide", "action": "none", "also": [{"id": "smoke", "action": "swell"}]},
+    {"i": 2, "focus": "door", "shot": "wide", "action": "none"},
+    {"i": 3, "focus": "mountain", "shot": "section", "action": "none"},
+    {"i": 4, "focus": "mountain", "shot": "dutch", "action": "shake"},
+    {"i": 5, "focus": "building_bolted", "shot": "low", "action": "shake", "also": [{"id": "crate", "action": "fall"}]},
+    {"i": 6, "focus": "building_spring", "shot": "medium", "action": "lift", "also": [{"id": "spring", "action": "appear"}]},
+    {"i": 7, "focus": "block2", "shot": "wide", "action": "none"},
+    {"i": 8, "focus": "spring", "shot": "close", "action": "squash", "also": [{"id": "pipe", "action": "shake"}]},
+    {"i": 9, "focus": "springs", "shot": "macro", "action": "pulse", "also": [{"id": "block4", "action": "pulse"}]},
+    {"i": 10, "focus": "pipe", "shot": "close", "action": "tilt", "also": [{"id": "building_spring", "action": "shake"}]},
+    {"i": 11, "focus": "door", "shot": "low", "action": "open"},
+    {"i": 12, "focus": "mountain", "shot": "overhead", "action": "none"}
   ]
 }

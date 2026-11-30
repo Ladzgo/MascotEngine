@@ -175,6 +175,8 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - cg-flight stills (preview, 2026-11-30): phone lock screen reads, swim with spiral eyes + wet drops, hang under the crane hook, heli over the
   city, fall onto the luggage cart. Open: the rig has no sit / wave / arms-up clip (bike = standing on it), no pose for "knees to chin";
   wide aerials make the hero tiny; the ferry/port models are plain; no captions/stickers checked over the render yet.
+- 2026-11-30 pm: phone inserts are `close` (line 20 was macro), the cart line (15) is `wide`; a `wide` shot with `focus: "hero"` now frames
+  ~4 m around him (hero + what is behind) instead of 45 % of the stage width (on the runway stage that was 125 m away: a dot).
 
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |
@@ -211,3 +213,11 @@ second); phone 2.5 s/frame, cabin 1.9 s/frame, bunker 3.1 s/frame (mountain + 32
   pull arrows at the panel ends, the Comet line shows a red-white fuselage roof with a square window and a crack, "no crack" shows the cracked
   square panel above the clean round one. Vision now says "aircraft fuselage with rivets and square window, a crack spreads" (line 9). The judge
   score is still open (Groq free quota ran out mid-run); beats 6 and 11 are still described as "static": bigger shakes / shakelines next.
+- 2026-11-30 pm: bl-window beats 6 and 11 re-rendered (only their frames deleted from `blender-final.mp4.frames` and re-rendered with
+  `--frames`, then the cli encodes + cuts): the shakelines use `loosen` (buzz + a precessing 9-12 deg tilt: they visibly lean in every still),
+  the two panels in 11 a wobble-free `loosen` buzz. A wobble on the panels was tried and dropped: the flow lines / arrows / hot dots are separate
+  objects, so a tilting panel swallows half of them. bl-rivet re-rendered to the end with the loosen action + new gloves (clips cut, 12 beats).
+- Planner: a prop placed `under:` (giant springs) is framed at its grown size (close on the springs was 0.8 m away from a 1.5 m spring).
+  bl-bunker plan rewritten by hand (the LLM stacked a building on a building, put the springs "in" it and a smartphone "ruler" in a studio):
+  sets peak / portal (cave arch with the blast door) / cave (bolted building with a crate that falls, sprung building, pipe) / row (three
+  buildings) / base (block on a ring of giant springs); ends on an overhead of the mountain instead of repeating the opening wide.

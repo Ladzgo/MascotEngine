@@ -279,7 +279,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const pb = plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)];
     const heroOn = !!hero && !!pb.hero && byId.has(pb.hero.near), heroFocus = heroOn && pb.focus === 'hero';
     const focus = heroFocus ? pb.hero!.near : byId.has(pb.focus) ? pb.focus : props[0].id, fp = byId.get(focus)!;
-    let w: number = P(focus).w, h: number = P(focus).h, [fx, fy, fz] = pos[focus], heroSplash = false;
+    const g = grow[focus] ?? 1; // giant springs under a building: frame them at their grown size
+    let w: number = P(focus).w * g, h: number = P(focus).h * g, [fx, fy, fz] = pos[focus], heroSplash = false;
     const acts: NonNullable<SpecBeat['actions']> = [];
     const add = (oid: string, a: Action, tgt?: string) => {
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
@@ -404,7 +405,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const tool = pb.action === 'hit' && !!pb.target && byId.has(pb.target) && 'tool' in P(focus) && pb.actor !== 'person';
     const worker = pb.actor === 'person' && w > 5 && pb.shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      pb.shot === 'wide' ? stageW[fp.set] * 0.45 : 0); // wide = the place, not just the prop
+      pb.shot === 'wide' ? (heroFocus ? 4 : stageW[fp.set] * 0.45) : 0); // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[pb.shot], dist = subj * f.lens / (20.25 * (pb.shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);

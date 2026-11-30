@@ -733,11 +733,96 @@
         ]
       }
     },
-    {"id": "pileA", "part": "torus", "material": "paint_blue", "color": [0.85, 0.05, 0.02], "radius": 1.1, "thickness": 0.07, "loc": [1.5, -398.5, 0.16], "hidden": true},
-    {"id": "pileB", "part": "torus", "material": "paint_blue", "color": [0.85, 0.05, 0.02], "radius": 1.1, "thickness": 0.07, "loc": [-1.5, -398.5, 0.16], "hidden": true},
-    {"id": "shake6", "part": "shakelines", "material": "crack", "radius": 0.7, "thickness": 0.05, "loc": [1.5, -398.7, 0.5], "rot": [-40, 0, 0], "hidden": true},
-    {"id": "shake11a", "part": "shakelines", "material": "crack", "radius": 6.2, "thickness": 0.28, "loc": [0, -389.3, 0.5], "rot": [-56, 0, 0], "hidden": true},
-    {"id": "shake11b", "part": "shakelines", "material": "crack", "radius": 6.2, "thickness": 0.28, "loc": [0, -400.3, 0.5], "rot": [-56, 0, 0], "hidden": true},
+    {
+      "id": "pileA",
+      "part": "torus",
+      "material": "paint_blue",
+      "color": [
+        0.85,
+        0.05,
+        0.02
+      ],
+      "radius": 1.1,
+      "thickness": 0.07,
+      "loc": [
+        1.5,
+        -398.5,
+        0.16
+      ],
+      "hidden": true
+    },
+    {
+      "id": "pileB",
+      "part": "torus",
+      "material": "paint_blue",
+      "color": [
+        0.85,
+        0.05,
+        0.02
+      ],
+      "radius": 1.1,
+      "thickness": 0.07,
+      "loc": [
+        -1.5,
+        -398.5,
+        0.16
+      ],
+      "hidden": true
+    },
+    {
+      "id": "shake6",
+      "part": "shakelines",
+      "material": "crack",
+      "radius": 0.7,
+      "thickness": 0.05,
+      "loc": [
+        1.5,
+        -398.7,
+        0.5
+      ],
+      "rot": [
+        -40,
+        0,
+        0
+      ],
+      "hidden": true
+    },
+    {
+      "id": "shake11a",
+      "part": "shakelines",
+      "material": "crack",
+      "radius": 6.2,
+      "thickness": 0.28,
+      "loc": [
+        0,
+        -389.3,
+        0.5
+      ],
+      "rot": [
+        -56,
+        0,
+        0
+      ],
+      "hidden": true
+    },
+    {
+      "id": "shake11b",
+      "part": "shakelines",
+      "material": "crack",
+      "radius": 6.2,
+      "thickness": 0.28,
+      "loc": [
+        0,
+        -400.3,
+        0.5
+      ],
+      "rot": [
+        -56,
+        0,
+        0
+      ],
+      "hidden": true
+    },
     {
       "id": "crack",
       "part": "crack",
@@ -2295,15 +2380,154 @@
         "shake": 0.004
       },
       "actions": [
-        {"id": "pileA", "do": "show", "at": [0.04, 0.05]}, {"id": "pileB", "do": "show", "at": [0.04, 0.05]},
-        {"id": "pileA", "do": "scale", "to": 0.12, "at": [0.05, 0.3]}, {"id": "pileB", "do": "scale", "to": 0.12, "at": [0.05, 0.3]},
-        {"id": "pileA", "do": "scale", "to": 1, "at": [0.3, 0.31]}, {"id": "pileB", "do": "scale", "to": 1, "at": [0.3, 0.31]},
-        {"id": "pileA", "do": "scale", "to": 0.12, "at": [0.31, 0.56]}, {"id": "pileB", "do": "scale", "to": 0.12, "at": [0.31, 0.56]},
-        {"id": "pileA", "do": "scale", "to": 1, "at": [0.56, 0.57]}, {"id": "pileB", "do": "scale", "to": 1, "at": [0.56, 0.57]},
-        {"id": "pileA", "do": "scale", "to": 0.12, "at": [0.57, 0.82]}, {"id": "pileB", "do": "scale", "to": 0.12, "at": [0.57, 0.82]},
-        {"id": "pileA", "do": "hide", "at": [0.82, 0.83]}, {"id": "pileB", "do": "hide", "at": [0.82, 0.83]},
-        {"id": "shake6", "do": "show", "at": [0.3, 0.31]}, {"id": "shake6", "do": "shake", "amount": 0.08, "at": [0.31, 0.97]},
-        {"id": "shake6", "do": "hide", "at": [0.98, 0.99]},
+        {
+          "id": "pileA",
+          "do": "show",
+          "at": [
+            0.04,
+            0.05
+          ]
+        },
+        {
+          "id": "pileB",
+          "do": "show",
+          "at": [
+            0.04,
+            0.05
+          ]
+        },
+        {
+          "id": "pileA",
+          "do": "scale",
+          "to": 0.12,
+          "at": [
+            0.05,
+            0.3
+          ]
+        },
+        {
+          "id": "pileB",
+          "do": "scale",
+          "to": 0.12,
+          "at": [
+            0.05,
+            0.3
+          ]
+        },
+        {
+          "id": "pileA",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.3,
+            0.31
+          ]
+        },
+        {
+          "id": "pileB",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.3,
+            0.31
+          ]
+        },
+        {
+          "id": "pileA",
+          "do": "scale",
+          "to": 0.12,
+          "at": [
+            0.31,
+            0.56
+          ]
+        },
+        {
+          "id": "pileB",
+          "do": "scale",
+          "to": 0.12,
+          "at": [
+            0.31,
+            0.56
+          ]
+        },
+        {
+          "id": "pileA",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.56,
+            0.57
+          ]
+        },
+        {
+          "id": "pileB",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.56,
+            0.57
+          ]
+        },
+        {
+          "id": "pileA",
+          "do": "scale",
+          "to": 0.12,
+          "at": [
+            0.57,
+            0.82
+          ]
+        },
+        {
+          "id": "pileB",
+          "do": "scale",
+          "to": 0.12,
+          "at": [
+            0.57,
+            0.82
+          ]
+        },
+        {
+          "id": "pileA",
+          "do": "hide",
+          "at": [
+            0.82,
+            0.83
+          ]
+        },
+        {
+          "id": "pileB",
+          "do": "hide",
+          "at": [
+            0.82,
+            0.83
+          ]
+        },
+        {
+          "id": "shake6",
+          "do": "show",
+          "at": [
+            0.3,
+            0.31
+          ]
+        },
+        {
+          "id": "shake6",
+          "do": "loosen",
+          "at": [
+            0.31,
+            0.97
+          ],
+          "amount": 0.1,
+          "wobble": 12
+        },
+        {
+          "id": "shake6",
+          "do": "hide",
+          "at": [
+            0.98,
+            0.99
+          ]
+        },
         {
           "id": "hotTop",
           "do": "show",
@@ -2770,27 +2994,78 @@
         },
         {
           "id": "panelSq",
-          "do": "shake",
+          "do": "loosen",
           "at": [
             0.05,
             0.9
           ],
-          "amount": 0.05,
-          "axis": "z"
+          "amount": 0.08,
+          "axis": "z",
+          "wobble": 0
         },
         {
           "id": "panelRd",
-          "do": "shake",
+          "do": "loosen",
           "at": [
             0.05,
             0.9
           ],
-          "amount": 0.05,
-          "axis": "z"
+          "amount": 0.08,
+          "axis": "z",
+          "wobble": 0
         },
-        {"id": "shake11a", "do": "show", "at": [0.03, 0.04]}, {"id": "shake11b", "do": "show", "at": [0.03, 0.04]},
-        {"id": "shake11a", "do": "shake", "amount": 0.35, "at": [0.04, 0.95]}, {"id": "shake11b", "do": "shake", "amount": 0.35, "at": [0.04, 0.95]},
-        {"id": "shake11a", "do": "hide", "at": [0.97, 0.98]}, {"id": "shake11b", "do": "hide", "at": [0.97, 0.98]}
+        {
+          "id": "shake11a",
+          "do": "show",
+          "at": [
+            0.03,
+            0.04
+          ]
+        },
+        {
+          "id": "shake11b",
+          "do": "show",
+          "at": [
+            0.03,
+            0.04
+          ]
+        },
+        {
+          "id": "shake11a",
+          "do": "loosen",
+          "at": [
+            0.04,
+            0.95
+          ],
+          "amount": 0.45,
+          "wobble": 9
+        },
+        {
+          "id": "shake11b",
+          "do": "loosen",
+          "at": [
+            0.04,
+            0.95
+          ],
+          "amount": 0.45,
+          "wobble": 9
+        },
+        {
+          "id": "shake11a",
+          "do": "hide",
+          "at": [
+            0.97,
+            0.98
+          ]
+        },
+        {
+          "id": "shake11b",
+          "do": "hide",
+          "at": [
+            0.97,
+            0.98
+          ]
+        }
       ]
     },
     {
