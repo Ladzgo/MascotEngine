@@ -954,7 +954,7 @@
   "beats": [
     {
       "start": 0,
-      "end": 3.123,
+      "end": 3.122517,
       "text": "You overslept, and your flight leaves in forty minutes.",
       "move": "glide",
       "shot": {
@@ -971,8 +971,8 @@
       }
     },
     {
-      "start": 3.123,
-      "end": 5.321,
+      "start": 3.122517,
+      "end": 5.321361,
       "text": "So you skip the shower and sprint to the car.",
       "move": "whip",
       "shot": {
@@ -1031,8 +1031,8 @@
       ]
     },
     {
-      "start": 5.321,
-      "end": 8.117,
+      "start": 5.321361,
+      "end": 8.11703,
       "text": "Now the car won't start, because you left the lights on.",
       "move": "glide",
       "shot": {
@@ -1113,8 +1113,8 @@
       ]
     },
     {
-      "start": 8.117,
-      "end": 9.876,
+      "start": 8.11703,
+      "end": 9.875783,
       "text": "Easy, you borrow your neighbour's bike.",
       "move": "whip",
       "shot": {
@@ -1173,8 +1173,8 @@
       ]
     },
     {
-      "start": 9.876,
-      "end": 12.318,
+      "start": 9.875783,
+      "end": 12.317801,
       "text": "But it's a kid's bike, and your knees hit your chin.",
       "move": "glide",
       "shot": {
@@ -1263,8 +1263,8 @@
       ]
     },
     {
-      "start": 12.318,
-      "end": 14.45,
+      "start": 12.317801,
+      "end": 14.449683,
       "text": "So you pedal downhill as fast as you can.",
       "move": "whip",
       "shot": {
@@ -1327,8 +1327,8 @@
       ]
     },
     {
-      "start": 14.45,
-      "end": 16.886,
+      "start": 14.449683,
+      "end": 16.885987,
       "text": "Now you can't brake, and you fly into the river.",
       "move": "whip",
       "shot": {
@@ -1432,8 +1432,8 @@
       ]
     },
     {
-      "start": 16.886,
-      "end": 19.041,
+      "start": 16.885987,
+      "end": 19.040976,
       "text": "Fine, you swim to a boat and wave for help.",
       "move": "whip",
       "shot": {
@@ -1479,8 +1479,8 @@
       ]
     },
     {
-      "start": 19.041,
-      "end": 20.913,
+      "start": 19.040976,
+      "end": 20.912586,
       "text": "It's a ferry, and it's going the wrong way.",
       "move": "whip",
       "shot": {
@@ -1543,8 +1543,8 @@
       ]
     },
     {
-      "start": 20.913,
-      "end": 23.116,
+      "start": 20.912586,
+      "end": 23.116078,
       "text": "So you jump onto a passing cargo crane.",
       "move": "whip",
       "shot": {
@@ -1590,8 +1590,8 @@
       ]
     },
     {
-      "start": 23.116,
-      "end": 25.941,
+      "start": 23.116078,
+      "end": 25.940863,
       "text": "Now you dangle over a container ship heading out to sea.",
       "move": "whip",
       "shot": {
@@ -1650,8 +1650,8 @@
       ]
     },
     {
-      "start": 25.941,
-      "end": 28.602,
+      "start": 25.940863,
+      "end": 28.602224,
       "text": "Then you grab a helicopter rope that flies past.",
       "move": "whip",
       "shot": {
@@ -1723,8 +1723,8 @@
       ]
     },
     {
-      "start": 28.602,
-      "end": 31.233,
+      "start": 28.602224,
+      "end": 31.232859,
       "text": "Now you are flying, soaking wet, over the whole city.",
       "move": "whip",
       "shot": {
@@ -1796,8 +1796,8 @@
       ]
     },
     {
-      "start": 31.233,
-      "end": 32.977,
+      "start": 31.232859,
+      "end": 32.976714,
       "text": "So you let go above the airport.",
       "move": "whip",
       "shot": {
@@ -1856,8 +1856,8 @@
       ]
     },
     {
-      "start": 32.977,
-      "end": 35.902,
+      "start": 32.976714,
+      "end": 35.902179,
       "text": "You land in a luggage cart, and it rolls onto the runway.",
       "move": "whip",
       "shot": {
@@ -1928,8 +1928,8 @@
       ]
     },
     {
-      "start": 35.902,
-      "end": 37.873,
+      "start": 35.902179,
+      "end": 37.872633,
       "text": "It works, you roll straight up to your gate.",
       "move": "whip",
       "shot": {
@@ -1975,8 +1975,8 @@
       ]
     },
     {
-      "start": 37.873,
-      "end": 40.502,
+      "start": 37.872633,
+      "end": 40.502202,
       "text": "But the door closes, and your plane taxis away.",
       "move": "glide",
       "shot": {
@@ -2017,8 +2017,8 @@
       ]
     },
     {
-      "start": 40.502,
-      "end": 42.592,
+      "start": 40.502202,
+      "end": 42.591703,
       "text": "And your passport is still in the car at home.",
       "move": "whip",
       "shot": {
@@ -2035,8 +2035,8 @@
       }
     },
     {
-      "start": 42.592,
-      "end": 44.963,
+      "start": 42.591703,
+      "end": 44.962837,
       "text": "Then the pilot sees you on the cart and stops.",
       "move": "whip",
       "shot": {
@@ -2082,8 +2082,8 @@
       ]
     },
     {
-      "start": 44.963,
-      "end": 47.385,
+      "start": 44.962837,
+      "end": 47.384923,
       "text": "He saw the whole chase, and he's your biggest fan.",
       "move": "glide",
       "shot": {
@@ -2137,8 +2137,8 @@
       ]
     },
     {
-      "start": 47.385,
-      "end": 50.109,
+      "start": 47.384923,
+      "end": 50.109095,
       "text": "So now you fly in the cockpit, no passport, still wet.",
       "move": "whip",
       "shot": {
@@ -2196,8 +2196,8 @@
       ]
     },
     {
-      "start": 50.109,
-      "end": 53.136,
+      "start": 50.109095,
+      "end": 53.135626,
       "text": "Forty minutes, door to door. Next time, set an alarm.",
       "move": "whip",
       "shot": {
