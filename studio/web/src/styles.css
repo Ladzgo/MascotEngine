@@ -486,3 +486,19 @@ label.gen-pill { padding: 0; border: 0; background: none; } .gen-pill select { m
 .status.rendered { background: none; color: var(--ok); } .status.stale { background: none; color: var(--warn); } .status.published { background: none; }
 .status.rendered::before, .status.stale::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
 @media (max-width: 900px) { .deck { grid-template-columns: 1fr; } .deck-stage { height: 340px; } .case { transform: translate(-50%, -50%) translateX(calc(var(--o) * 110px)) rotate(calc(var(--o) * 6deg)) scale(calc(1 - (var(--o) * var(--o)) * .08)); } }
+
+/* ---------- deck restyle of the remaining lists: links, channels (TV channels), ideas, queue ---------- */
+a.link, .hint a, .empty-box a:not(.btn), .ready a, .gen-note a { color: var(--text); text-decoration: none; background-image: linear-gradient(currentColor, currentColor); background-size: 0 1px; background-position: 0 100%; background-repeat: no-repeat; transition: background-size .3s var(--ease); }
+a.link:hover, .hint a:hover, .empty-box a:not(.btn):hover { background-size: 100% 1px; }
+.chan-list { gap: 0; border-top: 1px solid var(--line-2); }
+.chan.panel { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: var(--s4) 0; }
+.chan.panel.on { background: none; box-shadow: inset 2px 0 0 var(--accent); padding-left: var(--s3); }
+.badge { width: auto; height: auto; background: none; color: var(--text); border-radius: 0; display: grid; justify-items: start; font: 400 34px/1 var(--display); min-width: 52px; }
+.badge small { font: 500 10px var(--mono); color: var(--muted); letter-spacing: .02em; }
+.chan-main b, .chan-main h2, .chan-main h3 { font-weight: 500; }
+.ideas { gap: 0; border-top: 1px solid var(--line-2); grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.idea.panel { border: 0; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); border-radius: 0; background: none; padding: var(--s4); }
+.idea h2 { font: 400 22px/1.15 var(--display); letter-spacing: -.005em; }
+.idea .hook { background: none; border-left: 2px solid var(--line-3); border-radius: 0; padding: 2px 0 2px 10px; }
+.idea .angle b, .idea .small b { font: 500 10.5px var(--mono); text-transform: uppercase; color: var(--muted); }
+.idea-gen.panel { border: 0; border-bottom: 1px dashed var(--line-2); border-radius: 0; background: none; padding: 0 0 var(--s4); }

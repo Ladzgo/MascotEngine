@@ -56,9 +56,9 @@ export function Channels({route, active, onChanged, onPick}: {route: Route; acti
       {err && !edit && <div className="alert" role="alert"><Alert size={18} /><span>{err}</span></div>}
       <div className="split">
         <ul className="chan-list">
-          {rows.map(c => (
+          {rows.map((c, ci) => (
             <li key={c.id} className={`panel chan ${c.id === active ? 'on' : ''}`}>
-              <span className="badge" aria-hidden="true">{initial(c.name)}</span>
+              <span className="badge" aria-hidden="true"><small>CH</small>{String(ci + 1).padStart(2, '0')}</span>
               <div className="chan-main">
                 <b>{c.name}</b>
                 <span className="muted small">{c.niche || 'No niche yet'} · {c.postingPerWeek}/week · {c.episodes} {c.episodes === 1 ? 'episode' : 'episodes'}</span>

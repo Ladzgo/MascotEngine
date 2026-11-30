@@ -1,6 +1,6 @@
 /* Pipeline, Queue, Calendar, Versions, Compare. Tokens from styles.css. */
 .data-page { display: flex; flex-direction: column; gap: var(--s5); }
-.d-jobs, .d-vlist, .d-pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.d-jobs,  .d-vlist, .d-pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .d-empty { display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; padding: var(--s2) 2px; font-size: var(--t-sm); color: var(--muted); }
 .panel.d-empty { padding: var(--s4); }
 .d-job { display: grid; grid-template-columns: 1fr auto auto; gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r2); background: var(--panel); }
@@ -57,3 +57,14 @@
 .tp-more:hover { color: var(--text); }
 @media (max-width: 1000px) { .tp-board { grid-template-columns: 1fr 1fr; } .tp-col:nth-child(odd) { border-left: 0; padding-left: 0; } .tp-col { border-top: 1px solid var(--line); } }
 @media (max-width: 560px) { .tp-board { grid-template-columns: 1fr; } .tp-col { border-left: 0; padding-left: 0; } }
+
+/* Queue as a tape log: hairline rows, mono state, no boxed rows */
+.d-jobs { gap: 0; border-top: 1px solid var(--line-2); }
+.d-job { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: var(--s3) 0; }
+.d-job.error, .d-job.done { border-color: var(--line); }
+.d-job > span.small { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: -.02em; color: var(--muted); }
+.d-job.done > span.small { color: var(--ok); } .d-job.error > span.small { color: var(--err); } .d-job.running > span.small { color: var(--accent-text); }
+.d-job a { color: var(--text); text-decoration: none; } .d-job a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.d-job .muted { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: -.02em; }
+.panel.d-empty { border: 0; border-top: 1px solid var(--line-2); border-radius: 0; background: none; padding: var(--s4) 0; }
+.d-day { border-color: var(--line); border-radius: 2px; } .d-cal { gap: 2px; }
