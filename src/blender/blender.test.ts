@@ -133,7 +133,7 @@ test('blender: comedy gags - each type builds its own effect, verbs pick one, li
   assert.ok(acts[0].some(a => a.do === 'squash') && acts[0].some(a => a.do === 'scale' && a.to === 1)); // pancake, pops back
   assert.ok(acts[1].some(a => a.id === 'hero' && a.do === 'spin'));
   assert.ok(acts[2].some(a => a.id === 'hero' && a.do === 'move' && a.by?.[2] === 14));
-  assert.ok(s.objects.some(o => o.id === 'hero_shiver4' && o.part === 'shakelines') && acts[3].some(a => a.do === 'shake'));
+  assert.ok(!s.objects.some(o => o.id === 'hero_shiver4') && acts[3].some(a => a.id === 'hero' && a.do === 'shake')); // close: body shake only, no arcs
   assert.ok(s.objects.some(o => o.id === 'hero_boom5' && o.part === 'sparks') && acts[4].some(a => a.do === 'play' && a.anim === 'Death'));
   assert.ok(s.objects.some(o => o.id === 'hero_dizzy6' && o.part === 'sparks')); // from the verb "see stars, dizzy"
   // bounce / tumble / stretch: from the verb, built from moves, a flip and a non-uniform scale
@@ -232,6 +232,16 @@ test('blender: bunker - every shot keeps the camera inside the cave (a wide shot
   const s = compilePlan(plan, [0, 1, 2, 3].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
   const W = s.objects.find(o => o.id === 'vault_stage')!.size![0];
   for (const b of s.beats) assert.ok(b.shot.dist <= W * 0.7 * 0.45 + 1e-3, `${b.shot.preset} dist ${b.shot.dist} > cave mouth (W ${W})`);
+});
+
+test('blender: shiver gag scales with the frame - no white arcs over a close hero, thin ones on a wide shot', () => {
+  const t = EXAMPLE_COMEDY.beats.map((_, k) => ({start: k * 2, end: k * 2 + 2, text: 'x'}));
+  const close = compilePlan(Plan.parse(EXAMPLE_COMEDY), t, MATERIALS); // line 4: hydrant medium, the hero fills the frame
+  assert.ok(!close.objects.some(o => o.id === 'hero_shiver4') && !close.beats[3].actions!.some(a => a.id === 'hero_shiver4'));
+  assert.ok(close.beats[3].actions!.some(a => a.id === 'hero' && a.do === 'shake'));
+  const p = structuredClone(EXAMPLE_COMEDY); p.beats[3] = {...p.beats[3], focus: 'hero', shot: 'wide'};
+  const wide = compilePlan(Plan.parse(p), t, MATERIALS).objects.find(o => o.id === 'hero_shiver4');
+  assert.ok(wide && wide.thickness! < 0.03 && wide.thickness! >= 0.006, JSON.stringify(wide));
 });
 
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {

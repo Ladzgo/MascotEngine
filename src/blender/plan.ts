@@ -744,6 +744,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // the set centre whatever the yaw/pitch/orbit (a wide shot at 1.8 W left the cave and made the props dots)
     caps[k] = sets.find(s => s.id === fp.set)?.stage === 'cave' ? r(stageW[fp.set] * 0.7 * 0.45) : Infinity;
     const dist = Math.min(caps[k], world === 'medieval_kitchen' ? Math.min(dist0, half / Math.max(0.05, Math.sin(ya)) / pc, 7.4 / Math.cos(ya) / pc, (3.0 - 0.3) / Math.max(0.05, Math.sin(Math.max(0, f.pitch) * Math.PI / 180))) : dist0);
+    if (heroOn && pb.hero!.gag === 'shiver') { // scaled to the frame width: thick white ")))" arcs filled a close shot; there the body shake alone carries it
+      const view = dist * 20.25 / f.lens, sid = `hero_shiver${k + 1}`, lines = obj(sid)!, body = acts.find(x => x.id === 'hero' && x.do === 'shake');
+      if (body) body.amount = r(Math.min(0.05, view * 0.02));
+      if (view < 2.4) { objects.splice(objects.indexOf(lines), 1); for (let j = acts.length; j--;) if (acts[j].id === sid) acts.splice(j, 1); } // the arcs (2 m across) do not fit
+      else lines.thickness = r(Math.max(0.006, view * 0.002));
+    }
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroFocus ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
