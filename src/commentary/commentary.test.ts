@@ -6,6 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
 import {mixLists, pieces, peekVideo} from './shots.js';
+import {byReview} from './review.js';
 import {crop916, segmentsFor} from './cli.js';
 import {shotErrors, parseLinesCm, checkLines, mixNote} from '../draft/commentary.js';
 
@@ -21,6 +22,12 @@ test('mixNote: a --mix shot list tells the writer every clip, its S-range and th
   const note = mixNote([sh(1, 'a'), sh(2, 'a'), sh(3, 'b', true), sh(4, 'b'), sh(5, 'c', true)]);
   assert.match(note, /2 different clips/); assert.match(note, /clip A = S1-S2, clip B = S4-S4/); assert.match(note, /EVERY clip/);
   assert.equal(mixNote([sh(1), sh(2)]), '');
+});
+
+test('byReview: approved > unreviewed > rejected (dropped), rank order kept inside a group', () => {
+  const xs = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual(byReview(xs, {d: 'approved', b: 'rejected', e: 'approved'}, x => x), ['d', 'e', 'a', 'c']);
+  assert.deepEqual(byReview(xs, {}, x => x), xs);
 });
 
 test('isoSec parses YouTube durations', () => {

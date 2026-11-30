@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {reviews} from './review.js';
+import {byReview, reviews} from './review.js';
 import {discoverSources, download, notOriginal, rankPeeked, tooStatic, type Source} from './source.js';
 import {mixLists, motionOf, peekVideo, probe, shotList, type Shot, type ShotList} from './shots.js';
 
@@ -130,8 +130,9 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     let cands: Source[] = [];
     try { cands = JSON.parse(fs.readFileSync(cf, 'utf8')); log(`source: ${cands.length} candidates from candidates.json`); } catch { /* search */ }
     if (!cands.length) cands = await discoverSources(key, topic, (await import('../llm/llm.js')).providerClient(), {log, queries: o.query?.split('|').map(q => q.trim()).filter(Boolean)});
-    const rv = reviews(dir); // Studio source browser: a clip a human rejected is never picked
-    cands = cands.filter(c => { if (rv[c.videoId] === 'rejected') log(`source: "${c.title.slice(0, 60)}" rejected in the Studio, skipped`); return rv[c.videoId] !== 'rejected'; });
+    const rv = reviews(dir); // Studio source browser: approved clips are tried first, a rejected one is never picked
+    for (const c of cands) if (rv[c.videoId] === 'rejected') log(`source: "${c.title.slice(0, 60)}" rejected in the Studio, skipped`);
+    cands = byReview(cands, rv, c => c.videoId);
     const pool: {src: Source; file: string; motion: number[]}[] = [];
     for (const c of cands.slice(0, 8 + 2 * (o.mix ?? 1))) {
       if (pool.length >= 2 + (o.mix ?? 1)) break;
@@ -149,7 +150,7 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     for (const p of pool) { try { const pk = await peekVideo(p.file, topic); log(`peek: "${p.src.title.slice(0, 50)}": real ${pk.real}, stop ${pk.stop} (action ${pk.action}, surprise ${pk.surprise}, scale ${pk.scale})${pk.logo ? `, logo "${pk.logo}"` : ''} (${pk.what})`); peeked.push({...p, peek: pk}); } catch (e) { log(`peek: ${(e as Error).message.slice(0, 100)}`); } }
     // one source needs 8 usable shots; a mix takes the best N sources with >= 4 each (8 in total)
     const mix = Math.max(1, o.mix ?? 1), need = mix > 1 ? 4 : 8;
-    for (const {src: c, file: f} of rankPeeked(peeked, log)) { // a source with too few clear shots (burned-in text, dark) is skipped for the next one
+    for (const {src: c, file: f} of byReview(rankPeeked(peeked, log), rv, p => p.src.videoId)) { // a source with too few clear shots (burned-in text, dark) is skipped for the next one
       console.log('DRAFT_PROGRESS 1/3 Listing the shots');
       const out = mix > 1 ? path.join(dir, `shotlist-${c.videoId}.json`) : lf;
       const l = await shotList(f, c.videoId, out, {log, ...(mix > 1 ? {max: MIX_SHOTS} : {})});

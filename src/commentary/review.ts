@@ -13,6 +13,10 @@ const srcFile = (videoId: string, media: string) => { const d = path.join(media,
 
 export const reviews = (dir: string): Record<string, Verdict> => read<Record<string, Verdict>>(path.join(dir, 'source-review.json')) ?? {};
 
+/** Pure: human verdicts over a ranked list: approved first, then unreviewed, rejected dropped; the rank order is kept inside each group. */
+export const byReview = <T>(xs: T[], rv: Record<string, Verdict>, id: (x: T) => string): T[] =>
+  [...xs.filter(x => rv[id(x)] === 'approved'), ...xs.filter(x => !rv[id(x)])];
+
 /** null clears the verdict. */
 export function setReview(dir: string, videoId: string, v: Verdict | null): Record<string, Verdict> {
   const r = reviews(dir);
