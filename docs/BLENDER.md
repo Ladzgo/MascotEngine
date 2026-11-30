@@ -100,6 +100,11 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 - **Wear pass** (anti toy look, on by default): every opaque PBR material gets ambient occlusion in creases/contacts (AO distance `wear_dist`, world
   units), roughness noise (+-0.12, `wear_scale`) and low-frequency grime (colour x 0.78..1). Emissive, glass, crack and sky materials are skipped.
   `"wear": 0` turns it off (measured on bl-rivet beat 1: RMSE 2.5 % between wear 0 and 1 - subtle; bevels and the reflection HDRI matter more).
+- **Realism pass** (2026-11-30, all default on): photo PBR textures (CC0 Poly Haven `tex_*`, `npx tsx src/blender/assets.ts`) box-mapped
+  in object space on asphalt/concrete/rock/wood/dark_wood (`tex_scale` = scene units per metre, `textures: false` = procedural look; a floor's
+  `color` sets its brightness, never its hue); every metal's roughness is driven by a scanned scratched plate (smudges, scratches) instead of
+  noise; handheld camera drift (`handheld`, fraction of dist, default 0.003); film look at encode (`film`: soft vignette + fine moving grain);
+  outdoor plans get a low warm sun (elevation 24, warm colour) and AgX Punchy.
 - **Reflections**: `world.reflect: "aircraft_workshop"` (any catalog HDRI or path; `reflect_rotation`, `reflect_strength`) lights and reflects in
   materials while camera rays still see the gradient sky / cloud deck (Light Path "Is Camera Ray"). Chrome, steel and aluminium stop looking like
   grey plastic. Use it in every metal-parts video.
@@ -109,15 +114,15 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 - **Camera**: per beat one shot (orbit around `target`: yaw 0 = from -Y, pitch up, `dist`). Inside a beat it keeps moving (`drift` dolly-in fraction,
   `orbit` degrees, `rise`). Between beats it flies over the boundary: `glide` (0.9 s smootherstep, ref C) or `whip` (0.32 s, motion-blurred, refs A/E).
   Depth of field follows the target (`fstop`). Clip range follows the shot scale.
-- **Parts**: box, plane, cylinder, cone, sphere, torus, hex, nail (diamond point, grip grooves, chamfered head), screw, nut (hex with threaded
+- **Parts**: box (`rivets: <pitch>` = a rivet row along the top face's edges, painted like the box: skin panels), plane, cylinder, cone, sphere, torus, hex, nail (diamond point, grip grooves, chamfered head), screw, nut (hex with threaded
   hole, `hole`), washer, rivet (`head` round|flush), hammer (claw hammer: oval hickory handle, forged head, polished face +X, split claw -X),
   torch (MIG: copper nozzle, chrome gooseneck, ribbed grip, hose), rivet_gun (pneumatic, tip at origin pointing -Z, `material` = body colour),
   sparks (`count` glowing streaks, `radius`; spin it for flicker), shakelines (vibration marks ")))" in XZ, `radius`, `thickness`),
   bead (rippled weld seam from the origin along +X), crack (`thickness`, `branches`, `anchor: "start"` = grows out of its origin along +X,
   `depth` vertical stretch, default 4; use `depth: 1` with its centre on the surface = a dark line in the skin, not a standing black wall),
   flowlines (force/stress lines along X in the XY plane bending around a hole of half-size `radius`: `shape` square|round, `count`, `spacing`,
-  arrowheads at +X unless `heads: false`; use matte `paint_blue` + `color`, NOT emissive: with bloom they read as "neon" to the mute judge), spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building
-  (window bands), mountain (displaced rock massif), airplane (rounded cabin windows; `split` front|back at `split_x` = a jet breaking apart), tree (pine), cabin (log cabin), lamp (emissive box), light (`kind` point|area|spot|sun, `energy`),
+  arrowheads at +X unless `heads: false`; use matte `paint_blue` + `color`, NOT emissive: with bloom they read as "neon" to the mute judge), spring, tube (hollow tunnel lining + floor; `windows: n` = cabin windows down both sides: a fuselage section), rails, door (round vault door, hinge at origin), frame, building
+  (window bands), mountain (displaced rock massif), airplane (framed cabin windows on the skin normal, panel seams every 2.4 m with rivet rings, rivet rows along the window belt; `split` front|back at `split_x` = a jet breaking apart), tree (pine), cabin (log cabin), lamp (emissive box), light (`kind` point|area|spot|sun, `energy`),
   smoke (volumetric column: `radius`, `length`, `density`, `color`), asset (`asset`: catalog name, `height`, `anim`: clip name),
   device (`device` phone|monitor|laptop, `screen`: PNG path shown emissive on the screen), desk (top at z=0), stanchion (`length`), rope (velvet,
   `length` span, `radius`), drawer, cable (tangle in `size`), pastry,

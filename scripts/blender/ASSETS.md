@@ -23,6 +23,12 @@ Every entry below is CC0: no attribution required (credited anyway). Add only CC
 | sky_partly_cloudy | HDRI sky (world.hdri) | Poly Haven / Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 | forest_day | HDRI forest (world.hdri) | Poly Haven | CC0 | https://polyhaven.com/a/autumn_forest_01 |
 | aircraft_workshop | HDRI hangar interior (world.reflect: metal reflections) | Poly Haven | CC0 | https://polyhaven.com/a/aircraft_workshop_01 |
+| tex_asphalt | PBR texture 1k (asphalt material) | Poly Haven | CC0 | https://polyhaven.com/a/clean_asphalt |
+| tex_concrete | PBR texture 1k (concrete material) | Poly Haven | CC0 | https://polyhaven.com/a/concrete_floor_worn_001 |
+| tex_rock | PBR texture 1k (rock material) | Poly Haven | CC0 | https://polyhaven.com/a/rock_face_03 |
+| tex_wood | PBR texture 1k (wood, dark_wood) | Poly Haven | CC0 | https://polyhaven.com/a/wood_table_worn |
+| tex_metal | roughness map 1k: scratches + smudges on every metal (wear pass) | Poly Haven | CC0 | https://polyhaven.com/a/metal_plate |
+| tex_grass | PBR texture 1k (downloaded, not mapped: tiles visibly over km terrain) | Poly Haven | CC0 | https://polyhaven.com/a/aerial_grass_rock |
 
 Tried and dropped: Poly Haven `fir_tree_01` (465 MB at 1k, too heavy to scatter; the procedural `tree` part is used for forests).
 Kenney.nl blocks scripted downloads (HTTP 403); Quaternius packs are taken from their poly.pizza mirror (CC0, direct GLB).

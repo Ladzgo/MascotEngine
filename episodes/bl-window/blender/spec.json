@@ -60,25 +60,26 @@
       "id": "lab_cabin",
       "part": "stage",
       "color": [
-        0.09,
-        0.11,
-        0.15
+        0.32,
+        0.32,
+        0.33
       ],
       "size": [
-        24,
-        17
+        44,
+        26
       ],
       "loc": [
         0,
         -200,
         -2.6
       ],
-      "preset": "studio"
+      "preset": "hangar"
     },
     {
       "id": "cabin",
       "part": "tube",
       "material": "paint_white",
+      "windows": 8,
       "radius": 2,
       "length": 10,
       "thickness": 0.22,
@@ -286,33 +287,43 @@
       ],
       "hidden": true
     },
+    {"id": "in0", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [1.9, -200.15, 0], "rot": [90, 180, 0], "hidden": true},
+    {"id": "in1", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [1.3435, -200.15, -1.3435], "rot": [90, 225, 0], "hidden": true},
+    {"id": "in2", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [0, -200.15, -1.9], "rot": [90, 270, 0], "hidden": true},
+    {"id": "in3", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [-1.3435, -200.15, -1.3435], "rot": [90, 315, 0], "hidden": true},
+    {"id": "in4", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [-1.9, -200.15, 0], "rot": [90, 0, 0], "hidden": true},
+    {"id": "in5", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [-1.3435, -200.15, 1.3435], "rot": [90, 45, 0], "hidden": true},
+    {"id": "in6", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [0, -200.15, 1.9], "rot": [90, 90, 0], "hidden": true},
+    {"id": "in7", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 0.42, "length": 0.9, "thickness": 0.1, "loc": [1.3435, -200.15, 1.3435], "rot": [90, 135, 0], "hidden": true},
+    {"id": "pullL", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 1.3, "length": 2.2, "thickness": 0.12, "loc": [-3.2, -400, 0.24], "rot": [0, 0, 180], "hidden": true},
+    {"id": "pullR", "part": "arrow", "material": "paint_blue", "color": [0.03, 0.22, 0.85], "radius": 1.3, "length": 2.2, "thickness": 0.12, "loc": [3.2, -400, 0.24], "hidden": true},
     {
       "id": "lab",
       "part": "stage",
       "color": [
-        0.1,
-        0.12,
-        0.16
+        0.45,
+        0.45,
+        0.45
       ],
       "size": [
-        30,
-        21
+        50,
+        44
       ],
       "loc": [
         0,
         -400,
-        -2.2
+        -0.13
       ],
-      "preset": "studio"
+      "preset": "hangar"
     },
     {
       "id": "panelSq",
       "part": "box",
       "material": "paint_white",
       "color": [
-        0.74,
-        0.76,
-        0.78
+        0.6,
+        0.62,
+        0.64
       ],
       "size": [
         14,
@@ -324,7 +335,8 @@
         -400,
         0
       ],
-      "bevel": 0.03
+      "bevel": 0.03,
+      "rivets": 0.5
     },
     {
       "id": "cutSq",
@@ -346,9 +358,9 @@
       "part": "box",
       "material": "paint_white",
       "color": [
-        0.74,
-        0.76,
-        0.78
+        0.6,
+        0.62,
+        0.64
       ],
       "size": [
         2.98,
@@ -367,9 +379,9 @@
       "part": "box",
       "material": "paint_white",
       "color": [
-        0.74,
-        0.76,
-        0.78
+        0.6,
+        0.62,
+        0.64
       ],
       "size": [
         14,
@@ -382,6 +394,7 @@
         0
       ],
       "bevel": 0.03,
+      "rivets": 0.5,
       "hidden": true,
       "holes": [
         [
@@ -561,6 +574,10 @@
         20
       ]
     },
+    {"id": "comet3", "part": "airplane", "color": [0.55, 0.06, 0.05], "length": 34, "loc": [-3000, -1300, 0]},
+    {"id": "roofFrame", "part": "box", "material": "paint_white", "color": [0.42, 0.43, 0.45], "size": [0.8, 0.8, 0.06], "loc": [-2998, -1300, 1.785], "bevel": 0.01, "rivets": 0.12},
+    {"id": "roofWin", "part": "box", "material": "dark_glass", "size": [0.52, 0.52, 0.08], "loc": [-2998, -1300, 1.8], "bevel": 0.005},
+    {"id": "roofCrack", "part": "crack", "material": "crack", "radius": 0.12, "length": 1.5, "thickness": 0.035, "branches": 2, "anchor": "start", "depth": 1, "loc": [-2998.3, -1299.74, 1.775], "rot": [0, 0, 172], "hidden": true},
     {
       "id": "burst",
       "part": "sparks",
@@ -632,11 +649,13 @@
         "preset": "section",
         "target": [
           0,
-          -200,
+          -198.5,
           0
         ],
-        "dist": 14,
-        "lens": 50
+        "dist": 17,
+        "yaw": -38,
+        "pitch": 16,
+        "lens": 40
       },
       "actions": [
         {
@@ -929,74 +948,35 @@
           ],
           "at": [
             0.05,
-            0.25
+            0.3
           ]
         },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1.14,
-            1.14
-          ],
-          "at": [
-            0.28,
-            0.42
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1,
-            1
-          ],
-          "at": [
-            0.45,
-            0.58
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1.14,
-            1.14
-          ],
-          "at": [
-            0.61,
-            0.72
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1,
-            1
-          ],
-          "at": [
-            0.75,
-            0.85
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1.14,
-            1.14
-          ],
-          "at": [
-            0.87,
-            0.95
-          ]
-        }
+        {"id": "cabin", "do": "scale", "to": [1, 1.14, 1.14], "at": [0.35, 0.62]},
+        {"id": "cabin", "do": "scale", "to": [1, 1, 1], "at": [0.68, 0.95]},
+        {"id": "air0", "do": "move", "by": [-0.75, 0, 0], "at": [0.06, 0.07]},
+        {"id": "air1", "do": "move", "by": [-0.53, 0, 0.53], "at": [0.06, 0.07]},
+        {"id": "air2", "do": "move", "by": [0, 0, 0.75], "at": [0.06, 0.07]},
+        {"id": "air3", "do": "move", "by": [0.53, 0, 0.53], "at": [0.06, 0.07]},
+        {"id": "air4", "do": "move", "by": [0.75, 0, 0], "at": [0.06, 0.07]},
+        {"id": "air5", "do": "move", "by": [0.53, 0, -0.53], "at": [0.06, 0.07]},
+        {"id": "air6", "do": "move", "by": [0, 0, -0.75], "at": [0.06, 0.07]},
+        {"id": "air7", "do": "move", "by": [-0.53, 0, -0.53], "at": [0.06, 0.07]},
+        {"id": "air0", "do": "show", "at": [0.33, 0.34]}, {"id": "air0", "do": "move", "by": [0.75, 0, 0], "at": [0.35, 0.62]}, {"id": "air0", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "air1", "do": "show", "at": [0.33, 0.34]}, {"id": "air1", "do": "move", "by": [0.53, 0, -0.53], "at": [0.35, 0.62]}, {"id": "air1", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "air2", "do": "show", "at": [0.33, 0.34]}, {"id": "air2", "do": "move", "by": [0, 0, -0.75], "at": [0.35, 0.62]}, {"id": "air2", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "air3", "do": "show", "at": [0.33, 0.34]}, {"id": "air3", "do": "move", "by": [-0.53, 0, -0.53], "at": [0.35, 0.62]}, {"id": "air3", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "air4", "do": "show", "at": [0.33, 0.34]}, {"id": "air4", "do": "move", "by": [-0.75, 0, 0], "at": [0.35, 0.62]}, {"id": "air4", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "air5", "do": "show", "at": [0.33, 0.34]}, {"id": "air5", "do": "move", "by": [-0.53, 0, 0.53], "at": [0.35, 0.62]}, {"id": "air5", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "air6", "do": "show", "at": [0.33, 0.34]}, {"id": "air6", "do": "move", "by": [0, 0, 0.75], "at": [0.35, 0.62]}, {"id": "air6", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "air7", "do": "show", "at": [0.33, 0.34]}, {"id": "air7", "do": "move", "by": [0.53, 0, 0.53], "at": [0.35, 0.62]}, {"id": "air7", "do": "hide", "at": [0.65, 0.66]},
+        {"id": "in0", "do": "show", "at": [0.02, 0.04]}, {"id": "in0", "do": "move", "by": [-0.75, 0, 0], "at": [0.05, 0.3]}, {"id": "in0", "do": "hide", "at": [0.31, 0.32]}, {"id": "in0", "do": "move", "by": [0.75, 0, 0], "at": [0.32, 0.33]}, {"id": "in0", "do": "show", "at": [0.66, 0.67]}, {"id": "in0", "do": "move", "by": [-0.75, 0, 0], "at": [0.68, 0.95]},
+        {"id": "in1", "do": "show", "at": [0.02, 0.04]}, {"id": "in1", "do": "move", "by": [-0.53, 0, 0.53], "at": [0.05, 0.3]}, {"id": "in1", "do": "hide", "at": [0.31, 0.32]}, {"id": "in1", "do": "move", "by": [0.53, 0, -0.53], "at": [0.32, 0.33]}, {"id": "in1", "do": "show", "at": [0.66, 0.67]}, {"id": "in1", "do": "move", "by": [-0.53, 0, 0.53], "at": [0.68, 0.95]},
+        {"id": "in2", "do": "show", "at": [0.02, 0.04]}, {"id": "in2", "do": "move", "by": [0, 0, 0.75], "at": [0.05, 0.3]}, {"id": "in2", "do": "hide", "at": [0.31, 0.32]}, {"id": "in2", "do": "move", "by": [0, 0, -0.75], "at": [0.32, 0.33]}, {"id": "in2", "do": "show", "at": [0.66, 0.67]}, {"id": "in2", "do": "move", "by": [0, 0, 0.75], "at": [0.68, 0.95]},
+        {"id": "in3", "do": "show", "at": [0.02, 0.04]}, {"id": "in3", "do": "move", "by": [0.53, 0, 0.53], "at": [0.05, 0.3]}, {"id": "in3", "do": "hide", "at": [0.31, 0.32]}, {"id": "in3", "do": "move", "by": [-0.53, 0, -0.53], "at": [0.32, 0.33]}, {"id": "in3", "do": "show", "at": [0.66, 0.67]}, {"id": "in3", "do": "move", "by": [0.53, 0, 0.53], "at": [0.68, 0.95]},
+        {"id": "in4", "do": "show", "at": [0.02, 0.04]}, {"id": "in4", "do": "move", "by": [0.75, 0, 0], "at": [0.05, 0.3]}, {"id": "in4", "do": "hide", "at": [0.31, 0.32]}, {"id": "in4", "do": "move", "by": [-0.75, 0, 0], "at": [0.32, 0.33]}, {"id": "in4", "do": "show", "at": [0.66, 0.67]}, {"id": "in4", "do": "move", "by": [0.75, 0, 0], "at": [0.68, 0.95]},
+        {"id": "in5", "do": "show", "at": [0.02, 0.04]}, {"id": "in5", "do": "move", "by": [0.53, 0, -0.53], "at": [0.05, 0.3]}, {"id": "in5", "do": "hide", "at": [0.31, 0.32]}, {"id": "in5", "do": "move", "by": [-0.53, 0, 0.53], "at": [0.32, 0.33]}, {"id": "in5", "do": "show", "at": [0.66, 0.67]}, {"id": "in5", "do": "move", "by": [0.53, 0, -0.53], "at": [0.68, 0.95]},
+        {"id": "in6", "do": "show", "at": [0.02, 0.04]}, {"id": "in6", "do": "move", "by": [0, 0, -0.75], "at": [0.05, 0.3]}, {"id": "in6", "do": "hide", "at": [0.31, 0.32]}, {"id": "in6", "do": "move", "by": [0, 0, 0.75], "at": [0.32, 0.33]}, {"id": "in6", "do": "show", "at": [0.66, 0.67]}, {"id": "in6", "do": "move", "by": [0, 0, -0.75], "at": [0.68, 0.95]},
+        {"id": "in7", "do": "show", "at": [0.02, 0.04]}, {"id": "in7", "do": "move", "by": [-0.53, 0, -0.53], "at": [0.05, 0.3]}, {"id": "in7", "do": "hide", "at": [0.31, 0.32]}, {"id": "in7", "do": "move", "by": [0.53, 0, 0.53], "at": [0.32, 0.33]}, {"id": "in7", "do": "show", "at": [0.66, 0.67]}, {"id": "in7", "do": "move", "by": [-0.53, 0, -0.53], "at": [0.68, 0.95]}
       ],
       "light": {
         "sun_elevation": 18,
@@ -1090,7 +1070,7 @@
           -400,
           0
         ],
-        "dist": 19,
+        "dist": 27,
         "yaw": -6,
         "lens": 50
       },
@@ -1111,7 +1091,9 @@
             0.3
           ],
           "axis": "x"
-        }
+        },
+        {"id": "pullL", "do": "show", "at": [0.03, 0.05]}, {"id": "pullL", "do": "move", "by": [-0.9, 0, 0], "at": [0.05, 0.45]},
+        {"id": "pullR", "do": "show", "at": [0.03, 0.05]}, {"id": "pullR", "do": "move", "by": [0.9, 0, 0], "at": [0.05, 0.45]}
       ]
     },
     {
@@ -1342,15 +1324,11 @@
       "move": "whip",
       "shot": {
         "preset": "overhead",
-        "target": [
-          2.4,
-          -397.6,
-          0
-        ],
-        "dist": 13,
-        "yaw": 50,
-        "pitch": 80,
-        "lens": 50
+        "target": [-2998.6, -1300, 1.75],
+        "dist": 6,
+        "yaw": -25,
+        "pitch": 62,
+        "lens": 45
       },
       "actions": [
         {
@@ -1360,7 +1338,8 @@
             0,
             0.02
           ]
-        }
+        },
+        {"id": "roofCrack", "do": "show", "at": [0.08, 0.1]}, {"id": "roofCrack", "do": "grow", "at": [0.1, 0.5], "axis": "x"}
       ],
       "light": {
         "sun_elevation": 45,
@@ -1458,19 +1437,22 @@
       "start": 32.167,
       "end": 33.767,
       "text": "No hot spot, so no crack.",
+      "move": "cut",
       "shot": {
-        "preset": "close",
-        "target": [
-          1.2,
-          -398.8,
-          0.2
-        ],
-        "dist": 10,
-        "yaw": 25,
-        "pitch": 36,
-        "lens": 60
+        "preset": "medium",
+        "target": [0, -394.5, 0],
+        "dist": 36,
+        "yaw": -4,
+        "pitch": 56,
+        "lens": 45
       },
       "actions": [
+        {"id": "panelSq", "do": "move", "by": [0, 11, 0], "at": [0, 0.01]}, {"id": "panelSq", "do": "show", "at": [0.01, 0.02]},
+        {"id": "flowSq", "do": "move", "by": [0, 11, 0], "at": [0, 0.01]}, {"id": "flowSq", "do": "show", "at": [0.01, 0.02]},
+        {"id": "hotTop", "do": "move", "by": [0, 11, 0], "at": [0, 0.01]}, {"id": "hotTop", "do": "show", "at": [0.01, 0.02]},
+        {"id": "hotBot", "do": "move", "by": [0, 11, 0], "at": [0, 0.01]}, {"id": "hotBot", "do": "show", "at": [0.01, 0.02]},
+        {"id": "crack", "do": "move", "by": [0, 11, 0], "at": [0, 0.01]}, {"id": "crack", "do": "show", "at": [0.01, 0.02]},
+        {"id": "panelSq", "do": "shake", "at": [0.05, 0.9], "amount": 0.05, "axis": "z"},
         {
           "id": "panelRd",
           "do": "shake",

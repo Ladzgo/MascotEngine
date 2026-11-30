@@ -325,6 +325,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {})}; // default haze washes terrain out
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
-    world: {look: 'AgX - Medium High Contrast', sun_elevation: 35, sun_rotation: 140, sun_strength: outdoor ? 4 : 2.5, sun_angle: 3, reflect: 'aircraft_workshop', ...world},
+    // outdoors: a low warm late-afternoon sun with long shadows (ref A's golden look), not a flat noon
+    world: {look: 'AgX - Medium High Contrast', sun_elevation: outdoor ? 24 : 35, sun_rotation: 140, sun_strength: outdoor ? 5 : 2.5, sun_angle: 3,
+      ...(outdoor ? {sun_color: [1, 0.86, 0.68] as V3} : {}), reflect: 'aircraft_workshop', ...world},
     ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
 }

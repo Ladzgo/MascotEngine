@@ -211,7 +211,7 @@ def make_material(kind, color=None):
 # photo textures (CC0 Poly Haven, scripts/blender/assets.json tex_*): kind -> (texture set, metres per tile, tint).
 # Box-mapped in object space; the procedural look stays when the set is not downloaded or spec "textures": false.
 MATERIAL_TEX = {'asphalt': ('tex_asphalt', 3.0, None), 'concrete': ('tex_concrete', 2.5, None), 'rock': ('tex_rock', 6.0, None),
-                'wood': ('tex_wood', 1.2, None), 'dark_wood': ('tex_wood', 1.2, (0.15, 0.15, 0.15)), 'grass': ('tex_grass', 12.0, None)}
+                'wood': ('tex_wood', 1.2, None), 'dark_wood': ('tex_wood', 1.2, (0.15, 0.15, 0.15))}  # grass: tex_grass tiled visibly over km-wide terrain, kept procedural
 
 def photo_tex(nt, b, name, tile, tint, c):
     d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', name)
@@ -222,7 +222,7 @@ def photo_tex(nt, b, name, tile, tint, c):
         if not color: t.image.colorspace_settings.name = 'Non-Color'
         t.projection = 'BOX'; t.projection_blend = 0.25; L(v, t.inputs['Vector']); return t
     col = img('diff.jpg')
-    tn = tint or c  # the spec colour tints the photo (keeps art direction: dark asphalt, grey concrete)
+    tn = tint or (c if name in ('tex_asphalt', 'tex_concrete') else None)  # spec colours tune brightness of floors; grass/rock colours were tuned for the procedural look
     if tn:
         mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
         L(col.outputs['Color'], ms(mx.inputs, 'A'))
@@ -320,6 +320,19 @@ class MB:
     def sphere(self, m, r, mtx=Matrix(), segs=48):
         before = set(self.bm.faces)
         bmesh.ops.create_uvsphere(self.bm, u_segments=segs, v_segments=segs // 2, radius=r, matrix=mtx)
+        return self._tag(before, m, True)
+    def dots(self, m, pts, r, flat=1.0, segs=8):
+        """Many small low-poly spheres (rivet heads) at once, built vertex by vertex: per-dot bmesh.ops / sphere() calls scan the whole mesh
+        each time (O(n^2): 80 s for an airliner's rivets)."""
+        before = set(self.bm.faces); V, F = self.bm.verts.new, self.bm.faces.new
+        unit = [(math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e) * flat) for e in (1.05, 0.0, -1.05) for a in (2 * math.pi * k / segs for k in range(segs))]
+        for p in pts:
+            top, bot = V((p[0], p[1], p[2] + r * flat)), V((p[0], p[1], p[2] - r * flat))
+            rg = [V((p[0] + r * u[0], p[1] + r * u[1], p[2] + r * u[2])) for u in unit]
+            for k in range(segs):
+                n = (k + 1) % segs; F((top, rg[k], rg[n]))
+                for j in (0, 1): F((rg[j * segs + k], rg[(j + 1) * segs + k], rg[(j + 1) * segs + n], rg[j * segs + n]))
+                F((bot, rg[2 * segs + n], rg[2 * segs + k]))
         return self._tag(before, m, True)
     def ico(self, m, r, subdiv, mtx=Matrix()):
         before = set(self.bm.faces)
@@ -501,11 +514,22 @@ def grip(t):
 
 # Parts. Axis conventions: long parts (nail, screw, rivet, cylinder, spring) run along local Z with the head at the top (z = length);
 # sheets/boxes are centred; tube/rails/airplane run along X; door hinges at its local origin (x = 0) and spans +X.
+def cabin_window(mb, x, y, z, r):
+    """Rounded cabin window on the skin (y, z) of a fuselage along the X axis: dark glass in a thin grey frame ring, both on the skin normal."""
+    n = Vector((0, y, z)).normalized(); tilt = math.copysign(math.degrees(math.atan2(z, abs(y))), y)
+    m_ = lambda rr, d, c, q: mb.cyl(c, rr, d, T(x, *q) @ RX(tilt) @ Matrix.Diagonal((1, 1, 1.4, 1)) @ RX(90), segs=20)
+    m_(r * 1.3, r * 0.2, mat('paint_white', (0.42, 0.43, 0.45)), (y, z)); m_(r, r * 0.5, mat('dark_glass'), (y - n.y * r * 0.1, z - n.z * r * 0.1))
+
 def part_mesh(o):
     p = o['part']; mb = MB(); M = lambda k=None: mat(k or o.get('material', 'steel'), o.get('color'))
     s = o.get('size', [1, 1, 1]); r = o.get('radius', 0.5); L = o.get('length', 1.0)
     sz = lambda dflt: tuple((list(o['size']) + list(dflt))[:3]) if 'size' in o else dflt
-    if p == 'box': mb.box(M(), s)
+    if p == 'box':
+        mb.box(M(), s)
+        if o.get('rivets'):  # skin panel: a rivet row along the top face's edges, `rivets` = pitch in world units (painted over: same material)
+            sp = o['rivets']; hx, hy, zt = s[0] / 2 - sp * 0.9, s[1] / 2 - sp * 0.9, s[2] / 2; nx, ny = max(1, round(2 * hx / sp)), max(1, round(2 * hy / sp))
+            pts = [(-hx + 2 * hx * i / nx, sy * hy) for i in range(nx + 1) for sy in (-1, 1)] + [(sx * hx, -hy + 2 * hy * j / ny) for j in range(1, ny) for sx in (-1, 1)]
+            mb.dots(M(), [(x, y, zt) for x, y in pts], sp * 0.13, 0.4, 12)
     elif p == 'plane': mb.box(M(), [s[0], s[1], 0.001])
     elif p == 'cylinder': mb.cyl(M(), r, L, T(0, 0, L / 2), segs=o.get('segments', 48))
     elif p == 'cone': mb.cyl(M(), r, L, T(0, 0, L / 2), r2=0.0)
@@ -623,6 +647,8 @@ def part_mesh(o):
         th = o.get('thickness', r * 0.08)
         mb.pipe(M(), r + th, r, L, RY(90))
         mb.box(mat('concrete'), [L, r * 1.6, th], T(0, 0, -r * 0.62))  # flat floor
+        for i in range(o.get('windows', 0)):  # a fuselage section instead of a tunnel: cabin windows along both sides
+            for sgn in (1, -1): cabin_window(mb, -L / 2 + (i + 0.5) * L / o['windows'], sgn * (r + th) * 0.982, r * 0.18, r * 0.07)
     elif p == 'rails':  # along X
         for y in (-0.72, 0.72): mb.box(mat('steel'), [L, 0.07, 0.15], T(0, y, 0.2))
         for i in range(int(L / 0.7)): mb.box(mat('wood', (0.3, 0.22, 0.15)), [0.25, 2.2, 0.12], T(-L / 2 + 0.35 + i * 0.7, 0, 0.06))
@@ -664,7 +690,14 @@ def part_mesh(o):
             for j in range(segs): mb.bm.faces.new((rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]))
         mb.bm.faces.new(list(reversed(rings[0]))); mb._tag(before, w, True)
         for i in range(34):  # cabin windows, both sides
-            for sgn in (1, -1): mb.cyl(dk, 0.12 * k, 0.06 * k, T(-11 * k + i * 0.62 * k, sgn * R * 0.985, 0.35 * R) @ Matrix.Diagonal((1, 1, 1.4, 1)) @ RX(90), segs=16)  # rounded windows
+            for sgn in (1, -1): cabin_window(mb, -11 * k + i * 0.62 * k, sgn * R * math.cos(math.asin(0.35)), 0.35 * R, 0.12 * k)
+        # skin detail (refs C close-ups): panel seams (frame stations every 2.4 m) with rivet rings, rivet rows along the window belt
+        seam = mat('paint_white', (0.5, 0.51, 0.53)); xs = [-8 * k + i * 2.4 * k for i in range(10)]
+        for x in xs: mb.torus(seam, R * 1.0015, 0.008 * k, T(x, 0, 0) @ RY(90), segs=64, rsegs=4)
+        ring = [(x + 0.09 * k, R * math.cos(2 * math.pi * j / 56), R * math.sin(2 * math.pi * j / 56)) for x in xs for j in range(56)]
+        belt = [(-11.5 * k + i * 0.25 * k, sgn * R * math.cos(a), R * math.sin(a)) for i in range(90) for sgn in (1, -1)
+                for a in (math.asin((0.35 * R + dz * k) / R) for dz in (-0.42, 0.42))]
+        mb.dots(w, ring + belt, 0.022 * k)
         mb.box(dk, [0.9 * k, 2.4 * k, 0.35 * k], T(16.9 * k, 0, 0.55 * R) @ RY(22))  # cockpit glazing
         def slab(m, le0, c0, le1, c1, p0, p1, th, axis='z'):  # tapered wing slab between root point p0 and tip point p1 (leading-edge x given)
             q = []
@@ -1116,7 +1149,7 @@ for m in list(bpy.data.materials) if WEAR else []:
     rg = b.inputs['Roughness']
     if not rg.is_linked:
         r0 = rg.default_value; rr = nt.nodes.new('ShaderNodeMapRange')
-        if b.inputs['Metallic'].default_value > 0.5 and os.path.exists(SCRATCH):  # metal: real scratches + smudges from a scanned plate's roughness
+        if (b.inputs['Metallic'].default_value > 0.5 or m.name.split('.')[0] in ('paint_white', 'paint_blue', 'primer')) and os.path.exists(SCRATCH):  # metal + paint: real scratches + smudges from a scanned plate's roughness
             n_ = nt.nodes.new('ShaderNodeTexImage'); n_.image = bpy.data.images.load(SCRATCH, check_existing=True); n_.image.colorspace_settings.name = 'Non-Color'
             n_.projection = 'BOX'; n_.projection_blend = 0.3; nt.links.new(tex_coord(nt, spec.get('wear_scale', 3.0) * 0.5), n_.inputs['Vector'])
             rr.inputs['To Min'].default_value, rr.inputs['To Max'].default_value = max(0.02, r0 - 0.08 * WEAR), min(1.0, r0 + 0.22 * WEAR)

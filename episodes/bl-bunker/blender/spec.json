@@ -7,9 +7,14 @@
   "fstop": 2.8,
   "wear_dist": 0.073,
   "world": {
-    "sun_elevation": 35,
+    "sun_elevation": 24,
     "sun_rotation": 140,
-    "sun_strength": 4,
+    "sun_strength": 5,
+    "sun_color": [
+      1,
+      0.86,
+      0.68
+    ],
     "sun_angle": 3,
     "sky_strength": 0.4,
     "haze": 0.35,
