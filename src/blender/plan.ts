@@ -417,7 +417,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const rel = (p: Plan['props'][number]) => { const m = p.place?.match(/^(on|in|under):(.+)$/); return m && byId.has(m[2]) && m[2] !== p.id ? {how: m[1], base: m[2]} : null; };
     // depth of a stack (a sack on a balance on a table = 2); a cycle or a base in another set = Infinity -> stands in the row
     const depth = (p: Plan['props'][number], seen: string[] = []): number => { const m = rel(p); if (!m) return 0; const b = byId.get(m.base)!; return seen.includes(p.id) || b.set !== p.set ? Infinity : 1 + depth(b, [...seen, p.id]); };
-    const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !Number.isFinite(depth(p)) || !rel(p));
+    // a crowd stands at the row's -X end: drive / fly / roll / walk all move along +X, so no vehicle path crosses it (a bus drove through the fans)
+    const mine = props.filter(p => p.set === s.id), row = mine.filter(p => !Number.isFinite(depth(p)) || !rel(p)).sort((a, b) => Number(b.kind === 'crowd') - Number(a.kind === 'crowd'));
     let x = 0; const xs: Record<string, number> = {};
     for (const p of row) { const w = PROPS[p.kind].w * 1.4; xs[p.id] = x + w / 2; x += w; }
     const W = Math.max(x * 1.3, ...mine.map(p => Math.max(PROPS[p.kind].h * 3, PROPS[p.kind].w * 1.4)), plan.hero ? 6 : 0, world === 'medieval_kitchen' ? 4 : 0); // the character needs room to act; a kitchen needs room for its hearth

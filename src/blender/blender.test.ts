@@ -219,6 +219,10 @@ test('blender: comedy prompt - every example is one world on one stage, the come
   const s = compilePlan(Plan.parse(EXAMPLE_COMEDY), EXAMPLE_COMEDY.beats.map((_, k) => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
   const at = s.beats[6].actions!.find(a => a.id === 'hero' && a.do === 'place')!.to as number[], fans = s.objects.find(o => o.id === 'fans')!.loc!;
   assert.ok(at[1] < fans[1] - 2, `${at} vs ${fans}`);
+  // the bus drives along +X: its swept path never crosses the crowd's area (it drove through the fans)
+  const bus = s.objects.find(o => o.id === 'bus')!, crowd = s.objects.find(o => o.id === 'fans')!, by = s.beats[5].actions!.find(a => a.id === 'bus' && a.do === 'move')!.by as number[];
+  const half = PROPS.car.w / 2, cw = crowd.size![0] / 2;
+  assert.ok(crowd.loc![0] + cw < bus.loc![0] - half || crowd.loc![0] - cw > bus.loc![0] + by[0] + half, `bus ${bus.loc} +${by} vs crowd ${crowd.loc}`);
 });
 
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {
