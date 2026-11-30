@@ -16,8 +16,8 @@ export function voiceEngines(lang = 'en'): VoiceRow[] {
   const n = (e: NeuralName, label: string): VoiceRow => { const s = neuralStatus(e, lang); return {engine: e, label, ok: s.ok, detail: s.detail, fix: s.fix, online: !!s.online}; };
   const say = process.platform === 'darwin' && spawnSync('sh', ['-c', 'command -v say'], {stdio: 'ignore'}).status === 0;
   return [
-    {engine: 'auto', label: 'Best available (offline first)', ok: true, detail: `uses ${bestNeural(lang) ?? (say ? 'say' : 'silent')} for ${lang}`, fix: '', online: false},
-    n('kokoro', 'Kokoro (local, most natural English)'), n('piper', 'Piper (local, Hungarian and English)'), n('edge', 'Microsoft neural voices (online, sends the script text to Microsoft)'),
+    {engine: 'auto', label: "Channel's voice (recommended)", ok: true, detail: `uses the channel's designed voice (data/voices, docs/TTS.md), else ${bestNeural(lang) ?? (say ? 'say' : 'silent')} for ${lang}`, fix: '', online: false},
+    n('qwen', 'Qwen designed voices (local; the channel picks which one)'), n('kokoro', 'Kokoro (local, most natural English)'), n('piper', 'Piper (local, Hungarian and English)'), n('edge', 'Microsoft neural voices (online, sends the script text to Microsoft)'),
     {engine: 'say', label: 'macOS built-in voice (robotic, last fallback)', ok: say, detail: say ? 'built in' : 'macOS only', fix: '', online: false},
   ];
 }
