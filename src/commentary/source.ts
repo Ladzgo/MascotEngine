@@ -133,6 +133,12 @@ export async function discoverSources(key: string, topic: string, client: Client
 /** Pure: after the shot list, a static tripod / slideshow source is dropped: median motion of the shots under 6 (ffmpeg YDIF, a static wide ~6, a pour ~25). */
 export const tooStatic = (motions: number[]) => { const m = [...motions].sort((a, b) => a - b)[Math.floor(motions.length / 2)] ?? 0; return motions.length > 0 && m < 6; };
 
+/** Pure: the words in a video description that hand the footage to someone else ("Video being sent in from Josh F.", "📸Michael Taylor
+ *  Stewart": Michigan Storm Chasers posts viewers' tornado clips as CC BY), "" when none. */
+export const thirdParty = (desc: string): string =>
+  (/\b(?:sent in|submitted by|submission from|video (?:by|credit)|footage (?:by|courtesy)|courtesy of|credits?:|used with permission|licensed from|via @\w+)/i.exec(desc)
+    ?? /[📸📷🎥]\s*(?:@\w+|\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+)/u.exec(desc))?.[0] ?? ''; // a camera emoji + a person's name / handle; "📸Mavic 3" is the gear
+
 /** Second licence check straight from the video page (trust boundary: never download a video that is not CC BY), then download the first
  *  `maxSec` seconds, video only (the source audio is never used). Returns the local file. */
 export function download(src: Source, maxSec = 300): string {
@@ -143,6 +149,8 @@ export function download(src: Source, maxSec = 300): string {
   const meta = spawnSync('yt-dlp', ['-J', '--no-playlist', '--', src.videoId], {encoding: 'utf8', timeout: 120000, maxBuffer: 64 << 20});
   const license = (() => { try { return String(JSON.parse(meta.stdout).license ?? ''); } catch { return ''; } })();
   if (!/creative commons/i.test(license)) throw new Error(`${src.videoId}: the video page says licence "${license || 'none'}", not Creative Commons: not downloaded`);
+  const credit = thirdParty((() => { try { return String(JSON.parse(meta.stdout).description ?? ''); } catch { return ''; } })());
+  if (credit) throw new Error(`${src.videoId}: the description credits someone else's footage ("${credit}"): the CC licence is not the channel's to give, not downloaded`);
   fs.mkdirSync(dir, {recursive: true});
   const r = spawnSync('yt-dlp', ['--no-playlist', '-q', '-f', 'bv*[height<=1080][ext=mp4]/bv*[height<=1080]/b[height<=1080]', '--download-sections', `*0-${maxSec}`, '-o', path.join(dir, 'src.%(ext)s'), '--', src.videoId], {encoding: 'utf8', timeout: 600000});
   const f = fs.readdirSync(dir).find(x => /^src\.(mp4|webm|mkv)$/.test(x));

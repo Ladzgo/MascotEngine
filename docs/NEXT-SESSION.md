@@ -2,36 +2,53 @@ Folytasd a /Users/laci/ytAutomation (MascotEngine: Remotion + Blender + helyi St
 
 HÁROM SÁV: 1) 3D Blender Shortok (refs A/C/E/F), valósághű; 2) Commentary (különleges CC BY felvétel + narráció, profi vágás; refs B/D); 3) vígjáték 3D (ref G, docs/REF-G-COMEDY.md), stilizált, káromkodás nincs.
 
-Olvasd el: ezt a fájlt, docs/TTS.md, docs/BLENDER.md ("loosen", "Comedy track"), docs/COMMENTARY.md, docs/QA.md, docs/REF-G-COMEDY.md, `git log --oneline -30`.
+Olvasd el: ezt a fájlt, docs/TTS.md, docs/BLENDER.md ("loosen", "Comedy track"), docs/COMMENTARY.md (`--mix N`), docs/QA.md, docs/REF-G-COMEDY.md, `git log --oneline -30`.
 Refek (yt-dlp a scratchpadba): A youtube.com/shorts/8RoN7jxYNJM, C LuIEW21RW0Q, E PzUvbU43vns, F instagram.com/reel/DgQf9EcoOE5, G instagram.com/reel/DgKcdLUM4oy; B pst5rTwkLkQ, D uhR6uoHBttM. Transzkript: whisper-cli -m data/models/ggml-base.en.bin.
 
 Szabályok:
 - Magyarul, röviden. CLAUDE.md: rtk parancsok, Grep/Glob tilos; Read csak Edit előtt; hookot nem kerülni.
-- Minden lépés után commit ("Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>") + `git pull --rebase --autostash origin main` + push. CI: `npm test` (440 pass), `npx tsc --noEmit -p .`.
+- Minden lépés után commit ("Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>") + `git pull --rebase --autostash origin main` + push. CI: `npm test` (444 pass), `npx tsc --noEmit -p .`.
 - Ne kérj engedélyt visszafordítható lépéshez; törlés előtt nézd meg a célt.
-- Ügynökök: a user 2026-11-30-án "annyi agent, amennyi a leggyorsabb" – a gép (M1 Pro 16 GB) a korlát: 2 ügynök (Opus 5.5) + a main saját sávval. "Állj le" = azonnal mindent.
-- VIDEÓGENERÁLÁS: ügynökök leállítva, `ps` (nincs Blender/Remotion/nagy Ollama/chatterbox), utána a main EGYEDÜL generál; útvonal + idő + QA a usernek; utána ügynökök újra.
-- Ügynök-promptba KÖTELEZŐ: fájl CSAK Edit/Write (SOHA sed -i/python/perl/heredoc); data/history.json soha; idegen fájlt nem checkoutol; nincs `git add -A`; nincs run_in_background + várakozás (előtér, max 600000 ms, Blender részletekben); ~30 percenként commit csak saját fájl, render nem gitbe; 4177-es Studiót nem lövi le (teszt: 4188); két Blender soha párhuzamosan; Ollama csak withOllamaLock.
-- Sávok: C (3D + vígjáték 3D): scripts/blender/, src/blender/, docs/BLENDER.md, episodes/bl-*/blender, episodes/cg-*/blender. A (szkript/commentary/QA/Studio): src/draft, src/director, src/commentary, src/schema.ts, src/llm, src/Episode.tsx, src/fx, scripts/qa, studio/, channels/, package.json, többi doc, episodes/*/{episode.json,lines.json}, episodes/cm-*. HANG (main): src/pipeline/neural.ts, scripts/tts/, docs/TTS.md.
+- Ügynökök: max 2 (Opus 5.5) + a main saját sávval; a gép (M1 Pro 16 GB) a korlát – 2026-11-30-án Blender + Ollama (6.5 GB) + chatterbox mellett 7% szabad RAM, a chatterbox 25 perc alatt egy mintát sem adott. "Állj le" = azonnal mindent. Az előző session ügynökei az 5 órás limiten álltak le: folytatás SendMessage-dzsel nem megy új sessionben – új ügynököt indíts ugyanazzal a sávval.
+- VIDEÓGENERÁLÁS: ügynökök leállítva, `ps` (nincs Blender/Remotion/nagy Ollama/chatterbox/mlx), utána a main EGYEDÜL generál; útvonal + idő + QA a usernek; utána ügynökök újra.
+- Ügynök-promptba KÖTELEZŐ: fájl CSAK Edit/Write (SOHA sed -i/python/perl/heredoc); data/history.json soha; idegen fájlt nem checkoutol; nincs `git add -A`; nincs run_in_background + várakozás (előtér, max 600000 ms, Blender részletekben); ~30 percenként commit csak saját fájl, render nem gitbe; 4177-es Studiót nem lövi le (teszt: 4188); két Blender soha párhuzamosan; Ollama csak withOllamaLock; final rendert csak a main.
+- Sávok: C (3D + vígjáték 3D): scripts/blender/, src/blender/, docs/BLENDER.md, episodes/bl-*/blender, episodes/cg-*/blender. A (szkript/commentary/QA/Studio): src/draft, src/director, src/commentary, src/schema.ts, src/llm, src/Episode.tsx, src/fx, scripts/qa, studio/, channels/, package.json, többi doc, episodes/*/{episode.json,lines.json}, episodes/cm-*. HANG (main): src/pipeline/neural.ts, src/pipeline/tts.ts, scripts/tts/, docs/TTS.md, data/voices/.
 
-## 0. HANG – a legfontosabb nyitott pont (user: "egyik hang sem jó, hallatszik hogy AI, nincs rendes hangsúly")
-A/B oldal (minden minta ugyanazzal a bl-window szöveggel, -14 LUFS): https://claude.ai/artifact/MkjDZ1seR4me7AqKtjEc4R (fájlok a régi session scratchpadjában, újragenerálhatók).
-- 1. kör: kokoro fenrir/liam, Groq Orpheus troy/austin/daniel (a curl működik, a user elfogadta a feltételeket), chatterbox (férfi LibriVox ref), edge Brian/Christopher/Guy (Andrew ma nem adott hangot). User: a chatterbox tetszett a legjobban, de "karakteresebb" kell.
-- 2. kör: chatterbox 5 LibriVox férfi referenciával (21-ből a legnagyobb hangmagasság-szórásúak), exaggeration 0.85/1.1. User: K5 a legjobb (clockwork_man_2001_librivox, 02. fejezet, 60. mp-től 12-15 s; exaggeration 1.1, cfg 0.25), a többiben túl sok a hallható levegővétel.
-- 3. kör: K5 + broadcast lánc (EQ +2.5 dB 110 Hz, -2.5 dB 320 Hz, +3 dB 3.5 kHz, kompresszor, de-esser), HQ referencia (az eredeti VBR mp3, nem a 64 kbps), levegővétel-vágás (RMS + spektrális laposság), exaggeration 1.4. User: EGYIK SEM JÓ, AI-hangzás, nincs hangsúly.
-- **Valószínű hiba (én rontottam el):** a 2-3. körben mondatonként generáltam (a modell nem látta a bekezdést, minden mondat újrakezdte a dallamot), túl magas exaggeration (1.1-1.4) + alacsony cfg (0.25). A 4. kör (M1-M3 az oldalon) már EGYBEN generálja a 7 mondatot, normál beállításokkal (0.5/0.5, 0.7/0.4, 0.6/0.5) – a user még NEM hallgatta meg. Az engine `renderSpeech` is tagmondatonként hív (segmentize) – chatterboxnál ez ugyanazt a hibát okozza: chatterboxnál egész jelenet/bekezdés egyben kell, a szünet/tempó utólag.
-- Teendő: 1) kérdezd meg a usert az M1-M3-ról. 2) Ha még mindig AI-s: próbálj kifejezetten prozódiára erős ingyenes helyi modelleket: VibeVoice-1.5B (Microsoft, MIT), Higgs Audio v2 (Boson AI, Apache, 3B+ – memória!), Kyutai TTS, IndexTTS2 (licenc ellenőrizni), Dia-1.6B (Apache), Chatterbox újabb verziói (paralingvisztikus tagek); F5-TTS súlyai CC-BY-NC → kerülendő. Mindegyiket ugyanazzal a szöveggel, egyben generálva, a K5 referenciával ha klónoz. 3) A hangsúly a szövegből is jön: rövid mondatok, írásjelek, kiemelt szavak (CAPS/dőlt?) – modellenként tesztelni. 4) Orpheus érzelem-tagek (`<laugh>`, hangsúly) kipróbálása. 5) A user választ, abból adapter.
-- Engine-ben már bent (commit ebben a sessionben): `chatterbox:<név>` hang-id → `data/voices/<név>.json` ({ref: wav a data/voices-hoz képest, exaggeration, cfg}); a cache-kulcs tartalmazza a konfigot; bridge.py átadja (audio_prompt_path, exaggeration, cfg_weight, seed 7). Még nincs data/voices/*.json (a referencia-választás után), és nincs egyben-generálás.
-- Chatterbox sebesség: Blender mellett ~10× valós idő (7 mondat ~3.5 perc), Blender nélkül ~4×. Perth vízjel van a kimenetben.
+## 0. A user most a Studióban (localhost:4177) maga próbál videót generálni. ELŐSZÖR kérdezd meg, mi lett az eredmény (mi tetszett, mi nem), és abból priorizálj.
 
-## Állapot a többi sávon (2026-11-30 este)
-- C (3D): `dbe9425` loosen akció (stick-slip kúszás + menet-fordulatok + növekvő zümmögés/billegés, motion.py self-check), vékonyabb, ízületes kesztyűs ujjak; `b82f77b` vígjáték-sáv ugyanabban a plannerben/rendererben (Quaternius human hős pózokkal, fej-csont propok spiral_eyes/headband/wet, autó/hajó/heli/tömeg/splash/gauge/phone, room/water színpad, toon kinézet inverted-hull körvonallal; cg-flight preview stillek: docs/BLENDER.md "Comedy track"). Az ügynök a cg-flight plan finomításánál állt le ("phone inserts as close, cart line wide") – nincs commitolatlan változás. bl-rivet: a `blender-final.mp4.frames` 643 új képkockát tartalmaz (a loosen/kéz változás utáni újrarender félbe maradt?) – nézd meg, folytasd (`npm run blender -- bl-rivet`, majd `render -- bl-rivet --final`, `qa`), és ha kész, az `old-nohands.frames` törölhető. A bl-window 6/11 sor rázása: a loosen akcióval kell újrarenderelni.
-- A: helyi Ollama bíró tartalék (qwen2.5:7b, "provisional"), vision-cache (`build/vision-cache.json`), commentary tiltólista (`src/commentary/blocklist.json`) + eredetiség-jelek (logo, kompiláció, 5000+ feltöltés), idézet nélküli állítás = hiba (`claimWords`), `--check` tartalékkal, Studio "3D Short" + "Run AI check" + "Make 3D video" gombok (4177 újraindítás kell: `npm run app`), `--source-only`, 40 s alatti forrás kiesik, `528bbdc` vision peek (top 3 jelölt 3 képkockája a shot-lista előtt). Az ügynök a cli loop-nál állt le – nézd meg, van-e félkész. Discovery próbák sikertelenek (rolling mill rövid, láva statikus/Minecraft, üvegfúvás = pipabolt); `episodes/cm-forge/`, `episodes/cm-sawmill/` csak candidates.json (nincs commitolva).
-- Helyi bíró pontszámok NEM megbízhatók (bl-window 7 úgy, hogy az indoklás szerint a műveletek nem látszanak). Friss Groq kvótával: `npm run qa:meaning -- bl-window --mute-only --force`, `... cm-sandcasting --mute-only`.
-- Kész videók: bl-window (QA 19/19), cm-sandcasting (21/21), cm-canallock, bl-rivet (régi).
+## 1. HANG – állapot (2026-11-30)
+- A user ítélete: chatterbox egyben generált bekezdés (M1, exaggeration 0.5 / cfg 0.5) "jó", de a referencia-felolvasó "túl öreges"; "sokkal attraktívabb, karakteresebb hang kell". Utána: "most már jó a hang" + **"mivel több csatorna, több hang kell, és videótípusonként változzon a hang"**.
+- Tanulság: mondatonkénti/tagmondatonkénti generálás = AI-hangzás (minden mondat újrakezdi a dallamot). Egy bekezdés egyben = jó. Kész: `d22cd5e` a chatterbox 300 karakteres jelenetcsoportokat egyben mond fel és a whisper szóidőknél vágja szét (`voiceTogether`, `sceneGroups` + teszt). Valós epizódon még NEM futott.
+- 5. kör A/B oldal: https://claude.ai/artifact/Lm5BDKX7C9dJSjmLYfTT9e (M1, Q1, Q2, V1). Új eszköz: **mlx-audio 0.6.8** (Mac-natív, MIT) a `data/models/mlx-venv`-ben (+ soundfile). Benne: Qwen3-TTS (Apache), VibeVoice, Dia, Higgs v2, Chatterbox(+Turbo), VoxCPM2, IndexTTS stb. Sebesség Blender mellett: Qwen3 1.7B VoiceDesign ~2 perc / 22 s minta.
+- **Tervezett hangok** (Qwen3-TTS VoiceDesign, írott leírásból – nem klónoz valós embert), wav + szöveg: `data/voices/designs/` (q1-q4.wav, ref_text.txt = a bl-window 7 mondata; generátor: `scripts/tts/voiceDesign.py text.txt outdir tag="leírás"`, a leírások a lenti táblában):
+  | id | leírás röviden | csatorna/formátum javaslat |
+  |---|---|---|
+  | q1 storyteller | magabiztos, 20-as évei végén, enyhén rekedtes, pörgős | how-it-works (3D tények) |
+  | q2 magnetic | vonzó, mély, ~30, kicsit huncut, dokumentum-YouTuber | curious, default (Money Myths) |
+  | q3 hype | 25 körüli, energikus, ámuló, viral Shorts narrátor | commentary |
+  | q4 deadpan | száraz, gyors, szarkasztikus, kicsit orrhangú sitcom-narrátor | comedy (Backfire) |
+  q3/q4-et a user még NEM hallotta – tedd fel az A/B oldalra (Artifact publish ugyanarra az URL-re: előbb `read`), és kérdezd meg.
+- **Teendő (HANG sáv, sorrendben):**
+  1. `qwen` engine: `bridge.py` ág (mlx-venv python; Qwen3-TTS **Base** modell ref_audio + ref_text klónnal → minden jelenetben UGYANAZ a hang; a VoiceDesign minden hívásnál más hangot húzna), sebesség ffmpeg atempo-val; `neural.ts`: NeuralName + státusz + `qwen:<név>` → `data/voices/<név>.json` {ref, ref_text, design}; a `voiceTogether` egyben-generálás a qwenre is (általánosítsd: "whole-take" engine-ek).
+  2. Engine a hang-id-ből: `src/pipeline/cli.ts:65` `flag('engine') ?? (ep.style.voice prefix: qwen|chatterbox) ?? 'auto'`.
+  3. Csatornánkénti hang: `channels/<id>/channel.json` `style.voice` (a séma már tudja) – fenti tábla szerint; az epizód `style.voice` felülírja. Ellenőrizd, hogy a draft a csatorna style-t átmásolja-e az epizódba.
+  4. Próba valós epizódon (bl-window), QA (`npm run qa -- bl-window`), user meghallgatja.
+  5. docs/TTS.md frissítés (mlx-audio, qwen, tanulság az egyben-generálásról).
 
-## Következő lépések
-0. Hang (fent) – a user ezt tartja a legfontosabbnak.
-C: bl-rivet render befejezése a loosen-nel + bl-window 6/11 újrarender → a main renderel egyedül → user megnézi; cg-flight teljes render (pop felirat + matricák képen ellenőrizve); utána bl-bunker/foilcabin/manhole/bridgejoint (hang után).
-A: commentary új epizód a vision peekkel végig (szkriptig, a final rendert a main csinálja); néma tesztek Groq-on; script3d hang.
-Hasznos: npm run make3d / commentary / backfire / script3d / render -- <id> [--final] / qa -- <id> / qa:meaning / voice-test, scripts/qa/stills.ts <id>. Videót QuickTime-mal nézni.
+## 2. Többi sáv – állapot
+- C (3D): `1fb0758` bl-window 6/11 újrarenderelve a loosen-nel (+ shakelines/panels), cg-flight phone close + cart wide; `abdb843` driving/flying fókusz keretezés. A cg-flight Blender render félbe maradt (limit). bl-rivet: a beatek újrarenderelése a loosen után ellenőrizendő; `old-nohands.frames` törölhető ha az új kész. User-prioritás: **jobb grafika, a szöveghez jobban illő animáció, változatosabb elemek** (minden beat más shot/fény/környezet, PBR, vígjátékban több különböző gag).
+- A (commentary): `1e77fb1` **cm-forge szkript kész, final renderre vár** (TrentonForging, CC BY); `e6c24ad` `--mix N` (több forrás egy téma köré); harmadik fél felvételét jóváíró leírású videó nem töltődik le (`thirdParty`, ebben a commitban). User-prioritás: **sokkal érdekesebb, figyelemfelkeltő felvételek, profi vágás, pörgős kommentár**.
+- Kész videók: bl-window (QA 19/19, de 6/11 újrarender után final render kell), cm-sandcasting (21/21), cm-canallock, bl-rivet (régi).
+
+## 3. App-funkciók – roadmap (lassan, lépésenként, mindegyik után commit + rövid user-jelentés)
+A user kérése: "gondold át, milyen funkció kell még az appba, és szépen lassan implementáld". A user Studio-próbája után ezt a listát igazítsd az ő tapasztalatához.
+1. **Hang a Studióban**: csatornánkénti hangválasztó előhallgatással (a meglévő voice-preview-ra építve), "új hang tervezése leírásból" gomb (voiceDesign → 3 jelölt → kiválaszt → data/voices/<név>.json).
+2. **Erőforrás-őr + render-sor**: egy sor a Studióban, ami sorba állítja a Blender/Remotion/TTS/Ollama munkákat (sosem párhuzamosan), mutatja a haladást + becsült időt, és szabad RAM alatt vár; Ollama `keep_alive: 0` a hívások után (6.5 GB-ot foglal tétlenül).
+3. **Egygombos "Make video" csatornánként**: ötlet → szkript → hang → vizuál → render → QA egy folyamatban, minden lépés után megállítható/visszaléptethető, a végén QA-riport + lejátszó.
+4. **Beat-szintű javítás**: a lejátszóban jelenetenként "nem jó" + megjegyzés → csak az a beat generálódik újra (szöveg, hang vagy kép), nem az egész videó.
+5. **Commentary forrásböngésző**: a peek képkockák rácsban, a user jóváhagyja/eldobja a klipeket, `--mix` összeállítás drag-and-droppal; licenc + jóváírás látható.
+6. **Zene + SFX formátumonként** (CC0), ducking a hang alá; borítókép (thumbnail) generálás a legjobb képkockából + cím.
+7. **Közzététel**: YouTube Data API (ingyenes) feltöltés ütemezve, cím/leírás/tagek/jóváírások automatikusan; utána analitika vissza a Studióba (melyik hook tartja meg a nézőt).
+8. Később: long form 16:9, több nyelv csak ha a user kéri (most CSAK angol).
+
+Hasznos: npm run make3d / commentary [--mix N] / backfire / script3d / render -- <id> [--final] / qa -- <id> / qa:meaning / voice-test, scripts/qa/stills.ts <id>. Videót QuickTime-mal nézni.

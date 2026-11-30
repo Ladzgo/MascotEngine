@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {isoSec, rankSources, rankPeeked, type Peek} from './source.js';
+import {isoSec, rankSources, rankPeeked, thirdParty, type Peek} from './source.js';
 import {mixLists, pieces, peekVideo} from './shots.js';
 import {crop916, segmentsFor} from './cli.js';
 import {shotErrors, parseLinesCm, checkLines} from '../draft/commentary.js';
@@ -39,6 +39,15 @@ test('crop916 centres the 9:16 window on the subject and stays inside the frame'
   assert.equal(crop916(1920, 1080, 0), 'crop=606:1080:0:0');
   assert.equal(crop916(1920, 1080, 1), 'crop=606:1080:1314:0');
   assert.equal(crop916(1080, 1920, 0.2), 'crop=1080:1920:0:0');
+});
+
+test('thirdParty: descriptions that credit a viewer / another filmer', () => {
+  assert.equal(thirdParty('NEW: Video being sent in from Josh F. shows just how quickly'), 'sent in');
+  assert.equal(thirdParty('Close range video from Union Lake.\n\n📸Michael Taylor Stewart'), '📸Michael Taylor');
+  assert.equal(thirdParty('Geldingadalsgos eruption 📸Mavic 3 Pro'), '');
+  assert.equal(thirdParty('Footage courtesy of NOAA'), 'Footage courtesy');
+  assert.equal(thirdParty('Time Lapse of the 05-27-15 Canadian Texas Tornado'), '');
+  assert.equal(thirdParty('Our process of closed-impression die forging. Video from our plant in Trenton.'), '');
 });
 
 test('mixLists renumbers shots across sources and tags each with its video; segments keep the tag', () => {

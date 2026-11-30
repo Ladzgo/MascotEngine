@@ -1,8 +1,8 @@
 # Commentary format (refs B/D: real footage + narrator)
 
-`npm run commentary -- "<topic>" --id cm-<name> [--query "<youtube search>"] [--force]`
+`npm run commentary -- "<topic>" --id cm-<name> [--query "<youtube search>"] [--force] [--mix N]`
 
-One Creative Commons YouTube video, cut into chunks, narrated. Free: YouTube Data API (free key), local qwen3-vl, Groq free tier, Kokoro.
+One Creative Commons YouTube video, cut into chunks, narrated. **`--mix N`** (2026-11-30, user: "far more striking; a mix of several clips around one theme if one source is not strong enough"): the N best peeked sources (each >= 4 usable shots, >= 8 in total) are cut together. `source.json` is then an array, each source gets `shotlist-<videoId>.json` (max 12 pieces: vision time), merged into `shotlist.json` (videoId `mix`, shots renumbered in source-then-time order and tagged `v`); clips play each shot from its own file and crop by its own size; a beat's on-screen credit names every channel it shows, `stock.json` credits list all sources. Known limit: `shotErrors` still wants rising shot numbers after the hook, so a mix tells source A, then B, then C (no A-B-A interleave). Free: YouTube Data API (free key), local qwen3-vl, Groq free tier, Kokoro.
 
 ## Measured refs (2026-11-30, ffmpeg scene > 0.3, whisper base.en)
 | | B pst5rTwkLkQ "zero-waste farm" | D uhR6uoHBttM "Norwegian grass roofs" |
