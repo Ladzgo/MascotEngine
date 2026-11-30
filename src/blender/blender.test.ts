@@ -257,6 +257,18 @@ test('blender: a line that names the hero has him inside the camera frame (the h
   assert.throws(() => compilePlan(cave, [{start: 0, end: 2, text: 'x'}], MATERIALS), /line 1: the hero is outside the camera frame/);
 });
 
+test('blender: a wide shot frames the place - aimed at the set centre with the focus on a vertical third (aimed at the prop it read as a medium)', () => {
+  const plan = Plan.parse({world: 'workshop', sets: [{id: 'bench', stage: 'workshop'}],
+    props: ['box', 'hammer', 'barrel', 'crate', 'nail'].map((k, j) => ({id: `p${j}`, kind: k, set: 'bench'})),
+    beats: [{i: 1, focus: 'p4', shot: 'wide', action: 'none'}, {i: 2, focus: 'p0', shot: 'close', action: 'none'}, {i: 3, focus: 'p0', shot: 'wide', action: 'none'}]});
+  const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  for (const [k, id] of [[0, 'p4'], [2, 'p0']] as const) {
+    const o = s.objects.find(x => x.id === id)!, q = project(s.beats[k].shot, [o.loc![0], o.loc![1], s.beats[k].shot.target[2]])!;
+    assert.ok(Math.abs(Math.abs(q[0]) - 1 / 3) < 0.08, `beat ${k + 1}: focus at x ${q[0]}, not on a third`);
+    assert.ok(Math.abs(project(s.beats[k].shot, [0, o.loc![1], 0])![0]) < 0.9, 'set centre in frame');
+  }
+});
+
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {
   const p = structuredClone(EXAMPLE_COMEDY) as unknown as Plan;
   p.beats[2].hero!.gag = 'squash'; p.props.push({id: 'cask', kind: 'barrel', set: 'crossing', place: 'on:bus'});

@@ -760,12 +760,18 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
+    // wide = the place: aim at the set centre, slid sideways so the focus sits on a vertical third (aimed at the prop it read as a medium)
+    let [tx, ty] = [fx, fy];
+    if (shot === 'wide' && !heroFocus && !tool) {
+      const ry = f.yaw * Math.PI / 180, rt = [Math.cos(ry), Math.sin(ry)], o = fx * rt[0] + (fy - setY[fp.set]) * rt[1], s = o >= 0 ? 1 : -1, third = dist * 10.125 / f.lens / 3;
+      [tx, ty] = [r(rt[0] * (o - s * third)), r(setY[fp.set] + rt[1] * (o - s * third))];
+    }
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
       move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : 'glide',
       // a hit frames the hand, the tool and the target
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: f.fstop, ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: f.fstop, ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {})},
       ...(acts.length ? {actions: acts} : {})});
     prevFocus = focus; prevShot = shot;
