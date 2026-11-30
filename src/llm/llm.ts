@@ -298,6 +298,8 @@ export async function chat(o: {system: string; messages: ChatMsg[]; json?: boole
       catch (e) { first ??= e as Error; }
     }
     if (env.LLM_FALLBACK === '0') throw first!;
+    // LLM_NO_LOCAL=1: callers whose output a small local model cannot write (script3d wrote 4-line scripts on qwen2.5:7b) fail fast instead
+    if (env.LLM_NO_LOCAL === '1') throw new Error(`The free cloud AI quota is used up for now (${first!.message.slice(0, 200)}). Groq frees it over 24 hours; try again later, or add a free Cerebras or OpenRouter key in Settings.`);
     // the fallback is a stopgap for a spent free quota: the smallest installed text model answers 2-3x faster than the 7B default (storyboard batches timed out at 240 s)
     console.warn(`LLM_FALLBACK ${p} failed (${first!.message.slice(0, 160)}); trying local Ollama`); // a silent fallback hid a 15 min wait on the shared Ollama lock
     const fast = env.LLM_FALLBACK_MODEL || await fastestOllama(env);

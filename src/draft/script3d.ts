@@ -403,6 +403,7 @@ export function toFiles(id: string, d: Draft3d, model: string, channel = CHANNEL
 
 if (process.argv[1]?.endsWith('script3d.ts')) {
   try { process.loadEnvFile(); } catch { /* .env optional */ }
+  process.env.LLM_NO_LOCAL ??= '1'; // the local fallback cannot write a 3D script: fail in seconds, not after 5 minutes of 4-line drafts
   const {parseArgs} = await import('node:util');
   const {providerClient} = await import('../llm/llm.js');
   const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, model: {type: 'string'}, judge: {type: 'string'}, adversary: {type: 'string'}, rounds: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, channel: {type: 'string'}}});

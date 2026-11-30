@@ -39,6 +39,15 @@ test('provider is keyless ollama by default; keys need explicit LLM_PROVIDER', a
   await assert.rejects(resolveProvider({LLM_PROVIDER: 'nope'}), /Unknown LLM_PROVIDER/);
 });
 
+test('LLM_NO_LOCAL=1: a spent free quota fails fast with a plain message instead of falling back to Ollama', async () => {
+  let ollama = 0;
+  mockFetch(u => { if (String(u).includes('11434')) ollama++; return j({}, 429); });
+  try {
+    await assert.rejects(chat({system: 's', messages: [{role: 'user', content: 'u'}], env: {LLM_PROVIDER: 'gemini', GEMINI_API_KEY: 'k', GEMINI_MODEL: 'm', LLM_RETRY_MS: '1', LLM_NO_LOCAL: '1'}}), /free cloud AI quota is used up/);
+    assert.equal(ollama, 0);
+  } finally { restore(); }
+});
+
 test('gemini: json mode, 429 retry then clear error', async () => {
   let n = 0, body: any;
   mockFetch((_u, init) => { n++; body = JSON.parse(init.body); return j({}, 429); });
