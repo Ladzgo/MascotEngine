@@ -20,4 +20,8 @@ Language: second person, present tense, short spoken sentences, "So you…", "No
 
 ## What we need to make this (gap list)
 - Lane A (script/edit): a `backfire_chain` shape in src/draft (premise + deadline → N attempt/side-effect pairs with escalating scale → fake win → reversal → twist callback), comedic-logic check (each attempt answers the previous side effect), word-by-word captions with highlighted nouns ('reveal' exists) + onomatopoeia stickers, SFX per action (gulp, splash, sizzle, whoosh, crowd), ~250 wpm punchy voice.
+- Lane C gag types (2026-11-30, src/blender/plan.ts): per hero line `"gag": squash | spin | launch | shiver | boom | dizzy` (pancake that
+  pops back, whirl, shot out of the top of the frame, shaking + shake marks, spark blast that knocks him over, spark "stars" circling his head),
+  besides splash / fall / crowd / sign / gauge / phone insert / vehicle leaving. The narration verb fills a missing gag ("flattened" -> squash,
+  "explodes" -> boom, "dizzy/bonk" -> dizzy, "freezing" -> shiver, "catapults" -> launch); `lintPlan` rejects the same gag within 4 lines.
 - Lane C (3D): a stylised recurring character with poses/expressions and persistent state props (spiral eyes, headband), fast set changes (many small sets, one per line), inserts (phone screen, gauge), crowd of simple people, big events (eruption, splash). Stylised cartoon look here is intended — different from the realistic how-it-works track.

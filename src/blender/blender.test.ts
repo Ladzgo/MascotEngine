@@ -96,6 +96,23 @@ test('blender: the line verb fills a static action / idle pose (verb -> action t
   assert.equal(s.objects.find(o => o.id === 'lid')!.material, 'cast_iron'); // PBR variant per kind
 });
 
+test('blender: comedy gags - each type builds its own effect, verbs pick one, lint rejects a gag repeated within 4 lines', () => {
+  const sets = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({id, stage: 'street'}));
+  const plan = Plan.parse({hero: {}, sets, props: sets.map(s => ({id: `${s.id}_box`, kind: 'box', set: s.id})),
+    beats: ['squash', 'spin', 'launch', 'shiver', 'boom', undefined].map((gag, k) => ({i: k + 1, focus: 'hero', shot: ['wide', 'medium', 'low', 'close', 'dutch', 'medium'][k], action: 'none', hero: {pose: 'idle', near: `${sets[k].id}_box`, ...(gag ? {gag} : {})}}))});
+  assert.deepEqual(lintPlan(plan), []);
+  const s = compilePlan(plan, [0, 1, 2, 3, 4, 5].map(k => ({start: k * 2, end: k * 2 + 2, text: k === 5 ? 'The sign hits you and you see stars, dizzy.' : `line ${k + 1}`})), MATERIALS);
+  const acts = s.beats.map(b => (b.actions ?? []).filter(a => a.id.startsWith('hero')));
+  assert.ok(acts[0].some(a => a.do === 'squash') && acts[0].some(a => a.do === 'scale' && a.to === 1)); // pancake, pops back
+  assert.ok(acts[1].some(a => a.id === 'hero' && a.do === 'spin'));
+  assert.ok(acts[2].some(a => a.id === 'hero' && a.do === 'move' && a.by?.[2] === 14));
+  assert.ok(s.objects.some(o => o.id === 'hero_shiver4' && o.part === 'shakelines') && acts[3].some(a => a.do === 'shake'));
+  assert.ok(s.objects.some(o => o.id === 'hero_boom5' && o.part === 'sparks') && acts[4].some(a => a.do === 'play' && a.anim === 'Death'));
+  assert.ok(s.objects.some(o => o.id === 'hero_dizzy6' && o.part === 'sparks')); // from the verb "see stars, dizzy"
+  const again = Plan.parse({...plan, beats: plan.beats.map((b, k) => k === 3 ? {...b, hero: {...b.hero!, gag: 'squash' as const}} : b)});
+  assert.ok(lintPlan(again).some(e => /line 4: gag squash/.test(e)));
+});
+
 test('blender: PBR variants - same kind, different ids get different materials; all are build.py materials', () => {
   const mats = new Set(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => matVariant('pipe', id)));
   assert.ok(mats.size >= 2);

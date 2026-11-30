@@ -48,7 +48,10 @@ const HeroBeat = z.object({
   turn: z.number().optional(),
   /** state props added in this line; they stay for the rest of the video */
   state: z.array(z.enum(HERO_STATES)).optional(),
+  /** cartoon gag on him this line (compilePlan builds it from existing parts): flattened, whirling, shot skywards, shivering, blast, stars */
+  gag: z.enum(['squash', 'spin', 'launch', 'shiver', 'boom', 'dizzy']).optional().catch(undefined),
 });
+export type Gag = NonNullable<z.infer<typeof HeroBeat>['gag']>;
 export const SHOTS = ['wide', 'medium', 'close', 'macro', 'overhead', 'low', 'section', 'dutch'] as const;
 type Shot = (typeof SHOTS)[number];
 type Action = (typeof PLAN_ACTIONS)[number];
@@ -89,7 +92,8 @@ export const SHAPE_HINT: Record<string, string> = {
 Use a NEW small set for nearly every line (up to 24 sets; stages room, street, water, runway, studio, mountain...). Per line with the character add
 "hero": {"pose": ${Object.keys(HERO_POSES).join('|')}, "near": "<prop id in that line's set>", "how": "beside|front|on|in|hang|swim", "go": [x, y, z] metres travelled (optional), "arc": jump height (optional), "turn": yaw degrees (optional), "state": ["spiral_eyes"|"headband"|"wet"] added from this line on}
 and "focus": "hero" when the line is about what he does. Inserts: a "phone" / "card" prop with "text" (lock screen, passport, ticket) or a "gauge" with action "needle", shot macro. Locations jump = wide shot; reactions = close on the hero; never the same shot twice in a row.
-Vehicles (car, boat, ferry, helicopter, bike) "drive" / "fly"; a hero "on"/"in"/"hang" rides along. "sign" props show words (AIRPORT, 2,000 F). Big events: action "splash", a "crowd" prop.`,
+Vehicles (car, boat, ferry, helicopter, bike) "drive" / "fly"; a hero "on"/"in"/"hang" rides along. "sign" props show words (AIRPORT, 2,000 F). Big events: action "splash", a "crowd" prop.
+Every backfire needs its OWN kind of gag - never the same one twice within 4 lines: a hero "gag" (squash = flattened like a pancake, spin = whirls round, launch = shot into the sky, shiver = freezing/scared shaking, boom = blast knocks him over, dizzy = stars circle his head), a splash, a fall, a crowd, a sign, a gauge needle into the red, a phone insert, a vehicle driving off without him.`,
 };
 
 /** Few-shot: plans in this vocabulary for the two hand-tuned episodes (episodes/bl-rivet, bl-window: their specs were hand-written from these). */
@@ -168,13 +172,22 @@ export const VERB_POSES: [RegExp, keyof typeof HERO_POSES][] = [
 ];
 /** a negated verb ("it can't fall in", "nothing snaps") and a hook question ("...from a nuclear blast?") show no action */
 const asserted = (text: string) => text.toLowerCase().replace(/\b(can't|cannot|won't|doesn't|don't|didn't|never|not|no|nothing|without)\s+(\w+\s+)?\w+/g, ' ');
+export const VERB_GAGS: [RegExp, Gag][] = [
+  [/\bflatten|\bsquash|\bpancake|\bcrush/, 'squash'],
+  [/\bexplod|\bboom\b|\bblows? up|\bblast|\bkaboom/, 'boom'],
+  [/\blaunch|\bcatapult|\bshoots? (you )?(up|into the sky)|\brocket/, 'launch'],
+  [/\bfreez|\bshiver|\bcold\b|\bicy|\bshak(e|ing) with/, 'shiver'],
+  [/\bdizzy|\bseeing stars|\bknocked out|\bbonk/, 'dizzy'],
+  [/\bspin|\bwhirl|\btwirl|\btornado/, 'spin'],
+];
 const firstVerb = <T>(table: [RegExp, T][], text: string) => { const t = asserted(text); return table.find(([re]) => re.test(t))?.[1]; };
 export const verbAction = (text: string) => /\?\s*$/.test(text.trim()) ? undefined : firstVerb(VERB_ACTIONS, text);
 /** the plan line with its empty action / idle pose filled from the narration's verb (a hero line: only his pose, not his prop's action) */
 function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beats'][number] {
   const text = /\?\s*$/.test(line.trim()) ? see : `${line} ${see}`; // a hook question: only its MUST SHOW note counts
   const action = b.action === 'none' && b.focus !== 'hero' ? (text.trim() ? verbAction(text) : undefined) ?? 'none' : b.action;
-  return {...b, action, ...(b.hero?.pose === 'idle' ? {hero: {...b.hero, pose: firstVerb(VERB_POSES, text) ?? 'idle'}} : {})};
+  if (!b.hero) return {...b, action};
+  return {...b, action, hero: {...b.hero, pose: b.hero.pose === 'idle' ? firstVerb(VERB_POSES, text) ?? 'idle' : b.hero.pose, gag: b.hero.gag ?? firstVerb(VERB_GAGS, text)}};
 }
 
 /** the prop a line is about (its set is where the camera goes): the focus, or where the hero is when the camera frames him */
@@ -199,6 +212,7 @@ export function lintPlan(plan: Plan): string[] {
   plan.beats.forEach((b, k) => {
     const p = plan.beats[k - 1], s = set.get(beatProp(b));
     if (p && b.shot === p.shot && b.shot !== 'section') err.push(`line ${b.i}: shot ${b.shot} repeats line ${p.i}: pick another shot`);
+    if (b.hero?.gag && plan.beats.slice(Math.max(0, k - 3), k).some(q => q.hero?.gag === b.hero!.gag)) err.push(`line ${b.i}: gag ${b.hero.gag} was used 3 lines ago or less: pick another gag`);
     if (k >= 2 && s && plan.beats.slice(k - 2, k).every(q => set.get(beatProp(q)) === s)) err.push(`line ${b.i}: third line in a row in set ${s}: move one line to another set (a second place / a cutaway)`);
   });
   return err;
@@ -472,6 +486,25 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         const fxId = `hero_splash${k + 1}`;
         objects.push({id: fxId, part: 'splash', radius: 0.8, length: 2.4, loc: [end[0], end[1], 0], hidden: true});
         acts.push({id: fxId, do: 'show', at: [0.8, 0.82]}, {id: fxId, do: 'appear', at: [0.82, 0.95]}, {id: fxId, do: 'hide', at: [0.99, 1]});
+      }
+      // cartoon gags (ref G: every attempt backfires in a different way), all from existing parts / actions
+      const gfx = `hero_${hb.gag}${k + 1}`, head: V3 = [end[0], end[1], r(end[2] + 1.62)]; // round the head: a ring above it left a close shot's frame
+      switch (hb.gag) {
+        case 'squash': acts.push({id: 'hero', do: 'squash', amount: 0.65, at: [0.35, 0.42]}, {id: 'hero', do: 'scale', to: 1, at: [0.85, 0.97]}); break; // pancake, pops back
+        case 'spin': acts.push({id: 'hero', do: 'spin', turns: 4, at: [0.1, 0.85]}); break;
+        case 'launch': acts.push({id: 'hero', do: 'move', by: [0, 0, 14], at: [0.4, 0.75]}); end[2] = r(end[2] + 14); break; // shot out of the top of the frame
+        case 'shiver':
+          acts.push({id: 'hero', do: 'shake', amount: 0.05, axis: 'x', at: [0.08, 0.92]});
+          objects.push({id: gfx, part: 'shakelines', material: 'paint_white', radius: 0.7, thickness: 0.03, loc: [end[0], end[1], r(end[2] + 1.1)], hidden: true});
+          acts.push({id: gfx, do: 'show', at: [0.08, 0.1]}, {id: gfx, do: 'shake', amount: 0.05, at: [0.1, 0.9]}, {id: gfx, do: 'hide', at: [0.95, 0.97]}); break;
+        case 'boom': // blast: a big spark burst + a ring of arrows flying out, he is blown off his feet
+          objects.push({id: gfx, part: 'sparks', radius: 1.6, count: 90, loc: [end[0], end[1], r(end[2] + 0.9)], hidden: true});
+          acts.push({id: gfx, do: 'show', at: [0.1, 0.12]}, {id: gfx, do: 'spin', turns: 2, at: [0.12, 0.6]}, {id: gfx, do: 'hide', at: [0.6, 0.62]}, {id: 'hero', do: 'play', anim: HERO_POSES.fall, at: [0.12, 0.14]});
+          heroPose = 'fall'; break;
+        case 'dizzy': // stars circling his head: a small spark ring spinning above him for the whole line
+          objects.push({id: gfx, part: 'sparks', radius: 0.35, count: 10, loc: head, hidden: true});
+          acts.push({id: gfx, do: 'show', at: [0.05, 0.07]}, {id: gfx, do: 'spin', turns: 5, at: [0.07, 0.95]}, {id: gfx, do: 'hide', at: [0.97, 0.99]}); break;
+        default: break;
       }
       heroPos = end;
       if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = 1.8; /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
