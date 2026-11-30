@@ -151,6 +151,7 @@ Answer with the slide JSON only.`,
 export function finishSlide(raw: unknown, src: Sources, id: string): Slide {
   const s = Slide.parse(raw), problems: string[] = [];
   if (s.chart) { const d = computeChart(s.chart, src.tables); if (typeof d === 'string') { problems.push(d); s.chart.data = undefined; } else s.chart.data = d; }
+  if (s.chart?.data && ['bullets', 'agenda', 'summary'].includes(s.layout) && !(s.bullets?.length)) s.layout = 'chart'; // the model sent a chart but forgot the layout: show the chart
   problems.push(...factsCheck(s, src, s.chart?.data?.values ?? []));
   return {...s, id, problems};
 }

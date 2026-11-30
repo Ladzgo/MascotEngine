@@ -97,12 +97,13 @@ export function SlideView({s, n, total, theme, edit}: {s: Slide; n: number; tota
 // ---------- new deck ----------
 function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
   const [b, setB] = useState<Brief>({topic: '', audience: '', goal: '', slides: 10, tone: 'confident, clear', theme: 'vhs'});
-  const [files, setFiles] = useState<{name: string; text: string}[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [drag, setDrag] = useState(false), [alsoVideo, setAlsoVideo] = useState(false);
+  const [files, setFiles] = useState<{name: string; text: string; b64?: string}[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [drag, setDrag] = useState(false), [alsoVideo, setAlsoVideo] = useState(false);
   const add = async (fl: FileList | null) => {
     if (!fl) return;
-    const ok = [...fl].filter(f => /\.(csv|tsv|json|md|txt)$/i.test(f.name) && f.size < 3e6);
-    if (ok.length < fl.length) setErr('Only CSV, TSV, JSON, Markdown and text files under 3 MB are read for now.');
-    const read = await Promise.all(ok.map(async f => ({name: f.name, text: await f.text()})));
+    const ok = [...fl].filter(f => /\.(csv|tsv|json|md|txt|xlsx)$/i.test(f.name) && f.size < 3e6);
+    if (ok.length < fl.length) setErr('Only CSV, TSV, XLSX, JSON, Markdown and text files under 3 MB are read for now.');
+    const b64 = async (f: File) => { const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+    const read = await Promise.all(ok.map(async f => (/\.xlsx$/i.test(f.name) ? {name: f.name, text: '', b64: await b64(f)} : {name: f.name, text: await f.text()})));
     setFiles(x => [...x.filter(y => !read.some(r => r.name === y.name)), ...read]);
   };
   const go = async () => {
@@ -131,7 +132,7 @@ function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
           <div className="dk-mini"><SlideView s={{layout: 'stat', title: 'Revenue doubled', stat: {value: '2×', label: 'since launch'}}} n={3} total={9} theme={th.id} /></div><b>{th.name}</b><span className="small muted">{th.note}</span></button>)}
       </div>
       <label className={`dk-drop ${drag ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); void add(e.dataTransfer.files); }}>
-        <input type="file" multiple accept=".csv,.tsv,.json,.md,.txt" onChange={e => void add(e.target.files)} />
+        <input type="file" multiple accept=".csv,.tsv,.json,.md,.txt,.xlsx" onChange={e => void add(e.target.files)} />
         <b>Drop your data here</b><span className="small muted">CSV / JSON tables become real charts; notes and text become the story. Numbers on the slides are checked against these files.</span>
         {files.length > 0 && <ul className="dk-files">{files.map(f => <li key={f.name}>{f.name}<button aria-label={`Remove ${f.name}`} onClick={e => { e.preventDefault(); setFiles(files.filter(x => x !== f)); }}>×</button></li>)}</ul>}
       </label>
