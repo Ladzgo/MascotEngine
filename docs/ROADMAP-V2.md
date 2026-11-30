@@ -1,0 +1,76 @@
+# Roadmap v2 – pro engine + new tools (user request 2026-11-30 night)
+
+User: "fix the whole engine so it stops making these mistakes and makes far more professional output; plus e.g. upload data → customize → a brutally pro presentation that I can fix part by part live; think of more useful things and implement them slowly."
+Rules stay: free only, English videos, one step = one commit + short report, only forward (docs/ENGINE.md: a change counts when a gate/QA shows it).
+
+## A. Engine fixes (what makes videos amateur today → the fix)
+
+### A1. Process / architecture
+1. Each format had its own path → **one run model** `make <id>` for all tracks (ENGINE.md). *(lane A, in progress)*
+2. Checks were advice → **hard gate per stage**, `build/gates.json`, forced runs visible. *(lane A, in progress)*
+3. Stale artefacts re-cut with new code → **provenance hash** per artefact (inputs + code version); a stale artefact is rebuilt or refused, never silently reused.
+4. Nobody looked before the expensive render → **storyboard approval gate**: cheap stills of every beat in a grid, approve / fix per beat, only then the full render (Studio + CLI).
+5. Quality could silently drop → **quality ledger**: every final gets a score card (hook, pace, cut rate, variety, mute test, loudness, one-world); a new final scoring below the channel median is flagged; golden episodes re-checked after engine changes (`qa:golden`).
+6. One source of truth for format settings (cut length, voice, captions, music, world) → `formats/<track>.json`, read by draft, planner, director and QA.
+
+### A2. Script
+7. Hook in the first second: the first line must be a claim/question/conflict ≤ 9 words; gate rejects a slow intro.
+8. Every line has a **MUST SHOW** (visual intent), so the visuals can't drift from the words.
+9. Retention structure: hook → setup → 2-3 escalating beats → payoff → loop line that leads back to the start.
+10. Numbers need a source (unsourcedNumbers exists → gate); slop phrases rejected (slopHits exists → gate).
+11. Words/sec per format (2.6-3.2 for Shorts) checked before TTS.
+
+### A3. Voice
+12. Whole-take generation (one paragraph at once) for every engine, cut at whisper word times (done for chatterbox → generalise).
+13. Loudness −14 LUFS, true peak −1 dB, de-ess, light compression; breaths/pauses at commas, a beat of silence before the payoff.
+14. Voice per channel/format (style.voice), emotion tags per line.
+
+### A4. Visuals – 3D
+15. One world, hero, no fallbacks (lint gate, done/lane C); missing model = error, not a box.
+16. Light presets per world (golden hour street, warm hearth kitchen, cold hangar), HDRI + AgX look, DOF on close shots, motion blur on fast moves.
+17. Camera grammar: motivated moves (push-in on reveal, whip on gag, slow orbit on wide), never static for > 1.5 s, cut on action.
+18. Animation with weight: anticipation → action → overshoot → settle; reaction hold 0.4 s on gags.
+19. Real CC0 model/texture kits per world (Poly Haven, ambientCG, Quaternius, Kenney), previewed in an asset browser.
+20. Blank / frozen / text-card beat detection (visuals gate).
+
+### A5. Visuals – commentary / stock
+21. Clip scoring for "scroll-stop" strength + motion, licence checked, third-party footage refused (exists → gate).
+22. Cuts land on motion peaks; ~1.2 s average; no clip reused.
+
+### A6. Assembly / finish
+23. Captions per caption-styling rules (≤ 3 words per cue on Shorts, safe zones, contrast); checked by its script.
+24. J/L cuts, cut on music beat, pattern interrupt every 3-5 s (zoom punch, angle change, SFX).
+25. Music (CC0) per format with ducking under the voice; SFX synced to actions (whoosh on cut, thud on hit).
+26. Kinetic type / infographics / arrows for numbers and key words.
+27. Loop ending: the last frame matches the first.
+
+## B. New tools
+
+### B1. Deck Studio – presentations from your data (first new tool)
+- **Input:** upload files (CSV, XLSX, JSON, Markdown/TXT, PDF text, images) or paste text/URL.
+- **Customise:** audience, goal, length (slides), tone, language, theme (VHS-dark, clean light, bold editorial…), brand colours/logo (from the channel brand kit).
+- **Generate:** LLM (free chain) → outline → slides as JSON `{layout, title, body, bullets, stat, chart, image, notes}`; layouts: title, big number, chart (bar/line/donut from the data, computed, never invented), comparison, timeline, quote, image + text, agenda, summary/CTA.
+- **Live edit:** click a slide → edit text in place; "rewrite / shorter / punchier / more data" per slide; change layout; reorder by drag; regenerate one slide without touching the others; undo history.
+- **Export:** PDF (print CSS), PPTX (pptxgenjs, MIT), and **deck → narrated video** through the engine (voice + Remotion), so a deck also becomes a Short or a 16:9 explainer.
+- Facts gate: every number on a slide must come from the uploaded data (marked with its source cell/line).
+
+### B2. More useful tools (ordered)
+1. **Brand kit per channel**: logo, colours, fonts, intro/outro sting, caption style → videos + decks + thumbnails.
+2. **Docs → video**: the same upload as decks → an explainer Short (script with sources from your data).
+3. **Reference match**: upload a Short you like → pacing, cut rate, caption style, music energy measured → saved as a style profile for a channel.
+4. **Hook lab**: 3-5 hook variants (line + first frame) side by side, pick one; later fed by analytics.
+5. **Per-beat fix in the player** (roadmap item): "not good" + note → only that beat regenerates.
+6. **Asset browser**: CC0 models/textures/HDRIs/music/SFX with previews, licence shown, add to a world kit.
+7. **Quality dashboard**: ledger scores per video and channel over time ("only forward" made visible).
+8. **Thumbnail lab**: best frames + title variants, side by side.
+9. **Pro Clipper** (lane A after the engine): long video → best moments → 9:16 cuts.
+10. **Publishing + analytics loop** (YouTube Data API, free): retention per hook → better hooks.
+
+## Order (one commit + report each)
+1. Engine gates + `make` (lane A, running) · 3D no-fallback/one-world (lane C, running) · Studio shows gates (main).
+2. Storyboard approval gate (A1.4).
+3. Deck Studio MVP: upload → customise → generate → live edit → PDF (main).
+4. Quality ledger + golden check (A1.5).
+5. Script gates A2 · voice finish A3 · assembly A6 (agents, one at a time per lane).
+6. Deck: PPTX export, deck → video, brand kit.
+7. Docs → video, reference match, hook lab, per-beat fix, asset browser, dashboards, clipper, publishing.
