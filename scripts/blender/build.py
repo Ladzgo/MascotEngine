@@ -420,6 +420,16 @@ def part_mesh(o):
                 R = r * (1 + 0.22 * k)
                 pts = [(sgn * R * math.cos(math.radians(a)), 0, R * math.sin(math.radians(a))) for a in range(-30, 31, 5)]
                 mb.sweep(M(), pts, th, rsegs=6)
+    elif p == 'flowlines':  # force / stress lines along X in the XY plane, bending around a hole of half-size r at the origin
+        # (`shape` square: sharp kinks that bunch at the corners; round: smooth arcs). Lines near the hole are pushed out to its edge and crowd there.
+        th = o.get('thickness', r * 0.03); n = o.get('count', 12); sp = o.get('spacing', r * 0.5); sq = o.get('shape', 'square') == 'square'; g = r * 0.12
+        def edge(x):  # how far a line must stay from the axis at this x
+            if sq: return (r + g) if abs(x) <= r + g else (r + g) * math.exp(-((abs(x) - r - g) / (r * 0.25)) ** 2)
+            return math.sqrt(max(0.0, (r + g) ** 2 - x * x)) if abs(x) < r + g else 0.0
+        for k in range(n):
+            y0 = (k - (n - 1) / 2) * sp; d = abs(y0); s = 1 if y0 > 0 else -1
+            pts = [(x, s * (d + edge(x) * max(0.0, 1 - d / (r * 3))), 0) for x in [L * (i / 120 - 0.5) for i in range(121)]]
+            mb.sweep(M(), pts, th, rsegs=6)
     elif p == 'torch':  # MIG welding torch pointing down -Z (tip at z = 0): contact tip, copper nozzle, chrome gooseneck bending to -X, ribbed grip, hose
         z0 = r * 0.7; z1 = z0 + L * 0.5
         mb.cyl(mat('brass'), r * 0.22, r * 0.9, T(0, 0, r * 0.45), r2=r * 0.3, segs=16)                                   # contact tip
@@ -437,8 +447,10 @@ def part_mesh(o):
         for i in range(int(L / (r * 0.6))): mb.sphere(M(), r, F @ T(r * 0.5 + i * r * 0.6, 0, 0) @ Matrix.Diagonal((0.55, 1, 1, 1)), segs=16)
     elif p == 'crack':  # jagged dark line along X, depth Z
         th = o.get('thickness', r * 0.25); D = Matrix.Diagonal((1, 1, 4, 1))
-        pts = [(x * L / 24 - L / 2, rnd.uniform(-r, r) * 0.6, 0) for x in range(25)]
-        mb.sweep(M(), pts, th, D, rsegs=4)
+        ox = L / 2 if o.get('anchor') == 'start' else 0  # start: the crack runs from the origin along +X, so "grow" creeps out of a corner
+        pts = [(x * L / 24 - L / 2 + ox, rnd.uniform(-r, r) * 0.6, 0) for x in range(25)]
+        if ox: pts[0] = (0, 0, 0)
+        mb.sweep(M(), pts, th, D, rsegs=4, r1=th * 0.3 if ox else None)
         for _ in range(o.get('branches', 0)):  # side cracks forking off the main line, thinning to a point
             i = rnd.randrange(3, 22); x0, y0, _z = pts[i]; sy = rnd.choice((-1, 1)); bl = L * rnd.uniform(0.08, 0.2)
             bp = [(x0 + bl * t * rnd.uniform(0.6, 1.0), y0 + sy * bl * t * 0.8 + rnd.uniform(-r, r) * 0.2, 0) for t in [k / 5 for k in range(6)]]
@@ -486,7 +498,7 @@ def part_mesh(o):
             for j in range(segs): mb.bm.faces.new((rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]))
         mb.bm.faces.new(list(reversed(rings[0]))); mb._tag(before, w, True)
         for i in range(34):  # cabin windows, both sides
-            for sgn in (1, -1): mb.box(dk, [0.22 * k, 0.05 * k, 0.32 * k], T(-11 * k + i * 0.62 * k, sgn * R * 0.985, 0.35 * R))
+            for sgn in (1, -1): mb.cyl(dk, 0.12 * k, 0.06 * k, T(-11 * k + i * 0.62 * k, sgn * R * 0.985, 0.35 * R) @ Matrix.Diagonal((1, 1, 1.4, 1)) @ RX(90), segs=16)  # rounded windows
         mb.box(dk, [0.9 * k, 2.4 * k, 0.35 * k], T(16.9 * k, 0, 0.55 * R) @ RY(22))  # cockpit glazing
         def slab(m, le0, c0, le1, c1, p0, p1, th, axis='z'):  # tapered wing slab between root point p0 and tip point p1 (leading-edge x given)
             q = []
@@ -508,6 +520,10 @@ def part_mesh(o):
             mb.cyl(gr, 0.6 * k, 1.4 * k, T(ex - 2.6 * k, ey, ez) @ RY(-90), r2=0.3 * k, segs=24)                                       # exhaust cone
             mb.box(w, [3.0 * k, 0.35 * k, 1.0 * k], T(ex - 0.2 * k, ey, ez + 1.2 * k))                                                # pylon
         slab(bl, -13.0 * k, 5.0 * k, -18.3 * k, 2.0 * k, (0, 0, 1.4 * k), (0, 0, 8.2 * k), 0.3 * k, axis='y')                         # fin
+        if o.get('split'):  # keep only the front or back part, cut at x = split_x (a jet breaking apart: two objects, open torn ends)
+            g_ = list(mb.bm.verts) + list(mb.bm.edges) + list(mb.bm.faces)
+            bmesh.ops.bisect_plane(mb.bm, geom=g_, plane_co=(o.get('split_x', 0) * k, 0, 0), plane_no=(1, 0, 0),
+                                   clear_inner=o['split'] == 'front', clear_outer=o['split'] == 'back')
     elif p == 'tree':  # tall pine: bare reddish trunk, tiered dark crown in the top half (ref A forest)
         mb.cyl(mat('wood', (0.32, 0.17, 0.09)), r * 0.09, L * 0.95, T(0, 0, L * 0.475), r2=r * 0.03, segs=10)
         for i in range(5):

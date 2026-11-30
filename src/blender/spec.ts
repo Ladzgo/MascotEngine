@@ -3,7 +3,7 @@
 import {z} from 'zod';
 
 export const PARTS = ['box', 'plane', 'cylinder', 'cone', 'sphere', 'torus', 'hex', 'nail', 'screw', 'nut', 'washer', 'rivet', 'hammer', 'torch', 'bead', 'crack',
-  'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry', 'smoke', 'cabin', 'rivet_gun', 'sparks', 'shakelines'] as const;
+  'spring', 'tube', 'rails', 'door', 'frame', 'building', 'mountain', 'airplane', 'tree', 'lamp', 'light', 'asset', 'device', 'desk', 'stanchion', 'rope', 'drawer', 'cable', 'pastry', 'smoke', 'cabin', 'rivet_gun', 'sparks', 'shakelines', 'flowlines'] as const;
 export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass', 'copper', 'paint_white', 'paint_blue', 'primer', 'section', 'plastic_yellow', 'rubber',
   'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry', 'hickory', 'forged', 'matte_alu'] as const;
 export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'glow', 'cool', 'color', 'play'] as const;
@@ -25,6 +25,13 @@ export const SpecObject = z.object({
   count: z.number().int().positive().optional(),
   branches: z.number().int().nonnegative().optional(),
   hole: z.number().positive().optional(),
+  /** flowlines: hole outline + line spacing; crack: "start" = grows out of its origin along +X */
+  shape: z.enum(['square', 'round']).optional(),
+  spacing: z.number().positive().optional(),
+  anchor: z.enum(['start', 'center']).optional(),
+  /** airplane: keep only the part in front of / behind x = split_x (metres of a 38 m airliner) */
+  split: z.enum(['front', 'back']).optional(),
+  split_x: z.number().optional(),
   segments: z.number().int().min(3).optional(),
   head: z.enum(['round', 'flush']).optional(),
   loc: v3.optional(),

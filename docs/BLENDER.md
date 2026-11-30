@@ -100,8 +100,10 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   hole, `hole`), washer, rivet (`head` round|flush), hammer (claw hammer: oval hickory handle, forged head, polished face +X, split claw -X),
   torch (MIG: copper nozzle, chrome gooseneck, ribbed grip, hose), rivet_gun (pneumatic, tip at origin pointing -Z, `material` = body colour),
   sparks (`count` glowing streaks, `radius`; spin it for flicker), shakelines (vibration marks ")))" in XZ, `radius`, `thickness`),
-  bead (rippled weld seam from the origin along +X), crack (`thickness`, `branches`), spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building (window bands), mountain
-  (displaced rock massif), airplane, tree (pine), cabin (log cabin), lamp (emissive box), light (`kind` point|area|spot|sun, `energy`),
+  bead (rippled weld seam from the origin along +X), crack (`thickness`, `branches`, `anchor: "start"` = grows out of its origin along +X),
+  flowlines (force/stress lines along X in the XY plane bending around a hole of half-size `radius`: `shape` square|round, `count`, `spacing`;
+  use emissive `lamp` + `color`), spring, tube (hollow tunnel lining + floor), rails, door (round vault door, hinge at origin), frame, building
+  (window bands), mountain (displaced rock massif), airplane (rounded cabin windows; `split` front|back at `split_x` = a jet breaking apart), tree (pine), cabin (log cabin), lamp (emissive box), light (`kind` point|area|spot|sun, `energy`),
   smoke (volumetric column: `radius`, `length`, `density`, `color`), asset (`asset`: catalog name, `height`, `anim`: clip name),
   device (`device` phone|monitor|laptop, `screen`: PNG path shown emissive on the screen), desk (top at z=0), stanchion (`length`), rope (velvet,
   `length` span, `radius`), drawer, cable (tangle in `size`), pastry.

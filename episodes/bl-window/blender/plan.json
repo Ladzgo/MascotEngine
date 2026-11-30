@@ -1,0 +1,89 @@
+{
+  "world": "sky",
+  "props": [
+    {
+      "id": "airplane",
+      "kind": "airplane",
+      "material": "aluminium"
+    },
+    {
+      "id": "window",
+      "kind": "sheet",
+      "material": "aluminium"
+    }
+  ],
+  "beats": [
+    {
+      "i": 1,
+      "focus": "airplane",
+      "shot": "wide",
+      "action": "none"
+    },
+    {
+      "i": 2,
+      "focus": "airplane",
+      "shot": "medium",
+      "action": "glow"
+    },
+    {
+      "i": 3,
+      "focus": "airplane",
+      "shot": "medium",
+      "action": "cool"
+    },
+    {
+      "i": 4,
+      "focus": "window",
+      "shot": "close",
+      "action": "grow"
+    },
+    {
+      "i": 5,
+      "focus": "window",
+      "shot": "section",
+      "action": "none"
+    },
+    {
+      "i": 6,
+      "focus": "window",
+      "shot": "close",
+      "action": "glow"
+    },
+    {
+      "i": 7,
+      "focus": "window",
+      "shot": "close",
+      "action": "cool"
+    },
+    {
+      "i": 8,
+      "focus": "airplane",
+      "shot": "wide",
+      "action": "grow"
+    },
+    {
+      "i": 9,
+      "focus": "airplane",
+      "shot": "top",
+      "action": "grow"
+    },
+    {
+      "i": 10,
+      "focus": "window",
+      "shot": "close",
+      "action": "grow"
+    },
+    {
+      "i": 11,
+      "focus": "window",
+      "shot": "close",
+      "action": "cool"
+    },
+    {
+      "i": 12,
+      "focus": "airplane",
+      "shot": "wide",
+      "action": "grow"
+    }
+  ]
+}
