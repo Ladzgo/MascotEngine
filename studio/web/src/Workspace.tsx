@@ -287,7 +287,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
                 <button role="radio" tabIndex={mode === 'preview' ? 0 : -1} aria-checked={mode === 'preview'} onClick={() => setMode('preview')} disabled={!!blocked}>Preview only</button>
               </div>
               {player}
-              <VideoEditor scenes={doc.scenes} decisions={data.decisions} sel={sel} onSel={setSel} onScene={upd} busy={!!blocked} onRerender={() => void generate(['final'])} />
+              <VideoEditor id={id} scenes={doc.scenes} decisions={data.decisions} sel={sel} onSel={setSel} onScene={upd} busy={!!blocked} onRerender={() => void generate(['final'])} />
               <EnginePanel id={id} busy={!!blocked} onMake={() => void generate(['make'])} />
               {!st.final && !st.preview && !blocked && <p className="muted">Nothing rendered yet. Use the button above to render, or press {mod}+Enter.</p>}
             </div>
