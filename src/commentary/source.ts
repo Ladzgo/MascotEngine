@@ -22,10 +22,15 @@ export function rankSources(items: any[]): Source[] {
   return items.map((v, i) => {
     const title = String(v.snippet?.title ?? ''), durSec = isoSec(v.contentDetails?.duration), views = Number(v.statistics?.viewCount ?? 0);
     const raw = /time ?lapse|high.speed|in action|footage|operation|operating|going through|using|walk|tour|onboard|close ?up|b-?roll|creative commons|copyright.free/i.test(title) ? 1 : 0;
-    const narrated = /#shorts|explained|how .* works?|\bwhy\b|top \d+|facts|documentary|vlog|episode \d/i.test(title) ? 1 : 0;
+    const narrated = /#shorts|explained|how .* works?|\bwhy\b|top \d+|facts|documentary|vlog|episode \d|podcast|interview|lecture|webinar|talk\b|review/i.test(title) ? 1 : 0;
+    // striking = big/hot/fast/moving things the eye locks on in the first second (ref B: a trench full of fish, not a talking head)
+    const striking = /molten|giant|huge|massive|enormous|machine|factory|forg|cast|pour|blast|explo|crash|launch|drone|aerial|slow.?motion|close.?up|satisfying|making|process|build|construct|demolition|lift|crane|wave|flood|fire|lava|ice/i.test(title) ? 0.5 : 0;
+    // outlier: views per subscriber (topics:yt signal); a small channel with many views = footage people watch to the end. _subs from channels.list
+    const subs = Number(v._subs);
+    const outlier = Number.isFinite(subs) && v._subs !== undefined ? Math.min(1, Math.max(-0.5, Math.log10((views + 1) / Math.max(subs, 1000)) / 2)) : 0;
     // a long vlog is mostly talking and waiting: 40 s - 4 min clips hold the whole action densely (and describe in minutes, not an hour)
     const long = Math.max(0, (durSec - 240) / 240);
-    const score = Math.round((Math.log10(views + 10) + raw - narrated - long + (v.contentDetails?.definition === 'hd' ? 0.5 : 0) - i * 0.05) * 100) / 100;
+    const score = Math.round((Math.log10(views + 10) + raw + striking + outlier - narrated - long + (v.contentDetails?.definition === 'hd' ? 0.5 : 0) - i * 0.05) * 100) / 100;
     return {videoId: String(v.id), url: `https://www.youtube.com/watch?v=${v.id}`, title, channel: String(v.snippet?.channelTitle ?? ''), channelUrl: `https://www.youtube.com/channel/${v.snippet?.channelId ?? ''}`, license: CC_LICENSE, durSec, views, score,
       ok: v.status?.license === 'creativeCommon' && v.contentDetails?.projection !== '360' && !/\b360\b|\bvr\b/i.test(title) && durSec >= 20 && durSec <= 900};
   }).filter(s => s.ok).map(({ok: _, ...s}) => s).sort((a, b) => b.score - a.score);
@@ -38,6 +43,10 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
   const s = await get(`search?part=snippet&type=video&videoLicense=creativeCommon&videoEmbeddable=true&maxResults=25&relevanceLanguage=en&q=${encodeURIComponent(query)}`);
   const ids = (s.items ?? []).map((it: any) => it.id?.videoId).filter(Boolean);
   const v = ids.length ? await get(`videos?part=snippet,contentDetails,statistics,status&id=${ids.join(',')}`) : {items: []};
+  const chIds = [...new Set((v.items ?? []).map((x: any) => x.snippet?.channelId).filter(Boolean))];
+  const ch = chIds.length ? await get(`channels?part=statistics&id=${chIds.join(',')}`).catch(() => ({items: []})) : {items: []}; // 1 unit
+  const subs = new Map((ch.items ?? []).map((c: any) => [c.id, Number(c.statistics?.subscriberCount ?? NaN)]));
+  for (const x of v.items ?? []) if (subs.has(x.snippet?.channelId)) x._subs = subs.get(x.snippet.channelId);
   const byId = new Map((v.items ?? []).map((x: any) => [x.id, x]));
   cache[query] = {at: Date.now(), items: ids.map((id: string) => byId.get(id)).filter(Boolean)}; // search order kept: relevance is part of the rank
   fs.mkdirSync(path.dirname(CACHE), {recursive: true});

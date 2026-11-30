@@ -11,26 +11,35 @@ import {probe, shotList, type Shot, type ShotList} from './shots.js';
 const ROOT = new URL('../../', import.meta.url).pathname;
 const CACHE = path.join(ROOT, 'assets/stock-cache');
 
-/** Pure: ffmpeg crop to 9:16 around the subject centre x (0-1) of a w x h source. */
-export function crop916(w: number, h: number, x: number): string {
-  if (w / h <= 9 / 16) { const ch = Math.floor((w * 16) / 9 / 2) * 2; return `crop=${w}:${ch}:0:${Math.floor((h - ch) / 2)}`; }
-  const cw = Math.floor((h * 9) / 16 / 2) * 2;
-  return `crop=${cw}:${h}:${Math.round(Math.min(w - cw, Math.max(0, x * w - cw / 2)))}:0`;
+/** Pure: ffmpeg crop to 9:16 around the subject centre x (0-1) of a w x h source; z > 1 punches in (a z times smaller window, centred). */
+export function crop916(w: number, h: number, x: number, z = 1): string {
+  const even = (v: number) => Math.floor(v / 2) * 2, tall = w / h <= 9 / 16;
+  const cw = even((tall ? w : (h * 9) / 16) / z), ch = even((tall ? (w * 16) / 9 : h) / z);
+  return `crop=${cw}:${ch}:${Math.round(Math.min(w - cw, Math.max(0, x * w - cw / 2)))}:${Math.floor((h - ch) / 2)}`;
 }
 
-/** Pure: a beat of `dur` s plays its k anchored shots for dur/k each, from each shot's start (a short shot runs on into the footage after it). */
-export const segmentsFor = (shots: Shot[], dur: number): {start: number; len: number; x: number}[] => shots.map(s => ({start: s.start, len: dur / shots.length, x: s.x}));
+/** Pure: a beat of `dur` s plays its k anchored shots for dur/k each. Ref B cuts every ~1.2 s, so a shot's share longer than `cut` is split
+ *  into jump cuts from different moments of the shot (a short shot runs on into the footage after it), alternating wide and a 1.25x punch-in. */
+export function segmentsFor(shots: Shot[], dur: number, cut = Infinity): {start: number; len: number; x: number; z: number}[] {
+  const per = dur / shots.length, out: {start: number; len: number; x: number; z: number}[] = [];
+  for (const s of shots) {
+    const m = Math.max(1, Math.round(per / cut)), len = per / m, step = m > 1 ? Math.max(len, (s.end - s.start - len) / (m - 1)) : 0;
+    for (let j = 0; j < m; j++) out.push({start: s.start + j * step, len, x: s.x, z: out.length % 2 ? 1.25 : 1});
+  }
+  return out;
+}
 
 /** One 1080x1920 30 fps clip per beat (no audio) in assets/stock-cache/cm-<id>-NN.mp4 + stock.json records with the CC BY credit. */
 export function cutClips(id: string, list: ShotList, src: Source, srcFile: string): void {
   const dir = path.join(ROOT, 'episodes', id), dec = JSON.parse(fs.readFileSync(path.join(dir, 'build/decisions.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'lines.json'), 'utf8')), items: object[] = [];
+  const cut = Number(JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')).style?.cutSec) || 1.2;
   dec.scenes.forEach((d: {durSec: number}, i: number) => {
     const shots = (meta.lines[i]?.shots ?? []).map((n: number) => list.shots.find(s => s.n === n)).filter(Boolean) as Shot[];
     if (!shots.length) throw new Error(`${id}: line ${i + 1} has no shot`);
-    const segs = segmentsFor(shots.map(s => ({...s, x: src.cropX ?? s.x})), d.durSec + 0.25), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    const segs = segmentsFor(shots.map(s => ({...s, x: src.cropX ?? s.x})), d.durSec + 0.25, cut), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
     const args = ['-y', '-loglevel', 'error', ...segs.flatMap(s => ['-ss', s.start.toFixed(2), '-t', s.len.toFixed(2), '-i', srcFile])];
-    const fc = segs.map((s, k) => `[${k}:v]${crop916(list.w, list.h, s.x)},scale=1080:1920,setsar=1,fps=30,setpts=PTS-STARTPTS[v${k}]`).join(';') + `;${segs.map((_, k) => `[v${k}]`).join('')}concat=n=${segs.length}:v=1:a=0[out]`;
+    const fc = segs.map((s, k) => `[${k}:v]${crop916(list.w, list.h, s.x, s.z)},scale=1080:1920,setsar=1,fps=30,setpts=PTS-STARTPTS[v${k}]`).join(';') + `;${segs.map((_, k) => `[v${k}]`).join('')}concat=n=${segs.length}:v=1:a=0[out]`;
     const r = spawnSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '[out]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', path.join(CACHE, name)], {encoding: 'utf8', timeout: 300000});
     if (r.status !== 0) throw new Error(`ffmpeg clip ${name}: ${r.stderr.slice(-300)}`);
     items.push({scene: i, query: `commentary:${shots.map(s => s.n).join(',')}`, file: `stock-cache/${name}`, provider: 'youtube-cc', pageUrl: src.url, author: src.channel, license: src.license, title: src.title, kind: 'video', score: 10});

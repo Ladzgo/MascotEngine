@@ -32,7 +32,16 @@ test('crop916 centres the 9:16 window on the subject and stays inside the frame'
 
 test('segmentsFor splits a beat evenly over its shots', () => {
   const s = (n: number, start: number) => ({n, start, end: start + 2, desc: 'd', x: 0.4, text: false, quality: 8});
-  assert.deepEqual(segmentsFor([s(1, 3), s(2, 10)], 3), [{start: 3, len: 1.5, x: 0.4}, {start: 10, len: 1.5, x: 0.4}]);
+  assert.deepEqual(segmentsFor([s(1, 3), s(2, 10)], 3), [{start: 3, len: 1.5, x: 0.4, z: 1}, {start: 10, len: 1.5, x: 0.4, z: 1.25}]);
+  // ref B pace: a 4.8 s share of one 6 s shot at cut 1.2 -> 4 jump cuts spread over the shot, wide / punch-in alternating
+  const long = segmentsFor([{...s(1, 0), end: 6}], 4.8, 1.2);
+  assert.deepEqual(long.map(g => [Math.round(g.start * 10) / 10, g.len, g.z]), [[0, 1.2, 1], [1.6, 1.2, 1.25], [3.2, 1.2, 1], [4.8, 1.2, 1.25]]);
+  assert.equal(crop916(1920, 1080, 0.5, 1.25), 'crop=486:864:717:108');
+});
+
+test('rankSources: a small channel with many views (outlier) and a striking title rank higher', () => {
+  const v = (id: string, title: string, subs: number) => ({id, snippet: {title, channelTitle: 'c', channelId: id}, contentDetails: {duration: 'PT2M', definition: 'hd'}, statistics: {viewCount: '100000'}, status: {license: 'creativeCommon'}, _subs: subs});
+  assert.deepEqual(rankSources([v('big', 'Steel mill', 5e6), v('small', 'Steel mill', 2000), v('hot', 'Molten steel pour', 5e6)]).map(s => s.videoId), ['small', 'hot', 'big']);
 });
 
 test('shotErrors: missing, unusable, reused shots and too little footage', () => {
@@ -44,6 +53,14 @@ test('shotErrors: missing, unusable, reused shots and too little footage', () =>
   assert.match(e, /line 3: shot 3 is not usable \(burned-in text\)/);
   assert.match(e, /line 4: its shots last 1\.5 s/);
   assert.doesNotMatch(e, /^line 1/m);
+  const order = (ns: number[][]) => shotErrors(ns.map(s => ({say: 'The boat moves on now.', shots: s, fact: '-', quote: '-'})), Array.from({length: 9}, (_, i) => ({n: i + 1, start: i * 3, end: i * 3 + 3, desc: 'd', x: 0.5, text: false, quality: 8}))).join('\n');
+  assert.doesNotMatch(order([[9], [1], [2], [4], [3], [5]]), /jump back/, 'hook from the end + one step back is fine');
+  assert.match(order([[9], [1], [4], [2], [6], [3]]), /lines 4, 6 jump back/);
+});
+
+import {parseHooks} from '../draft/commentary.js';
+test('parseHooks: line 1 first, questions of max 12 words, no duplicates', () => {
+  assert.deepEqual(parseHooks({hooks: ['Why fish?', 'Why fish?', 'Watch this.', 'one two three four five six seven eight nine ten eleven twelve thirteen?']}, 'How does it climb?'), ['How does it climb?', 'Why fish?']);
 });
 
 import {lineChecks} from './lineChecks.js';

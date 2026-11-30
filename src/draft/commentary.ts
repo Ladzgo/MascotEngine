@@ -5,12 +5,14 @@
 import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 import {Episode} from '../schema.js';
 import {researchFacts, type Fact, type Page} from './facts.js';
-import {claimErrors, localErrors, moreFacts, quoteErrors, totalWords, MIN_WORDS, type Line3d} from './script3d.js';
+import {claimErrors, hookChoices, localErrors, moreFacts, quoteErrors, totalWords, MIN_WORDS, type Line3d} from './script3d.js';
 import {muteJudge, oneSentence, type MuteVerdict, type SentenceVerdict} from './meaning.js';
 import type {Shot} from '../commentary/shots.js';
 
 export type LineCm = {say: string; shots: number[]; fact: string; quote: string};
-export type DraftCm = {lines: LineCm[]; facts: Fact[]; sentence: SentenceVerdict; mute: MuteVerdict; issues: string[]; rounds: number; title: string};
+export type DraftCm = {lines: LineCm[]; facts: Fact[]; sentence: SentenceVerdict; mute: MuteVerdict; issues: string[]; rounds: number; title: string; hooks: string[]};
+/** Pure: the writer's alternative hooks (questions, max 12 words), line 1 first, no duplicates: the user picks one in lines.json / Studio. */
+export const parseHooks = (j: any, line1: string): string[] => hookChoices(line1, (Array.isArray(j?.hooks) ? j.hooks : []).map(str));
 const str = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
 const wc = (t: string) => t.split(/\s+/).filter(Boolean).length;
 /** Kokoro am_fenrir at the Short pace speaks ~3.4 words a second (205 wpm). */
@@ -36,6 +38,9 @@ export function shotErrors(lines: LineCm[], shots: Shot[]): string[] {
     const have = ss.reduce((a, s) => a + (s ? s.end - s.start : 0), 0), need = wc(l.say) / WPS;
     if (ss.every(Boolean) && l.shots.length && have < need * 0.5) e.push(`line ${n}: its shots last ${have.toFixed(1)} s but the line takes ~${need.toFixed(1)} s to say; add a shot or shorten the line.`);
   });
+  // the hook may flash the most striking shot from anywhere; after it the footage tells its own story in source order (one step back allowed)
+  const back = lines.slice(2).map((l, i) => (l.shots[0] ?? 0) < (lines[i + 1].shots[0] ?? 0) ? i + 3 : 0).filter(Boolean);
+  if (back.length > 1) e.push(`lines ${back.join(', ')} jump back in the footage: after the hook, keep the shots in source order so the muted story makes sense.`);
   return e;
 }
 
@@ -50,12 +55,16 @@ const SYSTEM = `You write the narration of a 25-40 second vertical Short that co
 Shape (pick what fits the footage):
 - "question" (ref: "Why do people in Norway grow grass on their roofs? Wouldn't that make them too heavy? Surprisingly, ... The layer of soil acts as natural insulation ..."): line 1 asks the question the footage raises, then the surprising answer, 2-4 facts, a short closer that answers line 1.
 - "this guy" (ref: "This guy discovered the ultimate cheat code for backyard farming. He just dug a simple trench, lined it ... Here is why it's pure genius. ..."): describes what happens on screen step by step, then why it is clever.
+Voice: a friend pointing at the screen, not a textbook. Present tense, short words, "this", "watch", "here's the trick", "and that's the genius part". Never a definition line ("A lock is a device that..."), never "In this video", never filler (ensures, utilizes, various, process of).
 Rules:
-- 9 to 13 lines, ${MIN_WORDS} to 130 words in total. Each line ONE spoken sentence of 4 to 14 words, punchy spoken English ("Watch the gates.", "Here's the trick."), no textbook or filler words.
-- Line 1 is the hook: a question of max 12 words about what the viewer sees. The last line answers it in plain words.
-- Every line is anchored to 1-3 shots ("shots": [S-numbers]) that SHOW what the line says, in story order; every shot at most once in the whole video; the shots of a line must last at least as long as the line takes to say (~${WPS} words per second). A line that names an action ("the water rushes in", "the gates swing open") needs a shot whose description shows exactly that.
-- Facts only from the list: each line between the first and the last that claims a fact cites its F-id and a "quote" COPIED WORD FOR WORD from that fact (4-20 words, only what the line claims); the line itself stays short spoken words. Lines that only describe the footage use fact "-" and quote "-" (max ${MAX_BARE}). Never claim a direction, size or number the quote does not state. Never name a place, person or brand the footage and facts do not.
-Output ONLY JSON: {"title": "4-8 words", "lines": [{"say": "...", "shots": [3, 4], "fact": "F1 or -", "quote": "exact words or -"}]}`;
+- 9 to 13 lines, ${MIN_WORDS} to 130 words in total. Each line ONE spoken sentence of 4 to 14 words.
+- Line 1 is the hook: a question of max 12 words about what the viewer sees, anchored to the single most STRIKING shot (biggest action or the end result), even if it comes late in the footage: the first second decides if people stay.
+- After line 1 the shots follow the footage in source order (S-numbers rising), so a muted viewer still follows the story.
+- One line near the end is the twist or payoff: the surprising "why it works" or "but here's the catch" (from a fact), not a summary. The last line answers line 1 in plain words.
+- Every line is anchored to 1-3 shots ("shots": [S-numbers]) that SHOW what the line says; every shot at most once in the whole video; the shots of a line must last at least as long as the line takes to say (~${WPS} words per second). A line that names an action ("the water rushes in", "the gates swing open") needs a shot whose description shows exactly that.
+- Facts only from the list: each line between the first and the last that claims a fact cites its F-id and a "quote" COPIED WORD FOR WORD from that fact (4-20 words, only what the line claims); the line itself says it in your own short spoken words. Lines that only describe the footage use fact "-" and quote "-" (max ${MAX_BARE}). Never claim a direction, size or number the quote does not state. Never name a place, person or brand the footage and facts do not. Never invent how it works: if no fact says it, describe what the shot shows instead.
+- "hooks": 3 alternative line-1 hooks for the same shot, max 12 words each, each a question: (a) curiosity gap like ref D ("Why do people in Norway grow grass on their roofs?"), (b) a callout on the people like ref B ("Why did this guy fill his trench with fish?"), (c) visual-first, naming the action on screen ("How is this boat climbing a hill of water?"). Line 1 is the strongest of them.
+Output ONLY JSON: {"title": "4-8 words", "hooks": ["...", "...", "..."], "lines": [{"say": "...", "shots": [3, 4], "fact": "F1 or -", "quote": "exact words or -"}]}`;
 
 /** All gates on one script (the writer's rounds, and `npm run commentary -- --check <id>` on a hand-edited one). */
 export async function checkLines(client: Client, lines: LineCm[], shots: Shot[], facts: Fact[], pages: Page[], o: {judge?: string; runs?: number; log?: (m: string) => void} = {}): Promise<{issues: string[]; sentence: SentenceVerdict; mute: MuteVerdict}> {
@@ -82,12 +91,12 @@ export async function writeCommentary(client: Client, topic: string, shots: Shot
   let best: Best | undefined;
   const rank = (d: Best) => d.issues.reduce((s, x) => s + (/not in the source|no source sentence|words in total|mute test/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5) + Math.max(0, MIN_WORDS - totalWords(d.lines.map(as3d))) / 3;
   for (let r = 1; r <= (o.rounds ?? 3); r++) {
-    let out = '', lines: LineCm[] = [], title = '';
-    try { out = String((await client.messages.create({model, max_tokens: 6000, system: SYSTEM, messages})).content.filter(c => c.type === 'text').map(c => c.text ?? '').join('')); const j = extractJson(out) as any; lines = parseLinesCm(j); title = str(j?.title); } catch (e) { log(`round ${r}: call/JSON failed (${(e as Error).message.slice(0, 80)})`); }
+    let out = '', lines: LineCm[] = [], title = '', hooks: string[] = [];
+    try { out = String((await client.messages.create({model, max_tokens: 6000, system: SYSTEM, messages})).content.filter(c => c.type === 'text').map(c => c.text ?? '').join('')); const j = extractJson(out) as any; lines = parseLinesCm(j); title = str(j?.title); hooks = parseHooks(j, lines[0]?.say ?? ''); } catch (e) { log(`round ${r}: call/JSON failed (${(e as Error).message.slice(0, 80)})`); }
     if (!lines.length) { messages.push({role: 'assistant', content: out.slice(0, 3000) || '(empty)'}, {role: 'user', content: 'Output only the JSON object.'}); continue; }
     const {issues, sentence, mute} = await checkLines(client, lines, shots, facts, pages, {judge, log});
     log(`round ${r}: mute ${mute.score}/10, one-sentence ${sentence.ok ? 'PASS' : 'FAIL'}, ${issues.length} issue(s)${issues.length ? `\n  - ${issues.join('\n  - ')}` : ''}`);
-    const d: Best = {lines, sentence, mute, issues, rounds: r, title};
+    const d: Best = {lines, sentence, mute, issues, rounds: r, title, hooks};
     if (!best || rank(d) < rank(best)) best = d;
     if (!issues.length) break;
     messages.push({role: 'assistant', content: JSON.stringify({title: best.title, lines: best.lines})}, {role: 'user', content: `Fix these problems and output the FULL JSON again (keep the lines that have no problem word for word):\n- ${best.issues.join('\n- ')}`});
@@ -101,9 +110,9 @@ export function commentaryFiles(id: string, topic: string, d: DraftCm, shots: Sh
   const fact = (l: LineCm) => d.facts[+(/^F(\d+)$/.exec(l.fact)?.[1] ?? 0) - 1];
   const ep = Episode.parse({id, title: d.title || topic, channel: 'how-it-works', series: 'how-things-work', seed: 0, format: 'short', look: 'fullbleed', disclaimer: false,
     sources: [...new Set([...d.lines.map(l => fact(l)?.source).filter((s): s is string => !!s), source.url])],
-    style: {format: 'commentary', shape: 'commentary', captions: 'word', cutSec: 1.3}, scenes: d.lines.map(l => ({type: 'talk', narration: l.say, emotion: 'explaining', emphasis: []}))});
+    style: {format: 'commentary', shape: 'commentary', captions: 'word', cutSec: 1.2}, scenes: d.lines.map(l => ({type: 'talk', narration: l.say, emotion: 'explaining', emphasis: []}))});
   const lines = {note: `Generated by src/draft/commentary.ts (${d.rounds} round(s), ${d.issues.length} open issue(s)). Per line: the source shots it plays (shotlist.json) and the quote behind its claim.`,
-    topic, footage: source, mute: d.mute, openIssues: d.issues,
+    topic, footage: source, hooks: d.hooks, mute: d.mute, openIssues: d.issues,
     lines: d.lines.map((l, i) => { const f = fact(l); return {n: i + 1, shots: l.shots, see: lineShots(l, shots), source: f ? `${f.source} (${f.text.slice(0, 160)})` : '-', quote: l.quote}; })};
   return {ep, lines};
 }
