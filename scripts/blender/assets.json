@@ -17,6 +17,12 @@
     {"name": "street_lamp", "kind": "model", "tags": ["lamp", "street", "city"], "height": 4.5, "source": "polyhaven", "id": "street_lamp_01", "author": "Poly Haven", "license": "CC0"},
     {"name": "sky_partly_cloudy", "kind": "hdri", "tags": ["sky", "day", "clouds"], "source": "polyhaven", "id": "kloofendal_48d_partly_cloudy_puresky", "author": "Poly Haven (Greg Zaal)", "license": "CC0"},
     {"name": "forest_day", "kind": "hdri", "tags": ["forest", "day", "trees"], "source": "polyhaven", "id": "autumn_forest_01", "author": "Poly Haven", "license": "CC0"},
-    {"name": "aircraft_workshop", "kind": "hdri", "tags": ["hangar", "workshop", "indoor", "reflections"], "source": "polyhaven", "id": "aircraft_workshop_01", "author": "Poly Haven (Oliksiy Yakovlyev)", "license": "CC0"}
+    {"name": "aircraft_workshop", "kind": "hdri", "tags": ["hangar", "workshop", "indoor", "reflections"], "source": "polyhaven", "id": "aircraft_workshop_01", "author": "Poly Haven (Oliksiy Yakovlyev)", "license": "CC0"},
+    {"name": "tex_asphalt", "kind": "texture", "tags": ["asphalt", "road"], "source": "polyhaven", "id": "clean_asphalt", "page": "https://polyhaven.com/a/clean_asphalt", "author": "Poly Haven", "license": "CC0"},
+    {"name": "tex_concrete", "kind": "texture", "tags": ["concrete", "floor"], "source": "polyhaven", "id": "concrete_floor_worn_001", "page": "https://polyhaven.com/a/concrete_floor_worn_001", "author": "Poly Haven", "license": "CC0"},
+    {"name": "tex_rock", "kind": "texture", "tags": ["rock", "cliff"], "source": "polyhaven", "id": "rock_face_03", "page": "https://polyhaven.com/a/rock_face_03", "author": "Poly Haven", "license": "CC0"},
+    {"name": "tex_wood", "kind": "texture", "tags": ["wood", "bench"], "source": "polyhaven", "id": "wood_table_worn", "page": "https://polyhaven.com/a/wood_table_worn", "author": "Poly Haven", "license": "CC0"},
+    {"name": "tex_grass", "kind": "texture", "tags": ["grass", "terrain", "aerial"], "source": "polyhaven", "id": "aerial_grass_rock", "page": "https://polyhaven.com/a/aerial_grass_rock", "author": "Poly Haven", "license": "CC0"},
+    {"name": "tex_metal", "kind": "texture", "tags": ["metal", "scratches", "smudges"], "source": "polyhaven", "id": "metal_plate", "page": "https://polyhaven.com/a/metal_plate", "author": "Poly Haven", "license": "CC0"}
   ]
 }

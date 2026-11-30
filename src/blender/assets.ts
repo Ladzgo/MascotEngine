@@ -6,7 +6,7 @@ import path from 'node:path';
 const ROOT = new URL('../../', import.meta.url).pathname;
 export const CATALOG = `${ROOT}scripts/blender/assets.json`;
 export const ASSET_CACHE = `${ROOT}scripts/blender/cache/`;
-export type Asset = {name: string; kind: 'model' | 'character' | 'hdri'; tags: string[]; height?: number; source: 'polyhaven' | 'polypizza'; id?: string; url?: string; page?: string; author: string; license: string};
+export type Asset = {name: string; kind: 'model' | 'character' | 'hdri' | 'texture'; tags: string[]; height?: number; source: 'polyhaven' | 'polypizza'; id?: string; url?: string; page?: string; author: string; license: string};
 export const catalog = (): Asset[] => JSON.parse(fs.readFileSync(CATALOG, 'utf8')).assets;
 
 async function get(url: string, file: string, f: typeof fetch): Promise<void> {
@@ -23,6 +23,8 @@ export async function assetFiles(a: Asset, f: typeof fetch = fetch): Promise<[st
   const r = await f(`https://api.polyhaven.com/files/${a.id}`, {signal: AbortSignal.timeout(30000)});
   const j = await r.json() as any;
   if (a.kind === 'hdri') return [[j.hdri['1k'].hdr.url, 'env.hdr']];
+  // PBR texture set (build.py MATERIAL_TEX: box-mapped in metres onto concrete/asphalt/rock/wood, scratches on metals)
+  if (a.kind === 'texture') return [[j.Diffuse['1k'].jpg.url, 'diff.jpg'], [j.nor_gl['1k'].jpg.url, 'nor.jpg'], [j.Rough['1k'].jpg.url, 'rough.jpg']];
   const g = j.gltf['1k'].gltf;
   return [[g.url, 'model.gltf'], ...Object.entries(g.include ?? {}).map(([p, v]) => [(v as {url: string}).url, p] as [string, string])];
 }

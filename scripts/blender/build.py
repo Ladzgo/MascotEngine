@@ -205,7 +205,31 @@ def make_material(kind, color=None):
         nt.links.new(n.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
     else:
         m, nt, b = principled(kind, c or (0.7, 0.7, 0.7), 0.0, 0.5)
+    if kind in MATERIAL_TEX and spec.get('textures', True): photo_tex(nt, b, *MATERIAL_TEX[kind], c)
     return m
+
+# photo textures (CC0 Poly Haven, scripts/blender/assets.json tex_*): kind -> (texture set, metres per tile, tint).
+# Box-mapped in object space; the procedural look stays when the set is not downloaded or spec "textures": false.
+MATERIAL_TEX = {'asphalt': ('tex_asphalt', 3.0, None), 'concrete': ('tex_concrete', 2.5, None), 'rock': ('tex_rock', 6.0, None),
+                'wood': ('tex_wood', 1.2, None), 'dark_wood': ('tex_wood', 1.2, (0.15, 0.15, 0.15)), 'grass': ('tex_grass', 12.0, None)}
+
+def photo_tex(nt, b, name, tile, tint, c):
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', name)
+    if not os.path.exists(os.path.join(d, 'diff.jpg')): return
+    k = spec.get('tex_scale', 1.0) / tile; v = tex_coord(nt, k); L = nt.links.new
+    def img(f, color=True):
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(d, f), check_existing=True)
+        if not color: t.image.colorspace_settings.name = 'Non-Color'
+        t.projection = 'BOX'; t.projection_blend = 0.25; L(v, t.inputs['Vector']); return t
+    col = img('diff.jpg')
+    tn = tint or c  # the spec colour tints the photo (keeps art direction: dark asphalt, grey concrete)
+    if tn:
+        mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+        L(col.outputs['Color'], ms(mx.inputs, 'A'))
+        g_ = min(2.0, sum(tn) / 3 / 0.4); ms(mx.inputs, 'B').default_value = (g_, g_, g_, 1); L(ms(mx.outputs, 'Result'), b.inputs['Base Color'])  # brightness only: keep the photo's own hue
+    else: L(col.outputs['Color'], b.inputs['Base Color'])
+    L(img('rough.jpg', False).outputs['Color'], b.inputs['Roughness'])
+    nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.8; L(img('nor.jpg', False).outputs['Color'], nm.inputs['Color']); L(nm.outputs['Normal'], b.inputs['Normal'])
 
 def screen_material(path, glow=3.0):
     """A device screen: the PNG as emission (reads in a dark room) over a glossy black glass."""
@@ -1070,6 +1094,7 @@ for o in spec['objects']:  # cutters are baked in now
 # wear pass on every opaque PBR material (anti toy look): ambient occlusion darkens creases and contact areas, and a fine noise
 # varies the roughness (fingerprints, polish marks). Emissive/glass/sky materials stay clean. spec "wear": 0 turns it off.
 WEAR = spec.get('wear', 1.0)
+SCRATCH = os.path.join(HERE, 'cache', 'tex_metal', 'rough.jpg')
 for m in list(bpy.data.materials) if WEAR else []:
     if not m.node_tree or m.name.split('.')[0] in ('hot', 'lamp', 'glass', 'cloud_sea', 'crack', 'dark_glass', 'water') or 'smoke' in m.name: continue
     nt = m.node_tree; b = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
@@ -1090,10 +1115,17 @@ for m in list(bpy.data.materials) if WEAR else []:
     nt.links.new(ms(mg.outputs, 'Result'), bc)
     rg = b.inputs['Roughness']
     if not rg.is_linked:
-        n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = spec.get('wear_scale', 3.0); n_.inputs['Detail'].default_value = 8
         r0 = rg.default_value; rr = nt.nodes.new('ShaderNodeMapRange')
-        rr.inputs['To Min'].default_value, rr.inputs['To Max'].default_value = max(0.02, r0 - 0.12 * WEAR), min(1.0, r0 + 0.12 * WEAR)
-        nt.links.new(n_.outputs['Fac'], rr.inputs['Value']); nt.links.new(rr.outputs['Result'], rg)
+        if b.inputs['Metallic'].default_value > 0.5 and os.path.exists(SCRATCH):  # metal: real scratches + smudges from a scanned plate's roughness
+            n_ = nt.nodes.new('ShaderNodeTexImage'); n_.image = bpy.data.images.load(SCRATCH, check_existing=True); n_.image.colorspace_settings.name = 'Non-Color'
+            n_.projection = 'BOX'; n_.projection_blend = 0.3; nt.links.new(tex_coord(nt, spec.get('wear_scale', 3.0) * 0.5), n_.inputs['Vector'])
+            rr.inputs['To Min'].default_value, rr.inputs['To Max'].default_value = max(0.02, r0 - 0.08 * WEAR), min(1.0, r0 + 0.22 * WEAR)
+            nt.links.new(n_.outputs['Color'], rr.inputs['Value'])
+        else:
+            n_ = nt.nodes.new('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = spec.get('wear_scale', 3.0); n_.inputs['Detail'].default_value = 8
+            rr.inputs['To Min'].default_value, rr.inputs['To Max'].default_value = max(0.02, r0 - 0.12 * WEAR), min(1.0, r0 + 0.12 * WEAR)
+            nt.links.new(n_.outputs['Fac'], rr.inputs['Value'])
+        nt.links.new(rr.outputs['Result'], rg)
 
 # ---------------------------------------------------------------- object animation
 def key_state(oid, frame):
@@ -1204,6 +1236,8 @@ if fstop: cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = fstop
 scene.frame_start, scene.frame_end = 1, sec(END)
 for f in range(scene.frame_start, scene.frame_end + 1):
     tg, d, yaw, pit, lens, roll = cam_at((f - 1) / FPS)
+    t_ = (f - 1) / FPS; hh = spec.get('handheld', 0.003)  # subtle handheld drift (fraction of dist): a locked-off CG camera reads as CG
+    if hh: tg = tg + Vector((math.sin(1.3 * t_) + 0.5 * math.sin(3.1 * t_ + 1), math.sin(1.1 * t_ + 2) + 0.5 * math.sin(2.7 * t_), 0.6 * math.sin(0.9 * t_ + 4))) * d * hh
     loc = tg + d * Vector((math.sin(yaw) * math.cos(pit), -math.cos(yaw) * math.cos(pit), math.sin(pit)))
     cam.location = loc
     cam.rotation_euler = (tg - loc).to_track_quat('-Z', 'Y').to_euler()
@@ -1237,6 +1271,7 @@ if n: print(f'RENDERED {n} frames in {time.time() - t_start:.1f}s ({(time.time()
 done = all(os.path.exists(os.path.join(frames_dir, f'{f:05d}.jpg')) for f in range(scene.frame_start, scene.frame_end + 1))
 if done and '--no-encode' not in argv:
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-start_number', '1', '-i', os.path.join(frames_dir, '%05d.jpg'),
+                    *(['-vf', 'vignette=angle=PI/5,noise=alls=4:allf=t'] if spec.get('film', True) else []),  # film look: soft vignette + fine moving grain
                     '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT], check=True)
     print('WROTE', OUT)
 elif not done: print('PARTIAL: run again to continue')

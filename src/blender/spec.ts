@@ -128,6 +128,9 @@ export const Spec = z.object({
   motion_blur: z.boolean().optional(),
   /** wear pass (AO in creases + roughness noise) strength 0..1 (default 1), AO distance and noise scale in world units */
   wear: z.number().min(0).max(1).optional(), wear_dist: z.number().positive().optional(), wear_scale: z.number().positive().optional(),
+  /** realism: photo textures on concrete/asphalt/rock/wood (default on; tex_scale = scene units per metre), handheld camera drift (fraction of
+   *  dist, default 0.003, 0 = locked off), film look on the encoded mp4 (vignette + grain, default on) */
+  textures: z.boolean().optional(), tex_scale: z.number().positive().optional(), handheld: z.number().nonnegative().optional(), film: z.boolean().optional(),
   world: z.object({
     sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional(), sun_angle: z.number().optional(),
     sky_strength: z.number().optional(), haze: z.number().optional(), air: z.number().optional(), exposure: z.number().optional(), look: z.string().optional(),
