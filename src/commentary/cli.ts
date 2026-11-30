@@ -154,8 +154,12 @@ if (process.argv[1]?.endsWith('commentary/cli.ts')) {
     const lines = ep.scenes.map((s: {narration: string}, i: number) => ({say: s.narration, shots: meta.lines[i]?.shots ?? [], fact: quote(i) === '-' ? '-' : `F${i + 1}`, quote: quote(i)}));
     // each quote is its line's fact, so a spoken number must be in that line's own quote (quoteErrors checks the quote is verbatim in the article)
     const facts = ep.scenes.map((_: unknown, i: number) => ({text: quote(i), quote: quote(i), numbers: spokenNumbers(quote(i)), source: '', title: ''}));
-    const r = await checkLines(providerClient(), lines, list.shots, facts, pages, {runs: 3, log: m => console.error(m)});
-    const {scriptHash} = await import('../draft/meaning.js');
+    // one pinned Groq judge (no silent chain to another model or a 3B local one); a spent daily quota switches to the local judge, marked provisional
+    const {localJudge, STAGE_MODELS} = await import('../llm/llm.js');
+    process.env.LLM_FALLBACK = '0'; process.env.GROQ_MODEL ||= STAGE_MODELS.judge;
+    const r = await checkLines(providerClient(), lines, list.shots, facts, pages, {runs: 3, log: m => console.error(m), fallback: await localJudge()});
+    const {scriptHash, provisional} = await import('../draft/meaning.js');
+    if (provisional(r.mute.model) || provisional(r.sentence.model)) console.log(`COMMENTARY_WARN verdicts from the local judge (${r.mute.model ?? r.sentence.model}) are provisional: Groq quota is spent, re-run --check when it is back`);
     meta.mute = {...r.mute, hash: scriptHash(ep.scenes.map((s: {narration: string}) => s.narration))}; meta.openIssues = r.issues; meta.lines = meta.lines.map((l: object, i: number) => ({...l, see: lineShots(lines[i], list.shots)}));
     fs.writeFileSync(path.join(dir, 'lines.json'), `${JSON.stringify(meta, null, 2)}\n`);
     fs.writeFileSync(path.join(dir, 'sentence.json'), JSON.stringify({...r.sentence, at: new Date().toISOString()}, null, 2));

@@ -8,9 +8,9 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {episodeDir, loadEpisode} from '../../src/schema.js';
 import crypto from 'node:crypto';
-import {chat, ensureOllama, providerClient, resolveProvider, ollamaReachable, STAGE_MODELS, type Client} from '../../src/llm/llm.js';
+import {localJudge, providerClient, resolveProvider, ollamaReachable, STAGE_MODELS} from '../../src/llm/llm.js';
 import {withOllamaLock} from '../../src/llm/ollamaLock.js';
-import {muteJudge, oneSentence, scriptHash, MUTE_PASS, type SentenceVerdict} from '../../src/draft/meaning.js';
+import {muteJudge, oneSentence, provisional, scriptHash, MUTE_PASS, type SentenceVerdict} from '../../src/draft/meaning.js';
 import {resolveVlm} from '../../src/stock/index.js';
 
 export type MeaningCheck = {name: string; ok: boolean; value: string; limit?: string; skipped?: boolean};
@@ -87,24 +87,15 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
   try {
     await resolveProvider();
     process.env.LLM_FALLBACK = '0'; process.env.GROQ_MODEL ||= STAGE_MODELS.judge;
-    v = await muteJudge(providerClient(), shots, lines, {model: process.env.GROQ_MODEL, log: m => console.error(m), fallback: await ollamaJudge()});
+    v = await muteJudge(providerClient(), shots, lines, {model: process.env.GROQ_MODEL, log: m => console.error(m), fallback: await localJudge()});
   } catch (e) { return {name, ok: true, skipped: true, value: `skipped (judge LLM failed: ${(e as Error).message.slice(0, 100)})`, limit}; }
   finally { for (const [k, val] of [['LLM_FALLBACK', saved.fb], ['GROQ_MODEL', saved.gm]] as const) if (val === undefined) delete process.env[k]; else process.env[k] = val; }
   fs.writeFileSync(out, JSON.stringify({...v, hash: scriptHash(lines), vlm: model, source: clips.some(Boolean) ? 'clean clips' : 'render', at: Date.now(), shots, lines}, null, 2));
   return {name, ok: v.ok, value: `${v.score}/10${v.ok ? '' : `, NOT DONE: lines ${v.invisible.join(', ') || '?'} not visible`} | ${v.why} [judge ${v.model}${local(v.model)}]`, limit};
 }
 
-// qwen2.5:7b scored bl-window and cm-sandcasting 7,7,7 (its own "why" said the actions were not visible): a stopgap, not a verdict
-const local = (m?: string) => (m?.startsWith('ollama:') ? ', provisional: re-run --force when Groq is back' : '');
-const frameKey =(model: string, pngs: string[]) => pngs.reduce((h, p) => h.update(fs.readFileSync(p)), crypto.createHash('sha1').update(model)).digest('hex');
-
-/** Local judge for when Groq's daily quota is spent (viaOllama takes withOllamaLock, keep_alive 30s). Model recorded as "ollama:<name>". */
-async function ollamaJudge(): Promise<{client: Client; model: string} | undefined> {
-  if (!(await ollamaReachable())) return undefined;
-  const env = {...process.env, LLM_PROVIDER: 'ollama', ...(process.env.MUTE_OLLAMA_MODEL ? {OLLAMA_MODEL: process.env.MUTE_OLLAMA_MODEL} : {})};
-  const name = await ensureOllama(env);
-  return {model: `ollama:${name}`, client: {messages: {create: async (a: any) => ({content: [{type: 'text', text: await chat({system: a.system, messages: a.messages, json: true, env: {...env, OLLAMA_MODEL: name}})}]})}}};
-}
+const local = (m?: string) => (provisional(m) ? ', provisional: re-run --force when Groq is back' : '');
+const frameKey = (model: string, pngs: string[]) => pngs.reduce((h, p) => h.update(fs.readFileSync(p)), crypto.createHash('sha1').update(model)).digest('hex');
 
 export async function meaningChecks(id: string, o: {sentence?: boolean; mute?: boolean; force?: boolean} = {}): Promise<MeaningCheck[]> {
   const ep = loadEpisode(id), out: MeaningCheck[] = [];

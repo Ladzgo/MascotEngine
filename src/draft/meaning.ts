@@ -56,7 +56,9 @@ export async function muteJudge(client: Client, shots: string[], lines: string[]
     return judgeRuns(o.fallback.client, o.fallback.model, shots, lines, o);
   }
 }
-const isQuota = (e: unknown) => /quota reached/i.test((e as Error).message);
+export const isQuota = (e: unknown) => /quota reached/i.test((e as Error).message);
+// qwen2.5:7b scored bl-window and cm-sandcasting 7,7,7 while its own "why" said the actions were not visible: a local verdict is a stopgap
+export const provisional = (model?: string) => !!model?.startsWith('ollama:');
 
 async function judgeRuns(client: Client, model: string, shots: string[], lines: string[], o: {runs?: number; retries?: number; waitMs?: number; log?: (m: string) => void}): Promise<MuteVerdict & {model: string; scores: number[]}> {
   const runs: MuteVerdict[] = [];

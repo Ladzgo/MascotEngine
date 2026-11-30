@@ -6,7 +6,7 @@ import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 import {Episode} from '../schema.js';
 import {researchFacts, type Fact, type Page} from './facts.js';
 import {claimErrors, hookChoices, localErrors, moreFacts, quoteErrors, totalWords, MIN_WORDS, type Line3d} from './script3d.js';
-import {muteJudge, oneSentence, type MuteVerdict, type SentenceVerdict} from './meaning.js';
+import {isQuota, muteJudge, oneSentence, type MuteVerdict, type SentenceVerdict} from './meaning.js';
 import type {Shot} from '../commentary/shots.js';
 
 export type LineCm = {say: string; shots: number[]; fact: string; quote: string};
@@ -68,14 +68,20 @@ Rules:
 Output ONLY JSON: {"title": "4-8 words", "hooks": ["...", "...", "..."], "lines": [{"say": "...", "shots": [3, 4], "fact": "F1 or -", "quote": "exact words or -"}]}`;
 
 /** All gates on one script (the writer's rounds, and `npm run commentary -- --check <id>` on a hand-edited one). */
-export async function checkLines(client: Client, lines: LineCm[], shots: Shot[], facts: Fact[], pages: Page[], o: {judge?: string; runs?: number; log?: (m: string) => void} = {}): Promise<{issues: string[]; sentence: SentenceVerdict; mute: MuteVerdict}> {
+/** `fallback`: a local judge used when Groq's daily quota is spent (sentence and mute then name its model, see `provisional`). */
+export async function checkLines(client: Client, lines: LineCm[], shots: Shot[], facts: Fact[], pages: Page[], o: {judge?: string; runs?: number; log?: (m: string) => void; fallback?: {client: Client; model: string}} = {}): Promise<{issues: string[]; sentence: SentenceVerdict & {model?: string}; mute: MuteVerdict & {model?: string}}> {
   const judge = o.judge ?? STAGE_MODELS.judge, l3 = lines.map(as3d), issues = [...localErrors(l3, facts), ...quoteErrors(l3, pages, MAX_BARE), ...claimErrors(l3, pages), ...shotErrors(lines, shots)];
-  let sentence: SentenceVerdict = {ok: false, summary: '', hookQuestion: '', answersHook: false, oneTakeaway: false, why: 'not checked', hash: ''}, mute: MuteVerdict = {score: 0, ok: false, story: '', invisible: [], why: 'not checked'};
+  let sentence: SentenceVerdict & {model?: string} = {ok: false, summary: '', hookQuestion: '', answersHook: false, oneTakeaway: false, why: 'not checked', hash: ''}, mute: MuteVerdict & {model?: string} = {score: 0, ok: false, story: '', invisible: [], why: 'not checked'};
   try {
-    sentence = await oneSentence(client, lines.map(l => l.say), {model: judge});
+    const say = lines.map(l => l.say), fb = o.fallback;
+    sentence = await oneSentence(client, say, {model: judge}).then(v => ({...v, model: judge}), e => {
+      if (!fb || !isQuota(e)) throw e;
+      o.log?.(`one-sentence: ${(e as Error).message.slice(0, 80)}; judging on ${fb.model} instead`);
+      return oneSentence(fb.client, say).then(v => ({...v, model: fb.model}));
+    });
     if (!sentence.ok) issues.push(`one-sentence check: ${sentence.why}`);
     // mute test on the script: what a muted viewer sees per line (its shots' descriptions) against what is said
-    mute = await muteJudge(client, lines.map(l => lineShots(l, shots)), lines.map(l => l.say), {model: judge, runs: o.runs ?? 1, log: o.log});
+    mute = await muteJudge(client, lines.map(l => lineShots(l, shots)), lines.map(l => l.say), {model: judge, runs: o.runs ?? 1, log: o.log, fallback: o.fallback});
     if (!mute.ok) issues.push(`mute test ${mute.score}/10: lines ${mute.invisible.join(', ') || '?'} say something their shots do not show (${mute.why}); re-anchor them to shots that show it or say what the shots show.`);
   } catch (e) { issues.push(`checks failed to run (${(e as Error).message.slice(0, 80)})`); }
   return {issues, sentence, mute};

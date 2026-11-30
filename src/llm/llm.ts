@@ -315,6 +315,15 @@ export function providerClient(json = true): Client {
   }}};
 }
 
+/** Local judge for when Groq's daily quota is spent (viaOllama takes withOllamaLock, keep_alive 30s); model named "ollama:<name>" so verdicts record it.
+ *  undefined when Ollama is not running. MUTE_OLLAMA_MODEL picks the model (default: the best installed one, qwen2.5:7b). */
+export async function localJudge(): Promise<{client: Client; model: string} | undefined> {
+  if (!(await ollamaReachable())) return undefined;
+  const env = {...process.env, LLM_PROVIDER: 'ollama', ...(process.env.MUTE_OLLAMA_MODEL ? {OLLAMA_MODEL: process.env.MUTE_OLLAMA_MODEL} : {})};
+  const name = await ensureOllama(env);
+  return {model: `ollama:${name}`, client: {messages: {create: async (a: any) => ({content: [{type: 'text', text: await chat({system: a.system, messages: a.messages, json: true, env: {...env, OLLAMA_MODEL: name}})}]})}}};
+}
+
 /** For CLIs: returns a client or exits with the generic message before any generation call. */
 export async function requireClient(die: (m: string) => never): Promise<Client> {
   try { await resolveProvider(); } catch (e) { return die((e as Error).message); }

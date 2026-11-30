@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import {isoSec, rankSources} from './source.js';
 import {pieces} from './shots.js';
 import {crop916, segmentsFor} from './cli.js';
-import {shotErrors, parseLinesCm} from '../draft/commentary.js';
+import {shotErrors, parseLinesCm, checkLines} from '../draft/commentary.js';
+
+test('checkLines: a spent Groq quota moves sentence + mute to the local judge, which is named on both verdicts', async () => {
+  const groq = {messages: {create: async () => { throw new Error('Groq free quota reached for every model, try later'); }}};
+  const local = {messages: {create: async () => ({content: [{type: 'text', text: '{"hook_question":"Why?","summary":"Sand holds the shape.","answers_hook":true,"one_takeaway":true,"score":8,"invisible":[]}'}]})}};
+  const r = await checkLines(groq, [{say: 'Why does it work?', shots: [1], fact: '-', quote: '-'}], [], [], [], {fallback: {client: local, model: 'ollama:qwen2.5:7b'}});
+  assert.deepEqual([r.sentence.ok, r.sentence.model, r.mute.score, r.mute.model], [true, 'ollama:qwen2.5:7b', 8, 'ollama:qwen2.5:7b']);
+});
 
 test('isoSec parses YouTube durations', () => {
   assert.equal(isoSec('PT1M5S'), 65);
