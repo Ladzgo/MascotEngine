@@ -111,3 +111,19 @@ A user kérése: "gondold át, milyen funkció kell még az appba, és szépen l
 8. Később: long form 16:9, több nyelv csak ha a user kéri (most CSAK angol).
 
 Hasznos: npm run make3d / commentary [--mix N] / backfire / script3d / render -- <id> [--final] / qa -- <id> / qa:meaning / voice-test, scripts/qa/stills.ts <id>. Videót QuickTime-mal nézni.
+
+## ROADMAP (user approved 2026-11-30 evening) – sorban, lépésenként, mindegyik után commit + rövid user-jelentés
+Kész: Render box chip (PC állapot a felső sávban, `b7702a0`), PC remote render (docs/REMOTE-RENDER.md, BLENDER_REMOTE=pc), formátum-szűrő (3D-re alkalmatlan téma → commentary), hangválasztó előhallgatással, nav egyszerűsítés.
+Funkciók, sorrendben:
+1. Közös munkasor Mac+PC: Blender a PC-n, hang/Remotion/QA a Macen párhuzamosan, ETA a Queue-n, RAM-őr, Ollama keep_alive 0.
+2. Egygombos "Make video" csatornánként (ötlet→szkript→hang→kép→render→QA), lépésenként megállítható, a végén QA-riport + lejátszó.
+3. Beat-szintű javítás a lejátszóban ("nem jó" + megjegyzés → csak az a jelenet újra).
+4. Commentary forrásböngésző UI (szerver kész: GET/POST /api/episodes/:id/sources).
+5. Zene + SFX formátumonként (CC0) + thumbnail a legjobb képkockából.
+6. YouTube feltöltés ütemezve + analitika vissza.
+7. Ötlet-radar csatornánként formátum-javaslattal.
+8. PRO CLIPPER (user kérés): videó feltöltés vagy YouTube-link → a legkiemelkedőbb jelenetek automatikusan → profi 9:16 vágás (követő keretezés, animált feliratok, hook-cím, csend/töltelékszó-vágás, -14 LUFS). A ügynök: logika + API (src/clipper, /api/clipper/runs); main: Studio UI.
+9. Távoli elérés: Studio a tailneten (Tailscale Serve + engedélyezett host), saját eszközökről és meghívott ismerősöknek. Nyilvános "bárki" verzió csak külön terv után (login, kvóta, kapacitás, ingyenes-szabály).
+Design, sorrendben: valódi borítóképek mindenhol · csatornaváltás glitch-átmenet oldalváltáskor (reduced-motion ki) · poszter-szalag a Start mögött · filmszalag a lejátszó alatt QA-jelöléssel · élő munkaszámláló a felső sávban · hover videó-előnézet a kazettákon · megtervezett üres állapotok.
+Tartalom (ügynökök folyamatosan): C = 3D egy világ/egy hangulat, jobb anyagok/fény, vígjáték figura + gegek; A = commentary (spice commentary-ként, egytémás mix), utána a pro clipper.
+Final renderek a mainnek (ügynökök szüneteltetve): cm-wildweather, cg-flight, bl-window, cm-forge.
