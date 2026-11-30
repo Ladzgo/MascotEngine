@@ -154,7 +154,7 @@ test('blender: PBR variants - same kind, different ids get different materials; 
   assert.equal(matVariant('rivet', 'x'), 'aluminium'); // kinds without variants keep their default
 });
 
-test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, toon look', () => {
+test('blender: comedy track (hero): one rigged character teleports between sets, keeps state props, rides vehicles, lit by its world', () => {
   const plan = Plan.parse({hero: {}, world: 'street', sets: [{id: 'home', stage: 'street'}, {id: 'river', stage: 'street'}, {id: 'sky', stage: 'street'}],
     props: [{id: 'bed', kind: 'bike', set: 'home'}, {id: 'phone', kind: 'phone', set: 'home', text: '7:20'}, {id: 'kerb', kind: 'barrier', set: 'river'},
       {id: 'heli', kind: 'helicopter', set: 'sky', place: 'air'}],
@@ -163,7 +163,8 @@ test('blender: comedy track (hero): one rigged character teleports between sets,
       {i: 3, focus: 'hero', shot: 'medium', action: 'fly', hero: {pose: 'jump', near: 'heli', how: 'hang', state: ['wet', 'headband']}}]});
   assert.deepEqual(lintPlan(plan), []);
   const s = compilePlan(plan, beats, MATERIALS);
-  assert.equal(s.toon, true);
+  assert.ok(!s.toon && s.world?.sun_elevation === 11 && s.world?.reflect === 'venice_sunset'); // the street world's golden hour, not flat cartoon daylight
+  assert.equal(compilePlan(Plan.parse({...plan, world: undefined}), beats, MATERIALS).toon, true); // legacy plan without a world (lint rejects it)
   const hero = s.objects.filter(o => o.id === 'hero');
   assert.equal(hero.length, 1);
   assert.deepEqual(hero[0].props, ['wet', 'headband']);

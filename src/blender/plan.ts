@@ -745,7 +745,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const sceneWorld = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
     : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {}), ...(world === 'street' ? {haze: 0.18, bloom: true, look: 'AgX - High Contrast', sun_angle: 0.6, reflect: 'venice_sunset', reflect_strength: 0.35} : {})}; // the hangar HDRI lit the street evenly: flat // default haze washes terrain out; golden-hour street: a touch of glow
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
-  if (hero) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
+  // comedy in a world gets that world's light and PBR look (golden-hour street, firelit kitchen) like every other plan; the flat
+  // cartoon daylight is only left for a legacy plan without a world (lint rejects those)
+  if (hero && !world) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,
       gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, objects, beats: out});
   if (world === 'medieval_kitchen') return Spec.parse({fps: 24, size: [1080, 1920], fstop: 4, wear_dist: 0.04, // firelit interior: warm, dark corners (world fog read as bokeh speckles)
