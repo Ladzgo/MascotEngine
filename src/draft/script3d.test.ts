@@ -22,6 +22,13 @@ test('quoteErrors: a quote must be in the article word for word and about the li
   assert.match(quoteErrors([lines[0], say('On curves, the wheelset becomes self-steering because of this coning.', 'F1', 'On curves, the wheelset becomes "self-steering" because of this coning'), lines[3]], pages).join(), /reads the article aloud/);
 });
 
+test('quoteErrors: an unquoted line that explains or compares is an invented claim, a describing one is fine', () => {
+  const e = quoteErrors([say('Why cones?'), say('The wheel rolls along the rail.'), say('The shaking builds up because it matches the rhythm.'), say('Steel wheels were invented by miners.'), say('Done.')], pages).join('\n');
+  assert.doesNotMatch(e, /line 2/);
+  assert.match(e, /line 3 makes a claim \("because"\)/);
+  assert.match(e, /line 4 makes a claim \("invented"\)/);
+});
+
 // regression: gpt-oss-120b wrote this twice (s3-trainwheel before c97cb03), its judge passed it, and every free model asked blind got the
 // direction wrong 3 times in 4; the source never states which way the cone grows, so the direction check must flag line 6, not line 7
 test('the reversed train-wheel cone line is caught: its direction is not in its quote', () => {

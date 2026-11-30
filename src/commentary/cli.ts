@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {discoverSources, download, rejectReason, searchSources, tooStatic, type Source} from './source.js';
+import {discoverSources, download, notOriginal, rejectReason, searchSources, tooStatic, type Source} from './source.js';
 import {motionOf, probe, shotList, type Shot, type ShotList} from './shots.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -106,6 +106,8 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
       if (tooStatic(pre)) { log(`source: static footage (motion ${pre.join(', ')}), next`); continue; }
       console.log('DRAFT_PROGRESS 1/3 Listing the shots');
       const l = await shotList(file, c.videoId, lf, {log});
+      const copied = notOriginal(l.shots, c.channel);
+      if (copied) { log(`source: not original footage? ${copied}, next`); fs.rmSync(lf, {force: true}); continue; }
       if (l.shots.filter(usable).length >= 8) { src = c; list = l; break; }
       log(`source: only ${l.shots.filter(usable).length} usable shots, next`);
       fs.rmSync(lf, {force: true});

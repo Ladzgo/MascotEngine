@@ -48,8 +48,18 @@ export function parseMute(j: any, nLines: number): MuteVerdict {
 /** Text step of the mute test: `shots` come from the vision model (frames only), one per beat in order. */
 /** One judge call scores the same shots 8 one time and 4 the next, so the verdict is the median of `runs` (default 3) calls on ONE model;
  *  a failed call waits and retries (`retries`, `waitMs`) instead of being skipped, so a rate limit cannot swap in a different judge. */
-export async function muteJudge(client: Client, shots: string[], lines: string[], o: {model?: string; runs?: number; retries?: number; waitMs?: number; log?: (m: string) => void} = {}): Promise<MuteVerdict & {model: string; scores: number[]}> {
-  const model = o.model ?? STAGE_MODELS.judge, runs: MuteVerdict[] = [];
+/** A spent daily quota ("free quota reached") is not worth waiting for: with `fallback` (a local Ollama judge) all runs restart on it, so the verdict still comes from ONE model. */
+export async function muteJudge(client: Client, shots: string[], lines: string[], o: {model?: string; runs?: number; retries?: number; waitMs?: number; log?: (m: string) => void; fallback?: {client: Client; model: string}} = {}): Promise<MuteVerdict & {model: string; scores: number[]}> {
+  try { return await judgeRuns(client, o.model ?? STAGE_MODELS.judge, shots, lines, o); } catch (e) {
+    if (!o.fallback || !isQuota(e)) throw e;
+    o.log?.(`mute judge: ${(e as Error).message.slice(0, 80)}; judging on ${o.fallback.model} instead`);
+    return judgeRuns(o.fallback.client, o.fallback.model, shots, lines, o);
+  }
+}
+const isQuota = (e: unknown) => /quota reached/i.test((e as Error).message);
+
+async function judgeRuns(client: Client, model: string, shots: string[], lines: string[], o: {runs?: number; retries?: number; waitMs?: number; log?: (m: string) => void}): Promise<MuteVerdict & {model: string; scores: number[]}> {
+  const runs: MuteVerdict[] = [];
   // at the default 0.6 the same script scored 4,4,4 then 7,4,7 (cm-canallock): a judge samples at temperature 0 (LLM_TEMPERATURE overrides)
   const savedT = process.env.LLM_TEMPERATURE;
   process.env.LLM_TEMPERATURE ??= '0';
@@ -57,7 +67,7 @@ export async function muteJudge(client: Client, shots: string[], lines: string[]
     for (let r = 0; r < (o.runs ?? 3); r++) {
       for (let k = 0; ; k++) {
         try { runs.push(await muteOnce(client, model, shots, lines)); break; } catch (e) {
-          if (k >= (o.retries ?? 3)) throw e;
+          if (k >= (o.retries ?? 3) || isQuota(e)) throw e;
           o.log?.(`mute judge ${model}: ${(e as Error).message.slice(0, 80)}; retry in ${((o.waitMs ?? 30000) * (k + 1)) / 1000} s`);
           await new Promise(res => setTimeout(res, (o.waitMs ?? 30000) * (k + 1)));
         }

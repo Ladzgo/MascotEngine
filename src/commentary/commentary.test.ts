@@ -46,7 +46,7 @@ test('bestStarts cuts on motion: the busiest non-overlapping windows, in time or
   assert.equal(bestStarts(p, 0, 1.5, 3), null);
 });
 
-import {rejectReason, discoverRank, tooStatic} from './source.js';
+import {rejectReason, discoverRank, tooStatic, notOriginal, BLOCKED} from './source.js';
 test('discovery: hard rejects, the scroll-stop score, static sources', () => {
   const s = {videoId: 'a', url: '', title: 'Molten aluminium pour', channel: 'c', channelUrl: '', license: '', durSec: 60, views: 1, score: 5, definition: 'hd'};
   assert.equal(rejectReason(s), '');
@@ -56,6 +56,21 @@ test('discovery: hard rejects, the scroll-stop score, static sources', () => {
   assert.equal(discoverRank(s, undefined), 5);
   assert.equal(tooStatic([2, 3, 4, 30]), true);
   assert.equal(tooStatic([8, 20, 25]), false);
+});
+
+test('original footage?: blocklist, listicle title, upload volume, foreign watermarks, unrelated shots', () => {
+  const s = {videoId: 'a', url: '', title: 'Molten aluminium pour', channel: 'RamG360', channelUrl: '', license: '', durSec: 60, views: 1, score: 5, definition: 'hd'};
+  assert.match(rejectReason({...s, channel: 'the invention lab'}), /blocklisted/);
+  assert.ok(BLOCKED.includes('Amazing Tech Inventions'));
+  assert.match(rejectReason({...s, title: '12 Amazing Inventions You Need To See'}), /listicle/);
+  assert.match(rejectReason({...s, channelVideos: 9000}), /uploads/);
+  assert.equal(rejectReason({...s, channelVideos: 300}), '');
+  const same = Array.from({length: 10}, (_, i) => ({desc: `Worker pours molten aluminium into the sand mould, step ${i}`}));
+  assert.equal(notOriginal(same, 'RamG360'), '');
+  assert.equal(notOriginal(same.map(x => ({...x, logo: 'RamG360'})), 'RamG 360'), '');
+  assert.match(notOriginal(same.map((x, i) => (i < 3 ? {...x, logo: '@machinesdaily'} : x)), 'RamG360'), /watermarks in 3 shots/);
+  const mixed = ['Farmer drives tractor across wheat field', 'Robot welds car doors inside factory', 'Glassblower shapes glowing vase', 'Ship crane lifts container at harbour', 'Baker kneads dough on wooden table', 'Excavator digs trench beside road', 'Woman paints pottery bowl', 'Train crosses steel bridge over river', 'Chef slices salmon with knife', 'Drone films waterfall in jungle'].map(desc => ({desc}));
+  assert.match(notOriginal(mixed, 'x'), /unrelated/);
 });
 
 test('rankSources: a small channel with many views (outlier) and a striking title rank higher', () => {
@@ -93,4 +108,7 @@ test('lineChecks: length, one sentence, see, numbers need a source (3d) or their
   assert.match(lineChecks('3d', ['In 1954, a Comet broke apart.'], [{see: 'jet splits', source: '-'}]).lines[0][0], /number 1954 without a source/);
   assert.equal(lineChecks('commentary', Array(8).fill('The boat moves on.'), Array(8).fill({see: 'x', quote: '-', shots: [1]}), [1]).all[0], undefined, 'hook + payoff + 6 bare middle lines pass');
   assert.equal(lineChecks('commentary', Array(9).fill('The boat moves on.'), Array(9).fill({see: 'x', quote: '-', shots: [1]}), [1]).all[0], '7 middle lines have no quote (max 6)');
+  const m = {see: 'x', quote: '-', shots: [1]}, c = lineChecks('commentary', ['Why does it rise?', 'Water fills it because the gate is lower.', 'Why? Because.'], [m, m, m], [1]);
+  assert.match(c.lines[1].join('|'), /claim \("because"\) without a quote/);
+  assert.doesNotMatch(c.lines[2].join('|'), /claim/, 'hook and payoff may explain');
 });

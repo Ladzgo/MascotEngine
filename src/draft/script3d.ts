@@ -11,6 +11,7 @@ import {Episode} from '../schema.js';
 import {researchFacts, sentencesOf, type Fact, type Page} from './facts.js';
 import {slopHits} from './critic.js';
 import {spokenNumbers} from './lint.js';
+import {claimWords} from '../commentary/lineChecks.js';
 import {oneSentence, type SentenceVerdict} from './meaning.js';
 
 /** `quote`: words copied verbatim from the fetched Wikipedia text that back the line's claim ("-" for a pure staging line). */
@@ -67,7 +68,9 @@ export function quoteErrors(lines: Line3d[], pages: Page[], maxBare = MAX_UNQUOT
     if (i === 0 || i === lines.length - 1) return; // the hook asks, the payoff restates; the claims sit in between
     const dirs = directions(l.say);
     if (l.quote === '-') {
+      const cw = claimWords(l.say);
       if (dirs.length) e.push(`line ${n} claims a direction or size (${dirs.join(', ')}) with no quote: quote the source sentence that states it, or drop the direction.`);
+      else if (cw.length) e.push(`line ${n} makes a claim ("${cw.join('", "')}") with no quote: back it with words copied exactly from a fact, or say only what the picture shows.`);
       else if (++bare > maxBare) e.push(`line ${n} has no quote: back its claim with words copied exactly from a fact, or cut it (max ${maxBare} unquoted staging lines).`);
       return;
     }

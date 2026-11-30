@@ -9,7 +9,7 @@ import {withOllamaLock} from '../llm/ollamaLock.js';
 import {resolveVlm} from '../stock/index.js';
 
 /** start/end in source seconds; x = subject centre (0 left - 1 right) for the 9:16 crop; text = burned-in captions/titles (never used). */
-export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number};
+export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** watermark / channel logo / @handle text the vision model read (original-footage check) */ logo?: string; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number};
 
 /** Deterministic motion score of a time range (qwen3-vl's quality was 7 on every shot of two videos, so the hook shot is picked with this). */
 export function motionOf(file: string, a: number, b: number): number {
@@ -45,14 +45,14 @@ export function pieces(cuts: number[], dur: number, max = 36): [number, number][
 const host = () => (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 async function describe(model: string, pngs: string[]): Promise<Omit<Shot, 'n' | 'start' | 'end'>> {
   const prompt = `These ${pngs.length} frames are the start and end of ONE shot of a real video, in order. In at most 30 words describe concretely: where we are, the main objects or people, and what visibly HAPPENS or changes (moving, filling, opening, turning). Only what is visible, no guessing.
-Also: "x" = horizontal centre of the main subject, 0 = left edge, 1 = right edge; "text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting the shot is (blurry, dark, shaky, nothing happening = low).
-Reply with JSON only: {"shot": "...", "x": 0.5, "text": false, "quality": 7}`;
+Also: "x" = horizontal centre of the main subject, 0 = left edge, 1 = right edge; "text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting the shot is (blurry, dark, shaky, nothing happening = low); "logo" = the words of a watermark, channel logo or @handle in the picture (e.g. "@machinesdaily", "TikTok"), "" if none.
+Reply with JSON only: {"shot": "...", "x": 0.5, "text": false, "quality": 7, "logo": ""}`;
   const res = await withOllamaLock('commentary-shots', () => fetch(`${host()}/api/chat`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(240000),
     body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: prompt, images: pngs.map(p => fs.readFileSync(p).toString('base64'))}]})}));
   if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
   const j = JSON.parse(String(((await res.json()) as any).message?.content ?? '{}'));
   const x = Number(j.x);
-  return {desc: String(j.shot ?? '').trim(), x: Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5, text: j.text === true, quality: Math.min(10, Math.max(0, Math.round(Number(j.quality) || 0)))};
+  return {desc: String(j.shot ?? '').trim(), x: Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5, text: j.text === true, quality: Math.min(10, Math.max(0, Math.round(Number(j.quality) || 0))), ...(typeof j.logo === 'string' && j.logo.trim() ? {logo: j.logo.trim().slice(0, 40)} : {})};
 }
 
 export async function shotList(file: string, videoId: string, out: string, o: {log?: (m: string) => void; max?: number} = {}): Promise<ShotList> {

@@ -51,3 +51,12 @@ test('muteJudge: median of 3 runs on one model; a failed call is retried, never 
   assert.deepEqual([m.score, m.scores, m.invisible, m.model], [7, [8, 3, 7], [1], 'openai/gpt-oss-120b']);
   assert.deepEqual(new Set(models), new Set(['openai/gpt-oss-120b']));
 });
+
+test('muteJudge: a spent daily quota restarts all runs on the fallback judge, no waiting', async () => {
+  let groq = 0;
+  const quota = {messages: {create: async () => { if (++groq > 1) throw new Error('Groq free quota reached for every model, try later'); return {content: [{type: 'text', text: '{"score":9}'}]}; }}};
+  const local = mk('{"score":5,"invisible":[2]}');
+  const m = await muteJudge(quota, ['s'], ['a', 'b'], {model: 'openai/gpt-oss-120b', waitMs: 60000, fallback: {client: local, model: 'ollama:qwen2.5:7b'}});
+  assert.deepEqual([m.score, m.scores, m.model, groq], [5, [5, 5, 5], 'ollama:qwen2.5:7b', 2]);
+  await assert.rejects(muteJudge(quota, ['s'], ['a'], {waitMs: 60000}), /quota reached/);
+});

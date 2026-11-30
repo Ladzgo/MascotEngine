@@ -7,7 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {episodeDir, loadEpisode} from '../../src/schema.js';
-import {providerClient, resolveProvider, ollamaReachable, STAGE_MODELS} from '../../src/llm/llm.js';
+import crypto from 'node:crypto';
+import {chat, ensureOllama, providerClient, resolveProvider, ollamaReachable, STAGE_MODELS, type Client} from '../../src/llm/llm.js';
 import {withOllamaLock} from '../../src/llm/ollamaLock.js';
 import {muteJudge, oneSentence, scriptHash, MUTE_PASS, type SentenceVerdict} from '../../src/draft/meaning.js';
 import {resolveVlm} from '../../src/stock/index.js';
@@ -60,19 +61,24 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
   const clips = cleanClips(dir, ep.scenes.length), render = [`${b}${ep.id}-final.mp4`, `${b}${ep.id}-preview.mp4`].filter(f => fs.existsSync(f)).sort((x, y) => fs.statSync(y).mtimeMs - fs.statSync(x).mtimeMs)[0];
   if (!render && clips.every(c => !c)) return {name, ok: true, skipped: true, value: 'skipped (no render, no clips)', limit};
   const newest = Math.max(...[render, ...clips].filter((f): f is string => !!f).map(f => fs.statSync(f).mtimeMs));
-  try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (!force && c.hash === scriptHash(lines) && c.at >= newest) return {name, ok: c.ok, value: `${c.score}/10${c.ok ? '' : `, NOT DONE: lines ${c.invisible.join(', ') || '?'} not visible`} | ${c.why} (cached)`, limit}; } catch { /* none */ }
+  try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (!force && c.hash === scriptHash(lines) && c.at >= newest) return {name, ok: c.ok, value: `${c.score}/10${c.ok ? '' : `, NOT DONE: lines ${c.invisible.join(', ') || '?'} not visible`} | ${c.why} [judge ${c.model ?? '?'}] (cached)`, limit}; } catch { /* none */ }
   if (!(await ollamaReachable())) return {name, ok: true, skipped: true, value: 'skipped (Ollama not running)', limit};
   const model = await resolveVlm();
   if (!model) return {name, ok: true, skipped: true, value: 'skipped (no vision model pulled: ollama pull qwen3-vl:8b-instruct)', limit};
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mute-')), shots: string[] = [];
+  // vision descriptions cached by model + frame bytes: a re-run (new judge, --force, quota retry) costs no vision time when the pictures did not change
+  const cacheFile = `${b}vision-cache.json`;
+  let cache: Record<string, string> = {};
+  try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { /* none yet */ }
   try {
     for (const [i, d] of dec.scenes.entries()) {
       const clip = clips[i], src = clip ?? render!, len = clip ? Math.min(probeDur(clip) || d.durSec, d.durSec) : d.durSec, t0 = clip ? 0 : d.startSec;
       const pngs = [0.15, 0.5, 0.85].map((p, k) => { const f = path.join(tmp, `b${i}-${k}.png`); return frame(src, t0 + len * p, f) ? f : ''; }).filter(Boolean);
-      let s = '';
-      for (let k = 0; k < 2 && !s; k++) try { s = pngs.length ? await describeShot(model, pngs) : '(no frame)'; } catch (e) { if (k) s = `(not described: ${(e as Error).message.slice(0, 60)})`; }
+      const key = frameKey(model, pngs), hit = key in cache;
+      let s = cache[key] ?? '';
+      for (let k = 0; k < 2 && !s; k++) try { s = pngs.length ? await describeShot(model, pngs) : '(no frame)'; if (pngs.length) { cache[key] = s; fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 1)); } } catch (e) { if (k) s = `(not described: ${(e as Error).message.slice(0, 60)})`; }
       shots.push(s);
-      console.error(`shot ${String(i + 1).padStart(2)}: ${s}`);
+      console.error(`shot ${String(i + 1).padStart(2)}${hit ? ' (cached)' : ''}: ${s}`);
     }
   } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
   let v;
@@ -81,11 +87,21 @@ export async function muteCheck(id: string, force = false): Promise<MeaningCheck
   try {
     await resolveProvider();
     process.env.LLM_FALLBACK = '0'; process.env.GROQ_MODEL ||= STAGE_MODELS.judge;
-    v = await muteJudge(providerClient(), shots, lines, {model: process.env.GROQ_MODEL, log: m => console.error(m)});
+    v = await muteJudge(providerClient(), shots, lines, {model: process.env.GROQ_MODEL, log: m => console.error(m), fallback: await ollamaJudge()});
   } catch (e) { return {name, ok: true, skipped: true, value: `skipped (judge LLM failed: ${(e as Error).message.slice(0, 100)})`, limit}; }
   finally { for (const [k, val] of [['LLM_FALLBACK', saved.fb], ['GROQ_MODEL', saved.gm]] as const) if (val === undefined) delete process.env[k]; else process.env[k] = val; }
   fs.writeFileSync(out, JSON.stringify({...v, hash: scriptHash(lines), vlm: model, source: clips.some(Boolean) ? 'clean clips' : 'render', at: Date.now(), shots, lines}, null, 2));
-  return {name, ok: v.ok, value: `${v.score}/10${v.ok ? '' : `, NOT DONE: lines ${v.invisible.join(', ') || '?'} not visible`} | ${v.why}`, limit};
+  return {name, ok: v.ok, value: `${v.score}/10${v.ok ? '' : `, NOT DONE: lines ${v.invisible.join(', ') || '?'} not visible`} | ${v.why} [judge ${v.model}]`, limit};
+}
+
+const frameKey = (model: string, pngs: string[]) => pngs.reduce((h, p) => h.update(fs.readFileSync(p)), crypto.createHash('sha1').update(model)).digest('hex');
+
+/** Local judge for when Groq's daily quota is spent (viaOllama takes withOllamaLock, keep_alive 30s). Model recorded as "ollama:<name>". */
+async function ollamaJudge(): Promise<{client: Client; model: string} | undefined> {
+  if (!(await ollamaReachable())) return undefined;
+  const env = {...process.env, LLM_PROVIDER: 'ollama', ...(process.env.MUTE_OLLAMA_MODEL ? {OLLAMA_MODEL: process.env.MUTE_OLLAMA_MODEL} : {})};
+  const name = await ensureOllama(env);
+  return {model: `ollama:${name}`, client: {messages: {create: async (a: any) => ({content: [{type: 'text', text: await chat({system: a.system, messages: a.messages, json: true, env: {...env, OLLAMA_MODEL: name}})}]})}}};
 }
 
 export async function meaningChecks(id: string, o: {sentence?: boolean; mute?: boolean; force?: boolean} = {}): Promise<MeaningCheck[]> {

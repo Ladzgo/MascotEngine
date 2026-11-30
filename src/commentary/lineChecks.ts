@@ -6,6 +6,12 @@ import {spokenNumbers} from '../draft/lint.js';
 export type LineMeta = {see?: string; source?: string; quote?: string; shots?: number[]};
 export const MAX_DESCRIPTIVE = 6; // commentary: middle lines without a quote (src/draft/commentary.ts MAX_BARE)
 
+// a line that explains, compares, generalises or tells history states a fact; one that says what the footage shows does not.
+// The LLM writer invented a twist in an unquoted line (docs/COMMENTARY.md "LLM vs hand"): such words need a quote behind them.
+const CLAIM = /\b(because|that's why|that is why|the reason|which means|this means|so that|in order to|prevents?|stops? \w+ from|keeps? \w+ from|than|always|never|the (?:world's|only|first|largest|biggest|oldest|fastest|strongest|hottest)|invented|discovered|centuries|years ago|used to|is called|is made of|made from|percent|degrees|times (?:stronger|faster|hotter|bigger|lighter|heavier|cheaper))\b/gi;
+/** Pure: the claim words in a spoken line ("because", "than", "invented", ...); [] for a line that only describes. */
+export const claimWords = (t: string) => [...new Set((t.match(CLAIM) ?? []).map(w => w.toLowerCase()))];
+
 const wc = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 const nSentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(s => s.trim()).length;
 const none = (s?: string) => !s?.trim() || s.trim() === '-';
@@ -26,6 +32,8 @@ export function lineChecks(format: string | undefined, say: string[], lines: Lin
       const q = none(l.quote) ? [] : spokenNumbers(l.quote!);
       const bad = nums.filter(n => !q.includes(n));
       if (bad.length) p.push(`number ${bad[0]} is not in this line's quote`);
+      const cw = i > 0 && i < say.length - 1 && none(l.quote) ? claimWords(t) : [];
+      if (cw.length) p.push(`claim ("${cw.join('", "')}") without a quote: add the source words or say what the shot shows`);
     }
     return p;
   });

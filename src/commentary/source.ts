@@ -13,7 +13,7 @@ export const MEDIA = path.join(ROOT, 'assets/stock-cache/commentary');
 export const CC_LICENSE = 'CC BY 3.0 (YouTube Creative Commons)';
 
 /** cropX: hand-set subject centre (0-1) for the whole video in source.json, e.g. to keep a picture-in-picture inset out of the 9:16 window. */
-export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number; cropX?: number; definition?: string};
+export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number; cropX?: number; definition?: string; /** channel upload count (channels.list), a reupload-mill signal */ channelVideos?: number};
 
 /** ISO 8601 duration (PT1H2M3S) -> seconds. */
 export const isoSec = (d: string) => { const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d ?? '') ?? []; return (+(m[1] ?? 0)) * 3600 + (+(m[2] ?? 0)) * 60 + (+(m[3] ?? 0)); };
@@ -32,7 +32,7 @@ export function rankSources(items: any[]): Source[] {
     // a long vlog is mostly talking and waiting: 40 s - 4 min clips hold the whole action densely (and describe in minutes, not an hour)
     const long = Math.max(0, (durSec - 240) / 240);
     const score = Math.round((Math.log10(views + 10) + raw + striking + outlier - narrated - long + (v.contentDetails?.definition === 'hd' ? 0.5 : 0) - i * 0.05) * 100) / 100;
-    return {videoId: String(v.id), url: `https://www.youtube.com/watch?v=${v.id}`, title, channel: String(v.snippet?.channelTitle ?? ''), channelUrl: `https://www.youtube.com/channel/${v.snippet?.channelId ?? ''}`, license: CC_LICENSE, durSec, views, score, definition: String(v.contentDetails?.definition ?? ''),
+    return {videoId: String(v.id), url: `https://www.youtube.com/watch?v=${v.id}`, title, channel: String(v.snippet?.channelTitle ?? ''), channelUrl: `https://www.youtube.com/channel/${v.snippet?.channelId ?? ''}`, license: CC_LICENSE, durSec, views, score, definition: String(v.contentDetails?.definition ?? ''), ...(Number.isFinite(Number(v._videos)) && v._videos !== undefined ? {channelVideos: Number(v._videos)} : {}),
       ok: v.status?.license === 'creativeCommon' && v.contentDetails?.projection !== '360' && !/\b360\b|\bvr\b/i.test(title) && durSec >= 20 && durSec <= 900};
   }).filter(s => s.ok).map(({ok: _, ...s}) => s).sort((a, b) => b.score - a.score);
 }
@@ -47,7 +47,8 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
   const chIds = [...new Set((v.items ?? []).map((x: any) => x.snippet?.channelId).filter(Boolean))];
   const ch = chIds.length ? await get(`channels?part=statistics&id=${chIds.join(',')}`).catch(() => ({items: []})) : {items: []}; // 1 unit
   const subs = new Map((ch.items ?? []).map((c: any) => [c.id, Number(c.statistics?.subscriberCount ?? NaN)]));
-  for (const x of v.items ?? []) if (subs.has(x.snippet?.channelId)) x._subs = subs.get(x.snippet.channelId);
+  const vids = new Map((ch.items ?? []).map((c: any) => [c.id, Number(c.statistics?.videoCount ?? NaN)]));
+  for (const x of v.items ?? []) if (subs.has(x.snippet?.channelId)) { x._subs = subs.get(x.snippet.channelId); x._videos = vids.get(x.snippet.channelId); }
   const byId = new Map((v.items ?? []).map((x: any) => [x.id, x]));
   cache[query] = {at: Date.now(), items: ids.map((id: string) => byId.get(id)).filter(Boolean)}; // search order kept: relevance is part of the rank
   fs.mkdirSync(path.dirname(CACHE), {recursive: true});
@@ -56,9 +57,30 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
   return rankSources(cache[query].items);
 }
 
-/** Pure: hard rejects before any download: talking heads, slideshows and compilations of other people's clips, below-HD video. */
-export const rejectReason = (s: Source): string => /podcast|interview|lecture|webinar|slideshow|slide show|presentation|reaction|compilation|top \d+|lyrics|music video|news\b|reupload/i.test(s.title) ? 'talking head / slideshow / compilation title'
-  : s.definition === 'sd' ? 'below HD' : '';
+/** Channels that mark other people's footage as CC (reupload mills): edit src/commentary/blocklist.json. */
+export const BLOCKED: string[] = JSON.parse(fs.readFileSync(new URL('./blocklist.json', import.meta.url), 'utf8')).channels;
+
+/** Pure: hard rejects before any download: talking heads, slideshows and compilations of other people's clips, below-HD video,
+ *  and "original footage?" signals: a blocklisted channel, a listicle title ("10 amazing inventions"), a channel uploading thousands of videos. */
+export const rejectReason = (s: Source, blocked = BLOCKED): string => /podcast|interview|lecture|webinar|slideshow|slide show|presentation|reaction|compilation|top \d+|lyrics|music video|news\b|reupload/i.test(s.title) ? 'talking head / slideshow / compilation title'
+  : s.definition === 'sd' ? 'below HD'
+  : blocked.some(b => b.toLowerCase() === s.channel.trim().toLowerCase()) ? 'blocklisted channel (reuploads other people\'s footage as CC)'
+  : /\b(amazing|incredible|ingenious|genius|unbelievable|crazy|clever|coolest|smartest|best|satisfying|oddly)\b.{0,30}\b(inventions|gadgets|machines|tools|workers|ideas|tricks|moments|people|videos|clips)\b/i.test(s.title) ? 'listicle title (clips gathered from other channels)'
+  // a mill reposts several clips a day; shortcut: 5000 is a guess from the two known mills, tune when a real footage channel trips it
+  : (s.channelVideos ?? 0) > 5000 ? `channel has ${s.channelVideos} uploads (reupload mill?)` : '';
+
+/** Pure, after the shot list: other channels' watermarks / handles in the vision `logo` field, or a pile of unrelated scenes = not original footage. */
+export function notOriginal(shots: {desc: string; logo?: string}[], channel: string): string {
+  const own = channel.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const foreign = shots.map(s => (s.logo ?? '').trim()).filter(l => l && !(own && l.toLowerCase().replace(/[^a-z0-9]/g, '').includes(own)));
+  if (foreign.length >= Math.max(2, shots.length * 0.25)) return `other channels' watermarks in ${foreign.length} shots (${[...new Set(foreign)].slice(0, 3).join(', ')})`;
+  // compilation: neighbouring shots share almost no content words (same-place footage shares workers/canal/mold/...)
+  const words = (d: string) => new Set(d.toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !STOP.has(w)) ?? []);
+  const sets = shots.map(s => words(s.desc)), pairs = sets.slice(1).map((b, i) => { const a = sets[i], inter = [...a].filter(w => b.has(w)).length; return inter / Math.max(1, new Set([...a, ...b]).size); });
+  const unrelated = pairs.filter(j => j < 0.05).length;
+  return pairs.length >= 8 && unrelated / pairs.length > 0.6 ? `${unrelated}/${pairs.length} neighbouring shots unrelated (compilation?)` : '';
+}
+const STOP = new Set(['with', 'from', 'into', 'onto', 'that', 'this', 'their', 'there', 'while', 'near', 'over', 'under', 'visible', 'shows', 'showing', 'frame', 'scene', 'shot', 'slightly', 'appears', 'background', 'foreground', 'large', 'small', 'moves', 'moving', 'stands', 'other', 'another', 'which', 'then', 'they', 'some', 'side', 'left', 'right', 'center', 'view']);
 
 /** Pure: final rank = YouTube rank (views, outlier, raw-footage words) + the LLM's "would a scroller stop?" 0-10, weighted like 2 orders of views. */
 export const discoverRank = (s: Source, stop: number | undefined) => Math.round((s.score + ((stop ?? 5) - 5) * 0.6) * 100) / 100;
