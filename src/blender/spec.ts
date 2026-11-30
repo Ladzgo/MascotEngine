@@ -9,7 +9,7 @@ export const PARTS = ['box', 'plane', 'cylinder', 'cone', 'sphere', 'torus', 'he
 export const STAGE_PRESETS = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave'] as const;
 export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass', 'copper', 'paint_white', 'paint_blue', 'primer', 'section', 'plastic_yellow', 'rubber',
   'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry', 'hickory', 'forged', 'matte_alu', 'asphalt'] as const;
-export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'glow', 'cool', 'color', 'play'] as const;
+export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'loosen', 'glow', 'cool', 'color', 'play'] as const;
 
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
 const rgb = v3;
@@ -93,6 +93,8 @@ export const SpecAction = z.object({
   amount: z.number().optional(),
   axis: z.enum(['x', 'y', 'z']).optional(),
   turns: z.number().optional(),
+  /** loosen: max tilt in degrees of the precessing wobble (default 4) */
+  wobble: z.number().nonnegative().optional(),
   anim: z.string().optional(),
 });
 

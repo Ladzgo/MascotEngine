@@ -126,7 +126,8 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   smoke (volumetric column: `radius`, `length`, `density`, `color`), asset (`asset`: catalog name, `height`, `anim`: clip name),
   device (`device` phone|monitor|laptop, `screen`: PNG path shown emissive on the screen), desk (top at z=0), stanchion (`length`), rope (velvet,
   `length` span, `radius`), drawer, cable (tangle in `size`), pastry,
-  **stage** (somewhere to stand, see Stages), **hand** (stylised work glove gripping a handle of `radius` along local Z: palm +Y, fingers wrap round
+  **stage** (somewhere to stand, see Stages), **hand** (stylised work glove gripping a handle of `radius` along local Z; fingers = three tapered phalanges with knuckle bumps, middle
+  finger longest, a knuckle ridge on the back (one fat tube per finger read as "sausage fingers"): palm +Y, fingers wrap round
   the front -Y, thumb on top, cuff + sleeve forearm along +X of `length`; `color` glove, `sleeve`; with `holds: "<tool id>"` it is sized to the
   tool's handle, parented at its grip point (hammer, rivet_gun, torch, wrench, cylinder/nail/screw) and shown/hidden with it: the tool must come
   first in `objects`), wrench (open-end spanner along X), arrow (flat block arrow along +X in XY: `length`, `radius` = width, `thickness`),
@@ -147,7 +148,10 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   read by shading, not mirror highlights), asphalt (fine dark grain). `color` overrides the base colour.
 - **Actions** (window `at` = fraction of the beat, default [0.15, 0.85], eased): show, hide (instant), move (`to` or `by`), rotate (`to`/`by` degrees),
   scale (`to`), spin (`turns`, `axis`, optional `by` travel = unscrew), squash (`amount`: shorter in Z, fatter in XY), grow (from nothing along `axis`),
-  appear / vanish (scale pop), open (door swing, `amount` degrees), shake (`amount`, `axis`; ends where it started), glow / cool / color (per-object
+  appear / vanish (scale pop), open (door swing, `amount` degrees), shake (`amount`, `axis`; ends where it started),
+  loosen (a nail/screw/nut working loose: stick-slip creep along `by` (holds, then slips, faster towards the end), `turns` about `axis` tied to
+  the creep like a thread backing out, buzz of `amount` and a precessing tilt of `wobble` degrees that both grow; ends at rest exactly at `by`;
+  curve in `scripts/blender/motion.py`, self-check `python3 scripts/blender/motion.py`; the planner's slide_out / unscrew compile to it), glow / cool / color (per-object
   material keys), play (character clip `anim`, e.g. Man_Walk, Man_Punch, Idle).
 - **Cross-sections**: big parts (box/plane/mountain/tube/building) are cut in the shader (free per frame: the inside back faces are drawn as one flat
   cap); small parts get a live Manifold boolean (a true solid cap face in front of hole walls).

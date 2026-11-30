@@ -8,6 +8,8 @@ The spec format (parts, materials, actions) is documented in docs/BLENDER.md and
 """
 import bpy, bmesh, json, math, os, random, subprocess, sys
 from mathutils import Vector, Matrix, Euler
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import motion  # pure curves (scripts/blender/motion.py)
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 if len(argv) < 2:
@@ -800,15 +802,23 @@ def part_mesh(o):
     elif p == 'hand':  # stylised work glove gripping a handle of radius r along local Z at the origin: palm behind (+Y), fingers wrap
         # round the front (-Y, towards a yaw-0 camera), thumb over the top finger, cuff + sleeve forearm along +X (length L)
         gl = mat(o.get('material', 'rubber'), o.get('color', (0.85, 0.42, 0.06))); sl = mat('velvet', o.get('sleeve', (0.05, 0.08, 0.2)))
-        fr = r * 0.55; W = 8.6 * fr; R_ = r + fr * 0.95; PL = 3.2 * r
-        mb.sphere(gl, 1.0, T(PL * 0.42, r + fr * 0.9, 0) @ Matrix.Diagonal((PL * 0.78, fr * 1.25, W * 0.56, 1)), segs=32)          # palm / back of hand
-        for k in range(4):  # fingers (pinky at the bottom is shorter)
-            z = (k - 1.5) * 2.1 * fr; a1 = 320 if k else 290
-            pts = [(R_ * math.cos(math.radians(a)), R_ * math.sin(math.radians(a)), z) for a in range(115, a1 + 1, 15)]
-            mb.sweep(gl, pts, fr * (0.86 if k else 0.78), rsegs=12, r1=fr * 0.72)
-            mb.sphere(gl, fr * 0.74, T(*pts[-1]), segs=16); mb.sphere(gl, fr * 0.95, T(*pts[0]), segs=16)                     # tip, knuckle
-        tp = [(R_ * 1.02 * math.cos(math.radians(a)), R_ * 1.02 * math.sin(math.radians(a)), W / 2 - fr * 0.2 + fr * 0.4 * (a - 70) / -150) for a in range(70, -81, -15)]
-        mb.sweep(gl, tp, fr * 0.95, rsegs=12, r1=fr * 0.8); mb.sphere(gl, fr * 0.8, T(*tp[-1]), segs=16)                          # thumb
+        # fingers are three tapered phalanges with a knuckle bump at each joint (one fat tube per finger read as "sausage fingers")
+        fr = r * 0.46; W = 8.2 * fr; R_ = r + fr * 1.0; PL = 3.2 * r
+        mb.sphere(gl, 1.0, T(PL * 0.42, r + fr * 1.2, 0) @ Matrix.Diagonal((PL * 0.78, fr * 1.05, W * 0.54, 1)), segs=32)          # palm / back of hand
+        arc = lambda a, z, R=R_: (R * math.cos(math.radians(a)), R * math.sin(math.radians(a)), z)
+        for k, (a1, th) in enumerate([(296, 0.82), (322, 0.97), (330, 1.0), (318, 0.95)]):  # pinky (bottom) .. index (top): middle finger longest
+            z = (k - 1.5) * 1.95 * fr; a0 = 112; joints = [a0, a0 + (a1 - a0) * 0.45, a0 + (a1 - a0) * 0.75, a1]
+            rad = [fr * th * 1.08 * (1 - 0.22 * i / 3) for i in range(4)]                                                  # taper to the tip
+            for i in range(3):
+                A, B = joints[i], joints[i + 1]
+                mb.sweep(gl, [arc(A + (B - A) * j / 6, z) for j in range(7)], rad[i] * 0.95, rsegs=12, r1=rad[i + 1] * 0.9)
+            for i in (1, 2): mb.sphere(gl, rad[i] * 0.98, T(*arc(joints[i], z, R_ + rad[i] * 0.08)), segs=16)            # PIP / DIP knuckles
+            mb.sphere(gl, rad[3] * 0.86, T(*arc(a1, z)), segs=16)                                                               # finger tip
+            mb.sphere(gl, fr * th * 0.95, T(*arc(a0 - 14, z, R_ + fr * 0.75)), segs=16)                                          # MCP knuckle ridge on the back
+        tp = [(R_ * 1.02 * math.cos(math.radians(a)), R_ * 1.02 * math.sin(math.radians(a)), W / 2 - fr * 0.2 + fr * 0.5 * (a - 70) / -150) for a in range(70, -81, -10)]
+        h_ = len(tp) // 2
+        mb.sweep(gl, tp[:h_ + 1], fr * 1.05, rsegs=12, r1=fr * 0.9); mb.sweep(gl, tp[h_:], fr * 0.88, rsegs=12, r1=fr * 0.72)      # thumb, two phalanges
+        mb.sphere(gl, fr * 0.93, T(*tp[h_]), segs=16); mb.sphere(gl, fr * 0.72, T(*tp[-1]), segs=16)
         mb.cyl(gl, W * 0.45, fr * 2.4, T(PL * 1.1, r + fr * 0.7, 0) @ RY(90), r2=W * 0.5, segs=32)                                 # cuff
         mb.cyl(sl, W * 0.43, L, T(PL * 1.1 + fr * 1.2 + L / 2, r + fr * 0.7, 0) @ RY(90), r2=W * 0.5, segs=32)                       # sleeve
     elif p == 'wrench':  # open-end spanner along X (jaw at the origin opening to -X), r = jaw size
@@ -1203,6 +1213,13 @@ for b in spec['beats']:
                 if ax: d = Vector([d[i] if i == AXIS[ax] else 0 for i in range(3)]) * 2
                 st['loc'] = base + (d if f < f1 else Vector()); key_state(oid, f)
             st['loc'] = base; continue
+        if do == 'loosen':  # fastener vibrating loose: stick-slip axial creep `by` + `turns` about `axis`, growing buzz + wobble
+            i = AXIS[a.get('axis', 'z')]; base, r0 = Vector(st['loc']), Vector(st['rot']); by = Vector(a.get('by', (0, 0, 0)))
+            tilt_ax = [j for j in range(3) if j != i]
+            for k, (c, sp, tx, ty, jit) in enumerate(motion.loosen(f1 - f0 + 1, a.get('turns', 0), a.get('wobble', 4), a.get('amount', 0), rnd.randrange(1 << 30))):
+                r = Vector(r0); r[i] += sp; r[tilt_ax[0]] += math.radians(tx); r[tilt_ax[1]] += math.radians(ty)
+                st['loc'], st['rot'] = base + by * c + Vector(jit), r; key_state(oid, f0 + k)
+            continue
         key_state(oid, f0)
         if do == 'move': st['loc'] = Vector(a['to']) if 'to' in a else st['loc'] + Vector(a['by'])
         elif do == 'rotate': st['rot'] = Vector([math.radians(x) for x in a['to']]) if 'to' in a else st['rot'] + Vector([math.radians(x) for x in a['by']])

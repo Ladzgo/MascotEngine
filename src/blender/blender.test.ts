@@ -22,6 +22,11 @@ test('blender: the hand-written demo specs validate against the zod mirror of bu
   }
 });
 
+test('blender: loosen curve (scripts/blender/motion.py self-check: stick-slip creep, growing buzz, ends at rest)', async () => {
+  const {execFileSync} = await import('node:child_process');
+  assert.match(execFileSync('python3', ['-I', `${root}scripts/blender/motion.py`], {encoding: 'utf8'}), /motion ok/);
+});
+
 test('blender: spec rejects unknown ids, parts and reversed beats', () => {
   const base = {objects: [{id: 'a', part: 'box'}], beats: [{start: 0, end: 1, shot: {target: [0, 0, 0], dist: 3}}]};
   assert.ok(Spec.safeParse(base).success);

@@ -229,9 +229,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'hide': acts.push({id: oid, do: 'hide', at: [0.8, 0.85]}); break;
         case 'fall': acts.push({id: oid, do: 'move', by: [0, 0, r(-Math.max(ph * 6, 1.5))], at: [0.2, 0.8]}, {id: oid, do: 'rotate', by: [35, 0, 0], at: [0.2, 0.8]}); break;
         case 'lift': acts.push({id: oid, do: 'move', by: [0, 0, r(Math.max(ph, size * 0.6))], at: [0.15, 0.7]}); break;
-        case 'slide_out': acts.push({id: oid, do: 'move', by: [0, 0, r(ph * 0.7)], at: [0.15, 0.85]}, {id: oid, do: 'shake', amount: r(ph * 0.01), at: [0.1, 0.9]}); break;
+        case 'slide_out': acts.push({id: oid, do: 'loosen', by: [0, 0, r(ph * 0.7)], turns: 0.4, wobble: 6, amount: r(ph * 0.03), at: [0.1, 0.9]}); break;
         case 'spin': acts.push({id: oid, do: 'spin', turns: 2, at: [0.1, 0.9]}); break;
-        case 'unscrew': acts.push({id: oid, do: 'spin', turns: -3, by: [0, 0, r(ph * 0.5)], at: [0.1, 0.9]}); break;
+        case 'unscrew': acts.push({id: oid, do: 'loosen', turns: -3, by: [0, 0, r(ph * 0.5)], wobble: 3, amount: r(ph * 0.015), at: [0.1, 0.9]}); break;
         case 'squash': acts.push({id: oid, do: 'squash', amount: 0.4, at: [0.2, 0.8]}); break;
         case 'glow': acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
         case 'cool': acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
