@@ -1,0 +1,74 @@
+{
+  "id": "s3-damper",
+  "title": "The Giant Ball That Stops Skyscrapers",
+  "channel": "default",
+  "series": "how-things-work",
+  "seed": 0,
+  "scenes": [
+    {
+      "type": "talk",
+      "narration": "Why does Boston's Hancock Tower have a giant swinging ball?",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Wind pushes the tower's top way over.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The whole structure bends like a giant reed.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That shaking makes people feel really sick.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "Engineers added a massive silver sphere after it was done.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "It is the first tuned mass damper ever built.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "It swings against the wind to absorb energy.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "The shaking stops, and the tower stands firm.",
+      "emotion": "explaining",
+      "emphasis": []
+    },
+    {
+      "type": "talk",
+      "narration": "That's why your view stays steady, not shaky.",
+      "emotion": "explaining",
+      "emphasis": []
+    }
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Tuned_mass_damper"
+  ],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {
+    "format": "3d",
+    "shape": "fix_chain",
+    "cutSec": 0
+  }
+}
