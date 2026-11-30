@@ -1,6 +1,6 @@
 // Commentary Short end to end (docs/COMMENTARY.md): CC BY YouTube source -> download -> vision shot list -> script anchored to shots ->
 // tts -> direct -> per-beat 9:16 clips from the anchored shots -> render --final -> qa.
-// npm run commentary -- "<topic>" --id <id> [--query "<youtube search>"] [--force] [--script-only: stop after the script, the Studio queues the rest]
+// npm run commentary -- "<topic>" --id <id> [--query "<youtube search>"] [--force] [--script-only: stop after the script, the Studio queues the rest] [--source-only: pick + download the source, no vision]
 // Resumable: source.json, shotlist.json, episode.json, timings, decisions are reused when present (--force redoes the script and everything after).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,14 +84,18 @@ export async function clipsStep(id: string): Promise<void> {
   cutClips(id, list, src, file);
 }
 
-export async function commentary(topic: string, id: string, o: {query?: string; force?: boolean; scriptOnly?: boolean} = {}): Promise<void> {
+export async function commentary(topic: string, id: string, o: {query?: string; force?: boolean; scriptOnly?: boolean; sourceOnly?: boolean} = {}): Promise<void> {
   const dir = path.join(ROOT, 'episodes', id), log = (m: string) => console.error(m);
   fs.mkdirSync(dir, {recursive: true});
   const sf = path.join(dir, 'source.json'), lf = path.join(dir, 'shotlist.json');
   let src: Source | undefined, list: ShotList | undefined, file = '';
   try { src = JSON.parse(fs.readFileSync(sf, 'utf8')); } catch { /* not picked yet */ }
   console.log('DRAFT_PROGRESS 0/3 Finding a CC BY source video'); // Studio progress lines (studio/server.ts runDraft)
-  if (src) { file = download(src); console.log('DRAFT_PROGRESS 1/3 Listing the shots'); list = await shotList(file, src.videoId, lf, {log}); }
+  if (src) {
+    file = download(src); console.log('DRAFT_PROGRESS 1/3 Listing the shots'); list = await shotList(file, src.videoId, lf, {log});
+    const copied = notOriginal(list.shots, src.channel);
+    if (copied) throw new Error(`source ${src.url}: not original footage? ${copied}. Delete episodes/${id}/source.json + shotlist.json to pick another.`);
+  }
   else {
     const key = process.env.YOUTUBE_API_KEY?.trim();
     if (!key) throw new Error('YOUTUBE_API_KEY is missing in .env (free key, YouTube Data API v3)');
@@ -104,6 +108,8 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
       // cheap pre-check before minutes of vision: a static tripod / slideshow source has almost no luma change
       const {dur} = probe(file), pre = [0.2, 0.4, 0.6, 0.8].map(p => motionOf(file, dur * p, dur * p + 3));
       if (tooStatic(pre)) { log(`source: static footage (motion ${pre.join(', ')}), next`); continue; }
+      // --source-only: pick without the vision shot list (Blender busy); the next run lists the shots and re-checks notOriginal
+      if (o.sourceOnly) { fs.writeFileSync(sf, `${JSON.stringify(c, null, 2)}\n`); console.log(`[commentary] source: ${c.url} "${c.title}" by ${c.channel} -> ${sf}`); return; }
       console.log('DRAFT_PROGRESS 1/3 Listing the shots');
       const l = await shotList(file, c.videoId, lf, {log});
       const copied = notOriginal(l.shots, c.channel);
@@ -143,7 +149,7 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
 if (process.argv[1]?.endsWith('commentary/cli.ts')) {
   try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* .env optional */ }
   const {parseArgs} = await import('node:util');
-  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, query: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, 'script-only': {type: 'boolean'}}});
+  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, query: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, 'script-only': {type: 'boolean'}, 'source-only': {type: 'boolean'}}});
   if (v.check) { // gates on an existing (hand-edited) script: episode.json narration + lines.json shots/quotes; writes sentence.json + lines.json mute
     const dir = path.join(ROOT, 'episodes', v.check), ep = JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')), meta = JSON.parse(fs.readFileSync(path.join(dir, 'lines.json'), 'utf8'));
     const list: ShotList = JSON.parse(fs.readFileSync(path.join(dir, 'shotlist.json'), 'utf8'));
@@ -167,6 +173,6 @@ if (process.argv[1]?.endsWith('commentary/cli.ts')) {
     process.exit(r.issues.length ? 1 : 0);
   }
   const topic = positionals.join(' ').trim();
-  if (!topic || !v.id || !/^[a-z0-9-]+$/.test(v.id)) { console.error('Usage: npm run commentary -- "<topic>" --id <id> [--query "<youtube search>"] [--force] [--script-only]'); process.exit(2); }
-  commentary(topic, v.id, {query: v.query, force: v.force, scriptOnly: v['script-only']}).catch(e => { console.error((e as Error).message); process.exit(1); });
+  if (!topic || !v.id || !/^[a-z0-9-]+$/.test(v.id)) { console.error('Usage: npm run commentary -- "<topic>" --id <id> [--query "<youtube search>"] [--force] [--script-only] [--source-only]'); process.exit(2); }
+  commentary(topic, v.id, {query: v.query, force: v.force, scriptOnly: v['script-only'], sourceOnly: v['source-only']}).catch(e => { console.error((e as Error).message); process.exit(1); });
 }
