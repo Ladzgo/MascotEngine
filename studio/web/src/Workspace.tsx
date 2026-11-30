@@ -7,6 +7,7 @@ import {Inspector} from './Inspector';
 import {Player} from './Player';
 import {EnginePanel} from './EnginePanel';
 import {VideoEditor} from './VideoEditor';
+import {HookLab} from './HookLab';
 import {Publish} from './Publish';
 import {ScriptEditor} from './ScriptEditor';
 import {LinesEditor} from './LinesEditor';
@@ -260,6 +261,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
               {doc.style?.format === '3d' || doc.style?.format === 'commentary'
                 ? <LinesEditor id={doc.id} scenes={doc.scenes} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} meaning={data.meaning} onRun={s => void generate(s)} busy={blocked} />
                 : <ScriptEditor scenes={doc.scenes} decisions={data.decisions} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} onAdd={() => add('talk')} />}
+              {doc.scenes[0] && <HookLab id={doc.id} current={doc.scenes[0].narration} onUse={line => upd(0, {...doc.scenes[0], narration: line})} />}
               <ImportScript onImport={importScript} hasContent={doc.scenes.some(s => s.narration.trim() && s.narration !== 'New scene narration.')} />
               <StyleFields value={doc.style} onChange={style => commit({...doc, style})} />
             </div>

@@ -25,6 +25,7 @@ import {acquire, etaMs, laneOf, release} from './lanes.js';
 import {engineState} from '../src/engine/make.js';
 import {ledgerFor, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
+import {hookVariants} from '../src/hooks/hookLab.js';
 import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {fit3d} from '../src/draft/formatFit.js';
@@ -575,6 +576,13 @@ async function episodeDataApi(req: http.IncomingMessage, res: http.ServerRespons
     fs.mkdirSync(`${EPISODES}_trash/`, {recursive: true});
     fs.renameSync(d, `${EPISODES}_trash/${id}-${Date.now()}`);
     json(res, 200, {ok: true}); return true;
+  }
+  if (p[2] === 'hooks' && p.length === 3 && m === 'POST') { // hook lab: 5 scored first-line variants (one LLM call)
+    const ep = readJson<{title: string; scenes: {narration: string}[]; style?: {format?: string}}>(`${d}episode.json`);
+    if (!ep) throw new HttpError(404, 'Episode not found.');
+    const hooks = await hookVariants({title: ep.title, lines: ep.scenes.map(x => x.narration), format: ep.style?.format}, o => llmChat(o), STAGE_MODELS.draft);
+    if (!hooks.length) throw new HttpError(502, 'The model gave no usable hooks. Try again.');
+    json(res, 200, hooks); return true;
   }
   if (p[2] === 'pops' && p.length === 3 && m === 'POST') { // video editor: the auto pop-up word per beat for the given (unsaved) lines
     const b = await body(req, z.object({lines: z.array(z.object({narration: z.string().max(2000), emphasis: z.array(z.string().max(60)).max(20).default([])})).max(200)}));

@@ -165,3 +165,11 @@
 .eng-score{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;font-size:12px;align-items:baseline}
 .eng-score b{font-size:14px}
 .eng-score .lo{color:#d9482a}
+.hooklab{display:flex;flex-direction:column;gap:10px;padding:14px;margin-top:12px}
+.hl-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.hl-list li{border:1px solid var(--line,#8884);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.hl-list li.on{border-color:var(--ep,#2e6fdb)}
+.hl-top{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;opacity:.8}
+.hl-top .lo{color:#d9482a}
+.hl-line{margin:0;font-size:15px;font-weight:600}
+.hl-list p{margin:0}
