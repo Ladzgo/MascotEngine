@@ -20,7 +20,7 @@ test('planRun: skips fresh stages, reruns everything after the first stale one, 
   const stale = new Set(['visuals']);
   const runs = (from?: typeof STAGES[number]) => planRun(steps, from, s => !stale.has(s.name)).filter(r => r.run).map(r => r.step.name);
   assert.deepEqual(runs(), ['visuals', 'assemble', 'qa']);
-  assert.deepEqual(runs('voice'), ['voice', 'visuals', 'assemble', 'qa']);
+  assert.deepEqual(runs('voice'), ['voice', 'storyboard', 'visuals', 'assemble', 'qa']);
   stale.clear();
   assert.deepEqual(runs(), []);
   assert.deepEqual(runs('qa'), ['qa']);
@@ -31,7 +31,9 @@ test('tracks: format -> visuals command; the same five stages for every track', 
   assert.equal(trackOf('commentary'), 'commentary');
   assert.equal(trackOf(undefined), 'stock');
   const s = stages('no-such-episode', {force: true});
-  assert.deepEqual(s.find(x => x.name === 'visuals')!.cmds, [['tsx', 'src/pipeline/cli.ts', 'stock', 'no-such-episode']]);
+  // clip tracks choose their clips in the storyboard stage (then the stills); visuals is check-only
+  assert.deepEqual(s.find(x => x.name === 'storyboard')!.cmds, [['tsx', 'src/pipeline/cli.ts', 'stock', 'no-such-episode'], ['tsx', 'src/engine/storyboard.ts', 'no-such-episode']]);
+  assert.deepEqual(s.find(x => x.name === 'visuals')!.cmds, []);
   assert.ok(s.find(x => x.name === 'assemble')!.cmds[0].includes('--force'));
 });
 

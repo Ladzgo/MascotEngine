@@ -1,6 +1,6 @@
 // Engine v2 (docs/ENGINE.md): one run model for every format.
 // `npm run make -- <id> [--topic "<text>"] [--engine <tts>] [--from <stage>] [--plan] [--force]`
-// script -> voice (tts + direct) -> visuals (track: 3d = blender, commentary = clips, stock = stock) -> assemble (render --final) -> qa.
+// script -> voice (tts + direct) -> storyboard (a still per beat, human-approved) -> visuals (track: 3d = blender, commentary = clips, stock = stock) -> assemble (render --final) -> qa.
 // Every stage ends in a gate (build/gates.json); a stage starts only when the previous gate is ok (or forced) and fresh.
 // Resumable: a stage whose outputs are newer than its inputs is skipped, and its gate is re-checked only when stale or missing.
 import fs from 'node:fs';
@@ -8,10 +8,11 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {assembleCheck, qaCheck, scriptCheck, verdictFresh, visualsCheck, voiceCheck, type Check} from './checks.js';
 import {gateBlock, readGates, requireGate, writeGate, type Gate} from './gates.js';
+import {storyboardCheck} from './storyboard.js';
 import {TRACKS, trackOf, type TrackName} from './tracks.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
-export const STAGES = ['script', 'voice', 'visuals', 'assemble', 'qa'] as const;
+export const STAGES = ['script', 'voice', 'storyboard', 'visuals', 'assemble', 'qa'] as const;
 export type StageName = typeof STAGES[number];
 /** fresh: overrides the file-time rule (isFresh of outputs vs inputs) */
 export type Stage = {name: StageName; inputs: string[]; outputs: string[]; fresh?: () => boolean; cmds: string[][]; check: () => Check};
@@ -48,11 +49,14 @@ export function stages(id: string, o: Omit<MakeOpts, 'from' | 'plan' | 'log'> = 
   const cli = (...a: string[]) => ['tsx', 'src/pipeline/cli.ts', ...a, id];
   const vis = TRACKS[track].visuals(id, d, {force: o.force, scenes: ep.scenes?.length ?? 0});
   const draft = !fs.existsSync(epFile) && o.topic ? [TRACKS[track].draft(o.topic, id)] : [];
+  const sb = TRACKS[track].storyboard(id, d);
   return [
     // the one-sentence verdict (LLM, cached by script hash); comedy has no explainer takeaway to judge
     // fresh = episode.json exists and the verdict is for this script (by hash: a cached verdict keeps its old file time)
     {name: 'script', inputs: [], outputs: [epFile], fresh: () => fs.existsSync(epFile) && (comedy || verdictFresh(d)), cmds: [...draft, ...(comedy ? [] : [['tsx', 'scripts/qa/meaning.ts', id, '--sentence-only']])], check: () => scriptCheck(d)},
     {name: 'voice', inputs: [epFile, timings], outputs: [timings, decisions], cmds: [[...cli('tts'), '--engine', o.engine ?? 'auto'], [...cli('direct'), '--final']], check: () => voiceCheck(d)},
+    // a human approves one still per beat before the expensive visuals (gate: every beat approved)
+    {name: 'storyboard', inputs: sb.inputs, outputs: sb.outputs, cmds: sb.cmds, check: () => storyboardCheck(d)},
     {name: 'visuals', inputs: vis.inputs, outputs: vis.outputs, cmds: vis.cmds, check: () => visualsCheck(d, {track})},
     {name: 'assemble', inputs: [epFile, decisions, path.join(d, 'stock.json'), ...vis.outputs], outputs: [fin], cmds: [[...cli('render'), '--final', ...(o.force ? ['--force'] : [])]], check: () => assembleCheck(d)},
     {name: 'qa', inputs: [fin], outputs: [path.join(b, 'qa.json')], cmds: [['tsx', 'scripts/qa/qa.ts', id]], check: () => qaCheck(d)},

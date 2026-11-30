@@ -8,7 +8,7 @@ cg-flight came out as chaos while the morning bl-window was good. Causes found i
 
 ## Rules of v2
 1. **One run model for every format.** `npm run make -- <id>` = the same stages for every track:
-   `script → voice → visuals (track: blender | clips | stock) → assemble (direct + render) → qa`.
+   `script → voice → storyboard (a still per beat, human approval) → visuals (track: blender | clips | stock) → assemble (direct + render) → qa`.
    A track only supplies its `visuals` step and its gate. make3d / commentary / backfire become thin aliases.
 2. **Every stage ends in a gate.** The gate writes `build/gates.json` `{stage: {ok, at, inputsHash, problems[]}}`.
    The next stage refuses to start when the previous gate failed or its inputs changed since (stale). No "with notes" pass.
@@ -22,14 +22,15 @@ cg-flight came out as chaos while the morning bl-window was good. Causes found i
 5. **Studio = the same engine.** The Queue/Make video run the same stages, show each gate (ok / failed / forced) and the problems.
 
 ## How it runs (src/engine)
-`npm run make -- <id> [--topic "<text>"] [--engine <tts>] [--from script|voice|visuals|assemble|qa] [--plan] [--force]`
+`npm run make -- <id> [--topic "<text>"] [--engine <tts>] [--from script|voice|storyboard|visuals|assemble|qa] [--plan] [--force]`
 (`npm run make3d` = the same run for 3d episodes; old `--from` names map: draft=script, tts/direct=voice, blender=visuals, render=assemble.)
 
 | stage | runs | gate (src/engine/checks.ts) |
 |---|---|---|
 | script | drafter when episode.json is missing (track), `scripts/qa/meaning.ts --sentence-only` | verdict for this exact script (hash) passed; no stock phrases; every line with a number has a source (lines.json source/quote, else episode sources); truth checks (arithmetic, pronoun). Comedy (backfire_chain): no verdict needed, no number sources |
 | voice | `tts`, `direct --final` | timings + decisions for every scene, every scene has words, total 20-60 s |
-| visuals | 3d `src/blender/cli.ts`, commentary `cli.ts clips`, stock `cli.ts stock` | every beat clip in stock.json exists, covers its beat (3d/commentary), not blank/flat (signalstats YHIGH-YLOW < 12 in > 50 % of frames), not frozen (YDIF < 0.15 for >= 1.5 s); 3d: plan.json passes lintPlan |
+| storyboard | 3d: `src/blender/cli.ts --plan-only` (only when spec.json is missing), then `src/engine/storyboard.ts` = one Blender `--preview --still` call, a PNG at the middle of every beat (~10 s). commentary/stock: `cli.ts clips` / `cli.ts stock` (the clips are chosen here), then a frame of each beat's clip | `build/storyboard/storyboard.json` has a card for every beat of decisions.json, each still exists, every card `approved: true` |
+| visuals | 3d `src/blender/cli.ts`; commentary/stock: check only (clips were chosen in storyboard) | every beat clip in stock.json exists, covers its beat (3d/commentary), not blank/flat (signalstats YHIGH-YLOW < 12 in > 50 % of frames), not frozen (YDIF < 0.15 for >= 1.5 s); 3d: plan.json passes lintPlan |
 | assemble | `render --final` (refuses a failed visuals gate) | final render exists and is newer than decisions.json/stock.json |
 | qa | `scripts/qa/qa.ts` | qa.json measured on this final, after it, every check passes |
 
@@ -45,6 +46,20 @@ type StageState = {name: 'script' | 'voice' | 'visuals' | 'assemble' | 'qa'; run
 type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]; inputs?: string[]}
 ```
 Read-only and cheap (no ffmpeg, no LLM). To run: spawn `npm run make -- <id> [--from <stage>] [--force]` (stdout lines `[make] <stage>: ...`).
+
+### Storyboard (approval before the expensive visuals)
+`make` stops at the storyboard gate until a human has looked at every beat. Files: `build/storyboard/beat-NN.png` + `storyboard.json`:
+```ts
+import {listStoryboard, approveBeat, rejectBeat} from '../src/engine/storyboard.js';
+type Card = {beat: number /* 1-based */; still: string | null /* rel. to the episode dir; null = beat has no clip (stock: procedural), still needs a verdict */; approved: boolean | null; note: string; hash?: string};
+listStoryboard(id): {beats: Card[]} | null
+approveBeat(id, beat: number | 'all', note?): {beats: Card[]}
+rejectBeat(id, beat, note /* required */): {beats: Card[]}
+```
+CLI: `npm run storyboard -- <id>` (build stills) · `<id> list` · `<id> approve <n|all> [note]` · `<id> reject <n> <note>`.
+A verdict changes storyboard.json, so the gate goes stale and `make` re-checks it (no re-render). After a reject: fix the plan/clip
+(edit plan.json + `blender --recompile`, or swap the clip) and run `make` again; a rebuilt still keeps its verdict only when its hash
+is unchanged (3d: hash of the timed spec + second, since Cycles noise differs per run; clips: the PNG). `--force` passes unreviewed beats, recorded as forced.
 
 ## Lanes (agents)
 - A (engine core): `src/engine/**` (make.ts, tracks.ts, gates.ts + tests), `src/pipeline/cli.ts`, `src/pipeline/make3d.ts`, `scripts/qa/**`, `package.json` scripts.

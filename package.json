@@ -45,6 +45,7 @@
     "blender:assets": "tsx src/blender/assets.ts",
     "make": "tsx src/pipeline/cli.ts make",
     "make3d": "tsx src/pipeline/cli.ts make3d",
+    "storyboard": "tsx src/engine/storyboard.ts",
     "script3d": "tsx src/draft/script3d.ts",
     "topics:yt": "tsx src/draft/ytTopics.ts",
     "commentary": "tsx src/commentary/cli.ts",
