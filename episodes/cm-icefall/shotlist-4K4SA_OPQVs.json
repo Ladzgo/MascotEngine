@@ -1,0 +1,128 @@
+{
+ "videoId": "4K4SA_OPQVs",
+ "file": "../../assets/stock-cache/commentary/4K4SA_OPQVs/src.mp4",
+ "w": 1920,
+ "h": 1080,
+ "shots": [
+  {
+   "n": 1,
+   "start": 0,
+   "end": 3.46,
+   "desc": "Glacier calving event: ice breaks off massive wall into water, sending spray and debris into air.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 3.5
+  },
+  {
+   "n": 2,
+   "start": 3.46,
+   "end": 6.91,
+   "desc": "Glacier calving event: ice breaks off massive wall into water, sending spray. Metal pole in foreground.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 3
+  },
+  {
+   "n": 3,
+   "start": 10.37,
+   "end": 13.83,
+   "desc": "Glacier calving event: ice chunks fall into water. A metal pole stands in foreground. Ice floes drift on water.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 3.7
+  },
+  {
+   "n": 4,
+   "start": 17.28,
+   "end": 20.74,
+   "desc": "Glacier calving event: ice collapses into water, sending up a plume of spray and debris.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 9.2
+  },
+  {
+   "n": 5,
+   "start": 24.2,
+   "end": 27.65,
+   "desc": "Glacier calving event: ice chunks break off and crash into water, sending up spray. Ice wall dominates background.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 7.5
+  },
+  {
+   "n": 6,
+   "start": 31.11,
+   "end": 34.56,
+   "desc": "Glacier calving event: large ice chunks break off and crash into water, sending up spray. Ice wall dominates frame.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 3.7
+  },
+  {
+   "n": 7,
+   "start": 38.02,
+   "end": 41.48,
+   "desc": "Glacier calving event: ice breaks off massive wall into water, sending spray and debris. No visible movement beyond this.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 7.7
+  },
+  {
+   "n": 8,
+   "start": 41.48,
+   "end": 44.93,
+   "desc": "Glacier front with ice calving into water. Ice chunks fall and splash. Water surface has floating ice pieces.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 6.8
+  },
+  {
+   "n": 9,
+   "start": 48.39,
+   "end": 51.85,
+   "desc": "Glacier face with ice chunks floating in water. No visible movement or change between frames.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 14.6
+  },
+  {
+   "n": 10,
+   "start": 55.3,
+   "end": 58.76,
+   "desc": "Glacier front with ice chunks floating in water. No visible movement or change between frames.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 6
+  },
+  {
+   "n": 11,
+   "start": 62.22,
+   "end": 65.67,
+   "desc": "Glacier front with ice chunks floating in water. Mountains visible behind. Camera pans slightly right.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 17.6
+  },
+  {
+   "n": 12,
+   "start": 69.13,
+   "end": 72.59,
+   "desc": "Glacier front with icebergs in water, mountains behind. No visible movement or change between frames.",
+   "x": 0.5,
+   "text": false,
+   "quality": 7,
+   "motion": 11
+  }
+ ]
+}

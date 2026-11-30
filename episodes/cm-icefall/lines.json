@@ -1,0 +1,167 @@
+{
+  "note": "Single-subject --mix 3 (glacier calving, 3 clips approved by eye in source-review.json). The LLM draft reused shots and failed (mute 4, 78 words); hand-edited against the frames. Per line: the source shots it plays (shotlist.json) and the quote behind its claim.",
+  "topic": "glacier calving",
+  "footage": {
+    "videoId": "4K4SA_OPQVs",
+    "url": "https://www.youtube.com/watch?v=4K4SA_OPQVs",
+    "title": "Insane Calving Glacier Bay",
+    "channel": "Justin Charles",
+    "channelUrl": "https://www.youtube.com/channel/UCnBEr3ETTKcXCpDtNj5taaQ",
+    "license": "CC BY 3.0 (YouTube Creative Commons)",
+    "durSec": 77,
+    "views": 313,
+    "score": 2.66,
+    "definition": "hd",
+    "channelVideos": 2
+  },
+  "hooks": [
+    "What happens when a wall of ice this big lets go?",
+    "Why does this glacier keep throwing itself into the sea?",
+    "How much ice just crashed into that water?"
+  ],
+  "lines": [
+    {
+      "n": 1,
+      "shots": [
+        17
+      ],
+      "see": "Glacier calving event: ice chunk breaks off, crashes into water, creating splash and mist."
+    },
+    {
+      "n": 2,
+      "shots": [
+        1,
+        2
+      ],
+      "see": "Glacier calving event: ice breaks off massive wall into water, sending spray and debris into air. / Glacier calving event: ice breaks off massive wall into water, sending spray. Metal pole in foreground."
+    },
+    {
+      "n": 3,
+      "shots": [
+        4,
+        5
+      ],
+      "see": "Glacier calving event: ice collapses into water, sending up a plume of spray and debris. / Glacier calving event: ice chunks break off and crash into water, sending up spray. Ice wall dominates background.",
+      "source": "https://en.wikipedia.org/wiki/Ice_calving (Calving of glaciers is often accompanied by a loud cracking or booming sound before blocks of ice up to 60 metres (200 ft) high break loose and crash into the water.)",
+      "quote": "accompanied by a loud cracking or booming sound before blocks of ice"
+    },
+    {
+      "n": 4,
+      "shots": [
+        7,
+        8
+      ],
+      "see": "Glacier calving event: ice breaks off massive wall into water, sending spray and debris. No visible movement beyond this. / Glacier front with ice calving into water. Ice chunks fall and splash. Water surface has floating ice pieces.",
+      "source": "https://en.wikipedia.org/wiki/Ice_calving (Calving of glaciers is often accompanied by a loud cracking or booming sound before blocks of ice up to 60 metres (200 ft) high break loose and crash into the water.)",
+      "quote": "blocks of ice up to 60 metres (200 ft) high break loose"
+    },
+    {
+      "n": 5,
+      "shots": [
+        13,
+        14
+      ],
+      "see": "View from water looking at glacier front, ice floes drift. Mountains loom behind. Camera slightly pans right. / Glacier front with blue ice, dark water, and rocky background. Ice appears to calve slightly."
+    },
+    {
+      "n": 6,
+      "shots": [
+        15,
+        16
+      ],
+      "see": "Glacier calving event: large ice chunk breaks off, falling into water with splash and debris. / Glacier front with icebergs floating in water. No visible movement or change between frames."
+    },
+    {
+      "n": 7,
+      "shots": [
+        18,
+        19
+      ],
+      "see": "Glacier calving event: large ice chunk breaks off, crashes into water, creating splash and mist. / Glacier face with ice chunks calving into water. Ice texture and water surface details visible.",
+      "source": "https://en.wikipedia.org/wiki/Ice_calving (When a glacier calves, the mass of ice can produce 8 metres (26 ft) waves.)",
+      "quote": "the mass of ice can produce 8 metres (26 ft) waves"
+    },
+    {
+      "n": 8,
+      "shots": [
+        21,
+        22
+      ],
+      "see": "Glacier face with ice chunks calving into water. Icebergs float below. No visible movement between frames. / Glacier face with ice calving into water. Ice chunks break off and fall.",
+      "source": "https://en.wikipedia.org/wiki/Ice_calving (Many glaciers terminate at oceans or freshwater lakes which results naturally with the calving of large numbers of icebergs.)",
+      "quote": "glaciers terminate at oceans or freshwater lakes which results naturally with the calving"
+    },
+    {
+      "n": 9,
+      "shots": [
+        23,
+        24
+      ],
+      "see": "Glacier calving event: large ice chunks break off and crash into water, sending spray upward. Ice wall dominates frame. / Glacier face with ice chunks in water. No visible movement or change between frames."
+    },
+    {
+      "n": 10,
+      "shots": [
+        25,
+        26
+      ],
+      "see": "Glacier calving event: ice chunk breaks off, splashing water. Ice wall dominates frame, dark mountains behind. / Glacier calving event: large ice chunk breaks off, crashes into water, creating splash. Mountains in background."
+    },
+    {
+      "n": 11,
+      "shots": [
+        27,
+        28
+      ],
+      "see": "Glacier calving event: ice chunks break off massive blue-white glacier into dark water, sending up spray. Mountains loom behind under cloudy sky. / Glacier calving event: large ice chunk breaks off, crashing into water, sending up spray. Mountains and clouds in background.",
+      "source": "https://en.wikipedia.org/wiki/Ice_calving (The calving event lasted for 75 minutes, during which time the glacier retreated a full mile across a calving face three miles (five kilometers) wide.)",
+      "quote": "The calving event lasted for 75 minutes"
+    },
+    {
+      "n": 12,
+      "shots": [
+        29,
+        30
+      ],
+      "see": "Glacier calving event: ice breaks off, crashing into water, sending up spray. Mountains and clouds in background. / Glacier calving event: ice breaks off, crashing into water, sending up spray. Mountains loom behind under cloudy sky.",
+      "source": "https://en.wikipedia.org/wiki/Ice_calving (The calving event lasted for 75 minutes, during which time the glacier retreated a full mile across a calving face three miles (five kilometers) wide.)",
+      "quote": "during which time the glacier retreated a full mile"
+    },
+    {
+      "n": 13,
+      "shots": [
+        31,
+        32
+      ],
+      "see": "Glacier calving event: ice chunks break off and crash into water, sending spray upward. Mountains loom behind under cloudy sky. / Glacier front with ice calving into water, mountains behind under cloudy sky. Ice chunks fall and splash."
+    }
+  ],
+  "mute": {
+    "score": 7,
+    "ok": true,
+    "story": "Glacier calving events shown through multiple shots of ice chunks breaking off and crashing into water, with mountains in the background.",
+    "invisible": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "why": "The shots show ice calving but not the specific details mentioned in the script like the crack, waves, or the distance the glacier pulls back.",
+    "model": "ollama:qwen2.5:7b",
+    "scores": [
+      7,
+      7,
+      7
+    ],
+    "hash": "fc2598f881a6"
+  },
+  "openIssues": []
+}

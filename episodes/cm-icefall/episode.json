@@ -1,0 +1,32 @@
+{
+  "id": "cm-icefall",
+  "title": "When a Wall of Ice Lets Go",
+  "channel": "how-it-works",
+  "series": "how-things-work",
+  "seed": 0,
+  "scenes": [
+    {"type": "talk", "narration": "What happens when a wall of ice this big lets go?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Watch the front of this glacier start to crack.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "First comes a loud crack, then the whole block drops.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Those blocks can stand up to 60 metres tall.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Now watch a second glacier wake up.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "One chunk breaks loose and the water explodes upward.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "When it hits, it can push out waves 8 metres high.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "It happens because the glacier ends right in the water.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Again and again, fresh ice tumbles into the bay.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "And then this whole corner gives way.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The record? One glacier calved for 75 straight minutes.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "In that time, its whole front pulled back a mile.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So when ice meets water, the wall always lets go.", "emotion": "explaining", "emphasis": []}
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Ice_calving",
+    "https://www.youtube.com/watch?v=4K4SA_OPQVs",
+    "https://www.youtube.com/watch?v=66UJokOk4UE",
+    "https://www.youtube.com/watch?v=05NFymt2oDY"
+  ],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {"format": "commentary", "shape": "commentary", "captions": "word", "cutSec": 1.2}
+}

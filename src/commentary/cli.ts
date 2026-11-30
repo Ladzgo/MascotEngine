@@ -141,7 +141,8 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
       try { f = download(c); } catch (e) { log(`source: ${(e as Error).message.slice(0, 160)}`); continue; }
       // cheap pre-check before any vision: a static tripod / slideshow source has almost no luma change
       const {dur} = probe(f), pre = [0.2, 0.4, 0.6, 0.8].map(p => motionOf(f, dur * p, dur * p + 3));
-      if (tooStatic(pre)) { log(`source: static footage (motion ${pre.join(', ')}), next`); continue; }
+      // a calving clip is a still wall, then one burst: a human approval overrides the 4-point sample
+      if (tooStatic(pre) && rv[c.videoId] !== 'approved') { log(`source: static footage (motion ${pre.join(', ')}), next`); continue; }
       pool.push({src: c, file: f, motion: pre});
     }
     if (o.sourceOnly) { fs.writeFileSync(cf, `${JSON.stringify(pool.map(p => p.src), null, 2)}\n`); console.log(`[commentary] ${pool.length} candidates -> ${cf}${pool.map(p => `\n  ${p.src.url} "${p.src.title}" by ${p.src.channel}`).join('')}`); return; }
