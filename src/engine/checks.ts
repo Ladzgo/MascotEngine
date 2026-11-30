@@ -187,13 +187,32 @@ export function voiceCheck(epDir: string, o: {minSec?: number; maxSec?: number} 
 const mtime = (f: string) => fs.statSync(f, {throwIfNoEntry: false})?.mtimeMs;
 export const finalFile = (epDir: string) => path.join(epDir, 'build', `${path.basename(path.resolve(epDir))}-final.mp4`);
 
-/** Assemble gate: the final render exists and is newer than the timeline and the clips list it was made from. */
+const CAPTION_CHECKER = path.join(ROOT, '.agents/skills/caption-styling/scripts/check_captions.py');
+/** Caption cues (the .srt render.ts writes = the cues on screen): Shorts <= 3 words per cue, then the caption-styling checker (line length,
+ *  reading speed, overlap). Shorts cues follow the voice word by word (punchy captions, not subtitles): min 0.2 s on screen, 25 chars/s
+ *  (~4.4 words/s comedy pace). Safe zones and contrast are fixed by the layout (SHORTS_SAFE, outlined/boxed type), not readable from an .srt. */
+export function captionProblems(srt: string, short: boolean): string[] {
+  if (!fs.existsSync(srt)) return [`${path.basename(srt)} missing: run render --final`];
+  const out: string[] = [];
+  if (short) fs.readFileSync(srt, 'utf8').split(/\r?\n\s*\r?\n/).forEach((b, i) => {
+    const text = b.split(/\r?\n/).slice(2).join(' ').trim(), n = text ? text.split(/\s+/).length : 0;
+    if (n > 3) out.push(`captions: cue ${i + 1} has ${n} words, Shorts max 3 ("${text}")`);
+  });
+  const args = short ? ['--min-dur', '0.2', '--max-cps', '25'] : ['--min-dur', '0.5', '--max-chars', '42'];
+  const r = spawnSync('python3', [CAPTION_CHECKER, srt, '--json', ...args], {encoding: 'utf8'});
+  if (r.status === 2 || r.error) return [...out, `captions: checker failed: ${(r.stderr || String(r.error)).trim()}`];
+  const f = (JSON.parse(r.stdout || '{}').findings ?? []) as {cue: number; level: string; rule: string; message: string}[];
+  return [...out, ...f.filter(x => x.level === 'error').map(x => `captions: cue ${x.cue} ${x.rule}: ${x.message}`)];
+}
+
+/** Assemble gate: the final render exists and is newer than the timeline and the clips list it was made from; its captions pass captionProblems. */
 export function assembleCheck(epDir: string): Check {
-  const fin = finalFile(epDir), inputs = [fin, path.join(epDir, 'build', 'decisions.json'), path.join(epDir, 'stock.json')];
+  const fin = finalFile(epDir), srt = fin.replace(/-final\.mp4$/, '.srt'), inputs = [fin, path.join(epDir, 'build', 'decisions.json'), path.join(epDir, 'stock.json'), srt];
   const t = mtime(fin);
   if (t === undefined) return {problems: [`${path.basename(fin)} missing: run render --final`], inputs};
-  const older = inputs.slice(1).filter(f => (mtime(f) ?? 0) > t).map(f => path.basename(f));
-  return {problems: older.length ? [`final render is older than ${older.join(', ')}: re-render`] : [], inputs};
+  const older = inputs.slice(1, 3).filter(f => (mtime(f) ?? 0) > t).map(f => path.basename(f));
+  const short = readJson<{format?: string}>(path.join(epDir, 'episode.json'))?.format === 'short';
+  return {problems: [...(older.length ? [`final render is older than ${older.join(', ')}: re-render`] : []), ...captionProblems(srt, short)], inputs};
 }
 
 /** QA gate: build/qa.json from scripts/qa/qa.ts, measured on this final render after it was made, with every check passing. */

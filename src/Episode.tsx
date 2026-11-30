@@ -6,15 +6,15 @@ import type {Timings} from './pipeline/tts';
 import {ActingContext, type CharacterAssets} from './character/Mascot';
 import {BoilDefs} from './fx/boil';
 import {Paper} from './fx/paper';
-import {Captions, buildPhrases, captionLayout, type CaptionWord} from './fx/captions';
+import {Captions, captionLayout, type CaptionWord} from './fx/captions';
 import {TRANSITION_FRAMES, TransitionLayer} from './fx/transitions';
 import {SceneView} from './scenes/SceneView';
 import {ChapterTag, SourceCard} from './fx/overlays';
 import {Camera, Living, ProgressBar, Vignette} from './fx/life';
 import {FullBleedScene, is3d, topBusy} from './fullbleed/FullBleedScene';
-import {isFootageLed, planEpisode} from './fullbleed/episodePlan';
+import {planEpisode} from './fullbleed/episodePlan';
 import {fbCuts} from './fullbleed/cuts';
-import {PopCaptions, PunchCaptions, RevealCaptions, SentenceCaptions, Stickers, buildPunchPhrases, buildSentencePhrases} from './fx/punch';
+import {PopCaptions, PunchCaptions, RevealCaptions, SentenceCaptions, Stickers, episodeCaptions} from './fx/punch';
 import {stickerAt} from './fx/sticker';
 import {DISPLAY, INK, SANS, loadFonts, easeOut, spring, clamp} from './theme';
 
@@ -65,13 +65,8 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   // scene.stockCredit is injected by render.ts from stock.json; keyed by file so a re-cropped beat credits the clip it shows
   const credits = useMemo(() => Object.fromEntries(episode.scenes.flatMap(s => { const x = s as {stockCredit?: string; stockExtras?: {file: string; credit?: string}[]}; return [...(s.stockFile && x.stockCredit ? [[s.stockFile, x.stockCredit]] : []), ...(x.stockExtras ?? []).filter(e => e.credit).map(e => [e.file, e.credit])]; })), [episode]);
   const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan).map((k, i) => (is3d(episode.scenes[i].stockFile) ? 'cut' : k)) : []), [fullbleed, episode, fbPlan]);
-  // caption mode: Episode.style.captions, else one word per cue on a footage-led Short and 2-4 word phrases otherwise
-  const capMode: string = episode.style?.captions ?? (episode.style?.format === '3d' ? 'sentence' : undefined) ?? (height > width && isFootageLed(episode.scenes) ? 'word' : 'phrase');
-  const phrases = useMemo(() => {
-    const sw = decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end})));
-    // footage-led Short = footage-commentary look: one word per cue (docs/VISUAL-BAR.md reference set 2)
-    return fullbleed ? (capMode === 'sentence' || capMode === 'reveal' ? buildSentencePhrases(sw) : buildPunchPhrases(sw, capMode === 'word' || capMode === 'pop' ? 1 : 4)) : buildPhrases(sw);
-  }, [decisions, sceneWordsRel, fullbleed, capMode]);
+  // caption mode + cues: shared with render.ts (.srt), footage-led Short = one word per cue (docs/VISUAL-BAR.md reference set 2), Shorts <= 3 words
+  const {mode: capMode, phrases} = useMemo(() => episodeCaptions(episode, decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end}))), height > width), [episode, decisions, sceneWordsRel, width, height]);
   const popKeys = useMemo(() => new Set(episode.scenes.flatMap(s => s.emphasis.map(e => e.toLowerCase().replace(/[^a-z0-9']/g, '')))), [episode]);
   const stickers = useMemo(() => episode.scenes.flatMap((s, i) => (s.sticker ? [{text: s.sticker.text, start: decisions.scenes[i].startSec + stickerAt(sceneWordsRel[i], s.sticker.at, decisions.scenes[i].speechStart)}] : [])), [episode, decisions, sceneWordsRel]);
 

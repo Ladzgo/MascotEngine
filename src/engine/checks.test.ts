@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {assembleCheck, clipProblems, clipStats, finalFile, parseStats, qaCheck, scriptCheck, visualsCheck, voiceCheck} from './checks.js';
+import {assembleCheck, captionProblems, clipProblems, clipStats, finalFile, parseStats, qaCheck, scriptCheck, visualsCheck, voiceCheck} from './checks.js';
 import {scriptHash} from '../draft/meaning.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'checks-'));
@@ -136,6 +136,8 @@ test('assembleCheck + qaCheck: final newer than its inputs, qa.json on this fina
   assert.match(assembleCheck(d).problems.join(), /older than stock\.json/);
   const soon = new Date(Date.now() + 60000);
   fs.utimesSync(fin, soon, soon);
+  assert.match(assembleCheck(d).problems.join(), /a1\.srt missing/);
+  fs.writeFileSync(path.join(d, 'build/a1.srt'), '1\n00:00:00,000 --> 00:00:01,000\nHello friend\n');
   assert.deepEqual(assembleCheck(d).problems, []);
   assert.match(qaCheck(d).problems.join(), /qa\.json missing/);
   fs.writeFileSync(qf, JSON.stringify({ok: false, file: fin, checks: [{name: 'pace', ok: false, value: '150 wpm'}, {name: 'loud', ok: true, value: ''}]}));
@@ -143,4 +145,15 @@ test('assembleCheck + qaCheck: final newer than its inputs, qa.json on this fina
   assert.deepEqual(qaCheck(d).problems, ['pace: 150 wpm']);
   fs.utimesSync(qf, past, past);
   assert.match(qaCheck(d).problems.join(), /older than the final/);
+});
+
+test('captionProblems: Shorts <= 3 words per cue + the caption-styling checker on the .srt', () => {
+  const srt = path.join(tmp, 'c.srt');
+  fs.writeFileSync(srt, '1\n00:00:00,000 --> 00:00:00,300\nWATCH THIS\n\n2\n00:00:00,300 --> 00:00:01,500\nfour words on screen\n\n3\n00:00:01,400 --> 00:00:02,000\noverlap\n');
+  const p = captionProblems(srt, true);
+  assert.equal(p.filter(x => /Shorts max 3/.test(x)).length, 1, p.join('\n'));
+  assert.ok(p.some(x => /cue 2 overlap/.test(x)), p.join('\n'));
+  assert.ok(!p.some(x => /cue 1 too-short/.test(x)), 'a 0.3 s punch cue is fine on Shorts');
+  assert.ok(captionProblems(srt, false).some(x => /cue 1 too-short/.test(x)), 'wide subtitles stay >= 0.5 s');
+  assert.match(captionProblems(path.join(tmp, 'none.srt'), true).join(), /missing/);
 });

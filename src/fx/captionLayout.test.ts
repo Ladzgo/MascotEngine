@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {SHORTS_SAFE, captionLayout} from './captions.js';
+import {SHORTS_CUE_WORDS, episodeCaptions} from './punch.js';
 import {CaptionPrefs} from '../schema.js';
 import {Channel} from '../channel/channel.js';
 
@@ -16,6 +17,18 @@ test('shorts: captions never enter the Shorts UI zones, whatever the preset asks
     if (position === 'bottom') assert.ok(l.offset >= SHORTS_SAFE.bottom);
     if (position === 'top') assert.ok(l.offset >= SHORTS_SAFE.top);
   }
+});
+
+test('episodeCaptions: every mode keeps a vertical Short at <= 3 words per cue; wide keeps its longer cues', () => {
+  const text = 'This tiny rivet holds the whole wing together, and nobody ever looks at it twice.';
+  const sw = [text.split(' ').map((w, i) => ({w, start: i * 0.3, end: i * 0.3 + 0.25}))];
+  for (const captions of ['word', 'phrase', 'sentence', 'reveal', 'pop', undefined] as const) {
+    const ep = {look: 'fullbleed', style: {captions, format: captions ? 'footage' : '3d'}, scenes: [{}]} as never;
+    const v = episodeCaptions(ep, sw, true).phrases;
+    assert.ok(v.every(p => p.words.length <= SHORTS_CUE_WORDS), `${captions}: ${v.map(p => p.words.length)}`);
+    assert.equal(v.flatMap(p => p.words).length, sw[0].length, 'no word dropped');
+  }
+  assert.ok(episodeCaptions({look: 'fullbleed', style: {format: '3d'}, scenes: [{}]} as never, sw, false).phrases.some(p => p.words.length > 3));
 });
 
 test('preset: size and highlight round-trip through the channel schema; bad values rejected', () => {

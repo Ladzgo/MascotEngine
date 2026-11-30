@@ -1,7 +1,20 @@
 import React from 'react';
 import {DISPLAY, SANS, clamp, easeOut, spring} from '../theme';
-import {isFunctionWord, type CaptionWord, type Phrase} from './captions';
+import {buildPhrases, isFunctionWord, type CaptionWord, type Phrase} from './captions';
 import {numeralize} from '../pipeline/speech';
+import {isFootageLed} from '../fullbleed/episodePlan';
+import type {Episode} from '../schema';
+
+/** Shorts: at most this many words on screen per cue (caption-styling, punchy short-form captions). */
+export const SHORTS_CUE_WORDS = 3;
+/** The cues an Episode shows (Episode.tsx) and render.ts writes to the .srt, so the assemble gate checks what is on screen.
+ *  Mode: style.captions, else sentence on 3d, one word on a footage-led Short, phrases otherwise; a vertical video caps a cue at 3 words. */
+export function episodeCaptions(ep: Pick<Episode, 'look' | 'style' | 'scenes'>, sw: CaptionWord[][], vertical: boolean): {mode: string; phrases: Phrase[]} {
+  const mode: string = ep.style?.captions ?? (ep.style?.format === '3d' ? 'sentence' : undefined) ?? (vertical && isFootageLed(ep.scenes) ? 'word' : 'phrase');
+  const one = mode === 'word' || mode === 'pop', sentence = mode === 'sentence' || mode === 'reveal';
+  if (vertical) return {mode, phrases: sentence ? buildSentencePhrases(sw, SHORTS_CUE_WORDS) : buildPunchPhrases(sw, one ? 1 : SHORTS_CUE_WORDS)};
+  return {mode, phrases: ep.look !== 'fullbleed' ? buildPhrases(sw) : sentence ? buildSentencePhrases(sw) : buildPunchPhrases(sw, one ? 1 : 4)};
+}
 
 /** 'punch' caption preset: 2-3 words at a time, centred in the lower third, heavy white type with a black outline, current keyword yellow. */
 const NUM = /^(\d[\d,.]*%?|\$\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|half|twenty-\w+)$/i;
@@ -58,7 +71,7 @@ function chunkClause(c: CaptionWord[], maxWords: number): CaptionWord[][] {
   const low = (k: number) => bare(c[k].w).toLowerCase();
   const glued = (k: number) => NUM.test(bare(c[k].w)) && (UNIT.test(bare(c[k + 1].w)) || NUM.test(bare(c[k + 1].w)));
   const best = [0, ...c.map(() => Infinity)], from = c.map(() => 0).concat(0);
-  for (let e = 1; e <= c.length; e++) for (let n = 1; n <= Math.min(4, e); n++) {
+  for (let e = 1; e <= c.length; e++) for (let n = 1; n <= Math.min(maxWords, e); n++) {
     const s = e - n, chars = c.slice(s, e).reduce((x, w) => x + bare(w.w).length, 0);
     let cost = 1 + (n === 1 && c.length > 1 ? 4 : n === 4 ? 0.3 : 0) + Math.max(0, chars - 18) * 0.5; // 1 per chunk: fewer, fuller chunks win ties
     if (e < c.length) cost += (glued(e - 1) ? 20 : 0) + (DANGLING.has(low(e - 1)) ? 8 : 0) + (low(e) === 'of' ? 2 : 0) - (STARTERS.has(low(e)) || (/^\w{3,}ly$/.test(low(e)) && !/^(daily|weekly|monthly|yearly|early|only|likely|family|friendly|costly)$/.test(low(e))) ? 1 : 0); // adverbs open a unit too ("QUIETLY EATS")

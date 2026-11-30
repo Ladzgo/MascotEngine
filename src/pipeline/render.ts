@@ -8,7 +8,8 @@ import {episodeDir, loadEpisode, parseDecisions, type Episode} from '../schema.j
 import type {Timings} from './tts.js';
 import type {EpisodeDecisions} from '../director/types.js';
 import type {CharacterAssets} from '../character/Mascot.js';
-import {buildPhrases, toSrt} from '../fx/captions.js';
+import {toSrt} from '../fx/captions.js';
+import {episodeCaptions} from '../fx/punch.js';
 import {mixAudio} from './audio.js';
 import {chromiumTuning} from './renderOpts.js';
 import {chunkKeys, chunkRanges, codeHash, sceneFilesSig} from './renderCache.js';
@@ -134,10 +135,10 @@ export async function render(idArg: string, mode: 'preview' | 'final') {
   const out = `${dir}build/${ep.id}-${mode}.mp4`;
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', out]);
 
-  // captions as .srt
-  const phrases = buildPhrases(decisions.scenes.map((d, i) => timings.scenes[i].words.map(w => ({
+  // captions as .srt: the same cues the video shows (the assemble gate checks this file)
+  const {phrases} = episodeCaptions(ep, decisions.scenes.map((d, i) => timings.scenes[i].words.map(w => ({
     w: w.w, start: d.startSec + w.start - timings.scenes[i].start + d.speechStart, end: d.startSec + w.end - timings.scenes[i].start + d.speechStart,
-  }))));
+  }))), comp.height > comp.width);
   fs.writeFileSync(`${dir}build/${ep.id}.srt`, toSrt(phrases));
   // CC BY / BY-SA footage (Wikimedia Commons) must be credited wherever the video goes: a paste-ready file next to the render (the publish pack adds the same lines to the description)
   const credits = creditLines(readStock(dir).items);
