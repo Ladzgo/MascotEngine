@@ -42,7 +42,7 @@ export function Player({data, v, onGenerate, busy, seek}: {data: EpisodeData; v:
           </>
         )}
       </div>
-      <div className="stage">
+      <div className={`stage${data.episode.format === 'short' && active !== 'shorts' ? ' vertical' : ''}`}>
         {active === 'shorts' ? (
           <div className="shorts">
             {data.shorts.map(f => (

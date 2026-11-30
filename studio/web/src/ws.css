@@ -78,3 +78,36 @@
   .stp-act { margin-left: 0; width: 100%; justify-content: stretch; } .stp-act .btn { flex: 1; } .stp-act .hint { text-align: left; max-width: none; }
   .ws .track { position: static; }
 }
+
+/* ---------- VHS-deck restyle: tape-counter stepper, vertical player for Shorts, hairline inspector ---------- */
+.ws-head .title { font: 400 var(--t-3xl)/1.05 var(--display); letter-spacing: -.01em; white-space: normal; text-wrap: balance; }
+.ep-swatch { width: 8px; height: 8px; border-radius: 50%; }
+.stepper { border-bottom: 1px dashed var(--line-2); padding-block: var(--s2) var(--s3); }
+.stepper ol { gap: 0; } .stepper li + li::before { display: none; }
+.stp { height: 52px; border: 0; border-radius: 0; background: none; border-bottom: 2px solid var(--line); padding: 0 var(--s3) 0 0; font: 500 var(--t-sm) var(--sans); transition: border-color .3s var(--ease); }
+.stp:hover { background: none; border-bottom-color: var(--line-3); }
+.stp-n { border: 0; width: auto; height: auto; border-radius: 0; font: 500 11px var(--mono); color: var(--muted); background: none !important; }
+.stp-s { font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: -.02em; }
+.stp.done { border-bottom-color: var(--ok); } .stp.done .stp-n { color: var(--ok); background: none; border: 0; }
+.stp[aria-current='step'] { background: none; box-shadow: none; border-color: transparent; border-bottom-color: var(--text); }
+.stp[aria-current='step'] .stp-l { color: var(--text); } .stp[aria-current='step'] .stp-n { color: var(--text); }
+.stp.running { border-bottom-color: var(--accent); animation: blink 1.2s steps(2) infinite; }
+.stp.stale { border-bottom-color: var(--warn); } .stp.failed { border-bottom-color: var(--err); }
+.player { border: 0; background: none; box-shadow: none; }
+.player .tabs { padding: 0; border-bottom: 1px solid var(--line); }
+.player .stage { border-radius: var(--r2); background: #000; }
+.player .stage.vertical { aspect-ratio: auto; height: min(68vh, 760px); max-height: none; }
+.player .stage.vertical .video { width: auto; height: min(68vh, 760px); max-width: 100%; }
+.ws-side { border: 0; background: none; border-left: 1px solid var(--line); padding-left: var(--s4); border-radius: 0; }
+.ws-side .panel, .ws-side fieldset { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding-left: 0; padding-right: 0; box-shadow: none; }
+.ws-side legend { padding: 0; }
+.board { border: 0; background: none; box-shadow: none; padding: var(--s4) 0 0; border-top: 1px dashed var(--line-2); border-radius: 0; }
+.board-head h2 { font: 500 11.5px var(--mono); text-transform: uppercase; letter-spacing: -.02em; color: var(--muted); }
+.card { border-radius: 3px; background: linear-gradient(180deg, var(--bg-2), var(--bg)); border-color: var(--line); border-left: 6px solid var(--line-2); }
+.card[aria-pressed='true'] { border-color: var(--text); border-left-color: var(--accent); background: var(--bg-2); box-shadow: none; }
+.card-top { font: 500 10.5px var(--mono); text-transform: uppercase; }
+.n { background: none; font: 500 11px var(--mono); color: var(--text); padding: 0; min-width: 0; }
+.chips i { font: 500 10px var(--mono); text-transform: uppercase; background: none; border: 1px solid var(--line); }
+.se-list { border: 0; border-top: 1px solid var(--line-2); border-radius: 0; background: none; box-shadow: none; }
+.se-row { padding-inline: 0; } .se-row.on { background: none; box-shadow: inset 2px 0 0 var(--accent); padding-left: var(--s3); }
+.se-gut { font: 500 10.5px var(--mono); text-transform: uppercase; }

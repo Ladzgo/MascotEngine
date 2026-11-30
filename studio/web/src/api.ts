@@ -8,7 +8,7 @@ export type Scene = {
   left?: {title: string; value: string}; right?: {title: string; value: string};
   items?: string[]; events?: {when: string; what: string}[]; before?: {title: string; value: string}; after?: {title: string; value: string}; quote?: {text: string; by?: string};
 };
-export type EpisodeDoc = {id: string; channel?: string; title: string; series: string; seed: number; scenes: Scene[]; sources: string[]; disclaimer: boolean; style?: StyleProfile};
+export type EpisodeDoc = {id: string; channel?: string; format?: 'short' | 'wide'; title: string; series: string; seed: number; scenes: Scene[]; sources: string[]; disclaimer: boolean; style?: StyleProfile};
 export type SceneDecision = {index: number; type: string; layout: string; pose: string; camera: string; transition: string; startSec: number; durSec: number};
 export type Decisions = {accent: string; background: string; captionStyle: string; intro: string; music: {mood: string}; totalSec: number; scenes: SceneDecision[]};
 export type Summary = {status?: {state: 'draft' | 'scheduled' | 'published'}; archived?: boolean; channel: string; stale: {preview: boolean; final: boolean}; id: string; title: string; scenes: number; accent: string | null; totalSec: number | null; stages: {voice: boolean; direct: boolean; preview: boolean; final: boolean; shorts: number}};
