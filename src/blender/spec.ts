@@ -133,6 +133,8 @@ export const Shot = z.object({
   orbit: z.number().optional(), drift: z.number().optional(), rise: z.number().optional(), roll: z.number().optional(),
   /** camera jitter (fraction of dist): the whole picture vibrates */
   shake: z.number().nonnegative().optional(),
+  /** aperture for this shot (depth of field; blended across glides), default the spec's fstop */
+  fstop: z.number().positive().optional(),
 });
 
 export const SpecBeat = z.object({

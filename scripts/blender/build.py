@@ -1632,14 +1632,14 @@ def pose(shot, u):
     tg = Vector(shot['target']); d = shot['dist'] * (1 - shot.get('drift', 0.08) * u)
     yaw = math.radians(shot.get('yaw', 0) + shot.get('orbit', 6) * u); pit = math.radians(shot.get('pitch', 10) + shot.get('rise', 0) * u)
     if shot.get('shake'): tg = tg + Vector([rnd.uniform(-1, 1) for _ in range(3)]) * shot['dist'] * shot['shake']  # vibration: the picture jitters
-    return tg, d, yaw, pit, shot.get('lens', 35), shot.get('roll', 0)
+    return tg, d, yaw, pit, shot.get('lens', 35), shot.get('roll', 0), shot.get('fstop', spec.get('fstop') or 8)
 
 def smooth(x): x = min(1, max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10)
 
 def blend(p, q, k):
     tg = p[0].lerp(q[0], k); d = math.exp(math.log(p[1]) * (1 - k) + math.log(q[1]) * k)
     dy = (q[2] - p[2] + math.pi) % (2 * math.pi) - math.pi
-    return tg, d, p[2] + dy * k, p[3] + (q[3] - p[3]) * k, p[4] + (q[4] - p[4]) * k, p[5] + (q[5] - p[5]) * k
+    return tg, d, p[2] + dy * k, p[3] + (q[3] - p[3]) * k, p[4] + (q[4] - p[4]) * k, p[5] + (q[5] - p[5]) * k, p[6] + (q[6] - p[6]) * k
 
 def cam_at(t):
     for i, b in enumerate(beats):
@@ -1660,11 +1660,17 @@ def cam_at(t):
                 return blend(p, q, k)
     return here
 
-fstop = spec.get('fstop')
-if fstop: cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = fstop
+fstop = spec.get('fstop') or any(b['shot'].get('fstop') for b in beats)
+if fstop: cam.data.dof.use_dof = True
+# motion blur on fast moves: the shutter opens to 1.0 during a whip (sells the speed), 0.5 otherwise
+WHIPS = [b['start'] for b in beats[1:] if b.get('move') == 'whip']
 scene.frame_start, scene.frame_end = 1, sec(END)
 for f in range(scene.frame_start, scene.frame_end + 1):
-    tg, d, yaw, pit, lens, roll = cam_at((f - 1) / FPS)
+    tg, d, yaw, pit, lens, roll, fs_ = cam_at((f - 1) / FPS)
+    if scene.render.use_motion_blur and WHIPS:
+        scene.render.motion_blur_shutter = 1.0 if any(abs((f - 1) / FPS - w) <= 0.2 for w in WHIPS) else spec.get('shutter', 0.5)
+        scene.keyframe_insert('render.motion_blur_shutter', frame=f)
+    if fstop: cam.data.dof.aperture_fstop = fs_; cam.data.dof.keyframe_insert('aperture_fstop', frame=f)
     t_ = (f - 1) / FPS; hh = spec.get('handheld', 0.003)  # subtle handheld drift (fraction of dist): a locked-off CG camera reads as CG
     if hh: tg = tg + Vector((math.sin(1.3 * t_) + 0.5 * math.sin(3.1 * t_ + 1), math.sin(1.1 * t_ + 2) + 0.5 * math.sin(2.7 * t_), 0.6 * math.sin(0.9 * t_ + 4))) * d * hh
     loc = tg + d * Vector((math.sin(yaw) * math.cos(pit), -math.cos(yaw) * math.cos(pit), math.sin(pit)))

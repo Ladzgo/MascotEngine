@@ -253,6 +253,15 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - Stills (EXAMPLE_COMEDY variant, preview): squash = stretched up -> blurred squash -> pancake hold -> pop; the barrel on the bus leans.
   Open: the car still drives through the crowd placed in its path.
 
+## Camera grammar (A4 #17, 2026-11-30)
+- A line whose action (or an `also`) reveals something (appear / grow / drop / swap) pushes in: `drift` 0.25 (dolly 25 % closer over
+  the line); a wide shot orbits slowly (`orbit` 16 deg); a hero gag line in the same set whips in (sets still hard-cut); every preset keeps
+  drift + orbit, so no shot is static.
+- Depth of field per shot: `shot.fstop` (blended across glides; spec `fstop` is the default): the planner gives close 1.8, macro 2,
+  medium / dutch 4, low / section 5.6, wide / overhead 8 (close shots blur the street, wides stay sharp).
+- Motion blur: the shutter opens to 1.0 for +-0.2 s around a whip (0.5 otherwise, `shutter`).
+- Stills (EXAMPLE_COMEDY variant): phone pops in + push-in with a soft street behind, wide orbit sharp, whip frame smeared.
+
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |
 |---|---|---|---|---|

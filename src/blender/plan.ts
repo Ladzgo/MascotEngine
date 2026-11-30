@@ -361,11 +361,13 @@ type V3 = [number, number, number];
 const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_SwordSlash'], lift: ['person', 'PickUp'], walk: ['man', 'Man_Walk'], roll: ['man', 'Man_Walk'], shake: ['person', 'RecieveHit'], tilt: ['person', 'PickUp']};
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
-const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number}> = {
-  wide: {lens: 28, frac: 0.35, yaw: -38, pitch: 18}, medium: {lens: 50, frac: 0.6, yaw: -28, pitch: 12}, close: {lens: 85, frac: 0.85, yaw: -18, pitch: 10},
-  macro: {lens: 100, frac: 1.4, yaw: -10, pitch: 6}, overhead: {lens: 35, frac: 0.6, yaw: -10, pitch: 70}, low: {lens: 35, frac: 0.5, yaw: -30, pitch: -10},
-  section: {lens: 85, frac: 0.75, yaw: 0, pitch: 2}, dutch: {lens: 40, frac: 0.55, yaw: 25, pitch: 10},
+const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number; fstop: number}> = { // fstop: shallow focus on close/macro, deep on wide
+  wide: {lens: 28, frac: 0.35, yaw: -38, pitch: 18, fstop: 8}, medium: {lens: 50, frac: 0.6, yaw: -28, pitch: 12, fstop: 4}, close: {lens: 85, frac: 0.85, yaw: -18, pitch: 10, fstop: 1.8},
+  macro: {lens: 100, frac: 1.4, yaw: -10, pitch: 6, fstop: 2}, overhead: {lens: 35, frac: 0.6, yaw: -10, pitch: 70, fstop: 8}, low: {lens: 35, frac: 0.5, yaw: -30, pitch: -10, fstop: 5.6},
+  section: {lens: 85, frac: 0.75, yaw: 0, pitch: 2, fstop: 5.6}, dutch: {lens: 40, frac: 0.55, yaw: 25, pitch: 10, fstop: 4},
 };
+/** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
+const REVEAL: string[] = ['appear', 'grow', 'drop', 'swap'];
 /** a line that repeats the previous line's shot gets this one instead (section stays: the cutaway is the point; its yaw swings below) */
 const SHOT_ALT: Record<Shot, Shot> = {wide: 'low', medium: 'dutch', close: 'macro', macro: 'close', overhead: 'medium', low: 'medium', section: 'section', dutch: 'medium'};
 /** per-beat key light, cycled so no two beats in a row share one (user: every beat a different light); strength x the world's sun */
@@ -728,9 +730,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
-      move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && o.cutSec !== 0 && prevFocus !== focus ? 'whip' : 'glide',
+      // a gag line whips in (camera grammar: the whip sells the hit)
+      move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : 'glide',
       // a hit frames the hand, the tool and the target
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, ...(pb.action === 'shake' ? {shake: 0.006} : {})},
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : fx, fy, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: f.fstop, ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+        ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {})},
       ...(acts.length ? {actions: acts} : {})});
     prevFocus = focus; prevShot = shot;
   }

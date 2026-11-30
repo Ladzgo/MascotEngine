@@ -228,6 +228,15 @@ test('blender: weight - gags land 0.4 s before the line ends (reaction hold), pr
   assert.equal(s.objects.find(o => o.id === 'cask')!.follow, 'bus');
 });
 
+test('blender: camera grammar - push-in on a reveal, slow orbit on wide, whip into a gag, shallow focus close / deep focus wide', () => {
+  const p = structuredClone(EXAMPLE_COMEDY) as unknown as Plan; p.beats[0].action = 'appear';
+  const s = compilePlan(Plan.parse(p), p.beats.map((_, k) => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  assert.equal(s.beats[0].shot.drift, 0.25);
+  assert.equal(s.beats[1].shot.orbit, 16); assert.equal(s.beats[1].shot.fstop, 8);
+  assert.equal(s.beats[2].move, 'whip'); // tumble gag, same set
+  assert.ok(s.beats[6].shot.fstop! < 2.5);
+});
+
 test('blender: every PROPS model is in the asset catalog', async () => {
   const {catalog} = await import('./assets.js');
   const names = new Set(catalog().map(a => a.name));
