@@ -364,6 +364,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (section.has(fp.set) && (pb.shot === 'section') !== sectionOn) { sectionOn = !sectionOn; acts.push({id: 'section', do: 'move', to: [0, sectionOn ? fy : -1e6, 0], at: [0, 0.2]}); }
     const pos0 = {...pos}; // where things stand at the line's start (a drive moves pos)
     add(focus, pb.action, pb.target);
+    { // a focus that drives/flies away is framed on the middle of its path (the ferry left an empty sea at 60 %)
+      const d = pos[focus].map((v, j) => v - pos0[focus][j]), len = Math.hypot(...d);
+      if (len > 0) { [fx, fy, fz] = [r(fx + d[0] / 2), r(fy + d[1] / 2), r(fz + d[2] / 2)]; w += len * 0.5; }
+    }
     for (const x of pb.also ?? []) if (byId.has(x.id)) add(x.id, x.action, pb.target);
     // the recurring character (comedy): teleports to this line's spot at its first frame (the camera whips between sets), plays the pose,
     // keeps every state prop once added, rides a vehicle he is on/in/under
@@ -388,7 +392,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         acts.push({id: fxId, do: 'show', at: [0.8, 0.82]}, {id: fxId, do: 'appear', at: [0.82, 0.95]}, {id: fxId, do: 'hide', at: [0.99, 1]});
       }
       heroPos = end;
-      if (heroFocus) { w = Math.max(0.8, Math.hypot(go[0], go[1]) * 0.7); h = 1.8; [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
+      if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = 1.8; /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
     }
     // the agent: a gloved hand on the tool, or a worker on the set
     if (pb.actor === 'hand' && P(focus) && 'tool' in P(focus) && !objects.some(x => x.holds === focus)) objects.push({id: `${focus}_hand`, part: 'hand', holds: focus, length: r(h * 0.8)});
@@ -405,7 +409,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const tool = pb.action === 'hit' && !!pb.target && byId.has(pb.target) && 'tool' in P(focus) && pb.actor !== 'person';
     const worker = pb.actor === 'person' && w > 5 && pb.shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      pb.shot === 'wide' ? (heroFocus ? 4 : stageW[fp.set] * 0.45) : 0); // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
+      pb.shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * 0.45) : 0); // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[pb.shot], dist = subj * f.lens / (20.25 * (pb.shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + Math.min(h, w * 2) / 2;
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
