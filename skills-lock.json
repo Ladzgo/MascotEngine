@@ -1,6 +1,13 @@
 {
   "version": 2,
   "skills": {
+    "caption-styling": {
+      "source": "vidmoat/skills",
+      "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+      "sourceType": "github",
+      "skillPath": "skills/core/caption-styling/SKILL.md",
+      "computedHash": "0b093c9af16883d83b8ec7b7bc82a5e69578219aac064789f6b97b43a9d81652"
+    },
     "remotion-best-practices": {
       "source": "remotion-dev/skills",
       "commit": "a3f4098a2afd0e13f6a6f8c8760e275f75457ea9",
@@ -98,6 +105,20 @@
       "sourceType": "github",
       "skillPath": "skills/remotion-upgrade/SKILL.md",
       "computedHash": "ef70077c9c394e442e832f712cc919733220cd7e81fb1ab76052ead5a1aa65ca"
+    },
+    "video-editor": {
+      "source": "ckorhonen/claude-skills",
+      "commit": "68d57b8bad690a5fc26245d7bcd670bc535503be",
+      "sourceType": "github",
+      "skillPath": "skills/video-editor/SKILL.md",
+      "computedHash": "535f4be47f25c694825e7f59dbbaaf87e416b2fcc65e1f8773d8fc65cc1ac92b"
+    },
+    "video-hook-writer": {
+      "source": "skillmedev/creator-studio",
+      "commit": "21980fd85666053f4385fbf254bf960f03d34279",
+      "sourceType": "github",
+      "skillPath": "skills/video-hook-writer/SKILL.md",
+      "computedHash": "5afdf813e583360dcf95415256fcaf66f316fff5c90053ca2f6a0509e8f46453"
     }
   }
 }

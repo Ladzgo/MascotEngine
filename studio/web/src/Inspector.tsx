@@ -60,9 +60,11 @@ function MeaningQa({m}: {m?: Meaning}) {
   return (
     <div className="variety" aria-label="Meaning QA">
       <p><b>One sentence</b> {s ? <>{badge(s.ok, s.stale)} {s.ok ? `“${s.summary}”` : `Rewrite the script: ${s.why}`}</> : <span className="muted">not run</span>}</p>
-      <p><b>Mute test</b> {u ? <>{badge(u.ok, u.stale)} {u.score}/10{u.invisible.length > 0 && ` · lines not visible: ${u.invisible.join(', ')}`}{u.why && ` · ${u.why}`}</> : <span className="muted">not run</span>}</p>
-      {u?.story && <p className="muted">Story from the pictures alone: {u.story}</p>}
-      {(!s || !u || s.stale || u.stale) && <p className="muted">Run: npm run qa:meaning -- {'<id>'}</p>}
+      {s?.hookQuestion && <p className="muted">Hook: {s.hookQuestion}{s.answersHook !== undefined && ` · answered: ${s.answersHook ? 'yes' : 'no'}`}{s.oneTakeaway !== undefined && ` · one takeaway: ${s.oneTakeaway ? 'yes' : 'no'}`}{s.ok && s.why && ` · ${s.why}`}</p>}
+      <p><b>Mute test</b> {u ? <>{badge(u.ok, u.stale)} {u.score}/10{u.scores && u.scores.length > 1 && ` (median of ${u.scores.join(', ')})`}{u.invisible.length > 0 && ` · lines not visible: ${u.invisible.join(', ')}`}{u.why && ` · ${u.why}`}</> : <span className="muted">not run</span>}</p>
+      {u?.story && <p className="muted">Story from the pictures alone: {u.story}{u.model && ` (${u.model})`}</p>}
+      {m?.openIssues && m.openIssues.length > 0 && <><p><b>Open issues</b></p><ul>{m.openIssues.map((x, k) => <li key={k}>{x}</li>)}</ul></>}
+      {(!s || !u || s.stale || u.stale) && <p className="muted">Run: npm run qa:meaning -- {'<id>'} (commentary: npm run commentary -- --check {'<id>'})</p>}
     </div>
   );
 }

@@ -14,7 +14,10 @@ export type Decisions = {accent: string; background: string; captionStyle: strin
 export type Summary = {status?: {state: 'draft' | 'scheduled' | 'published'}; archived?: boolean; channel: string; stale: {preview: boolean; final: boolean}; id: string; title: string; scenes: number; accent: string | null; totalSec: number | null; stages: {voice: boolean; direct: boolean; preview: boolean; final: boolean; shorts: number}};
 export type EpisodeData = {episode: EpisodeDoc; decisions: Decisions | null; variety: string | null; summary: Summary; shorts: string[]; audio: SceneAudio[]; meaning?: Meaning};
 /** scripts/qa/meaning.ts results: sentence.json (one-sentence takeaway) and build/mute.json (mute test); stale = for an older script. */
-export type Meaning = {sentence: {ok: boolean; summary: string; why: string; stale: boolean} | null; mute: {ok: boolean; score: number; story: string; invisible: number[]; why: string; stale: boolean} | null};
+export type Meaning = {sentence: {ok: boolean; summary: string; why: string; stale: boolean; hookQuestion?: string; answersHook?: boolean; oneTakeaway?: boolean; at?: string} | null; mute: {ok: boolean; score: number; story: string; invisible: number[]; why: string; stale: boolean; scores?: number[]; model?: string} | null; openIssues?: string[]};
+/** 3D/commentary line editor (lines.json): what the camera shows per line, its source (3d) or quote + source shots (commentary). */
+export type LineMeta = {n?: number; see?: string; source?: string; quote?: string; shots?: number[]};
+export type LinesData = {format: string | null; lines: LineMeta[]; shots: {n: number; start: number; end: number; desc: string}[] | null; checks: {lines: string[][]; all: string[]}};
 export type SceneAudio = {file: string; size: number; source: 'generated' | 'recording'} | null;
 export type DraftStatus = {id: string; state: 'running' | 'done' | 'error'; progress: {done: number; total: number; label: string}; error?: string; warning?: string; jobId?: string; startedAt: number; topic: string};
 export type Stage = 'voice' | 'direct' | 'preview' | 'final' | 'shorts';
@@ -67,7 +70,9 @@ export const api = {
   create: (id: string, channel: string) => call<Summary>('/api/episodes', {method: 'POST', body: JSON.stringify({id, channel})}),
   save: (ep: EpisodeDoc) => call<{ok: boolean}>(`/api/episodes/${ep.id}`, {method: 'PUT', body: JSON.stringify(ep)}),
   generate: (id: string, stages: Stage[], engine: string) => call<{jobId: string}>(`/api/episodes/${id}/generate`, {method: 'POST', body: JSON.stringify({stages, engine})}),
-  makeVideo: (topic: string, angle: string, channel: string, stopAtPreview = true, format: 'wide' | 'short' = 'wide', engine?: string, model?: string) => call<{id: string; draft: boolean}>('/api/make', {method: 'POST', body: JSON.stringify({topic, angle, channel, stopAtPreview, format, engine, model})}),
+  lines: (id: string) => call<LinesData>(`/api/episodes/${id}/lines`),
+  saveLines: (id: string, lines: LineMeta[], say?: string[], dry = false) => call<LinesData>(`/api/episodes/${id}/lines${dry ? '?dry=1' : ''}`, {method: 'PUT', body: JSON.stringify({lines, say})}),
+  makeVideo: (topic: string, angle: string, channel: string, stopAtPreview = true, format: 'wide' | 'short' | 'commentary' = 'wide', engine?: string, model?: string) => call<{id: string; draft: boolean}>('/api/make', {method: 'POST', body: JSON.stringify({topic, angle, channel, stopAtPreview, format, engine, model})}),
   clips: () => call<ClipsData>('/api/clips'),
   startClip: (b: {path?: string; upload?: string; min: number; max: number; count: number}) => call<{name: string}>('/api/clip', {method: 'POST', body: JSON.stringify(b)}),
   uploadClipSource: (file: File) => audioCall<{name: string}>(`/api/clips/upload?name=${encodeURIComponent(file.name.replace(/[^A-Za-z0-9._-]+/g, '_'))}`, {method: 'POST', body: file}),

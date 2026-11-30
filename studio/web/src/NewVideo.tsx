@@ -1,7 +1,7 @@
 // The one guided flow: topic -> format/voice/model -> Make video, then a single progress timeline that lands on the player.
 import React, {useEffect, useState} from 'react';
 import {api, type ChannelRow, type DraftStatus, type EpisodeData, type Idea, type JobState, type LlmStatus} from './api';
-import {Alert, Bulb, Check, Phone, Play, Tv, Wand} from './icons';
+import {Alert, Bulb, Check, Film, Phone, Play, Tv, Wand} from './icons';
 import {hashFor, setRoute} from './router';
 import {t} from './i18n';
 import {toast} from './toast';
@@ -16,7 +16,7 @@ export function NewVideo({ch, chans, ep, onChanged}: {ch: string; chans: Channel
 function Form({ch, chans}: {ch: string; chans: ChannelRow[]}) {
   const [channel, setChannel] = useState(ch === 'all' ? chans[0]?.id ?? 'default' : ch);
   const chObj = chans.find(c => c.id === channel), lang = langOf(chObj);
-  const [topic, setTopic] = useState(''), [angle, setAngle] = useState(''), [fmt, setFmt] = useState<'short' | 'wide'>('short');
+  const [topic, setTopic] = useState(''), [angle, setAngle] = useState(''), [fmt, setFmt] = useState<'short' | 'wide' | 'commentary'>('short');
   const [ideas, setIdeas] = useState<Idea[]>([]), [thinking, setThinking] = useState(false), [pick, setPick] = useState('');
   const [voices, setVoices] = useState<Voice>([]), [engine, setEngine] = useState('auto'), [pv, setPv] = useState<{busy?: boolean; file?: string; err?: string}>({});
   const [llm, setLlm] = useState<LlmStatus | null>(null), [model, setModel] = useState('');
@@ -63,6 +63,7 @@ function Form({ch, chans}: {ch: string; chans: ChannelRow[]}) {
         <div className="nv-fmt" role="radiogroup" aria-label={t('Format')}>
           <button type="button" role="radio" aria-checked={fmt === 'short'} className={`nv-card ${fmt === 'short' ? 'on' : ''}`} onClick={() => setFmt('short')}><Phone size={22} /><b>{t('Short')} 9:16</b><span className="small muted">{t('Vertical, 30 to 55 seconds, full-screen pictures')}</span></button>
           <button type="button" role="radio" aria-checked={fmt === 'wide'} className={`nv-card ${fmt === 'wide' ? 'on' : ''}`} onClick={() => setFmt('wide')}><Tv size={22} /><b>{t('Long')} 16:9</b><span className="small muted">{t('Landscape, 3 to 5 minutes, mascot and paper look')}</span></button>
+          <button type="button" role="radio" aria-checked={fmt === 'commentary'} className={`nv-card ${fmt === 'commentary' ? 'on' : ''}`} onClick={() => setFmt('commentary')}><Film size={22} /><b>{t('Commentary')} 9:16</b><span className="small muted">{t('A Creative Commons YouTube video, narrated shot by shot, credited on screen')}</span></button>
         </div>
         <div className="nv-grid">
           <label className="field"><span>{t('Channel and language')}</span>
@@ -81,7 +82,7 @@ function Form({ch, chans}: {ch: string; chans: ChannelRow[]}) {
 
       <section className="panel nv-step" aria-labelledby="s3">
         <h2 id="s3"><span className="nv-n">3</span>{t('Make it')}</h2>
-        <p className="muted small">{t('The Studio writes the script, records the voice and renders a preview. You can watch the progress.')}</p>
+        <p className="muted small">{fmt === 'commentary' ? t('The Studio finds a CC BY source video, lists its shots, writes the script against them, records the voice, cuts the clips and renders a preview.') : t('The Studio writes the script, records the voice and renders a preview. You can watch the progress.')}</p>
         {err && <div className="alert" role="alert"><Alert size={18} /><span className="pre">{err}</span></div>}
         <button type="button" className="btn primary big" onClick={() => void make()} disabled={!topic.trim() || busy}><Wand size={18} />{busy ? t('Starting…') : t('Make video')}</button>
         {!topic.trim() && <span className="small muted"> {t('Enter a topic or pick an idea first.')}</span>}

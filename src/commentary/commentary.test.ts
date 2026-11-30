@@ -45,3 +45,16 @@ test('shotErrors: missing, unusable, reused shots and too little footage', () =>
   assert.match(e, /line 4: its shots last 1\.5 s/);
   assert.doesNotMatch(e, /^line 1/m);
 });
+
+import {lineChecks} from './lineChecks.js';
+test('lineChecks: length, one sentence, see, numbers need a source (3d) or their own quote (commentary), shots exist', () => {
+  const ok = lineChecks('commentary', ['The whole lift takes 10 to 20 minutes.'], [{see: 'boat leaves', quote: 'will usually take between 10 and 20 minutes', shots: [30]}], [30]);
+  assert.deepEqual(ok, {lines: [[]], all: []});
+  const bad = lineChecks('commentary', ['It takes 15 minutes. Really.', 'Go'], [{quote: 'between 10 and 20 minutes', shots: [99]}], [30]);
+  assert.match(bad.lines[0].join('|'), /2 sentences.*no "see".*S99 is not.*number 15/);
+  assert.match(bad.lines[1].join('|'), /1 words.*no shot/);
+  assert.match(bad.all[0], /1 lines, the script has 2/);
+  assert.match(lineChecks('3d', ['In 1954, a Comet broke apart.'], [{see: 'jet splits', source: '-'}]).lines[0][0], /number 1954 without a source/);
+  assert.equal(lineChecks('commentary', Array(8).fill('The boat moves on.'), Array(8).fill({see: 'x', quote: '-', shots: [1]}), [1]).all[0], undefined, 'hook + payoff + 6 bare middle lines pass');
+  assert.equal(lineChecks('commentary', Array(9).fill('The boat moves on.'), Array(9).fill({see: 'x', quote: '-', shots: [1]}), [1]).all[0], '7 middle lines have no quote (max 6)');
+});

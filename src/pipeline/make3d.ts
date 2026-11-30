@@ -48,12 +48,13 @@ export function planRun(steps: Step[], from?: StepName, fresh: (s: Step) => bool
   });
 }
 
-/** Studio stages for a 3d episode: the Blender render goes before the first Remotion render, QA after the final one. */
-export function withBlenderStages<S extends string>(stages: S[], is3d: boolean): S[] {
-  if (!is3d) return stages;
+/** Studio stages by style.format: 3d gets the Blender render, commentary the source clip cut, before the first Remotion render; QA after the final one. */
+export function withFormatStages<S extends string>(stages: S[], format?: string): S[] {
+  const clip = format === '3d' ? 'blender' as S : format === 'commentary' ? 'clips' as S : null;
+  if (!clip) return stages;
   const out = [...stages];
   const r = out.findIndex(s => s === 'preview' || s === 'final');
-  if (r >= 0 && !out.includes('blender' as S)) out.splice(r, 0, 'blender' as S);
+  if (r >= 0 && !out.includes(clip)) out.splice(r, 0, clip);
   const f = out.indexOf('final' as S);
   if (f >= 0 && !out.includes('qa' as S)) out.splice(f + 1, 0, 'qa' as S);
   return out;

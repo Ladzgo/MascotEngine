@@ -195,6 +195,29 @@ test('make: Cancel stops a running draft, Retry starts it again with the same se
   } finally { await new Promise(r => setTimeout(r, 800)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-cancel')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
 });
 
+test('make commentary: cm- id, draft then queue; lines API: local checks, dry run never writes, PUT keeps other fields', async () => {
+  const topic = `zz-cm-${process.pid}`, put = (u: string, b: object) => fetch(`${BASE}${u}`, {method: 'PUT', headers: J, body: JSON.stringify(b)});
+  try {
+    const r = await fetch(`${BASE}/api/make`, {method: 'POST', headers: J, body: JSON.stringify({topic, format: 'commentary'})});
+    assert.equal(r.status, 202);
+    const {id} = await r.json() as {id: string};
+    assert.match(id, /^cm-zz-cm-/);
+    let st: {state: string; jobId?: string} = {state: 'running'};
+    for (let i = 0; i < 40 && st.state === 'running'; i++) { await new Promise(r => setTimeout(r, 100)); st = await (await fetch(`${BASE}/api/drafts/${id}`)).json() as typeof st; }
+    assert.equal(st.state, 'done'); assert.ok(st.jobId);
+    const g = await (await fetch(`${BASE}/api/episodes/${id}/lines`)).json() as {lines: {see?: string}[]; checks: {lines: string[][]}};
+    assert.equal(g.lines.length, 1); assert.match(g.checks.lines[0].join('|'), /2 words.*no "see"/);
+    const file = `${ROOT}episodes/${id}/lines.json`;
+    const dry = await (await put(`/api/episodes/${id}/lines?dry=1`, {lines: [{see: 'a boat'}], say: ['The boat glides into the lock.']})).json() as {checks: {lines: string[][]}};
+    assert.deepEqual(dry.checks.lines[0], []); assert.equal(fs.existsSync(file), false);
+    fs.writeFileSync(file, JSON.stringify({note: 'keep', lines: [{n: 1, see: 'old', extra: 1}]}));
+    assert.equal((await put(`/api/episodes/${id}/lines`, {lines: [{see: 'new', shots: [3, 'x']}]})).status, 200);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(saved.note, 'keep'); assert.deepEqual(saved.lines[0], {n: 1, see: 'new', extra: 1, shots: [3]});
+    assert.equal((await put(`/api/episodes/${id}/lines`, {lines: 'x'})).status, 422);
+  } finally { await new Promise(r => setTimeout(r, 500)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-cm')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
+});
+
 test('stock swap API: lists beats, rejects unknown scene / short query / hits that were never searched', async () => {
   const topic = `zz-stock-${process.pid}`, post = (u: string, b: object) => fetch(`${BASE}${u}`, {method: 'POST', headers: J, body: JSON.stringify(b)});
   try {

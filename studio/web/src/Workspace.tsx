@@ -7,6 +7,7 @@ import {Inspector} from './Inspector';
 import {Player} from './Player';
 import {Publish} from './Publish';
 import {ScriptEditor} from './ScriptEditor';
+import {LinesEditor} from './LinesEditor';
 import {StageTrack} from './StageTrack';
 import {StyleFields} from './StyleFields';
 import {registerActions} from './router';
@@ -254,7 +255,9 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
         {cur === 'script' && (
           <>
             <div className="ws-main">
-              <ScriptEditor scenes={doc.scenes} decisions={data.decisions} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} onAdd={() => add('talk')} />
+              {doc.style?.format === '3d' || doc.style?.format === 'commentary'
+                ? <LinesEditor id={doc.id} scenes={doc.scenes} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} meaning={data.meaning} />
+                : <ScriptEditor scenes={doc.scenes} decisions={data.decisions} sel={sel} onSel={setSel} onText={(i, t) => upd(i, {...doc.scenes[i], narration: t})} onAdd={() => add('talk')} />}
               <ImportScript onImport={importScript} hasContent={doc.scenes.some(s => s.narration.trim() && s.narration !== 'New scene narration.')} />
               <StyleFields value={doc.style} onChange={style => commit({...doc, style})} />
             </div>

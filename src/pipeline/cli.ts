@@ -99,6 +99,11 @@ async function main() {
       make3d(id, {topic: typeof flag('topic') === 'string' ? String(flag('topic')) : undefined, engine: typeof flag('engine') === 'string' ? String(flag('engine')) : undefined, from: from as never, plan: rest.includes('--plan'), force: rest.includes('--force')});
       break;
     }
+    case 'clips': { // Studio stage for commentary episodes: beat clips from source.json + shotlist.json
+      const {clipsStep} = await import('../commentary/cli.js');
+      await clipsStep(id);
+      break;
+    }
     case 'blender': case 'qa': { // Studio stages: run the 3D render / QA script with this process's exit code
       const {spawnSync} = await import('node:child_process');
       const root = new URL('../../', import.meta.url).pathname;

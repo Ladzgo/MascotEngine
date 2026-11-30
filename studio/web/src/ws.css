@@ -44,6 +44,7 @@
 .se-gut { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding-top: 6px; text-transform: capitalize; font-size: var(--t-xs); color: var(--muted); }
 .se-area { resize: none; overflow: hidden; min-height: 44px; font-size: 15px; line-height: 1.6; background: transparent; border-color: transparent; padding: 6px 8px; }
 .se-area:hover { border-color: var(--line-2); } .se-area:focus { background: var(--raise); }
+.ln-fields { display: grid; gap: var(--s2); min-width: 0; } .ln-fields ul { margin: 0; padding-left: 18px; }
 
 .imp { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r3); }
 .imp summary { cursor: pointer; padding: 0 var(--s4); min-height: 44px; display: flex; align-items: center; font-weight: 500; color: var(--text-2); }

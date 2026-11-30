@@ -20,7 +20,8 @@ import react from '@vitejs/plugin-react';
 import {z} from 'zod';
 import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
-import {withBlenderStages} from '../src/pipeline/make3d.js';
+import {withFormatStages} from '../src/pipeline/make3d.js';
+import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {scriptHash} from '../src/draft/meaning.js';
 import {VoicePreviewBody, ArchiveBody, ClipStartBody, DuplicateBody, IdeaStatusBody, NewEpisodeBody, NotesBody, QueueBody, RegenerateBody, SettingsBody, LlmProviderBody, StockKeyBody, ThumbBody, ChannelBody, DraftBody, GenerateBody, IdeasGenerateBody, MakeBody, parseBody, PresetBody, StatusBody} from './schemas.js';
 import {testPixabayKey, setApiCacheDir, type StockHit} from '../src/stock/providers.js';
@@ -92,7 +93,7 @@ function episodeSummary(id: string) {
 }
 
 // ---------- jobs (one pipeline run at a time) ----------
-type Stage = 'voice' | 'direct' | 'blender' | 'preview' | 'final' | 'qa' | 'shorts';
+type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts';
 type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
@@ -111,6 +112,7 @@ const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean})
   voice: (id, o) => ['tts', id, '--engine', o.engine],
   direct: (id, o) => ['direct', id, ...(o.final ? ['--final'] : [])], // --final records the episode in data/history.json
   blender: (id, o) => ['blender', id, ...(o.final ? [] : ['--preview'])], // 3d episodes only (src/blender/cli.ts)
+  clips: id => ['clips', id], // commentary episodes only (src/commentary/cli.ts clipsStep)
   preview: id => ['render', id, '--preview'],
   final: id => ['render', id, '--final'],
   qa: id => ['qa', id],
@@ -163,8 +165,8 @@ function pump() {
 function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
   const d = epDir(id);
   if (!fs.existsSync(`${d}episode.json`)) throw new HttpError(404, 'Episode not found.');
-  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, preview, final, qa, shorts.');
-  const stages = withBlenderStages(b.stages as Stage[], readJson<{style?: {format?: string}}>(`${d}episode.json`)?.style?.format === '3d');
+  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts.');
+  const stages = withFormatStages(b.stages as Stage[], readJson<{style?: {format?: string}}>(`${d}episode.json`)?.style?.format);
   // rate limit: bounded queue, and no second identical run for the same episode while one is waiting
   const active = [...jobs.values()].filter(j => j.status === 'queued' || j.status === 'running');
   if (active.length >= 20) throw new HttpError(429, 'Too many runs are waiting (20). Wait for some to finish or remove them in the Queue.');
@@ -231,9 +233,10 @@ function writeEnv(upd: Record<string, string>) {
 
 // ---------- drafter (npm run draft) ----------
 const draftInstalled = () => !!readJson<{scripts?: Record<string, string>}>(`${ROOT}package.json`)?.scripts?.draft;
+const slugOf = (topic: string) => topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 4).join('-');
 const nextId = (topic: string) => {
   const n = Math.max(0, ...fs.readdirSync(EPISODES).map(d => Number(d.match(/^ep(\d+)/)?.[1] ?? 0))) + 1;
-  const slug = topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 4).join('-');
+  const slug = slugOf(topic);
   return `ep${String(n).padStart(3, '0')}${slug ? '-' + slug : ''}`;
 };
 // Draft children run in their own process group (npm -> tsx -> node), tracked in a pid file so a restart can reap orphans.
@@ -249,7 +252,7 @@ function reapOrphans(): number {
   try {
     for (const pid of JSON.parse(fs.readFileSync(PID_FILE, 'utf8')) as number[]) {
       const cmd = spawnSync('ps', ['-p', String(pid), '-o', 'command='], {encoding: 'utf8'}).stdout;
-      if (/draft/.test(cmd)) { killGroup(pid); n++; }
+      if (/draft|commentary/.test(cmd)) { killGroup(pid); n++; }
     }
   } catch { /* no pid file */ }
   fs.rmSync(PID_FILE, {force: true}); return n;
@@ -282,9 +285,18 @@ const runDraft = (topic: string, id: string, angle: string, channel: string, sho
     if (m) { draftProgress = {done: +m[1], total: +m[2], label: m[3]}; onProgress?.(draftProgress); }
   }, model ? {OLLAMA_MODEL: model, DRAFT_MODEL: model} : {}, onPid).finally(() => { draftProgress = null; });
 };
+/** Commentary "draft": CC BY source search -> download -> vision shot list -> script anchored to shots (npm run commentary --script-only). */
+const runCommentary = (topic: string, id: string, onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void) => {
+  if (process.env.STUDIO_TEST_FAKE_JOBS) return runDraft(topic, id, '', '', true, '', '', onProgress, onPid);
+  draftProgress = {done: 0, total: 3, label: 'Finding a CC BY source video'};
+  return runNpm(['commentary', '--', topic, '--id', id, '--script-only'], l => {
+    const m = /^DRAFT_PROGRESS (\d+)\/(\d+) (.*)$/.exec(l);
+    if (m) { draftProgress = {done: +m[1], total: +m[2], label: m[3]}; onProgress?.(draftProgress); }
+  }, {}, onPid).finally(() => { draftProgress = null; });
+};
 /** Background drafts: the HTTP call returns at once, the browser polls GET /api/drafts/:id (progress, errors, and the render run that follows a "make"). */
 type DraftJob = {id: string; state: 'running' | 'done' | 'error'; progress: {done: number; total: number; label: string}; error?: string; warning?: string; jobId?: string; startedAt: number; topic: string; retry?: DraftOpts};
-type DraftOpts = {device?: string; topic: string; angle: string; channel: string; short: boolean; model?: string; ideaId?: string; make?: {stages: Stage[]; engine: string}};
+type DraftOpts = {device?: string; topic: string; angle: string; channel: string; short: boolean; model?: string; ideaId?: string; make?: {stages: Stage[]; engine: string}; commentary?: boolean};
 const drafts = new Map<string, DraftJob>();
 const swapHits = new Map<string, StockHit[]>();
 let ideasPid = 0, ideasCancelled = false;
@@ -303,8 +315,8 @@ function cancelDraft(id: string): boolean {
   draftCancelled.add(id); const pid = draftPid.get(id); if (pid) killGroup(pid); return true;
 }
 function startDraft(o: DraftOpts) {
-  needAi('draft');
-  const id = nextId(o.topic);
+  needAi(o.commentary ? 'commentary' : 'draft');
+  const id = o.commentary ? `cm-${slugOf(o.topic) || 'video'}` : nextId(o.topic);
   if (!ID_RE.test(id)) throw new HttpError(400, 'Invalid episode id.');
   if (fs.existsSync(epDir(id)) || drafts.get(id)?.state === 'running') throw new HttpError(409, `Episode ${id} already exists.`);
   const release = lockAi();
@@ -314,7 +326,7 @@ function startDraft(o: DraftOpts) {
   drafts.set(id, job); persistDrafts();
   void (async () => {
     try {
-      const {code, out} = await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
+      const {code, out} = o.commentary ? await runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
       if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
       const finished = !!readJson(`${EPISODES}${id}/episode.json`);
       // EEXIST = another (leftover) draft already wrote a complete script for this id: keep it instead of failing
@@ -780,7 +792,10 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
           const episode = Episode.parse(readJson(`${d}episode.json`)), hash = scriptHash(episode.scenes.map(s => s.narration));
           // meaning-first QA (scripts/qa/meaning.ts): stale = verdict for an older version of the script
           const verdict = (f: string) => { const v = readJson<{hash?: string}>(f); return v && {...v, stale: v.hash !== hash}; };
-          return json(res, 200, {episode, meaning: {sentence: verdict(`${d}sentence.json`), mute: verdict(`${d}build/mute.json`)}, decisions: readJson(`${d}build/decisions.json`), timings: readJson(`${d}build/timings.json`), variety: fs.existsSync(`${d}build/variety.md`) ? fs.readFileSync(`${d}build/variety.md`, 'utf8') : null, summary: episodeSummary(id), audio: Array.from({length: sceneCount(d)}, (_, i) => sceneAudio(d, i + 1)), shorts: fs.existsSync(`${d}build/shorts/`) ? fs.readdirSync(`${d}build/shorts/`).filter(f => f.endsWith('.mp4')) : []});
+          // commentary --check keeps its mute verdict in lines.json; older ones have no hash: stale when the script was saved after lines.json
+          const lj = readJson<{mute?: {hash?: string}; openIssues?: string[]}>(`${d}lines.json`), ljStale = (h?: string) => (h ? h !== hash : fs.statSync(`${d}lines.json`).mtimeMs < fs.statSync(`${d}episode.json`).mtimeMs);
+          const mute = verdict(`${d}build/mute.json`) ?? (lj?.mute ? {...lj.mute, stale: ljStale(lj.mute.hash)} : null);
+          return json(res, 200, {episode, meaning: {sentence: verdict(`${d}sentence.json`), mute, openIssues: lj?.openIssues ?? []}, decisions: readJson(`${d}build/decisions.json`), timings: readJson(`${d}build/timings.json`), variety: fs.existsSync(`${d}build/variety.md`) ? fs.readFileSync(`${d}build/variety.md`, 'utf8') : null, summary: episodeSummary(id), audio: Array.from({length: sceneCount(d)}, (_, i) => sceneAudio(d, i + 1)), shorts: fs.existsSync(`${d}build/shorts/`) ? fs.readdirSync(`${d}build/shorts/`).filter(f => f.endsWith('.mp4')) : []});
         }
         if (m === 'PUT') {
           const parsed = Episode.safeParse(await body(req));
@@ -790,6 +805,21 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
           fs.writeFileSync(`${d}episode.json`, JSON.stringify(parsed.data, null, 2));
           return json(res, 200, {ok: true});
         }
+      }
+      if (p[2] === 'lines' && (m === 'GET' || m === 'PUT')) { // 3D/commentary line editor: lines.json see/source/quote/shots + instant local checks (no LLM)
+        const ep0 = Episode.parse(readJson(`${d}episode.json`)), meta = readJson<{lines?: (LineMeta & {n?: number})[]} & Record<string, unknown>>(`${d}lines.json`) ?? {};
+        const shotlist = readJson<{shots?: {n: number; start: number; end: number; desc?: string}[]}>(`${d}shotlist.json`)?.shots;
+        let lines = meta.lines ?? ep0.scenes.map((_, i) => ({n: i + 1, see: ''})), say = ep0.scenes.map(s => s.narration);
+        if (m === 'PUT') {
+          const b = await body(req), inLines = Array.isArray(b.lines) ? b.lines as unknown[] : null;
+          if (!inLines || inLines.length > 60) throw new HttpError(422, 'lines must be a list (max 60).');
+          const s = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+          // only the editable fields change; anything else a line carries (n, mute verdicts) is kept
+          lines = inLines.map((x, i) => { const o = (x ?? {}) as Record<string, unknown>, cur = lines[i] ?? {n: i + 1}; return {...cur, n: i + 1, see: s(o.see, 600) ?? cur.see, ...(o.source !== undefined ? {source: s(o.source, 400)} : {}), ...(o.quote !== undefined ? {quote: s(o.quote, 600)} : {}), ...(Array.isArray(o.shots) ? {shots: o.shots.map(Number).filter(n => Number.isInteger(n) && n > 0).slice(0, 4)} : {})}; });
+          if (Array.isArray(b.say)) say = (b.say as unknown[]).map(v => String(v ?? '')); // dry run: check unsaved narration
+          if (url.searchParams.get('dry') !== '1') fs.writeFileSync(`${d}lines.json`, `${JSON.stringify({...meta, lines}, null, 2)}\n`);
+        }
+        return json(res, 200, {format: ep0.style?.format ?? null, lines, shots: shotlist?.map(x => ({n: x.n, start: x.start, end: x.end, desc: x.desc ?? ''})) ?? null, checks: lineChecks(ep0.style?.format, say, lines, shotlist?.map(x => x.n))});
       }
       if (p[2] === 'stock') { // per-beat "Swap image": search licensed hits, pick one (uses the src/stock providers; only hits returned by our own search can be downloaded)
         const epFile = `${d}episode.json`, ep0 = Episode.parse(readJson(epFile)), sceneNo = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n >= ep0.scenes.length) throw new HttpError(422, 'Unknown scene.'); return n; };
@@ -898,7 +928,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const channel = typeof b.channel === 'string' && b.channel ? b.channel : 'default';
       needChannel(channel);
       const engine = String(b.engine ?? readEnv().STUDIO_ENGINE ?? process.env.STUDIO_ENGINE ?? 'auto');
-      const j = startDraft({topic, angle, channel, short: b.format === 'short', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
+      const j = startDraft({topic, angle, channel, commentary: b.format === 'commentary', short: b.format === 'short' || b.format === 'commentary', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
       return json(res, 202, {id: j.id, draft: true});
     }
     if (p[0] === 'draft' && m === 'POST') {
