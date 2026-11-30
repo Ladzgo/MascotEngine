@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "summary": "A hidden ocean canyon creates massive waves by reducing energy loss.",
+  "hookQuestion": "Where does nature hide this much raw energy?",
+  "answersHook": true,
+  "oneTakeaway": true,
+  "why": "Each step builds to explain the hidden energy source and its effect.",
+  "hash": "859e7a2aa26c",
+  "model": "ollama:qwen2.5:7b",
+  "at": "2026-11-30T18:05:19.108Z"
+}

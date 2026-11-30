@@ -67,7 +67,9 @@ export const rejectReason = (s: Source, blocked = BLOCKED): string => /podcast|i
   // cm-rollingmill: a 28 s source gave 8 near-identical shots for 10 lines (each shot once) -> reused shots, 88 words
   : s.durSec < 40 ? 'under 40 s (too little footage for a 30 s Short)'
   : blocked.some(b => b.toLowerCase() === s.channel.trim().toLowerCase()) ? 'blocklisted channel (reuploads other people\'s footage as CC)'
-  : /\b(amazing|incredible|ingenious|genius|unbelievable|crazy|clever|coolest|smartest|best|satisfying|oddly)\b.{0,30}\b(inventions|gadgets|machines|tools|workers|ideas|tricks|moments|people|videos|clips)\b/i.test(s.title) ? 'listicle title (clips gathered from other channels)'
+  : /\b(amazing|incredible|ingenious|genius|unbelievable|crazy|clever|coolest|smartest|best|satisfying|oddly)\b.{0,30}\b(inventions|gadgets|machines|tools|workers|ideas|tricks|moments|people|videos|clips)\b/i.test(s.title)
+    // cm-wildweather: "5 Terrifying Natural Disasters Caught on Camera", "Most Horrific Weather Moments Caught On Security Cameras #trending"
+    || /\b\d+\s+(?:\S+\s+){0,3}(?:disasters|moments|times|things|storms|tornadoes|accidents|fails)\b|\bmoments caught\b|caught on (?:security )?cameras\b|#(?:trending|mustwatch|viral)\b/i.test(s.title) ? 'listicle title (clips gathered from other channels)'
   // a mill reposts several clips a day; shortcut: 5000 is a guess from the two known mills, tune when a real footage channel trips it
   : (s.channelVideos ?? 0) > 5000 ? `channel has ${s.channelVideos} uploads (reupload mill?)` : '';
 
@@ -114,15 +116,15 @@ export const discoverRank = (s: Source, stop: number | undefined) => Math.round(
 /** Many varied queries instead of one literal one (user, 2026-11-30: "I've never seen this" footage): an LLM turns the topic into 6 searches
  *  for spectacle (odd machines, extreme engineering, rare processes, nature oddities), every CC result is pooled, hard rejects dropped, and one
  *  more call scores each title 0-10 for "would a scroller stop for this?". ~6 x 101 quota units (of 10 000 a day), cached 30 days per query. */
-export async function discoverSources(key: string, topic: string, client: Client, o: {model?: string; log?: (m: string) => void} = {}): Promise<Source[]> {
+export async function discoverSources(key: string, topic: string, client: Client, o: {model?: string; log?: (m: string) => void; /** --query "a|b": these searches only, no query step (still title-scored) */ queries?: string[]} = {}): Promise<Source[]> {
   const ask = async (system: string, user: string) => extractJson(String((await client.messages.create({model: o.model ?? STAGE_MODELS.check, max_tokens: 3000, system, messages: [{role: 'user', content: user}]})).content.map(c => c.text ?? '').join(''))) as any;
-  let queries: string[] = [];
-  try {
+  let queries: string[] = o.queries ?? [];
+  if (!o.queries) try {
     const j = await ask('You find raw, visually stunning Creative Commons footage on YouTube for a 30 s "look what happens here" Short. Turn the topic into 6 short YouTube searches (2-5 words each), each a different angle: the process in action, the biggest/most extreme version, a rare or old-school way of doing it, a close-up/slow-motion view, a surprising place it happens, the machine that does it. Words people put in titles of raw footage ("in action", "close up", "time lapse", "process"), never "explained", "documentary" or "how to". Output ONLY JSON: {"queries": ["..."]}', `Topic: ${topic}`);
     queries = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2).slice(0, 6);
   } catch (e) { o.log?.(`discover: query step failed (${(e as Error).message.slice(0, 80)})`); }
   const pool = new Map<string, Source>();
-  for (const q of [topic, ...queries]) for (const s of await searchSources(key, q, {log: o.log}).catch(() => [] as Source[])) if (!pool.has(s.videoId)) pool.set(s.videoId, s);
+  for (const q of o.queries ? queries : [topic, ...queries]) for (const s of await searchSources(key, q, {log: o.log}).catch(e => { o.log?.(`discover: search "${q}" failed (${(e as Error).message.slice(0, 160)})`); return [] as Source[]; })) if (!pool.has(s.videoId)) pool.set(s.videoId, s);
   const cands = [...pool.values()].filter(s => { const r = rejectReason(s); if (r) o.log?.(`discover: reject "${s.title.slice(0, 60)}" (${r})`); return !r; }).sort((a, b) => b.score - a.score).slice(0, 30);
   let stop: Record<string, number> = {};
   try {
@@ -131,7 +133,7 @@ export async function discoverSources(key: string, topic: string, client: Client
   } catch (e) { o.log?.(`discover: stop score failed (${(e as Error).message.slice(0, 80)})`); }
   o.log?.(`discover: ${queries.length} queries (${queries.join(' | ')}), ${pool.size} CC videos, ${cands.length} kept`);
   // off topic / games / talking heads (stop < 3) are dropped outright: views alone put a 67M-view Chaplin clip on top of "building movers"
-  return cands.filter(s => !(stop[s.videoId] < 3)).map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
+  return cands.filter(s => { const off = stop[s.videoId] < 3; if (off) o.log?.(`discover: drop "${s.title.slice(0, 60)}" (scroll-stop ${stop[s.videoId]}/10)`); return !off; }).map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
 }
 
 /** Pure: after the shot list, a static tripod / slideshow source is dropped: median motion of the shots under 6 (ffmpeg YDIF, a static wide ~6, a pour ~25). */
@@ -149,13 +151,17 @@ export function download(src: Source, maxSec = 300): string {
   if (!/^[A-Za-z0-9_-]{11}$/.test(src.videoId)) throw new Error(`bad video id ${src.videoId}`);
   const dir = path.join(MEDIA, src.videoId);
   const have = fs.existsSync(dir) && fs.readdirSync(dir).find(f => /^src\.(mp4|webm|mkv)$/.test(f));
-  if (have) return path.join(dir, have);
+  // checks passed -> `checked` marker; a file downloaded before the thirdParty check (2026-11-30) has none and is checked once more
+  const ok = path.join(dir, 'checked');
+  if (have && fs.existsSync(ok)) return path.join(dir, have);
   const meta = spawnSync('yt-dlp', ['-J', '--no-playlist', '--', src.videoId], {encoding: 'utf8', timeout: 120000, maxBuffer: 64 << 20});
   const license = (() => { try { return String(JSON.parse(meta.stdout).license ?? ''); } catch { return ''; } })();
   if (!/creative commons/i.test(license)) throw new Error(`${src.videoId}: the video page says licence "${license || 'none'}", not Creative Commons: not downloaded`);
   const credit = thirdParty((() => { try { return String(JSON.parse(meta.stdout).description ?? ''); } catch { return ''; } })());
   if (credit) throw new Error(`${src.videoId}: the description credits someone else's footage ("${credit}"): the CC licence is not the channel's to give, not downloaded`);
   fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(ok, `${license}\n`);
+  if (have) return path.join(dir, have);
   const r = spawnSync('yt-dlp', ['--no-playlist', '-q', '-f', 'bv*[height<=1080][ext=mp4]/bv*[height<=1080]/b[height<=1080]', '--download-sections', `*0-${maxSec}`, '-o', path.join(dir, 'src.%(ext)s'), '--', src.videoId], {encoding: 'utf8', timeout: 600000});
   const f = fs.readdirSync(dir).find(x => /^src\.(mp4|webm|mkv)$/.test(x));
   if (r.status !== 0 || !f) throw new Error(`yt-dlp failed for ${src.videoId}: ${(r.stderr || '').slice(-300)}`);

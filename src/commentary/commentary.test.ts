@@ -7,13 +7,20 @@ import {spawnSync} from 'node:child_process';
 import {isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
 import {mixLists, pieces, peekVideo} from './shots.js';
 import {crop916, segmentsFor} from './cli.js';
-import {shotErrors, parseLinesCm, checkLines} from '../draft/commentary.js';
+import {shotErrors, parseLinesCm, checkLines, mixNote} from '../draft/commentary.js';
 
 test('checkLines: a spent Groq quota moves sentence + mute to the local judge, which is named on both verdicts', async () => {
   const groq = {messages: {create: async () => { throw new Error('Groq free quota reached for every model, try later'); }}};
   const local = {messages: {create: async () => ({content: [{type: 'text', text: '{"hook_question":"Why?","summary":"Sand holds the shape.","answers_hook":true,"one_takeaway":true,"score":8,"invisible":[]}'}]})}};
   const r = await checkLines(groq, [{say: 'Why does it work?', shots: [1], fact: '-', quote: '-'}], [], [], [], {fallback: {client: local, model: 'ollama:qwen2.5:7b'}});
   assert.deepEqual([r.sentence.ok, r.sentence.model, r.mute.score, r.mute.model], [true, 'ollama:qwen2.5:7b', 8, 'ollama:qwen2.5:7b']);
+});
+
+test('mixNote: a --mix shot list tells the writer every clip, its S-range and the linking shape; one source says nothing', () => {
+  const sh = (n: number, v?: string, text = false) => ({n, start: 0, end: 2, desc: 'd', x: 0.5, text, quality: 7, v});
+  const note = mixNote([sh(1, 'a'), sh(2, 'a'), sh(3, 'b', true), sh(4, 'b'), sh(5, 'c', true)]);
+  assert.match(note, /2 different clips/); assert.match(note, /clip A = S1-S2, clip B = S4-S4/); assert.match(note, /EVERY clip/);
+  assert.equal(mixNote([sh(1), sh(2)]), '');
 });
 
 test('isoSec parses YouTube durations', () => {
@@ -132,6 +139,9 @@ test('original footage?: blocklist, listicle title, upload volume, foreign water
   assert.match(rejectReason({...s, channel: 'the invention lab'}), /blocklisted/);
   assert.ok(BLOCKED.includes('Amazing Tech Inventions'));
   assert.match(rejectReason({...s, title: '12 Amazing Inventions You Need To See'}), /listicle/);
+  assert.match(rejectReason({...s, title: '5 Terrifying Natural Disasters Caught on Camera 😳'}), /listicle/);
+  assert.match(rejectReason({...s, title: 'Watch this 🫣 Most Horrific Weather Moments Caught On Security Cameras. #trending#mustwatch'}), /listicle/);
+  assert.equal(rejectReason({...s, title: 'Tornado caught on camera near Union City'}), '');
   assert.match(rejectReason({...s, channelVideos: 9000}), /uploads/);
   assert.equal(rejectReason({...s, channelVideos: 300}), '');
   const same = Array.from({length: 10}, (_, i) => ({desc: `Worker pours molten aluminium into the sand mould, step ${i}`}));

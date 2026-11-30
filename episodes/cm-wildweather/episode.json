@@ -1,0 +1,37 @@
+{
+  "id": "cm-wildweather",
+  "title": "Lightning vs Giant Wave Showdown",
+  "channel": "how-it-works",
+  "series": "how-things-work",
+  "seed": 0,
+  "scenes": [
+    {"type": "talk", "narration": "Where does nature hide this much raw energy?", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Watch this storm split the sky over a sleeping town.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "One flash dumps up to 7 gigajoules in an instant.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "And the air around it heats to 30,000 degrees.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "But look what the ocean throws at these surfers.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "This surfer carves down the face as it curls overhead.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "These waves are way bigger than anywhere else on the coast.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "The reason is a canyon hidden under the water.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "So the swell races in and loses almost no energy.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "Jet skis hover close, ready to grab anyone who falls.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "And when a tornado spends it on land, this is left.", "emotion": "explaining", "emphasis": []},
+    {"type": "talk", "narration": "A bolt spends it instantly; a wave carries it home.", "emotion": "explaining", "emphasis": []}
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Lightning",
+    "https://en.wikipedia.org/wiki/Nazar%C3%A9_Canyon",
+    "https://www.youtube.com/watch?v=p43Kqm7CaE0",
+    "https://www.youtube.com/watch?v=TVFaXiyh9to",
+    "https://www.youtube.com/watch?v=e9p9_GrPqAY"
+  ],
+  "disclaimer": false,
+  "format": "short",
+  "look": "fullbleed",
+  "style": {
+    "format": "commentary",
+    "shape": "commentary",
+    "captions": "word",
+    "cutSec": 1.2
+  }
+}

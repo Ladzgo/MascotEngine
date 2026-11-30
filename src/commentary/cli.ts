@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {discoverSources, download, notOriginal, rankPeeked, rejectReason, searchSources, tooStatic, type Source} from './source.js';
+import {reviews} from './review.js';
+import {discoverSources, download, notOriginal, rankPeeked, tooStatic, type Source} from './source.js';
 import {mixLists, motionOf, peekVideo, probe, shotList, type Shot, type ShotList} from './shots.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -111,7 +112,9 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
   try { srcs = sourcesOf(JSON.parse(fs.readFileSync(sf, 'utf8'))); } catch { /* not picked yet */ }
   console.log('DRAFT_PROGRESS 0/3 Finding a CC BY source video'); // Studio progress lines (studio/server.ts runDraft)
   if (srcs.length) {
-    feeds = srcs.map(feedOf); console.log('DRAFT_PROGRESS 1/3 Listing the shots'); list = await listFeeds(feeds, dir, log);
+    const no = srcs.filter(s => reviews(dir)[s.videoId] === 'rejected');
+    if (no.length) throw new Error(`source ${no.map(s => s.url).join(', ')} was rejected in the Studio. Delete episodes/${id}/source.json + shotlist*.json + episode.json to pick another.`);
+    feeds =srcs.map(feedOf); console.log('DRAFT_PROGRESS 1/3 Listing the shots'); list = await listFeeds(feeds, dir, log);
     for (const s of srcs) {
       const copied = notOriginal(list.shots.filter(x => !x.v || x.v === s.videoId), s.channel);
       if (copied) throw new Error(`source ${s.url}: not original footage? ${copied}. Delete episodes/${id}/source.json + shotlist*.json to pick another.`);
@@ -121,12 +124,14 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     const key = process.env.YOUTUBE_API_KEY?.trim();
     if (!key) throw new Error('YOUTUBE_API_KEY is missing in .env (free key, YouTube Data API v3)');
     const {usable} = await import('../draft/commentary.js');
-    // --query = one literal search; else many varied spectacle searches + an LLM "would a scroller stop?" score (discoverSources)
+    // --query = literal searches ("a|b|c": several subjects, one theme for a --mix), title-scored like discovery; else many varied spectacle searches + an LLM "would a scroller stop?" score (discoverSources)
     // --source-only (no vision, Blender busy) stops after the downloads and keeps them in candidates.json; the next run peeks those
     const cf = path.join(dir, 'candidates.json');
     let cands: Source[] = [];
     try { cands = JSON.parse(fs.readFileSync(cf, 'utf8')); log(`source: ${cands.length} candidates from candidates.json`); } catch { /* search */ }
-    if (!cands.length) cands = o.query ? (await searchSources(key, o.query, {log})).filter(s => !rejectReason(s)) : await discoverSources(key, topic, (await import('../llm/llm.js')).providerClient(), {log});
+    if (!cands.length) cands = await discoverSources(key, topic, (await import('../llm/llm.js')).providerClient(), {log, queries: o.query?.split('|').map(q => q.trim()).filter(Boolean)});
+    const rv = reviews(dir); // Studio source browser: a clip a human rejected is never picked
+    cands = cands.filter(c => { if (rv[c.videoId] === 'rejected') log(`source: "${c.title.slice(0, 60)}" rejected in the Studio, skipped`); return rv[c.videoId] !== 'rejected'; });
     const pool: {src: Source; file: string; motion: number[]}[] = [];
     for (const c of cands.slice(0, 8 + 2 * (o.mix ?? 1))) {
       if (pool.length >= 2 + (o.mix ?? 1)) break;

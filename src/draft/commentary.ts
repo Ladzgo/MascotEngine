@@ -47,6 +47,12 @@ export function shotErrors(lines: LineCm[], shots: Shot[]): string[] {
 /** The checks in script3d expect a `see`; here the picture is the anchored shot, checked by shotErrors and the mute test instead. */
 const as3d = (l: LineCm): Line3d => ({say: l.say, see: 'the anchored real footage shot plays here', fact: l.fact, quote: l.quote});
 const shotText = (shots: Shot[]) => shots.filter(usable).map(s => `S${s.n} (${(s.end - s.start).toFixed(1)} s${s.motion !== undefined ? `, motion ${Math.round(s.motion)}` : ''}): ${s.desc}`).join('\n');
+/** --mix footage (shots tagged `v`): cm-wildweather's first draft told lightning, then surfers, no link (one-sentence FAIL) and skipped clip 3. */
+export const mixNote = (shots: Shot[]): string => {
+  const clips = [...new Set(shots.map(s => s.v).filter(Boolean))].map(v => shots.filter(s => s.v === v && usable(s)).map(s => s.n)).filter(ns => ns.length);
+  if (clips.length < 2) return '';
+  return `\nMIX: this footage is ${clips.length} different clips around one theme (${clips.map((ns, i) => `clip ${'ABCDE'[i]} = S${Math.min(...ns)}-S${Math.max(...ns)}`).join(', ')}). Use shots from EVERY clip, about the same number of lines each, clip by clip. Shape "escalation": line 1 asks ONE question every clip helps answer (which is the most extreme / what do they share); each clip opens with a transition line that links it to the one before ("but that's nothing next to this", "and here it gets worse"); the payoff compares them; the last line answers line 1. Never jump to a new clip without a link.`;
+};
 const factList = (facts: Fact[]) => facts.map((f, i) => `F${i + 1}: ${f.quote || f.text}`).join('\n');
 /** What a muted viewer sees during line i: its shots' vision descriptions. */
 export const lineShots = (l: LineCm, shots: Shot[]) => l.shots.map(k => shots.find(s => s.n === k)?.desc ?? '(missing shot)').join(' / ');
@@ -94,7 +100,7 @@ export async function writeCommentary(client: Client, topic: string, shots: Shot
   // the topic alone ("glowing steel die forging") got Adiabatic process + Alec Steele; the video title names the process ("closed-impression die forging")
   const found = await researchFacts(client, o.footage ? `${topic} (the video: "${o.footage}")` : topic, {model: STAGE_MODELS.facts, mechanism: true, log, pages});
   const facts = moreFacts(found, pages, topic);
-  const messages: {role: 'user' | 'assistant'; content: string}[] = [{role: 'user', content: `Topic: ${topic}\nSHOTS of the footage (vision descriptions, in source order):\n${shotText(shots)}\nFACTS:\n${factList(facts) || '(none: describe only, no numbers)'}`}];
+  const messages: {role: 'user' | 'assistant'; content: string}[] = [{role: 'user', content: `Topic: ${topic}\nSHOTS of the footage (vision descriptions, in source order):\n${shotText(shots)}${mixNote(shots)}\nFACTS:\n${factList(facts) || '(none: describe only, no numbers)'}`}];
   type Best = Omit<DraftCm, 'facts'>;
   let best: Best | undefined;
   const rank = (d: Best) => d.issues.reduce((s, x) => s + (/not in the source|no source sentence|words in total|mute test/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5) + Math.max(0, MIN_WORDS - totalWords(d.lines.map(as3d))) / 3;

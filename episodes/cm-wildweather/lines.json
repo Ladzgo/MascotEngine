@@ -1,0 +1,151 @@
+{
+  "note": "--mix 3 live test (6.7). The LLM wrote 2 drafts (mute 5, one-sentence FAIL); hand-edited against the frames (lightning -> Nazare -> tornado aftermath, one comparison). Per line: the source shots it plays (shotlist.json) and the quote behind its claim.",
+  "topic": "extreme weather",
+  "footage": {
+    "videoId": "p43Kqm7CaE0",
+    "url": "https://www.youtube.com/watch?v=p43Kqm7CaE0",
+    "title": "Lightning (Slow Motion)",
+    "channel": "Freestyle Arts",
+    "channelUrl": "https://www.youtube.com/channel/UCKxdE1ypTHrossDq0VJQg7g",
+    "license": "CC BY 3.0 (YouTube Creative Commons)",
+    "durSec": 76,
+    "views": 7760,
+    "score": 4.57,
+    "definition": "hd",
+    "channelVideos": 314
+  },
+  "hooks": [
+    "Where does nature hide this much raw energy?",
+    "Which is stronger: a bolt of lightning, or a wall of water?",
+    "How much power is packed into this one flash?"
+  ],
+  "lines": [
+    {
+      "n": 1,
+      "shots": [
+        10,
+        12
+      ],
+      "see": "Lightning strikes down from dark clouds over a distant treeline and buildings. The strike illuminates the scene briefly. / Lightning strikes down over a dark, cloudy sky above distant houses and trees. The strike vanishes after the flash."
+    },
+    {
+      "n": 2,
+      "shots": [
+        3,
+        4
+      ],
+      "see": "Lightning strikes down from dark clouds over a distant treeline and buildings. The bolt illuminates the scene briefly. / Dusk to night over a distant town. Sky darkens, clouds deepen. Buildings remain static below."
+    },
+    {
+      "n": 3,
+      "shots": [
+        6,
+        7
+      ],
+      "see": "Lightning strikes down from dark clouds over a distant silhouette of trees and buildings. The bolt fades slightly. / View of houses through trees under cloudy sky. Fog clears slightly, revealing more details of buildings and foliage.",
+      "source": "https://en.wikipedia.org/wiki/Lightning (Lightning involves a near-instantaneous release of energy on a scale averaging between 200 megajoules and 7 gigajoules.)",
+      "quote": "near-instantaneous release of energy on a scale averaging between 200 megajoules and 7 gigajoules"
+    },
+    {
+      "n": 4,
+      "shots": [
+        8,
+        11
+      ],
+      "see": "View from high up, looking down at trees and buildings as bright light fills the sky, transitioning from lightning to sunrise. / Aerial view of hazy, purple-tinged trees below, bright white sky above. Camera slightly pans right.",
+      "source": "https://en.wikipedia.org/wiki/Lightning (The air around the lightning flash rapidly heats to temperatures of about 30,000 °C (54,000 °F).)",
+      "quote": "air around the lightning flash rapidly heats to temperatures of about 30,000 °C"
+    },
+    {
+      "n": 5,
+      "shots": [
+        14
+      ],
+      "see": "Surfers on large ocean waves, one on jet ski, others on boards. Surfers move across waves, jet ski moves left."
+    },
+    {
+      "n": 6,
+      "shots": [
+        15,
+        16
+      ],
+      "see": "Surfer rides a large ocean wave, carving down its face as white water sprays behind. / Surfer in blue wetsuit rides a large ocean wave, maintaining balance as wave curls overhead."
+    },
+    {
+      "n": 7,
+      "shots": [
+        17,
+        18
+      ],
+      "see": "Surfer rides large wave. Jet skis and other surfers visible. Surfer descends wave face, then disappears into whitewater as wave breaks. / Surfer rides a large ocean wave. Surfer moves down the wave's face.",
+      "source": "https://en.wikipedia.org/wiki/Nazar%C3%A9_Canyon (Praia do Norte consistently presents waves significantly larger than the rest of the Portuguese coast due to the canyon.)",
+      "quote": "waves significantly larger than the rest of the Portuguese coast"
+    },
+    {
+      "n": 8,
+      "shots": [
+        19,
+        20
+      ],
+      "see": "Crowd watches surfers ride large ocean waves from a cliffside. One surfer rides a wave, then disappears into spray. / Person on jet ski rides over large ocean wave, cresting and descending. Water splashes around.",
+      "source": "https://en.wikipedia.org/wiki/Nazar%C3%A9_Canyon (Praia do Norte consistently presents waves significantly larger than the rest of the Portuguese coast due to the canyon.)",
+      "quote": "significantly larger than the rest of the Portuguese coast due to the canyon"
+    },
+    {
+      "n": 9,
+      "shots": [
+        21,
+        22
+      ],
+      "see": "A person on a jet ski moves across choppy ocean water, leaving a white wake behind them. / A surfer rides a massive wave. Another surfer is visible in the water below.",
+      "source": "https://en.wikipedia.org/wiki/Nazar%C3%A9_Canyon (Waves are able to travel at a much greater speed due to the geological fault, arriving at the coast with virtually no dissipation of energy.)",
+      "quote": "arriving at the coast with virtually no dissipation of energy"
+    },
+    {
+      "n": 10,
+      "shots": [
+        23,
+        24
+      ],
+      "see": "Surfer rides large wave. Two jet skis with riders watch nearby. Wave crest breaks as surfer descends. / Surfers on a large, breaking wave. One surfer rides the wave's face while others wait in the whitewater."
+    },
+    {
+      "n": 11,
+      "shots": [
+        34,
+        35
+      ],
+      "see": "Night scene: vehicle with headlights on drives down a dark road under trees. Frame ends with blur. / Red truck drives past damaged trees and debris. Black truck parked near ruined house with person walking nearby."
+    },
+    {
+      "n": 12,
+      "shots": [
+        36
+      ],
+      "see": "Framed by fallen branches, a red trailer and blue tractor are visible in a rural yard. Camera pans slightly right."
+    }
+  ],
+  "mute": {
+    "score": 7,
+    "ok": true,
+    "story": "Lightning strikes over a town, then the sky darkens to night. Surfers ride large ocean waves, some on jet skis. A night scene shows damage from a tornado.",
+    "invisible": [
+      1,
+      3,
+      4,
+      8,
+      9,
+      10,
+      11
+    ],
+    "why": "Some key lines and the canyon explanation are not visually represented.",
+    "model": "ollama:qwen2.5:7b",
+    "scores": [
+      7,
+      4,
+      7
+    ],
+    "hash": "859e7a2aa26c"
+  },
+  "openIssues": []
+}
