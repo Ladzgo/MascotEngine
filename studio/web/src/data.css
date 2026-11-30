@@ -53,8 +53,6 @@
 .tp-stale { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); } .tp-stale i { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 .tp-sched { color: var(--accent-text); }
 .tp-empty { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) 0; color: var(--muted); font-size: var(--t-sm); }
-.tp-more { align-self: flex-start; margin-top: var(--s2); padding: 0; background: none; border: 0; cursor: pointer; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: -.02em; color: var(--text-2); text-decoration: none; }
-.tp-more:hover { color: var(--text); }
 @media (max-width: 1000px) { .tp-board { grid-template-columns: 1fr 1fr; } .tp-col:nth-child(odd) { border-left: 0; padding-left: 0; } .tp-col { border-top: 1px solid var(--line); } }
 @media (max-width: 560px) { .tp-board { grid-template-columns: 1fr; } .tp-col { border-left: 0; padding-left: 0; } }
 
