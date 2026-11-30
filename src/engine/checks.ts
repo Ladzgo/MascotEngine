@@ -99,6 +99,12 @@ function narration(epDir: string): {ep: Episode; lines: string[]} | null {
   return {ep: {...p.data, scenes}, lines: scenes.map(s => s.narration)};
 }
 
+/** The stored one-sentence verdict is for the current script (sentence.json is keyed by script hash, not by file time). */
+export function verdictFresh(epDir: string): boolean {
+  const n = narration(epDir), v = readJson<{hash?: string}>(path.join(epDir, 'sentence.json'));
+  return !!n && v?.hash === scriptHash(n.lines);
+}
+
 /** Script gate: a one-sentence verdict for exactly this script that passed, no stock AI phrases, every line with a number has a source,
  *  and the deterministic truth checks (arithmetic between lines, a pronoun with no person) pass. */
 export function scriptCheck(epDir: string): Check {

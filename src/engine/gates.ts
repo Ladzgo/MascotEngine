@@ -4,7 +4,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]};
+/** inputs: the files the check read, relative to the episode dir, so staleness is known without re-running the check */
+export type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]; inputs?: string[]};
 export type Gates = Record<string, Gate>;
 
 export const gatesFile = (epDir: string) => path.join(epDir, 'build', 'gates.json');
@@ -26,7 +27,7 @@ export function readGates(epDir: string): Gates {
 /** Record a stage's gate; a failed gate passed with --force is stored as forced (the Studio shows it). */
 export function writeGate(epDir: string, stage: string, r: {problems: string[]; inputs: string[]; force?: boolean}): Gate {
   const ok = !r.problems.length;
-  const g: Gate = {ok, at: new Date().toISOString(), inputsHash: hashInputs(r.inputs), ...(!ok && r.force ? {forced: true} : {}), problems: r.problems};
+  const g: Gate = {ok, at: new Date().toISOString(), inputsHash: hashInputs(r.inputs), ...(!ok && r.force ? {forced: true} : {}), problems: r.problems, inputs: r.inputs.map(f => path.relative(epDir, f))};
   const all = readGates(epDir);
   all[stage] = g;
   fs.mkdirSync(path.dirname(gatesFile(epDir)), {recursive: true});
@@ -34,17 +35,18 @@ export function writeGate(epDir: string, stage: string, r: {problems: string[]; 
   return g;
 }
 
-/** Why the gate does not let the next stage start (missing, failed and not forced, or its inputs changed), or null when it does. */
-export function gateBlock(g: Gate | undefined, inputs: string[]): string | null {
+/** Why the gate does not let the next stage start (missing, failed and not forced, or its inputs changed), or null when it does.
+ *  inputs default to the files the gate recorded (resolved against epDir). */
+export function gateBlock(g: Gate | undefined, epDir: string, inputs = g?.inputs?.map(f => path.resolve(epDir, f))): string | null {
   if (!g) return 'no gate yet';
   if (!g.ok && !g.forced) return `failed: ${g.problems.slice(0, 5).join('; ') || 'no reason recorded'}`;
-  if (g.inputsHash !== hashInputs(inputs)) return 'stale (its inputs changed since it was checked)';
+  if (!inputs || g.inputsHash !== hashInputs(inputs)) return 'stale (its inputs changed since it was checked)';
   return null;
 }
 
-/** Throws unless the previous stage's gate is ok (or forced) and fresh for these inputs. */
-export function requireGate(epDir: string, stage: string, inputs: string[]): Gate {
-  const g = readGates(epDir)[stage], why = gateBlock(g, inputs);
+/** Throws unless the stage's gate is ok (or forced) and fresh. */
+export function requireGate(epDir: string, stage: string, inputs?: string[]): Gate {
+  const g = readGates(epDir)[stage], why = gateBlock(g, epDir, inputs);
   if (why) throw new Error(`${stage} gate: ${why}. Run that stage again (npm run make -- ${path.basename(path.resolve(epDir))} --from ${stage}).`);
   return g!;
 }

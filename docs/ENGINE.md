@@ -21,6 +21,31 @@ cg-flight came out as chaos while the morning bl-window was good. Causes found i
 4. **Only forward.** A change counts as progress only if a gate or the QA score shows it. Old renders are never re-cut with new code without passing today's gates.
 5. **Studio = the same engine.** The Queue/Make video run the same stages, show each gate (ok / failed / forced) and the problems.
 
+## How it runs (src/engine)
+`npm run make -- <id> [--topic "<text>"] [--engine <tts>] [--from script|voice|visuals|assemble|qa] [--plan] [--force]`
+(`npm run make3d` = the same run for 3d episodes; old `--from` names map: draft=script, tts/direct=voice, blender=visuals, render=assemble.)
+
+| stage | runs | gate (src/engine/checks.ts) |
+|---|---|---|
+| script | drafter when episode.json is missing (track), `scripts/qa/meaning.ts --sentence-only` | verdict for this exact script (hash) passed; no stock phrases; every line with a number has a source (lines.json source/quote, else episode sources); truth checks (arithmetic, pronoun). Comedy (backfire_chain): no verdict needed, no number sources |
+| voice | `tts`, `direct --final` | timings + decisions for every scene, every scene has words, total 20-60 s |
+| visuals | 3d `src/blender/cli.ts`, commentary `cli.ts clips`, stock `cli.ts stock` | every beat clip in stock.json exists, covers its beat (3d/commentary), not blank/flat (signalstats YHIGH-YLOW < 12 in > 50 % of frames), not frozen (YDIF < 0.15 for >= 1.5 s); 3d: plan.json passes lintPlan |
+| assemble | `render --final` (refuses a failed visuals gate) | final render exists and is newer than decisions.json/stock.json |
+| qa | `scripts/qa/qa.ts` | qa.json measured on this final, after it, every check passes |
+
+Direct sits in voice (not assemble): it fixes the beat timeline that the visuals are cut to.
+A stage is skipped when its outputs are newer than its inputs (script: when the verdict hash matches) and its gate is ok and fresh.
+A gate stores the files it read (`inputs`, relative to the episode dir); a changed file makes it stale. Failed + `--force` = `forced: true`.
+
+## API for the Studio
+```ts
+import {engineState, make} from '../src/engine/make.js';
+engineState(id: string, o?: {from?: StageName}): {id: string; track: '3d' | 'commentary' | 'stock'; stages: StageState[]}
+type StageState = {name: 'script' | 'voice' | 'visuals' | 'assemble' | 'qa'; run: boolean /* would run now */; gate: Gate | null; block: string | null /* null = ok or forced and fresh */}
+type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]; inputs?: string[]}
+```
+Read-only and cheap (no ffmpeg, no LLM). To run: spawn `npm run make -- <id> [--from <stage>] [--force]` (stdout lines `[make] <stage>: ...`).
+
 ## Lanes (agents)
 - A (engine core): `src/engine/**` (make.ts, tracks.ts, gates.ts + tests), `src/pipeline/cli.ts`, `src/pipeline/make3d.ts`, `scripts/qa/**`, `package.json` scripts.
 - C (3D quality under the gates): `src/blender/**`, `scripts/blender/**`, `docs/BLENDER*.md`.

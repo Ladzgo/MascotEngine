@@ -43,6 +43,7 @@
     "assets:fetch": "tsx scripts/assets/fetch.ts",
     "blender": "tsx src/blender/cli.ts",
     "blender:assets": "tsx src/blender/assets.ts",
+    "make": "tsx src/pipeline/cli.ts make",
     "make3d": "tsx src/pipeline/cli.ts make3d",
     "script3d": "tsx src/draft/script3d.ts",
     "topics:yt": "tsx src/draft/ytTopics.ts",

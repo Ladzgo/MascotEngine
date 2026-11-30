@@ -17,8 +17,10 @@ test('gates: write, read, require ok / failed / forced / stale', () => {
   assert.ok(fs.existsSync(gatesFile(dir)));
   assert.equal(requireGate(dir, 'script', [inp]).ok, true);
 
+  assert.equal(requireGate(dir, 'script').ok, true); // the recorded inputs
   fs.writeFileSync(inp, '{"a":12}'); // size changes: stale
   assert.throws(() => requireGate(dir, 'script', [inp]), /stale/);
+  assert.throws(() => requireGate(dir, 'script'), /stale/);
 
   writeGate(dir, 'voice', {problems: ['scene 2 has no words'], inputs: [inp]});
   assert.throws(() => requireGate(dir, 'voice', [inp]), /failed: scene 2 has no words/);
@@ -26,5 +28,5 @@ test('gates: write, read, require ok / failed / forced / stale', () => {
   assert.equal(f.forced, true);
   assert.equal(requireGate(dir, 'voice', [inp]).forced, true);
   assert.equal(Object.keys(readGates(dir)).join(), 'script,voice'); // other stages kept
-  assert.equal(gateBlock(undefined, []), 'no gate yet');
+  assert.equal(gateBlock(undefined, dir), 'no gate yet');
 });

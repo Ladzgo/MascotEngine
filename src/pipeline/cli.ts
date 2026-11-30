@@ -92,11 +92,12 @@ async function main() {
       await shorts(id, Number(flag('count') ?? 3));
       break;
     }
-    case 'make3d': {
-      const {make3d, STEPS} = await import('./make3d.js');
-      const from = flag('from');
-      if (from !== undefined && !STEPS.includes(from as never)) throw new Error(`--from must be one of: ${STEPS.join(', ')}`);
-      make3d(id, {topic: typeof flag('topic') === 'string' ? String(flag('topic')) : undefined, engine: typeof flag('engine') === 'string' ? String(flag('engine')) : undefined, from: from as never, plan: rest.includes('--plan'), force: rest.includes('--force')});
+    case 'make': case 'make3d': { // engine v2 (docs/ENGINE.md); make3d = the same run, 3d episodes only, old step names for --from
+      const {STAGES} = await import('../engine/make.js'), {STEPS, make3d} = await import('./make3d.js');
+      const from = flag('from'), names: string[] = cmd === 'make' ? [...STAGES] : [...STEPS, ...STAGES];
+      if (from !== undefined && !names.includes(String(from))) throw new Error(`--from must be one of: ${names.join(', ')}`);
+      const o = {topic: typeof flag('topic') === 'string' ? String(flag('topic')) : undefined, engine: typeof flag('engine') === 'string' ? String(flag('engine')) : undefined, from: from === undefined ? undefined : String(from), plan: rest.includes('--plan'), force: rest.includes('--force')};
+      if (cmd === 'make3d') make3d(id, o); else (await import('../engine/make.js')).make(id, {...o, from: o.from as never});
       break;
     }
     case 'clips': { // Studio stage for commentary episodes: beat clips from source.json + shotlist.json
