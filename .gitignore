@@ -23,3 +23,4 @@ data/logs
 data/voice-preview
 assets/stock-cache/
 data/ollama.lock
+data/commentary-search.json
