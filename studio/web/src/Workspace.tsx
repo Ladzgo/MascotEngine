@@ -230,7 +230,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
         <span className={`save ${saved}`} role="status">{saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : 'Not saved'}</span>
         <span className="grow" />
         <div className="gen-note">
-          {cost ? <span className="num chars">≈ {usd(cost.estUsd)} · {cost.chars.toLocaleString()} chars{cost.cachedChars ? ` (${cost.cachedChars.toLocaleString()} cached)` : ''}{cost.budget ? ` · budget ${usd(cost.budget)}` : ''}</span> : engine === 'eleven' && <span className="num chars">≈ {chars.toLocaleString()} ElevenLabs chars</span>}
+          {cost ? <span className="num chars">{cost.estUsd > 0 ? `≈ ${usd(cost.estUsd)} · ` : ''}{cost.chars.toLocaleString()} chars{cost.cachedChars ? ` (${cost.cachedChars.toLocaleString()} cached)` : ''}{cost.budget ? ` · budget ${usd(cost.budget)}` : ''}</span> : engine === 'eleven' && <span className="num chars">≈ {chars.toLocaleString()} ElevenLabs chars</span>}
           {noAudio > 0 && <span className="warn" role="status"><Alert size={13} />{noAudio} {noAudio === 1 ? 'scene needs' : 'scenes need'} a recording.</span>}
           {missing.length > 0 && <span className="warn" role="status"><Alert size={13} />Missing: {missing.map(c => c.label).join(', ')}. <a href="#/settings">Settings</a></span>}
         </div>

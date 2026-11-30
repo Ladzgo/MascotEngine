@@ -540,7 +540,7 @@ function episodeCost(d: string) {
     if (!fs.existsSync(`${d}art/scene-${i + 1}.png`)) images++;
   });
   const artOn = !!process.env.ART_PROVIDER && process.env.ART_PROVIDER !== 'none';
-  const perK = Number(process.env.COST_PER_1K_CHARS ?? 0.3), perImg = Number(process.env.COST_PER_IMAGE ?? 0.04);
+  const perK = Number(process.env.COST_PER_1K_CHARS ?? 0), perImg = Number(process.env.COST_PER_IMAGE ?? 0);
   const budget = process.env.STUDIO_BUDGET_USD ? Number(process.env.STUDIO_BUDGET_USD) : undefined;
   const estUsd = Math.round(((chars - cachedChars) / 1000 * perK + (artOn ? images * perImg : 0)) * 100) / 100;
   return {chars, cachedChars, images, estUsd, ...(budget !== undefined && Number.isFinite(budget) ? {budget} : {})};
