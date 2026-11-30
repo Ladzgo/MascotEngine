@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {Spec, MATERIALS, framingRepeats} from './spec.js';
+import {Spec, MATERIALS, framingRepeats, project} from './spec.js';
 import {compilePlan, EXAMPLE_COMEDY, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
@@ -242,6 +242,19 @@ test('blender: shiver gag scales with the frame - no white arcs over a close her
   const p = structuredClone(EXAMPLE_COMEDY); p.beats[3] = {...p.beats[3], focus: 'hero', shot: 'wide'};
   const wide = compilePlan(Plan.parse(p), t, MATERIALS).objects.find(o => o.id === 'hero_shiver4');
   assert.ok(wide && wide.thickness! < 0.03 && wide.thickness! >= 0.006, JSON.stringify(wide));
+});
+
+test('blender: a line that names the hero has him inside the camera frame (the hydrant medium left him out), unframeable = compile error', () => {
+  const t = EXAMPLE_COMEDY.beats.map((_, k) => ({start: k * 2, end: k * 2 + 2, text: 'x'}));
+  const s = compilePlan(Plan.parse(EXAMPLE_COMEDY), t, MATERIALS);
+  const feet = s.beats[3].actions!.find(a => a.id === 'hero' && a.do === 'place')!.to as [number, number, number];
+  for (const p of [feet, [feet[0], feet[1], feet[2] + 1.7] as [number, number, number]]) for (const u of [0, 1]) {
+    const q = project(s.beats[3].shot, p, u)!; assert.ok(q && Math.abs(q[0]) <= 1 && Math.abs(q[1]) <= 1, `hydrant line: hero ${p} -> ${q}`);
+  }
+  const cave = Plan.parse({hero: {}, world: 'bunker', sets: [{id: 'vault', stage: 'cave'}],
+    props: ['door', 'crate', 'pipe', 'barrel', 'beam'].map(k => ({id: k, kind: k, set: 'vault'})),
+    beats: [{i: 1, focus: 'beam', shot: 'close', action: 'none', hero: {pose: 'idle', near: 'door'}}]});
+  assert.throws(() => compilePlan(cave, [{start: 0, end: 2, text: 'x'}], MATERIALS), /line 1: the hero is outside the camera frame/);
 });
 
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {

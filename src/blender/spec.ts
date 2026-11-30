@@ -122,10 +122,24 @@ export const SpecAction = z.object({
 /** shot presets build.py fills in (SHOT_PRESETS there; the beat's own keys win): one per framing, so beats can differ */
 export const SHOT_PRESETS = ['wide', 'medium', 'close', 'macro', 'overhead', 'low', 'section', 'dutch'] as const;
 /** the framing part of each preset (same numbers as build.py SHOT_PRESETS) */
-const PRESET_VIEW: Record<(typeof SHOT_PRESETS)[number], {yaw?: number; pitch: number; lens: number}> = {
-  wide: {pitch: 18, lens: 28}, medium: {pitch: 12, lens: 50}, close: {pitch: 8, lens: 85}, macro: {pitch: 3, lens: 100},
-  overhead: {pitch: 72, lens: 35}, low: {pitch: -14, lens: 35}, section: {yaw: 0, pitch: 1, lens: 85}, dutch: {pitch: 10, lens: 40},
+const PRESET_VIEW: Record<(typeof SHOT_PRESETS)[number], {yaw?: number; pitch: number; lens: number; orbit?: number; drift?: number; rise?: number; roll?: number}> = {
+  wide: {pitch: 18, lens: 28, orbit: 8, drift: 0.1}, medium: {pitch: 12, lens: 50, orbit: 10}, close: {pitch: 8, lens: 85, orbit: 6, drift: 0.06}, macro: {pitch: 3, lens: 100, orbit: 4, drift: 0.05},
+  overhead: {pitch: 72, lens: 35, orbit: 20, drift: 0.05}, low: {pitch: -14, lens: 35, orbit: 10, rise: 6}, section: {yaw: 0, pitch: 1, lens: 85, orbit: 4}, dutch: {pitch: 10, lens: 40, orbit: 12, roll: 12},
 };
+
+/** Where world point p lands in a shot at beat progress u (build.py pose(): orbit/drift/rise; sensor 36 mm on the long side of the 9:16
+ *  frame): [x, y] with -1..1 = the frame edges, null when it is behind the camera. Handheld drift and shake are ignored. */
+export function project(shot: z.infer<typeof Shot>, p: [number, number, number], u = 0): [number, number] | null {
+  const s = {orbit: 6, drift: 0.08, rise: 0, roll: 0, yaw: 0, pitch: 10, lens: 35, ...(shot.preset ? PRESET_VIEW[shot.preset] : {}), ...shot};
+  const d = s.dist * (1 - s.drift * u), yaw = (s.yaw + s.orbit * u) * Math.PI / 180, pit = (s.pitch + s.rise * u) * Math.PI / 180;
+  const f = [-Math.sin(yaw) * Math.cos(pit), Math.cos(yaw) * Math.cos(pit), -Math.sin(pit)]; // camera -> target
+  const loc = s.target.map((t, j) => t - d * f[j]), v = p.map((c, j) => c - loc[j]);
+  const rt = [f[1], -f[0], 0].map(c => c / Math.hypot(f[0], f[1])), up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]];
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], z_ = dot(v, f);
+  if (z_ <= 0) return null;
+  const x = dot(v, rt) / z_ / (10.125 / s.lens), y = dot(v, up) / z_ / (18 / s.lens), a = -s.roll * Math.PI / 180;
+  return [x * Math.cos(a) - y * Math.sin(a) * 16 / 9, x * Math.sin(a) * 9 / 16 + y * Math.cos(a)];
+}
 
 export const Shot = z.object({
   preset: z.enum(SHOT_PRESETS).optional(),

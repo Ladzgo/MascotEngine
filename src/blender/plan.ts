@@ -3,7 +3,7 @@
 // objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
 // from the others; the camera flies between them.
 import {z} from 'zod';
-import {Spec, framingRepeats, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, framingRepeats, project, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
@@ -561,7 +561,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
   };
   // ---- beats
-  const out: SpecBeat[] = [], caps: number[] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
+  const out: SpecBeat[] = [], caps: number[] = [], heroPts: V3[][] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '', prevShot = '';
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
@@ -690,7 +690,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       switch (hb.gag) {
         case 'squash': acts.push({id: 'hero', do: 'squash', amount: 0.65, at: [0.2, 0.5], ease: 'weight'}, {id: 'hero', do: 'scale', to: 1, at: [0.85, 0.97], ease: 'weight', antic: 0}); break; // pancake (stretches up first), pops back with a wobble
         case 'spin': acts.push({id: 'hero', do: 'spin', turns: 4, at: [0.1, 0.85]}); break;
-        case 'launch': acts.push({id: 'hero', do: 'squash', amount: 0.3, at: [0.25, 0.4], ease: 'weight', antic: 0, over: 0}, {id: 'hero', do: 'scale', to: [0.8, 0.8, 1.4], at: [0.4, 0.5]}, {id: 'hero', do: 'move', by: [0, 0, 14], at: [0.4, 0.75]}, {id: 'hero', do: 'scale', to: 1, at: [0.9, 0.92]}); // crouch (anticipation), stretch as he shoots up end[2] = r(end[2] + 14); break; // shot out of the top of the frame
+        case 'launch': acts.push({id: 'hero', do: 'squash', amount: 0.3, at: [0.25, 0.4], ease: 'weight', antic: 0, over: 0}, {id: 'hero', do: 'scale', to: [0.8, 0.8, 1.4], at: [0.4, 0.5]}, {id: 'hero', do: 'move', by: [0, 0, 14], at: [0.4, 0.75]}, {id: 'hero', do: 'scale', to: 1, at: [0.9, 0.92]}); // crouch (anticipation), stretch as he shoots up
+          end[2] = r(end[2] + 14); break; // shot out of the top of the frame
         case 'shiver':
           acts.push({id: 'hero', do: 'shake', amount: 0.05, axis: 'x', at: [0.08, 0.92]});
           objects.push({id: gfx, part: 'shakelines', material: 'paint_white', radius: 0.7, thickness: 0.03, loc: [end[0], end[1], r(end[2] + 1.1)], hidden: true});
@@ -717,6 +718,13 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (!ride && last > holdU) for (const x of moves) x.at = [r(x.at![0] * holdU / last), r(x.at![1] * holdU / last)];
       heroPos = end;
       if (heroFocus) { w = Math.max(0.8, Math.hypot(...go) * 0.7); h = hb.gag === 'stretch' ? 2.9 : hb.gag === 'bounce' ? 3.0 : hb.gag === 'tumble' ? 2.8 : 1.8; /* a stretched / bouncing hero needs the headroom */ /* a fall counts too: an overhead 2.9 m above the landing spot had him fall through the lens */ [fx, fy, fz] = [r((start[0] + end[0]) / 2), r((start[1] + end[1]) / 2), Math.min(start[2], end[2])]; }
+      else if (fp.kind !== 'phone') { // the line names him but looks at a prop: frame both (the hydrant medium framed the hydrant, he stood outside the frame); a phone is a screen insert
+        const at = hb.gag === 'launch' ? [start] : [start, end], xs = [fx - w / 2, fx + w / 2, ...at.flatMap(p => [p[0] - 0.35, p[0] + 0.35])];
+        const ys = [fy - w / 2, fy + w / 2, ...at.flatMap(p => [p[1] - 0.35, p[1] + 0.35])], zs = [fz, fz + h, ...at.flatMap(p => [p[2], p[2] + 1.8])];
+        const [x0, x1, y0, y1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), Math.min(...zs), Math.max(...zs)];
+        [fx, fy, fz, w, h] = [r((x0 + x1) / 2), r((y0 + y1) / 2), r(z0), r(Math.max(x1 - x0, y1 - y0)), r(z1 - z0)];
+      }
+      if (fp.kind !== 'phone') heroPts[k] = (hb.gag === 'launch' ? [start] : [start, end]).flatMap(p => [p, [p[0], p[1], r(p[2] + 1.7)] as V3]); // feet + head
     }
     // the agent: a gloved hand on the tool, or a worker on the set
     if (pb.actor === 'hand' && P(focus) && 'tool' in P(focus) && !objects.some(x => x.holds === focus)) objects.push({id: `${focus}_hand`, part: 'hand', holds: focus, length: r(h * 0.8)});
@@ -750,7 +758,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (view < 2.4) { objects.splice(objects.indexOf(lines), 1); for (let j = acts.length; j--;) if (acts[j].id === sid) acts.splice(j, 1); } // the arcs (2 m across) do not fit
       else lines.thickness = r(Math.max(0.006, view * 0.002));
     }
-    const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroFocus ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
+    const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
@@ -778,6 +786,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const sh = out[n - 1].shot; sh.yaw = -(sh.yaw ?? 0) + (pass + 1) * 25; sh.dist = r(sh.dist * (pass % 2 ? 0.6 : 1.6)); delete sh.preset;
     if (world === 'medieval_kitchen') sh.dist = Math.min(sh.dist, 4.5); // still inside the room
     sh.dist = Math.min(sh.dist, caps[n - 1]); // still inside the cave
+  }
+  // a line that names the hero has him inside the frame at its start and end (compile error = the LLM retries with it)
+  for (const [k, pts] of heroPts.entries()) if (pts) {
+    const sh = out[k].shot, inside = () => [0, 1].every(u => pts.every(p => { const q = project(sh, p, u); return !!q && Math.abs(q[0]) <= 0.95 && Math.abs(q[1]) <= 0.95; }));
+    for (let t = 0; t < 4 && !inside() && sh.dist * 1.3 <= caps[k]; t++) sh.dist = r(sh.dist * 1.3);
+    if (!inside()) throw new Error(`line ${k + 1}: the hero is outside the camera frame (${sh.preset ?? 'shot'} on ${plan.beats[k]?.focus}); put hero.near next to the focus or use focus "hero"`);
   }
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
   // one light mood for the whole video (user, 2026-11-30: the per-beat light switch read as unrelated places); beats differ by camera only
