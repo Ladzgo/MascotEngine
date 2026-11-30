@@ -11,7 +11,7 @@ import type {CharacterAssets} from '../character/Mascot.js';
 import {buildPhrases, toSrt} from '../fx/captions.js';
 import {mixAudio} from './audio.js';
 import {chromiumTuning} from './renderOpts.js';
-import {chunkKeys, chunkRanges, codeHash} from './renderCache.js';
+import {chunkKeys, chunkRanges, codeHash, sceneFilesSig} from './renderCache.js';
 import {frameLayout, ENDCARD_FRAMES} from '../Episode.js';
 import {creditLines, readStock, stockScenes} from '../stock/index.js';
 
@@ -80,7 +80,7 @@ export async function render(idArg: string, mode: 'preview' | 'final') {
 
   const silent = `${dir}build/video-${mode}.mp4`;
   const scale = mode === 'preview' ? 2 / 3 : 1; // 1280x720 preview, 1920x1080 final
-  const L = frameLayout(decisions, fps);
+  const L = frameLayout(decisions, fps, ep.scenes); // the same layout the composition uses (3d clips: no transition overlap), so chunks cut where its scenes do
   const bodyFrames = L.ends[L.ends.length - 1];
   const endCard = ep.disclaimer && ep.format !== 'short';
   const totalFrames = bodyFrames + (endCard ? ENDCARD_FRAMES : 0);
@@ -99,7 +99,8 @@ export async function render(idArg: string, mode: 'preview' | 'final') {
     // scene chunks: unchanged chunks come from episodes/<id>/build/chunks/<mode>/<key>.mp4, the rest are rendered (one shared browser) and the lot is concatenated losslessly
     const cdir = `${dir}build/chunks/${mode}/`;
     fs.mkdirSync(cdir, {recursive: true});
-    const keys = chunkKeys({ranges, layout: L, episode: ep, decisions, timings, code: codeHash(ROOT), mode, extra: [assets, process.env.RENDER_GL ?? '']});
+    const fileSigs = ep.scenes.map(s => sceneFilesSig(s as Parameters<typeof sceneFilesSig>[0], `${ROOT}assets`, dir)); // a re-rendered beat clip keeps its name
+    const keys = chunkKeys({ranges, layout: L, episode: ep, decisions, timings, code: codeHash(ROOT), mode, extra: [assets, process.env.RENDER_GL ?? ''], fileSigs});
     const todo = ranges.map((r, i) => ({r, file: `${cdir}${keys[i]}.mp4`})).filter(x => !fs.existsSync(x.file));
     const framesTodo = todo.reduce((a, x) => a + x.r.to - x.r.from + 1, 0);
     console.log(`render cache: ${ranges.length - todo.length}/${ranges.length} chunks reused, ${framesTodo}/${totalFrames} frames to render`);

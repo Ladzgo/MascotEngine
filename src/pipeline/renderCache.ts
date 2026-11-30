@@ -34,13 +34,20 @@ export function codeHash(root: string): string {
   return h.digest('hex').slice(0, 20);
 }
 
+/** Signature of the media files a scene plays (its beat clip, extra sub-shots, art backdrop): their names are constant across re-renders
+ *  (blender-<id>-NN.mp4, art/scene-N.png), so size + mtime is what tells a new clip from the cached one. */
+export function sceneFilesSig(scene: {stockFile?: string; stockExtras?: {file: string}[]; art?: string}, assetsDir: string, epDir: string): string {
+  const files = [scene.stockFile && path.join(assetsDir, scene.stockFile), ...(scene.stockExtras ?? []).map(e => path.join(assetsDir, e.file)), scene.art && path.join(epDir, scene.art)];
+  return files.filter((f): f is string => !!f).map(f => { const st = fs.statSync(f, {throwIfNoEntry: false}); return `${path.basename(f)}:${st ? `${st.size}:${Math.round(st.mtimeMs)}` : 'missing'}`; }).join('|');
+}
+
 /**
  * Cache key per chunk. A scene's frames depend on its own episode scene, decisions and word timings, on the previous/next scene's
  * (captions hold across the cut, transitions), on the absolute frame range (the paper boil animates with the global frame), and on
  * every episode-level setting. Editing one sentence therefore invalidates that scene and its neighbours, plus every later scene whose
  * start frame moved because the edited scene got longer or shorter.
  */
-export function chunkKeys(o: {ranges: Range[]; episode: any; decisions: any; timings: any; code: string; mode: string; extra?: unknown; layout?: {froms: number[]; ends: number[]; starts?: number[]; ts?: number[]}}): string[] {
+export function chunkKeys(o: {ranges: Range[]; episode: any; decisions: any; timings: any; code: string; mode: string; extra?: unknown; layout?: {froms: number[]; ends: number[]; starts?: number[]; ts?: number[]}; fileSigs?: string[]}): string[] {
   const {episode, decisions, timings} = o;
   // totalSec / hook / music do not change how a chunk looks; leaving them out is what lets chunks survive a length change elsewhere
   const global = sha({...episode, scenes: undefined}, {...decisions, scenes: undefined, totalSec: undefined, hook: undefined, music: undefined}, o.code, o.mode, o.extra ?? null, timings.fps);
@@ -51,7 +58,7 @@ export function chunkKeys(o: {ranges: Range[]; episode: any; decisions: any; tim
   const per = (j: number) => {
     if (j < 0 || j >= episode.scenes.length) return null;
     const d = decisions.scenes[j], t = timings.scenes[j];
-    return {s: episode.scenes[j], d: round3({...d, startSec: undefined, sfx: undefined}), t: t && Array.isArray(t.words) ? {...t, start: undefined, end: undefined, words: t.words.map((w: any) => [w.w, +(w.start - t.start).toFixed(3), +(w.end - t.start).toFixed(3)])} : t};
+    return {s: episode.scenes[j], f: o.fileSigs?.[j] ?? null, d: round3({...d, startSec: undefined, sfx: undefined}), t: t && Array.isArray(t.words) ? {...t, start: undefined, end: undefined, words: t.words.map((w: any) => [w.w, +(w.start - t.start).toFixed(3), +(w.end - t.start).toFixed(3)])} : t};
   };
   /** Frame layout around scene i relative to its own first frame, plus caption word frames: shift-invariant. */
   const around = (i: number) => {

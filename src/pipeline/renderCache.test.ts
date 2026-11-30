@@ -1,6 +1,23 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chunkKeys, chunkRanges} from './renderCache.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {chunkKeys, chunkRanges, sceneFilesSig} from './renderCache.js';
+
+test('a re-rendered beat clip with the same name invalidates its chunk and the neighbours, not the rest', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-'));
+  fs.mkdirSync(path.join(d, 'stock-cache')); fs.mkdirSync(path.join(d, 'art'));
+  const scenes = [0, 1, 2, 3].map(i => ({stockFile: `stock-cache/blender-x-0${i}.mp4`}));
+  for (const s of scenes) fs.writeFileSync(path.join(d, s.stockFile), 'v1');
+  const ranges = chunkRanges({froms: [0, 60, 150, 240], ends: [60, 150, 240, 300]}, 300, false)!;
+  const keys = () => chunkKeys({ranges, episode: {scenes}, decisions: {scenes: [{}, {}, {}, {}]}, timings: {fps: 30, scenes: [{}, {}, {}, {}]}, code: 'c', mode: 'final', fileSigs: scenes.map(s => sceneFilesSig(s, d, d))});
+  const a = keys();
+  fs.writeFileSync(path.join(d, scenes[0].stockFile), 'v2 longer');
+  assert.deepEqual(keys().map((k, i) => k === a[i]), [false, false, true, true]);
+  assert.match(sceneFilesSig({art: 'art/scene-1.png'}, d, d), /scene-1\.png:missing/);
+  fs.rmSync(d, {recursive: true, force: true});
+});
 
 const L = {froms: [0, 60, 150], ends: [60, 150, 240]};
 test('chunkRanges: contiguous scene chunks + end card; gaps fall back to null', () => {

@@ -47,6 +47,13 @@ type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; prob
 ```
 Read-only and cheap (no ffmpeg, no LLM). To run: spawn `npm run make -- <id> [--from <stage>] [--force]` (stdout lines `[make] <stage>: ...`).
 
+### Partial re-render (B1b, render path)
+`render` (src/pipeline/render.ts) renders one segment per beat (+ end card) into `build/chunks/<mode>/<key>.mp4` and joins them with
+ffmpeg concat (`-c copy`); audio is mixed for the whole track afterwards. The key (src/pipeline/renderCache.ts `chunkKeys`) covers the
+beat and its neighbours: scene, decisions (overlays, transitions), word timings (captions), the beat clip / extra shots / art files
+(size + mtime, `sceneFilesSig`: a re-rendered Blender clip keeps its name), the shift-invariant frame layout, and code + assets.
+So an edit re-renders the touched beat and its neighbours only. `RENDER_CACHE=0` renders in one piece.
+
 ### Storyboard (approval before the expensive visuals)
 `make` stops at the storyboard gate until a human has looked at every beat. Files: `build/storyboard/beat-NN.png` + `storyboard.json`:
 ```ts
