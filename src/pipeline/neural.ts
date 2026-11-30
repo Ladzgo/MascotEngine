@@ -30,7 +30,7 @@ const VOICES: Record<NeuralName, Record<string, string>> = {
 };
 /** Speed factor per voice so every voice lands near af_heart's pace at the same clause speeds (measured on 3 Short scripts at speed 0.89:
  *  af_heart 148 wpm, am_fenrir 170, am_puck 175, bm_george 145, am_michael 135, bf_emma 164, piper ryan 174; kokoro's rate is not linear in speed, so these are rounded). */
-export const VOICE_RATE: Record<string, number> = {chatterbox: 0.85, qwen: 1, am_fenrir: 0.94, am_puck: 0.92, bf_emma: 0.95, am_michael: 1.06, 'en_US-ryan-high': 0.9};
+export const VOICE_RATE: Record<string, number> = {chatterbox: 0.85, qwen: 0.93, am_fenrir: 0.94, am_puck: 0.92, bf_emma: 0.95, am_michael: 1.06, 'en_US-ryan-high': 0.9};
 const rateOf = (voice: string) => VOICE_RATE[voice] ?? VOICE_RATE[voice.split(':')[0]] ?? 1;
 /** `chatterbox:<name>` clones the reference in data/voices/<name>.json ({ref: wav path relative to data/voices, exaggeration, cfg, rate?, source}); plain `chatterbox` is the built-in voice. */
 export function chatterboxVoice(voice: string): {ref: string; exaggeration: number; cfg: number} | undefined {
