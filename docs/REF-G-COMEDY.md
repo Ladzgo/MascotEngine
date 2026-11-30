@@ -24,4 +24,8 @@ Language: second person, present tense, short spoken sentences, "So you…", "No
   pops back, whirl, shot out of the top of the frame, shaking + shake marks, spark blast that knocks him over, spark "stars" circling his head),
   besides splash / fall / crowd / sign / gauge / phone insert / vehicle leaving. The narration verb fills a missing gag ("flattened" -> squash,
   "explodes" -> boom, "dizzy/bonk" -> dizzy, "freezing" -> shiver, "catapults" -> launch); `lintPlan` rejects the same gag within 4 lines.
-- Lane C (3D): a stylised recurring character with poses/expressions and persistent state props (spiral eyes, headband), fast set changes (many small sets, one per line), inserts (phone screen, gauge), crowd of simple people, big events (eruption, splash). Stylised cartoon look here is intended — different from the realistic how-it-works track.
+- Lane C (3D): a stylised recurring character with poses/expressions and persistent state props (spiral eyes, headband), inserts (phone screen, gauge), crowd of simple people, big events (eruption, splash).
+- **Changed 2026-11-30 (user on cg-flight: "chaos", 16 sets in 4 places):** we do NOT copy the ref's location hopping. The whole gag chain
+  happens in ONE place (one street corner / kitchen / workshop = one `world`, 1-3 sets as its corners, one light mood); the hero stays,
+  the camera and the gag change every line. Planner example: `EXAMPLE_COMEDY` in src/blender/plan.ts (bus stop corner). No text-card beats
+  (`card` / `sign` never the focus), no plain mannequin.

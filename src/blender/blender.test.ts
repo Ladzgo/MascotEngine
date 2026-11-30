@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, framingRepeats} from './spec.js';
-import {compilePlan, lintPlan, MAT_VARIANTS, matVariant, Plan, PROPS, verbAction} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction} from './plan.js';
+import {catalog} from './assets.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -200,6 +201,16 @@ test('blender: cg-flight failure modes are lint errors - mannequin hero, text-ca
   assert.match(bad({props: [...base.props, {id: 'pass', kind: 'card', set: 'a', text: 'PASS'}], beats: base.beats.map(b => b.i === 1 ? {...b, focus: 'pass'} : b)}), /focus pass is a card/);
   assert.match(bad({beats: base.beats.map(b => b.i === 1 ? {...b, shot: 'macro'} : b)}), /phone phone in macro/);
   assert.match(bad({props: base.props.map(p => p.id === 'phone' ? {...p, text: undefined} : p)}), /blank black screen/);
+});
+
+test('blender: comedy prompt - every example is one world on one stage, the comedy example passes lint, no set hopping advice', () => {
+  const p = planPrompt(MATERIALS, ['man'], 'backfire_chain');
+  assert.doesNotMatch(p, /NEW small set|stages room, street, water|"card" prop/);
+  assert.match(p, /ONE place/);
+  const examples = p.split('\n').map(l => l.match(/^".*?" (\{.*\})$/)?.[1]).filter((x): x is string => !!x).map(x => JSON.parse(x));
+  assert.ok(examples.length >= 2 && examples.some(e => e.hero));
+  for (const e of examples) assert.ok(e.world && new Set(e.sets.map((s: {stage: string}) => s.stage)).size === 1, JSON.stringify(e.sets));
+  assert.deepEqual(lintPlan(Plan.parse(EXAMPLE_COMEDY), [], catalog().map(a => a.name)), []);
 });
 
 test('blender: every PROPS model is in the asset catalog', async () => {

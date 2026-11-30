@@ -146,11 +146,12 @@ export const SHAPE_HINT: Record<string, string> = {
   fix_chain: 'This is a problem -> fix chain about how an object works: the props are the parts, show each fix on the same parts, close/macro/section shots for the mechanism, a wide shot of the real-world place for the hook and the payoff.',
   story_you_see: 'This is a story with people in one place: person props and actor "person", the place as the stage, wide and medium shots, the fact beat as a close-up.',
   question_bust: 'This answers a question: show the thing asked about, then the reason as a close or section shot.',
-  backfire_chain: `This is an absurd escalating comedy (stylised cartoon look). Add "hero": {} at the top: ONE recurring character in almost every line.
-Use a NEW small set for nearly every line (up to 24 sets; stages room, street, water, runway, studio, mountain...). Per line with the character add
-"hero": {"pose": ${Object.keys(HERO_POSES).join('|')}, "near": "<prop id in that line's set>", "how": "beside|front|on|in|hang|swim", "go": [x, y, z] metres travelled (optional), "arc": jump height (optional), "turn": yaw degrees (optional), "state": ["spiral_eyes"|"headband"|"wet"] added from this line on}
-and "focus": "hero" when the line is about what he does. Inserts: a "phone" / "card" prop with "text" (lock screen, passport, ticket) or a "gauge" with action "needle", shot macro. Locations jump = wide shot; reactions = close on the hero; never the same shot twice in a row.
-Vehicles (car, boat, ferry, helicopter, bike) "drive" / "fly"; a hero "on"/"in"/"hang" rides along. "sign" props show words (AIRPORT, 2,000 F). Big events: action "splash", a "crowd" prop.
+  backfire_chain: `This is an absurd escalating comedy. Add "hero": {} at the top: ONE recurring character in almost every line.
+The WHOLE gag chain happens in ONE place (one street corner, one workshop, one kitchen): one "world", 1-3 sets = corners of that place, its props only.
+The escalation comes from what goes wrong there, not from travelling; the hero stays, the camera varies (wide, low, dutch, close on his face, overhead). Per line with the character add
+"hero": {"pose": ${Object.keys(HERO_POSES).join('|')}, "near": "<prop id in that line's set>", "how": "beside|front|on|in|hang", "go": [x, y, z] metres travelled (optional), "arc": jump height (optional), "turn": yaw degrees (optional), "state": ["spiral_eyes"|"headband"|"wet"] added from this line on}
+and "focus": "hero" when the line is about what he does. Inserts: a "phone" with "text" (lock screen with the deadline) or a "gauge" with action "needle", shot close. Never a line about words alone: a "sign" (BUS STOP) is only ever in "also", next to the action. Reactions = close on the hero; never the same shot twice in a row.
+Vehicles of the world (car, bike, helicopter) "drive" / "fly"; a hero "on"/"in"/"hang" rides along. Big events: action "splash", a "crowd" prop.
 Every backfire needs its OWN kind of gag - never the same one twice within 4 lines: a hero "gag" (squash = flattened like a pancake, spin = whirls round, launch = shot into the sky, shiver = freezing/scared shaking, boom = blast knocks him over, dizzy = stars circle his head, bounce = boings off the ground three times, tumble = flips head over heels, stretch = yanked tall and thin like rubber), a splash, a fall, a crowd, a sign, a gauge needle into the red, a phone insert, a vehicle driving off without him.`,
 };
 
@@ -181,6 +182,21 @@ const EXAMPLE = {
     {i: 5, focus: 'comet', shot: 'dutch', action: 'shake'}, {i: 6, focus: 'panel_sq', shot: 'medium', action: 'swap', target: 'panel_rd'}],
 };
 
+/** Comedy few-shot (backfire_chain): the whole chain at one street corner, the hero stays, the camera and the gag change every line */
+export const EXAMPLE_COMEDY = {
+  hero: {}, world: 'street', sets: [{id: 'corner', stage: 'street'}, {id: 'kerb', stage: 'street'}, {id: 'crossing', stage: 'street'}],
+  props: [{id: 'phone', kind: 'phone', set: 'corner', text: '7:58\nBUS\n8:00'}, {id: 'bin', kind: 'barrel', set: 'corner'}, {id: 'bike', kind: 'bike', set: 'corner'},
+    {id: 'stop', kind: 'sign', set: 'crossing', text: 'BUS STOP'}, {id: 'hydrant', kind: 'hydrant', set: 'kerb'}, {id: 'hole', kind: 'shaft', set: 'crossing'},
+    {id: 'lid', kind: 'manhole', set: 'crossing', place: 'on:hole'}, {id: 'bus', kind: 'car', set: 'crossing'}, {id: 'fans', kind: 'crowd', set: 'crossing'}],
+  beats: [{i: 1, focus: 'phone', shot: 'close', action: 'none', hero: {pose: 'idle', near: 'bin', how: 'front'}},
+    {i: 2, focus: 'hero', shot: 'wide', action: 'none', hero: {pose: 'run', near: 'bike', go: [3, 0, 0]}},
+    {i: 3, focus: 'hero', shot: 'dutch', action: 'none', hero: {pose: 'idle', near: 'bike', how: 'on', gag: 'tumble'}},
+    {i: 4, focus: 'hydrant', shot: 'medium', action: 'splash', hero: {pose: 'idle', near: 'hydrant', gag: 'shiver', state: ['wet']}},
+    {i: 5, focus: 'hero', shot: 'low', action: 'none', hero: {pose: 'jump', near: 'lid', gag: 'launch'}},
+    {i: 6, focus: 'bus', shot: 'overhead', action: 'drive', hero: {pose: 'run', near: 'stop'}, also: [{id: 'stop', action: 'none'}]},
+    {i: 7, focus: 'hero', shot: 'close', action: 'none', hero: {pose: 'idle', near: 'fans', gag: 'dizzy', state: ['spiral_eyes']}, also: [{id: 'fans', action: 'none'}]}],
+};
+
 export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string): string {
   const comedy = shape === 'backfire_chain';
   const worlds = `ONE WORLD for the whole video: put "world": one of ${Object.keys(WORLDS).join(', ')} at the top. Worlds:
@@ -200,9 +216,10 @@ The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
 Rules: one world, 1-3 sets (corners of it)${comedy ? '; the hero stays in that one place and the gag chain happens there' : ''}; compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
-Output ONLY JSON in this form. Two examples from OTHER episodes (copy the form, not their sets or props):
-"Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
-"Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}${comedy ? '' : `
+Output ONLY JSON in this form. Examples from OTHER episodes (copy the form, not their sets or props):
+${comedy ? `"You have 2 minutes to catch the bus." ${JSON.stringify(EXAMPLE_COMEDY)}
+"Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}` : `"Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
+"Why are airplane windows round?" ${JSON.stringify(EXAMPLE)}
 "Why was medieval bread so hard?" ${JSON.stringify(EXAMPLE_BREAD)}`}`;
 }
 
