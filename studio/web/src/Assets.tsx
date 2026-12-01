@@ -15,7 +15,7 @@ export function Assets() {
   const src = (f: string) => `/api/assetfile/${f.split('/').map(encodeURIComponent).join('/')}`;
   const preview = (a: Row) => {
     if (!a.file) return <div className="as-ph">{a.kind}{a.cached === false ? ' · not downloaded' : ''}</div>;
-    if (a.kind === 'image') return <img src={src(a.file)} alt="" loading="lazy" />;
+    if (a.kind === 'image' || a.file.endsWith('.png')) return <img src={src(a.file)} alt="" loading="lazy" />;
     if (a.kind === 'audio' || a.kind === 'music') return <audio controls preload="none" src={src(a.file)} />;
     if (a.kind === 'video') return <video src={src(a.file)} muted loop playsInline preload="none" onMouseEnter={e => void e.currentTarget.play()} onMouseLeave={e => e.currentTarget.pause()} />;
     return <div className="as-ph">{a.kind}</div>;
