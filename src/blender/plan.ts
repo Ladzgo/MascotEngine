@@ -272,6 +272,15 @@ export const EXAMPLE_COMEDY = {
     {i: 7, focus: 'hero', shot: 'close', action: 'none', hero: {pose: 'idle', near: 'fans', gag: 'dizzy', state: ['spiral_eyes']}, also: [{id: 'fans', action: 'none'}]}],
 };
 
+/** What makes a good 3D beat (docs/BLENDER.md has the same list): the planner prompt carries it, compilePlan + cameraGrammar enforce what they can */
+export const GOOD_BEAT = [
+  'one subject: the focus is the thing the line is about, and it fills the frame on close/macro (never bare floor or a wall)',
+  'nothing between the camera and the focus: a tool + gloved hand only in the line that uses it, the worker/hero beside, not in front',
+  'it moves: every line has an action on the focus (or a reveal) that a muted viewer understands',
+  'flat things (sheet, panel, map, cover) from above; layers (sheet on sheet) and insides via section; big things (a plane) in close-up = their surface',
+  'show the invisible: stress = hot spots / flow lines / cracks at the hole corners, pressure = arrows; one hole holds one fastener at a time',
+  'one world, one light; variety by shot and corner, never the same shot twice in a row; the opening line is the strongest image',
+] as const;
 /** world: fixed by the script's words (worldFor); the planner gets only that one */
 export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string, world?: World): string {
   const comedy = shape === 'backfire_chain';
@@ -292,6 +301,7 @@ The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
 Rules: one world, 1-3 sets (corners of it)${comedy ? '; the hero stays in that one place and the gag chain happens there' : ''}; compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set holds the focus of at least one line; a line whose words or MUST SHOW name a person (person, worker, he, she, they, people) shows one: actor "person"${comedy ? ' or the hero' : ''} with a medium/wide/low shot; on:/in:/swap/hit only between props of the same set.
+A good beat (check every line): ${GOOD_BEAT.map((g, j) => `${j + 1}) ${g}`).join('; ')}.
 Output ONLY JSON in this form. Examples from OTHER episodes (copy the form, not their sets or props):
 ${comedy ? `"You have 2 minutes to catch the bus." ${JSON.stringify(EXAMPLE_COMEDY)}
 "Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}` : `"Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}

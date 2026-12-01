@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusErrors, framingRepeats, project, screenCover} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, GOOD_BEAT, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
@@ -106,6 +106,10 @@ test('blender: the world comes from the script words first (bunker in a mountain
   assert.ok(!lintPlan(plan('bunker', 'cave'), bunker).some(e => /contradicts/.test(e)));
   const p = planPrompt(MATERIALS, [], undefined, 'bunker');
   assert.ok(p.includes('FIXED by the script: put "world": "bunker"') && !p.includes('- mountain (stage'));
+  // the good-beat checklist reaches the planner and docs/BLENDER.md lists the same number of points
+  assert.ok(GOOD_BEAT.every(g => p.includes(g)));
+  const doc = fs.readFileSync(`${root}docs/BLENDER.md`, 'utf8').split('## What makes a good 3D beat')[1].split('\n## ')[0];
+  assert.equal((doc.match(/^\d+\. \*\*/gm) ?? []).length, GOOD_BEAT.length);
 });
 
 test('blender: repairPlan puts a person in frame for a line about one and drops sets no line focuses', () => {

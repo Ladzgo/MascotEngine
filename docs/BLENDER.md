@@ -289,6 +289,22 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   cuts on it (also with cutSec 0; a hero clip switch does not count). planSpec retries on the errors; `cli.ts --recompile` prints both.
   All recompilable episode plans pass (bl-rivet / bl-window plans no longer parse); stills c5/grammar-sheet.png, grammar.mp4-010.5.png.
 
+## What makes a good 3D beat (2026-12-01; `GOOD_BEAT` in plan.ts, the planner prompt carries the same list)
+1. **One subject.** The focus is what the line is about and fills the frame on close / macro, never bare floor or a wall.
+   Enforced: every compiled beat carries its `focus` box; `cameraGrammar` errors when its centre leaves the frame or a lens >= 85 mm
+   shot covers < 5 % (`focusErrors` / `screenCover`); compile first re-aims at the box centre from the preset fill distance (flat: looks down).
+2. **Nothing in front of it.** A tool + gloved hand is on screen only in the lines that use it; a long-lens shot swings round the focus until
+   no tool / glove, worker or hero sits on the camera ray (a section keeps yaw 0 and looks down instead); a crack leaves with its prop.
+3. **It moves.** Every line has an action on the focus or a reveal a muted viewer reads; something already on screen pulses, it does not
+   pop out of nothing again; a sheet flexes and settles, it never ends up on edge.
+4. **Read the shape.** Flat things (sheet, panel, map, cover) from >= 42 deg; two sheets laid on each other are painted top over primer
+   green (the layer reads); a set rivet's tail bucks under the sheet; big things in close-up are their surface (an airliner close = window belt).
+5. **Show the invisible.** Stress = hot spots at a square hole's corners (glow on a sheet / panel), flow lines, cracks; pressure = arrows;
+   one hole holds one fastener at a time (nail -> bolt -> rivet take turns); panels carry rivet rows.
+6. **One world, varied camera.** One stage and light per video; variety by shot and corner, never the same shot twice in a row; the opening
+   line flies in from 3.5x (intro) and is the strongest image. Depth of field scales with subject size (f-stop x 0.3 m / size, max 8x).
+Source: old hand-made bl-rivet / bl-window `spec.json.bak` vs the migrated specs (stills scratchpad c7/old-*-grid.png vs s3-*-grid.png).
+
 ## Plan quality run (2026-12-01, groq, temp copy c5/plan/, episodes untouched)
 - bl-manhole 3 answers: 6 / 14 / 2 lint; bl-bunker 3 answers: 3 / 1 / 6. Recurring: "on:/in: must name a prop of its own set" (6),
   MUST SHOW "mountain" on lines that only mention it as context (6, bunker in world mountain), MUST SHOW person (3), an answer with one beat
