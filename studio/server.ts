@@ -377,8 +377,14 @@ function startDraft(o: DraftOpts) {
   drafts.set(id, job); persistDrafts();
   void (async () => {
     try {
-      const {code, out} = o.commentary ? await runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : o.script3d ? await runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
+      let {code, out} = o.commentary ? await runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : o.script3d ? await runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
       if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
+      // history / people topics often have no moving CC BY footage: make it as a stock Short instead of a dead end
+      if (o.commentary && code !== 0 && out.some(l => /no CC BY source/.test(l))) {
+        job.warning = `No usable CC BY footage for this topic: made as a stock-footage Short instead.${job.warning ? ` ${job.warning}` : ''}`;
+        ({code, out} = await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid)));
+        if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
+      }
       const finished = !!readJson(`${EPISODES}${id}/episode.json`);
       // EEXIST = another (leftover) draft already wrote a complete script for this id: keep it instead of failing
       // script3d exits 1 on a failed one-sentence check but writes the script: the line editor shows the verdict, render --final refuses it
