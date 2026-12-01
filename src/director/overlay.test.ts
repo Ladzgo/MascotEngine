@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {arrowTarget, pickOverlay, statOf} from './overlay';
+import {arrowTarget, labelOf, pickOverlay, statOf, versusOf} from './overlay';
 
 test('arrowTarget: the focus prop projected through the beat shot; centred target -> centre, offset -> that side; unknown -> undefined', () => {
   const shot = {target: [0, 0, 0] as [number, number, number], dist: 10, yaw: 0, pitch: 0, lens: 35, orbit: 0, drift: 0};
@@ -62,4 +62,22 @@ test('pickOverlay: off switches, hook frame, overrides', () => {
   assert.deepEqual(pickOverlay(base(n, {overlay: {kind: 'arrow', text: 'here'}})), {kind: 'arrow', text: 'here', at: 0.3});
   assert.equal(pickOverlay(base('No numbers in the line.', {overlay: {kind: 'stat'}})), undefined);
   assert.deepEqual(pickOverlay(base(n, {overlay: {kind: 'stat', text: '300 m'}})), {kind: 'stat', text: '300 m', at: 0.8});
+});
+
+test('labelOf: the line word(s) the picture shows (lines.json see), a neighbour pair when both are; nothing visible -> none', () => {
+  assert.equal(labelOf('People used to shave metal from the edges.', 'A hand holds a coin, a file scrapes the edge'), 'EDGES');
+  assert.equal(labelOf('You see a smooth spot where ridges should be.', 'The smooth spot glows red'), 'SMOOTH SPOT');
+  assert.equal(labelOf('Isaac Newton became Master of the Royal Mint.', 'A machine presses lines'), undefined);
+  assert.equal(labelOf('Isaac Newton became Master of the Royal Mint.', 'Portrait of Newton fades into the Mint building'), undefined, 'names are not props');
+});
+
+test('versusOf + pickOverlay: comparisons become a split card, a visible noun on 3d becomes a labelled arrow', () => {
+  assert.equal(versusOf('Gold vs silver, which lasts?'), 'GOLD|SILVER');
+  assert.equal(versusOf('It is not rust but salt.'), 'RUST|SALT');
+  assert.equal(versusOf('Before the change and after it.'), 'BEFORE|AFTER');
+  assert.equal(versusOf('Mints added ridges.'), undefined);
+  assert.equal(pickOverlay(base('Gold vs silver today'))?.kind, 'versus');
+  const a = pickOverlay(base('Now the edge has a pattern you can check.', {see: 'Close-up of the reeded edge', autoLabel: true}));
+  assert.equal(a?.kind, 'arrow'); assert.equal(a?.text, 'EDGE');
+  assert.equal(pickOverlay(base('Now the edge has a pattern you can check.', {see: 'Close-up of the reeded edge'})), undefined, 'not allowed on this beat');
 });

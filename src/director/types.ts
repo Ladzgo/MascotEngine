@@ -27,6 +27,10 @@ export type SceneDecision = {
   overlay?: Overlay;
   /** Optional (src/director/graphics.ts): animated Lottie stickers on a footage beat (assets/lottie). */
   stickers?: Sticker[];
+  /** Optional, 3d: the beat's subject on screen (0-1, x right, y down): stickers and the hook card keep clear of it, zoom punches centre on it. */
+  focus?: {x: number; y: number};
+  /** Optional, last beat: loop hook card (the hook's key word again) at `at` s from scene start. */
+  endCard?: {text: string; at: number};
   /** Optional: footage beat boundary kind (cut / cam_pan / whip / zoom_through ...), chosen by style.transitions; absent = the renderer's fbCuts. */
   cut?: string;
 };
@@ -34,7 +38,8 @@ export type SceneDecision = {
 export type Sticker = {file: string; tag: string; at: number; x: number; y: number; size: number; dur: number};
 /** stat: count-up card (text '$4.8M' / '35,000', unit 'FEET'); word: kinetic word pop; arrow: drawn-on circle + arrow (text = optional label). */
 /** x/y (arrow on 3d beats): the focus prop's frame position 0-1 (x right, y down); absent = frame centre */
-export type Overlay = {kind: 'stat' | 'word' | 'arrow'; text?: string; unit?: string; at: number; x?: number; y?: number};
+/** versus: split card, text 'X|Y' */
+export type Overlay = {kind: 'stat' | 'word' | 'arrow' | 'versus'; text?: string; unit?: string; at: number; x?: number; y?: number};
 
 export type EpisodeDecisions = {
   episodeId: string;

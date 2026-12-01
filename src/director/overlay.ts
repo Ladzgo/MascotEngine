@@ -15,7 +15,32 @@ export type OverlayIn = {
   autoWord?: boolean;
   /** false = no auto arrow on this beat ("this" is common: the director keeps a beat between arrows) */
   autoArrow?: boolean;
+  /** 3d: what the beat shows (lines.json `see`): a callout label + arrow at the subject when the line names something visible */
+  see?: string;
+  /** a labelled arrow is allowed on this beat (density + spacing) */
+  autoLabel?: boolean;
 };
+
+const stem = (w: string) => clean(w).replace(/[.,]+$/, '').replace(/'s$/, '').replace(/ies$/, 'y').replace(/(ss|sh|ch|x|z)es$/, '$1').replace(/(?<!s)s$/, '');
+/** Callout label: the line's word(s) that the picture shows (also in `see`), a pair of neighbours when both are ("SMOOTH SPOT"), else the longest. */
+export function labelOf(narration: string, see: string): string | undefined {
+  const seen = new Set(see.split(/\s+/).map(stem).filter(s => s.length >= 3));
+  const ws = narration.split(/\s+/).map(w => w.replace(/[^A-Za-z'-]/g, '')).filter(Boolean);
+  // a name mid-sentence ("Isaac Newton") is a person the 3D set cannot show: an arrow at the prop would mislabel it
+  const hit = (w: string, k: number) => w.length >= 4 && !isFunctionWord(w) && seen.has(stem(w)) && !(k > 0 && /^[A-Z]/.test(w));
+  for (let k = 0; k + 1 < ws.length; k++) if (hit(ws[k], k) && hit(ws[k + 1], k + 1)) return `${ws[k]} ${ws[k + 1]}`.toUpperCase();
+  return ws.filter(hit).sort((a, b) => b.length - a.length)[0]?.toUpperCase();
+}
+
+/** "X vs Y", "X versus Y", "not X but Y", "X instead of Y", "before ... after" -> 'X|Y' for a split card; undefined when the line compares nothing. */
+export function versusOf(narration: string): string | undefined {
+  const t = narration.replace(/[.,!?;:"]/g, ''), w = '([A-Za-z$%\\d][\\w$%-]*)';
+  const m = new RegExp(`${w} (?:vs|versus) ${w}`, 'i').exec(t) ?? new RegExp(`\\bnot (?:a |an |the )?${w} but (?:a |an |the )?${w}`, 'i').exec(t);
+  if (m) return `${m[1]}|${m[2]}`.toUpperCase();
+  const i = new RegExp(`${w} instead of (?:a |an |the )?${w}`, 'i').exec(t);
+  if (i && !isFunctionWord(i[1])) return `${i[2]}|${i[1]}`.toUpperCase();
+  return /\bbefore\b/i.test(t) && /\bafter\b/i.test(t) ? 'BEFORE|AFTER' : undefined;
+}
 
 const clean = (w: string) => w.toLowerCase().replace(/[.,!?;:"]+$/, '').replace(/[^a-z0-9$%.']/g, '');
 const SCALE: Record<string, string> = {thousand: 'K', million: 'M', billion: 'B', trillion: 'T'};
@@ -63,7 +88,11 @@ export function pickOverlay(o: OverlayIn): Overlay | undefined {
   if (kind === 'arrow') return {kind, ...(o.overlay?.text ? {text: o.overlay.text} : {}), at: at(deictic ? wordAt(o.words, deictic) : undefined)};
   if (o.pop?.text) return word(o.pop.text);
   if (stat) return {kind: 'stat', ...stat, at: at(numberAt(o.words))};
-  if (deictic && o.autoArrow !== false) return {kind: 'arrow', at: at(wordAt(o.words, deictic))};
+  const vs = versusOf(o.narration);
+  if (vs) return {kind: 'versus', text: vs, at: at(wordAt(o.words, vs.split('|')[0].toLowerCase()))};
+  const label = o.see && o.autoLabel ? labelOf(o.narration, o.see) : undefined;
+  if (deictic && o.autoArrow !== false) return {kind: 'arrow', ...(label ? {text: label} : {}), at: at(wordAt(o.words, deictic))};
+  if (label) return {kind: 'arrow', text: label, at: at(wordAt(o.words, label.split(' ')[0].toLowerCase()))};
   const emph = o.autoWord && o.emphasis.length ? pickKeyword(o.narration, o.emphasis) : '';
   return emph && o.emphasis.includes(emph) ? word(emph) : undefined;
 }

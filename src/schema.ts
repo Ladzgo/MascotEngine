@@ -186,7 +186,9 @@ export const SceneDecisionSchema = z.object({
   hook: Hook.optional(), elements: z.array(sec),
   stickers: z.array(z.object({file: z.string().regex(/^lottie\/[\w-]+\.json$/), tag: z.string(), at: sec, x: z.number().min(0).max(1), y: z.number().min(0).max(1), size: z.number().positive().max(1), dur: sec.positive()})).optional(),
   cut: z.string().optional(),
-  overlay: z.object({kind: z.enum(['stat', 'word', 'arrow']), text: z.string().optional(), unit: z.string().optional(), at: sec, x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional()}).optional(),
+  focus: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).optional(),
+  endCard: z.object({text: z.string().max(40), at: sec}).optional(),
+  overlay: z.object({kind: z.enum(['stat', 'word', 'arrow', 'versus']), text: z.string().optional(), unit: z.string().optional(), at: sec, x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional()}).optional(),
 });
 export const DecisionsSchema = z.object({
   episodeId: z.string(), seed: z.number(), accent: z.string(),

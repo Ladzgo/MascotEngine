@@ -7,95 +7,90 @@ export type StickerItem = {id: string; file: string; tags: string[]};
 export type Density = 'low' | 'normal' | 'high';
 export type TransitionStyle = 'cuts' | 'mixed' | 'dynamic';
 
-/** a word (lower-case, stripped) -> sticker tag; first match in spoken order wins. Deterministic, no LLM. */
-const WORDS: [RegExp, string][] = [
-  [/^(money|cash|dollars?|paid|pay|price[sd]?|cost[ss]?|costs|expensive|cheap|budget|salary|wealth|rich|profit|savings?|spend\w*|bucks|euros?)$/, 'money'],
-  [/^(coins?|pennies|penny|cents?|gold)$/, 'coin'],
-  [/^(time|clock|hours?|minutes?|years?|decades?|centur(y|ies)|ages?|day|days|week|weeks|old|older|history|medieval|ancient)$/, 'clock'],
-  [/^(seconds?|fast|faster|quick\w*|instant\w*|countdown|deadline|soon|wait\w*)$/, 'timer'],
-  [/^(fire|burn\w*|hot|heat|flames?|blaze|smok\w*|cook\w*|roast\w*|oven)$/, 'fire'],
-  [/^(explod\w*|explosion|blast|boom|burst\w*|crash\w*|shatter\w*|destroy\w*|blow\w*|bomb)$/, 'explosion'],
-  [/^(love\w*|heart\w*|favou?rite|romance)$/, 'heart'],
-  [/^(why|how|what|who|question\w*|wonder\w*|mystery|myster\w*|secret\w*)$/, 'question'],
-  [/^(idea\w*|smart|clever|genius|invent\w*|discover\w*|solution|solv\w*|trick|hack|fix\w*|answer\w*|reason)$/, 'lightbulb'],
-  [/^(star|stars|best|top|famous|amazing|perfect)$/, 'star'],
-  [/^(good|great|works?|working|success\w*|easy|yes|true|correct|safe|safer)$/, 'check'],
-  [/^(wrong|never|myth|false|fake|bad|fail\w*|mistake\w*|lie|lies|nope)$/, 'cross'],
-  [/^(danger\w*|warning|careful|risk\w*|toxic|poison\w*|deadly|threat\w*|crack\w*|stress\w*|weak\w*|break\w*|broke\w*)$/, 'warning'],
-  [/^(rocket|launch\w*|space|orbit|moon)$/, 'rocket'],
-  [/^(grow\w*|rise[sn]?|rising|increas\w*|double[sd]?|higher|boost\w*|gain\w*)$/, 'chartup'],
-  [/^(drop\w*|fall\w*|fell|lower|decreas\w*|shrink\w*|loss|lose|losing|lost)$/, 'chartdown'],
-  [/^(electric\w*|lightning|power\w*|energy|volts?|charg\w*|spark\w*)$/, 'lightning'],
-  [/^(celebrat\w*|party|win|wins|won|winner|finally|congrat\w*)$/, 'confetti'],
-  [/^(look\w*|search\w*|find\w*|found|inspect\w*|scien\w*|research\w*|stud(y|ies)|test\w*|measur\w*|detect\w*)$/, 'search'],
-  [/^(lock\w*|secur\w*|protect\w*|seal\w*|sealed|tight)$/, 'lock'],
-  [/^(brain\w*|think\w*|mind|memory|learn\w*|know\w*|remember)$/, 'brain'],
-  [/^(funny|laugh\w*|joke\w*|ridiculous|silly)$/, 'laugh'],
-  [/^(shock\w*|surpris\w*|crazy|insane|unbelievable|wow|whoa)$/, 'shocked'],
-  [/^(sad|sorry|tragic|unfortunately|cry\w*)$/, 'sad'],
-  [/^(water|wet|drops?|rain\w*|liquid|ocean|sea|river|oil|juice|perfume|scent)$/, 'water'],
-  [/^(champion\w*|trophy|winner|record|award\w*|victory)$/, 'trophy'],
-  [/^(world|earth|global\w*|countr(y|ies)|planet|international|everywhere)$/, 'globe'],
-  [/^(machine\w*|engine\w*|gears?|mechani\w*|factory)$/, 'gear'],
-  [/^(alarm\w*|alert\w*|bell|ring\w*|emergency)$/, 'alarm'],
-  [/^(magic\w*|shine|shiny|clean\w*|fresh|beautiful)$/, 'sparkle'],
-  [/^(watch\w*|eyes?|notice\w*|spot\w*|hidden|hide\w*)$/, 'eyes'],
-  [/^(death|dead|die[sd]?|kill\w*|deadly|rotten|rot\w*|spoil\w*)$/, 'skull'],
-  [/^(battery|batteries|charge[sd]?|phone)$/, 'battery'],
-  [/^(speed\w*|mph|km|pressure|force)$/, 'speed'],
-  [/^(cold|ice|icy|freez\w*|snow\w*|winter|frost\w*)$/, 'snow'],
-  [/^(sun|sunny|summer|sunlight|bright)$/, 'sun'],
-  [/^(plane|planes|airplane\w*|flight\w*|fly\w*|pilot\w*|wings?|jet\w*|aircraft)$/, 'plane'],
+/**
+ * Meaning rules, not single words (user 12-01: googly eyes on "smooth spot", TNT on "the pattern is destroyed"): a sticker only for a
+ * word that NAMES the thing the sticker shows (nouns and unambiguous verbs: "fire", "melted", "salary"), never for common verbs/adjectives
+ * that merely contain the idea ("spot", "destroyed", "check", "see"); `not` vetoes the rule when the line is about something else.
+ * No match = no sticker (no emotion or sparkle filler). Deterministic.
+ */
+type Rule = {tag: string; re: RegExp; not?: RegExp};
+const RULES: Rule[] = [
+  {tag: 'money', re: /^(money|cash|dollars?|salary|salaries|wages?|profits?|savings|prices?|expensive|bucks|euros?|wealth|wealthy)$/},
+  {tag: 'coin', re: /^(coins?|pennies|penny)$/},
+  {tag: 'clock', re: /^(hours|minutes|years|decades|centur(y|ies)|clock|clocks)$/},
+  {tag: 'timer', re: /^(seconds|countdown|deadline|stopwatch)$/},
+  {tag: 'fire', re: /^(fire|fires|burn|burns|burned|burning|flames?|melt|melts|melted|melting|blaze)$/},
+  {tag: 'explosion', re: /^(explode[sd]?|exploding|explosions?|blast|bomb|bombs|dynamite)$/},
+  {tag: 'heart', re: /^(love|loved|loves|heart|hearts)$/},
+  {tag: 'lightbulb', re: /^(idea|ideas|invented|invention|inventor|discovered|discovery|genius)$/},
+  {tag: 'check', re: /^(correct|proven|proves|proof|verified|true)$/, not: /\b(not|isn't|wasn't|never)\b/i},
+  {tag: 'cross', re: /^(myth|myths|wrong|false|fake|mistake|lie|lies)$/},
+  {tag: 'warning', re: /^(danger|dangerous|toxic|poison(ous)?|deadly|warning|hazard)$/},
+  {tag: 'rocket', re: /^(rockets?|launch(ed|es)?|spaceship|orbit)$/},
+  {tag: 'chartup', re: /^(grew|growth|soared|skyrocketed|doubled|tripled|increased)$/},
+  {tag: 'chartdown', re: /^(plunged|plummeted|declined|decline|crashed|halved|dropped)$/, not: /\b(water|drop of|rain|coin|ball|it)\b/i},
+  {tag: 'lightning', re: /^(electricity|electric|lightning|volts?|voltage)$/},
+  {tag: 'confetti', re: /^(celebrate[sd]?|celebration|party|congratulations)$/},
+  {tag: 'search', re: /^(investigat\w+|inspectors?|microscopes?|magnif\w+|forensic)$/},
+  {tag: 'lock', re: /^(lock|locked|locks|security|secure[sd]?|padlock)$/},
+  {tag: 'brain', re: /^(brain|brains|memory|neurons?)$/},
+  {tag: 'laugh', re: /^(funny|laugh(s|ed|ing)?|joke[sd]?|hilarious)$/},
+  {tag: 'shocked', re: /^(shocked|shocking|unbelievable|insane|wow)$/},
+  {tag: 'sad', re: /^(tragic|tragedy|sad|cried)$/},
+  {tag: 'water', re: /^(water|ocean|oceans|rain|river|rivers|sea)$/},
+  {tag: 'trophy', re: /^(trophy|champions?|championship|award|winner)$/},
+  {tag: 'globe', re: /^(world|worldwide|earth|planet|global|countries)$/},
+  {tag: 'gear', re: /^(machines?|engines?|gears?|mechanism|factory|factories)$/},
+  {tag: 'alarm', re: /^(alarm|alarms|alert|emergency)$/},
+  {tag: 'skull', re: /^(death|deaths|dead|died|killed|kills)$/},
+  {tag: 'battery', re: /^(battery|batteries)$/},
+  {tag: 'speed', re: /^(speed|mph|fastest|velocity)$/},
+  {tag: 'snow', re: /^(snow|ice|frozen|freezing|winter)$/},
+  {tag: 'sun', re: /^(sun|sunlight|summer|solar)$/},
+  {tag: 'plane', re: /^(plane|planes|airplanes?|flights?|pilots?|jets?|aircraft)$/},
 ];
-const EMOTION: Record<string, string> = {shocked: 'shocked', worried: 'warning', sad: 'sad', happy: 'star', excited: 'fire', thinking: 'thinking', confused: 'question', explaining: 'lightbulb', smug: 'sparkle', angry: 'explosion'};
 const clean = (w: string) => w.toLowerCase().replace(/[^a-z']/g, '').replace(/'s$/, '');
-export const tagOf = (word: string) => { const w = clean(word); return w.length > 1 ? WORDS.find(([re]) => re.test(w))?.[1] : undefined; };
+/** The tag a word names in this line, or undefined (no rule, or the line vetoes it). */
+export const tagOf = (word: string, line = '') => { const w = clean(word); return w.length > 1 ? RULES.find(r => r.re.test(w) && !(r.not && r.not.test(line)))?.tag : undefined; };
 
 export const densityOf = (v: unknown): Density => (v === 'low' || v === 'high' ? v : 'normal');
-/** seconds between stickers: low = only beats with a matching word, one per beat; normal ~3 s; high ~2 s */
-const GAP: Record<Density, number> = {low: 99, normal: 3, high: 2};
+/** seconds between two stickers anywhere in the video (user: max ~1 per 4 s) */
+const GAP: Record<Density, number> = {low: 8, normal: 4, high: 3};
 
-/** Safe slots (0-1 frame coords, sticker centre) on a tall frame: clear of the top bar / "Source:" credit (< 12 %), the top overlay band
- *  centre (13-45 %, ClipOverlay) and the captions (> 62 %). Alternate sides so two stickers never stack. */
-const SLOTS: [number, number][] = [[0.8, 0.5], [0.2, 0.5], [0.82, 0.2], [0.18, 0.2], [0.8, 0.36], [0.2, 0.36]];
+/** Safe slots (0-1 frame coords, sticker centre) on a tall frame: clear of the top bar / "Source:" credit (< 12 %) and the captions
+ *  (> 62 %); the first two stay below the top overlay band (13-45 %, ClipOverlay). The one farthest from the 3D subject wins. */
+const SLOTS: [number, number][] = [[0.8, 0.5], [0.2, 0.5], [0.82, 0.22], [0.18, 0.22], [0.8, 0.36], [0.2, 0.36]];
 
-export type StickerIn = {narration: string; emphasis: string[]; emotion?: string; words: {w: string; start: number}[]; lead: number; durSec: number; beat: number; density: Density; overlayAt?: number};
+export type StickerIn = {narration: string; emphasis: string[]; words: {w: string; start: number}[]; durSec: number; beat: number; density: Density;
+  /** seconds from episode start of this beat (for the global spacing) */ startSec: number;
+  overlayAt?: number; /** the 3D subject on screen (0-1), stickers keep clear of it */ focus?: {x: number; y: number};
+  /** words that name the video's own subject (title words, 3D focus): showing them as a sticker says nothing */ avoid?: Set<string>};
+/** Carried across beats: last sticker time (episode seconds) and tag. */
+export type StickerState = {lastAt: number; lastTag: string};
 
 /**
- * Stickers for one beat: the words of the line in spoken order that map to a tag with a file, each popping on its word, at least
- * GAP s apart; on normal/high a beat with no matching word still gets one from its emotion (else 'sparkle'), so something moves every
- * ~3 s. `used` = files already placed (the next pick of a tag takes its other variant). At most 2 per beat on normal, 3 on high.
+ * At most one sticker per beat: the first word (spoken order) that a meaning rule maps to a tag with a file, not the video's own
+ * subject, not the previous sticker's tag, at least GAP s after the previous sticker, not on the overlay's moment. On 'low' only an
+ * emphasised word counts. `used` rotates a tag's files.
  */
-export function pickStickers(o: StickerIn, items: StickerItem[], used: Map<string, number>): Sticker[] {
+export function pickStickers(o: StickerIn, items: StickerItem[], used: Map<string, number>, state: StickerState = {lastAt: -99, lastTag: ''}): Sticker[] {
   if (!items.length) return [];
-  const byTag = (tag: string) => items.filter(x => x.tags[0] === tag);
-  const fileFor = (tag: string) => { const xs = byTag(tag); if (!xs.length) return undefined; const n = used.get(tag) ?? 0; used.set(tag, n + 1); return xs[n % xs.length].file; };
-  const gap = GAP[o.density], max = o.density === 'high' ? 3 : o.density === 'normal' ? 2 : 1, out: Sticker[] = [];
-  const end = o.durSec - 0.6;
-  const place = (tag: string, at: number) => {
-    if (at > end || out.some(s => Math.abs(s.at - at) < Math.min(gap, 2)) || (o.overlayAt !== undefined && Math.abs(o.overlayAt - at) < 0.8)) return;
-    const file = fileFor(tag);
-    if (!file) return;
-    const slots = o.overlayAt !== undefined ? SLOTS.slice(0, 2) : SLOTS; // a stat / word card fills the top band: stay at mid height then
-    const [x, y] = slots[(o.beat * 2 + out.length) % slots.length];
-    out.push({file, tag, at: Math.round(at * 1000) / 1000, x, y, size: o.density === 'high' ? 0.26 : 0.3, dur: Math.round(Math.min(2.2, o.durSec - at - 0.1) * 1000) / 1000});
-  };
-  const seen = new Set<string>();
+  const byTag = (tag: string) => items.filter(x => x.tags[0] === tag), gap = GAP[o.density];
   for (const w of o.words) {
-    if (out.length >= max) break;
-    const tag = tagOf(w.w);
-    if (!tag || seen.has(tag) || !byTag(tag).length) continue;
-    seen.add(tag);
-    if (o.density !== 'low' || o.emphasis.some(e => clean(e) === clean(w.w)) || out.length === 0) place(tag, Math.max(0.15, w.start));
-    if (o.density === 'low') break;
+    const tag = tagOf(w.w, o.narration), at = Math.max(0.15, w.start);
+    if (!tag || !byTag(tag).length || tag === state.lastTag || o.avoid?.has(clean(w.w))) continue;
+    if (o.density === 'low' && !o.emphasis.some(e => clean(e) === clean(w.w))) continue;
+    if (at > o.durSec - 0.6 || o.startSec + at - state.lastAt < gap || (o.overlayAt !== undefined && Math.abs(o.overlayAt - at) < 0.8)) continue;
+    const xs = byTag(tag), n = used.get(tag) ?? 0;
+    used.set(tag, n + 1);
+    const slots = o.overlayAt !== undefined ? SLOTS.slice(0, 2) : SLOTS, f = o.focus;
+    const rot = slots.map((_, k) => slots[(k + o.beat) % slots.length]); // alternate sides beat to beat
+    const dist = ([sx, sy]: [number, number]) => (f ? Math.round(Math.hypot(sx - f.x, (sy - f.y) * 1.78) * 10) : 0); // tall frame: y counts 16:9 more; coarse so sides still alternate
+    const [x, y] = [...rot].sort((a, b) => dist(b) - dist(a))[0];
+    state.lastAt = o.startSec + at; state.lastTag = tag;
+    return [{file: xs[n % xs.length].file, tag, at: Math.round(at * 1000) / 1000, x, y, size: o.density === 'high' ? 0.26 : 0.28, dur: Math.round(Math.min(2.2, o.durSec - at - 0.1) * 1000) / 1000}];
   }
-  if (!out.length && o.density !== 'low') place(byTag(EMOTION[o.emotion ?? ''] ?? '').length ? EMOTION[o.emotion ?? ''] : 'sparkle', Math.max(0.2, o.lead + 0.3));
-  // a long beat on normal/high: one more around the middle when nothing lands there
-  if (o.density !== 'low' && out.length < max && o.durSec > gap * 1.6) {
-    const mid = o.durSec / 2, near = o.words.find(w => w.start >= mid - 0.4), tag = near ? tagOf(near.w) : undefined;
-    place(tag && byTag(tag).length ? tag : 'sparkle', near?.start ?? mid);
-  }
-  return out.sort((a, b) => a.at - b.at);
+  return [];
 }
 
 const MOVES = ['cam_pan', 'whip', 'zoom_through', 'cam_push', 'light_leak', 'cam_tilt'];

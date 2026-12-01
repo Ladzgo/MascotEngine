@@ -7,6 +7,7 @@ import {FILL_GAP, fillInterrupts} from './interrupts.js';
 import {arrowTarget, pickOverlay} from './overlay.js';
 import {fbCuts} from '../fullbleed/cuts.js';
 import {boundaryKinds, densityOf, pickStickers, type StickerItem} from './graphics.js';
+import {hookLine, keyWord} from '../fx/hookText.js';
 const LOTTIE = new URL('../../assets/lottie/', import.meta.url).pathname;
 let stickerCache: StickerItem[] | undefined;
 /** assets/lottie/manifest.json items whose file is on this machine (files are fetched by scripts/assets/lottie.ts, gitignored) */
@@ -221,8 +222,11 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
   const spec3d = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/spec.json`, 'utf8')); } catch { return undefined; } })();
   const moves3d: (string | undefined)[] = spec3d?.beats?.map((b: {move?: string}) => b.move) ?? [];
   const fbKinds = fbBase ? boundaryKinds(fbBase, ep.style?.transitions ?? 'mixed', hash(ep.id), moves3d) : null;
-  const stickerUsed = new Map<string, number>();
+  const stickerUsed = new Map<string, number>(), stickerState = {lastAt: -99, lastTag: ''};
+  // what each 3d beat shows (lines.json see) and the words that name the video's own subject (title + focus ids): no sticker for those
+  const see3d: (string | undefined)[] = (() => { try { return JSON.parse(fs.readFileSync(`${dir}lines.json`, 'utf8')).lines.map((l: {see?: string}) => l.see); } catch { return []; } })();
   const focus3d: (string | undefined)[] = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/plan.json`, 'utf8')).beats.map((b: {focus?: string}) => b.focus); } catch { return []; } })();
+  const subjectWords = new Set([...ep.title.toLowerCase().split(/\W+/), ...focus3d.map(f => (f ?? '').toLowerCase())].flatMap(w => w.length >= 3 ? [w, w.replace(/s$/, ''), `${w.replace(/s$/, '')}s`] : []));
   const history = loadHistory();
   const recent = recentForChannel(history, ep.channel, ep.id);
   const rand = rng(hash(`${ep.id}:${ep.seed}`));
@@ -438,14 +442,20 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     if (ep.format === 'short') { for (const t of fillInterrupts({durSec, punchIns, sfx}, FILL_GAP)) punchIns.push({t, scale: 1.07, dur: 0.8}); punchIns.sort((a, b) => a.t - b.t); }
 
     // A6.26: one kinetic overlay (stat / word / arrow) per footage beat; FullBleedScene draws it only over 3d, commentary and stock clips
+    // explainer: a labelled arrow at the 3d subject when the line names something the picture shows (lines.json see); density sets how often
+    const autoLabel = is3dEp && i > 0 && density !== 'low' && (density === 'high' || i - lastArrowOverlay >= 2);
     const overlay = ep.look === 'fullbleed' ? pickOverlay({narration: s.narration, emphasis: s.emphasis, words, lead, pop: s.pop, overlay: s.overlay,
-      hookShown: i === 0 && ep.format === 'short' && !!ep.hookOverlay, autoWord: ep.style?.captions !== 'pop' && i - lastWordOverlay >= 3, autoArrow: i - lastArrowOverlay >= 2}) : undefined;
+      hookShown: (i === 0 && ep.format === 'short' && !!ep.hookOverlay) || (i === 0 && is3dEp), autoWord: ep.style?.captions !== 'pop' && density !== 'low' && i - lastWordOverlay >= (density === 'high' ? 2 : 3), autoArrow: i - lastArrowOverlay >= 2,
+      see: see3d[i], autoLabel}) : undefined;
     if (overlay?.kind === 'word') lastWordOverlay = i;
     if (overlay?.kind === 'arrow') lastArrowOverlay = i;
     // 3d: aim the arrow at the focus prop on screen; commentary/stock keep the frame centre
+    const focus = is3dEp && spec3d?.objects ? arrowTarget(spec3d, focus3d[i], i, 0.5) : undefined;
     if (overlay?.kind === 'arrow' && ep.style?.format === '3d' && spec3d?.objects) Object.assign(overlay, arrowTarget(spec3d, focus3d[i], i, overlay.at));
-    // animated stickers (graphics.ts): something moves every ~3 s on footage; each pops with a pop cue
-    const stickers = ep.look === 'fullbleed' ? pickStickers({narration: s.narration, emphasis: s.emphasis, emotion: s.emotion, words, lead, durSec, beat: i, density, overlayAt: overlay?.at}, STICKERS(), stickerUsed) : [];
+    // animated stickers (graphics.ts): only where the line's meaning matches one, ~1 per 4 s at most, clear of the subject; each pops with a pop cue
+    const stickers = ep.look === 'fullbleed' ? pickStickers({narration: s.narration, emphasis: s.emphasis, words, durSec, beat: i, density, startSec: cursor, overlayAt: overlay?.at, focus, avoid: subjectWords}, STICKERS(), stickerUsed, stickerState) : [];
+    // loop hook: the last beat ends on the hook's key word again, so the replay lands on its answer
+    const endCard = ep.look === 'fullbleed' && ep.format === 'short' && i === ep.scenes.length - 1 && density !== 'low' && durSec > 1.6 ? {text: keyWord(hookLine(ep.scenes[0].narration)).replace(/[^\w$%'-]/g, '').toUpperCase().slice(0, 40), at: round(durSec - 1.2)} : undefined;
     for (const st of stickers) if (!sfx.some(c => Math.abs(c.t - st.at) < 0.25)) sfx.push({t: st.at, kind: 'pop', variant: variant('pop')});
     if (i === payoffAt && i > 0) sfx.push({t: round(lead + 0.05), kind: 'hit', variant: variant('hit')}); // the payoff lands with an impact
     if (!sfxOn) sfx.length = 0;
@@ -453,7 +463,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     decided.push({
       index: i, type: s.type, layout: combo.l, charSide, pose, camera: combo.c, transition,
       startSec: round(cursor), durSec: round(durSec), speechStart: lead, speechEnd: round(speechEnd),
-      punchIns, ...(hook ? {hook} : {}), sfx: sfx.sort((a, b) => a.t - b.t), elements: elements.map(round), ...(overlay ? {overlay} : {}), ...(stickers.length ? {stickers} : {}), ...(fbKinds ? {cut: fbKinds[i]} : {}),
+      punchIns, ...(hook ? {hook} : {}), sfx: sfx.sort((a, b) => a.t - b.t), elements: elements.map(round), ...(overlay ? {overlay} : {}), ...(stickers.length ? {stickers} : {}), ...(fbKinds ? {cut: fbKinds[i]} : {}), ...(focus ? {focus} : {}), ...(endCard?.text ? {endCard} : {}),
     });
     cursor += durSec;
   });

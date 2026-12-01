@@ -20,25 +20,6 @@
       "bytes": 4016
     },
     {
-      "id": "lf-check-1",
-      "file": "check-1.json",
-      "tags": [
-        "check",
-        "mark",
-        "success"
-      ],
-      "name": "checkmark",
-      "url": "https://lottiefiles.com/animations/checkmark-3yTUIXzeNb",
-      "author": "jennyseong",
-      "licence": "Lottie Simple License",
-      "source": "https://assets-v2.lottiefiles.com/a/a03173b0-4214-11ee-8796-83095fab89a7/RKafY46l2U.json",
-      "w": 512,
-      "h": 512,
-      "fr": 29.9700012207031,
-      "sec": 1,
-      "bytes": 6802
-    },
-    {
       "id": "lf-check-2",
       "file": "check-2.json",
       "tags": [

@@ -1,35 +1,40 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {boundaryKinds, densityOf, pickStickers, tagOf, type StickerItem} from './graphics.js';
+import {boundaryKinds, densityOf, pickStickers, tagOf, type StickerItem, type StickerIn} from './graphics.js';
 
-const items: StickerItem[] = ['money', 'clock', 'fire', 'question', 'sparkle', 'shocked', 'plane'].flatMap(t => [1, 2].map(n => ({id: `lf-${t}-${n}`, file: `lottie/${t}-${n}.json`, tags: [t]})));
+const items: StickerItem[] = ['money', 'clock', 'fire', 'question', 'sparkle', 'shocked', 'plane', 'eyes', 'explosion', 'coin', 'cross'].flatMap(t => [1, 2].map(n => ({id: `lf-${t}-${n}`, file: `lottie/${t}-${n}.json`, tags: [t]})));
 const words = (s: string, step = 0.4) => s.split(' ').map((w, i) => ({w, start: 0.2 + i * step}));
+const beat = (line: string, o: Partial<StickerIn> = {}): StickerIn => ({narration: line, emphasis: [], words: words(line), durSec: 3, beat: 1, density: 'normal', startSec: 10, ...o});
 
-test('tagOf: words map to sticker tags, function words do not', () => {
-  assert.equal(tagOf('Money,'), 'money'); assert.equal(tagOf('burning'), 'fire'); assert.equal(tagOf('Why'), 'question'); assert.equal(tagOf('airplane'), 'plane');
-  assert.equal(tagOf('the'), undefined); assert.equal(tagOf('a'), undefined);
+test('tagOf: a word that names the thing; common verbs/adjectives that only contain the idea never match (user 12-01 misfits)', () => {
+  assert.equal(tagOf('salary,'), 'money'); assert.equal(tagOf('melted'), 'fire'); assert.equal(tagOf('airplane'), 'plane');
+  for (const w of ['spot', 'destroyed', 'see', 'check', 'detectable', 'why', 'reason', 'the', 'works']) assert.equal(tagOf(w), undefined, w);
+  assert.equal(tagOf('dropped', 'A drop of water dropped'), undefined, 'the line vetoes the rule');
 });
 
-test('pickStickers: pops on its word, at a safe slot, variants rotate, at least one per beat on normal', () => {
+test('pickStickers: misfit lines of s3-why-coins-have-ridged get none; a fitting line gets one on its word, clear of the subject', () => {
   const used = new Map<string, number>();
-  const a = pickStickers({narration: 'Why does money burn so fast', emphasis: [], words: words('Why does money burn so fast'), lead: 0.2, durSec: 3, beat: 1, density: 'normal'}, items, used);
-  assert.equal(a[0].tag, 'question'); assert.equal(a[0].at, 0.2); assert.equal(a[0].file, 'lottie/question-1.json');
-  for (const s of a) { assert.ok(s.y < 0.62 && s.y > 0.12, 'clear of captions and the top bar'); assert.ok(s.at + s.dur <= 3); }
-  const b = pickStickers({narration: 'Why again', emphasis: [], words: words('Why again'), lead: 0.2, durSec: 2.5, beat: 2, density: 'normal'}, items, used);
-  assert.equal(b[0].file, 'lottie/question-2.json', 'second use of a tag takes its other file');
-  const none = pickStickers({narration: 'It is what it is', emphasis: [], emotion: 'shocked', words: words('It is the end'), lead: 0.2, durSec: 2.5, beat: 3, density: 'normal'}, items, used);
-  assert.equal(none.length, 1); assert.equal(none[0].tag, 'shocked', 'no matching word: the emotion picks one');
+  for (const l of ['You see a smooth spot where ridges should be.', 'If metal is missing, the pattern is destroyed.', 'Mints added ridges to make clipping detectable.', 'People used to shave metal from the edges.'])
+    assert.deepEqual(pickStickers(beat(l), items, used), [], l);
+  const s = pickStickers(beat('Melted coins paid the salary of soldiers', {focus: {x: 0.8, y: 0.5}}), items, used);
+  assert.equal(s.length, 1); assert.equal(s[0].tag, 'fire'); assert.equal(s[0].at, 0.2);
+  assert.ok(Math.hypot(s[0].x - 0.8, (s[0].y - 0.5) * 1.78) > 0.4, 'not on the 3D subject');
+  assert.ok(s[0].y > 0.12 && s[0].y < 0.62);
 });
 
-test('pickStickers: density - low only on a matching word, high allows more, an overlay moment is left free', () => {
-  const o = {narration: '', emphasis: [], words: words('money and time and fire', 0.8), lead: 0.2, durSec: 6, beat: 0};
-  assert.equal(pickStickers({...o, density: 'low'}, items, new Map()).length, 1);
-  assert.equal(pickStickers({...o, words: words('nothing here at all'), density: 'low'}, items, new Map()).length, 0);
-  assert.ok(pickStickers({...o, density: 'high'}, items, new Map()).length >= 2);
-  const s = pickStickers({...o, density: 'normal', overlayAt: 0.2}, items, new Map());
-  assert.ok(s.every(x => Math.abs(x.at - 0.2) >= 0.8));
-  assert.equal(pickStickers({...o, density: 'normal'}, [], new Map()).length, 0);
+test('pickStickers: the video subject is no sticker, max ~1 per 4 s across beats, never the same tag twice in a row, low = emphasis only', () => {
+  assert.deepEqual(pickStickers(beat('The coin is worth money'), items, new Map(), undefined).map(x => x.tag), ['coin']);
+  assert.deepEqual(pickStickers(beat('The coin is worth money', {avoid: new Set(['coin'])}), items, new Map()).map(x => x.tag), ['money']);
+  const st = {lastAt: -99, lastTag: ''}, used = new Map<string, number>();
+  assert.equal(pickStickers(beat('fire everywhere', {startSec: 0}), items, used, st).length, 1);
+  assert.equal(pickStickers(beat('money everywhere', {startSec: 2.5}), items, used, st).length, 0, 'under 4 s since the last one');
+  assert.equal(pickStickers(beat('fire again', {startSec: 6}), items, used, st).length, 0, 'same tag as the previous sticker');
+  assert.equal(pickStickers(beat('money again', {startSec: 6}), items, used, st).length, 1);
+  assert.equal(pickStickers(beat('money now', {density: 'low'}), items, new Map()).length, 0);
+  assert.equal(pickStickers(beat('money now', {density: 'low', emphasis: ['money']}), items, new Map()).length, 1);
+  assert.equal(pickStickers(beat('money now', {overlayAt: 0.2}), items, new Map()).length, 0, 'the overlay owns that moment');
+  assert.equal(pickStickers(beat('money now'), [], new Map()).length, 0);
   assert.equal(densityOf('high'), 'high'); assert.equal(densityOf(undefined), 'normal');
 });
 
