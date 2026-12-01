@@ -89,7 +89,6 @@ export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   if (port === 4177) throw new Error('never run the harness against the user\'s Studio on 4177');
   const base = `http://localhost:${port}`, tmp = `${ROOT}data/e2e-${dry ? 'dry-' : ''}${process.pid}`;
   let child: ChildProcess | undefined;
-  const before = new Set(fs.readdirSync(`${ROOT}episodes`));
   if (dry || !await up(base)) {
     child = spawn(`${ROOT}node_modules/.bin/tsx`, [`${ROOT}studio/server.ts`], {cwd: ROOT, stdio: 'ignore', env: {...process.env, STUDIO_PORT: String(port), STUDIO_JOBS_FILE: `${tmp}.jobs.json`, STUDIO_DRAFTS_FILE: `${tmp}.drafts.json`, STUDIO_PID_FILE: `${tmp}.pids.json`,
       ...(dry ? {STUDIO_TEST: '1', STUDIO_TEST_FAKE_JOBS: '1', STUDIO_FAKE_STAGE_MS: '150'} : {})}});
@@ -98,7 +97,11 @@ export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   }
   const runs = RUNS.filter(r => !flag('only') || r.format === flag('only')).slice(0, Number(flag('limit') ?? RUNS.length));
   // dry: a topic with "fail" makes the fake draft fail, so the error path is covered too
-  const list = dry ? [...runs.map(r => ({...r, topic: `zz-e2e ${r.topic}`})), {topic: 'zz-e2e fail case', format: 'short' as Format}] : runs;
+  // per-run ids (zz-e2e <pid> ...): a killed run left s3-zz-e2e-why-airplane behind and the next dry run got 409 'already exists';
+  // leftovers of runs that are gone are swept first
+  const tag = `zz-e2e-${process.pid}`, alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  if (dry) for (const d of fs.readdirSync(`${ROOT}episodes`)) { const m = /zz-e2e-(\d+)/.exec(d); if (d.includes('zz-e2e') && (!m || !alive(Number(m[1])))) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
+  const list = dry ? [...runs.map(r => ({...r, topic: `zz-e2e ${process.pid} ${r.topic}`})), {topic: `zz-e2e ${process.pid} fail case`, format: 'short' as Format}] : runs;
   const rows: Row[] = [];
   try {
     for (const r of list) { // one at a time: the Studio queue runs one Mac job anyway, and the report stays readable
@@ -108,7 +111,7 @@ export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   } finally {
     child?.kill();
     for (const f of ['jobs', 'drafts', 'pids']) fs.rmSync(`${tmp}.${f}.json`, {force: true});
-    if (dry) await sleep(300).then(() => { for (const d of fs.readdirSync(`${ROOT}episodes`)) if (!before.has(d) && d.includes('zz-e2e')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); });
+    if (dry) await sleep(300).then(() => { for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes(tag)) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); });
   }
   const out = flag('report') ?? `${ROOT}data/e2e-report${dry ? '.dry' : ''}.json`;
   fs.writeFileSync(out, `${JSON.stringify({at: new Date().toISOString(), dry, ok: rows.filter(r => r.ok).length, total: rows.length, rows}, null, 2)}\n`);

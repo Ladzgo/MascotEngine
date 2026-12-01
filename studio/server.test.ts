@@ -11,6 +11,9 @@ const ROOT = new URL('../', import.meta.url).pathname;
 let child: ChildProcess;
 const JOBS_TMP = `${os.tmpdir()}/studio-test-jobs-${process.pid}.json`;
 const J = {'Content-Type': 'application/json'};
+/** Remove episodes/<dir> whose name carries the pid of a test run that is gone (killed runs never reach their finally). */
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const sweepDead = (re: RegExp) => { for (const d of fs.readdirSync(`${ROOT}episodes`)) { const m = re.exec(d); if (m && !alive(Number(m[1]))) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); } };
 
 before(async () => {
   child = spawn(`${ROOT}node_modules/.bin/tsx`, [`${ROOT}studio/server.ts`], {cwd: ROOT, env: {...process.env, STUDIO_PORT: String(PORT), STUDIO_TEST: '1', STUDIO_TEST_FAKE_JOBS: '1', STUDIO_JOBS_FILE: JOBS_TMP, STUDIO_DRAFTS_FILE: JOBS_TMP + '.drafts', STUDIO_PID_FILE: JOBS_TMP + '.pids'}, stdio: 'ignore'});
@@ -326,7 +329,9 @@ test('body limit: POST /api/decks takes > 5 MB (base64 PDFs/XLSX), other JSON ro
 
 // Regression: reference measure and thumbnail /frames ran ffmpeg with spawnSync and froze every other request for up to a minute.
 test('slow ffmpeg (reference measure, thumbnail frames) does not block other requests', {timeout: 120000}, async () => {
-  const port = 4188, base = `http://localhost:${port}`, bin = `${os.tmpdir()}/studio-slow-ffmpeg-${process.pid}/`, ep = `${ROOT}episodes/zz-slow-${process.pid}/`, file = `${os.tmpdir()}/studio-test-jobs-slow-${process.pid}.json`;
+  // own port per run (a fixed 4188 collided with the e2e harness / a manual test Studio: the server never came up and the run hung)
+  const port = 7000 + (process.pid % 1000), base = `http://localhost:${port}`, bin = `${os.tmpdir()}/studio-slow-ffmpeg-${process.pid}/`, ep = `${ROOT}episodes/zz-slow-${process.pid}/`, file = `${os.tmpdir()}/studio-test-jobs-slow-${process.pid}.json`;
+  sweepDead(/^zz-slow-(\d+)$/); // leftovers of killed runs
   fs.mkdirSync(bin, {recursive: true}); fs.mkdirSync(`${ep}build`, {recursive: true}); fs.writeFileSync(`${ep}build/final.mp4`, 'x');
   for (const b of ['ffmpeg', 'ffprobe']) { // slow + failing on real work (-i), the real binary for version checks
     const real = await new Promise<string>(ok => { const p = spawn('sh', ['-c', `command -v ${b}`]); let s = ''; p.stdout.on('data', d => { s += d; }); p.on('close', () => ok(s.trim())); });
