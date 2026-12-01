@@ -350,6 +350,19 @@ test('blender: close/macro focus check - every beat carries its focus box; the g
   assert.match(cameraGrammar({beats: [floor]}).errors.join(), /beat 1: focus (outside the frame|fills)/);
 });
 
+test('blender: focus checked mid-beat - a focus that moves away and back is out of frame at the middle only (lint error); compile frames a lifted building over its path', () => {
+  const shot = {preset: 'medium' as const, target: [0, 0, 1] as [number, number, number], dist: 6, yaw: 0, pitch: 10, lens: 50, orbit: 0, drift: 0};
+  const hop = {shot, focus: [[-0.5, -0.5, 0], [0.5, 0.5, 2]] as [[number, number, number], [number, number, number]], focus_id: 'b',
+    actions: [{id: 'b', do: 'move' as const, by: [0, 0, 20] as [number, number, number], at: [0.1, 0.5] as [number, number]}, {id: 'b', do: 'move' as const, by: [0, 0, -20] as [number, number, number], at: [0.5, 0.9] as [number, number]}]};
+  assert.deepEqual(focusErrors(hop), ['focus outside the frame at the middle']);
+  assert.deepEqual(focusErrors({...hop, focus_id: undefined}), []); // the box alone stays put
+  const plan = Plan.parse({world: 'bunker', sets: [{id: 'c', stage: 'cave'}], props: [{id: 'house', kind: 'building', set: 'c'}, {id: 'coil', kind: 'spring', set: 'c', place: 'under:house'}],
+    beats: [{i: 1, focus: 'house', shot: 'medium', action: 'lift', also: [{id: 'coil', action: 'appear'}]}]});
+  const s = compilePlan(plan, [{start: 0, end: 3, text: 'x'}], MATERIALS);
+  assert.equal(s.beats[0].focus_id, 'house');
+  assert.deepEqual(cameraGrammar(s).errors, []);
+});
+
 test('blender: occlusion - a tool + glove only in its lines, one thing per hole, a crack goes with its prop, the rivet tail bucks, a long lens swings off a worker', () => {
   const plan = Plan.parse({world: 'hangar', sets: [{id: 'b', stage: 'hangar'}], props: [{id: 'skin', kind: 'sheet', set: 'b'}, {id: 'top', kind: 'sheet', set: 'b', place: 'on:skin'},
     {id: 'nail', kind: 'nail', set: 'b', place: 'in:skin'}, {id: 'hammer', kind: 'hammer', set: 'b'}, {id: 'rivet', kind: 'rivet', set: 'b', place: 'in:skin'}],

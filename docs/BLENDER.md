@@ -293,6 +293,9 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 1. **One subject.** The focus is what the line is about and fills the frame on close / macro, never bare floor or a wall.
    Enforced: every compiled beat carries its `focus` box; `cameraGrammar` errors when its centre leaves the frame or a lens >= 85 mm
    shot covers < 5 % (`focusErrors` / `screenCover`); compile first re-aims at the box centre from the preset fill distance (flat: looks down).
+   Checked at the start, middle and end: the box rides with `focus_id`'s `move by` actions (`focusAt`), so a focus that hops away and back
+   fails mid-beat; compile frames the whole path. A lift of something taller than 2 m rises 0.3 x its height (bl-bunker 6: a 10 m building
+   lifted 10 m left a medium shot empty; stills c8/t1-bunker-grid.png vs t2-bunker-grid.png).
 2. **Nothing in front of it.** A tool + gloved hand is on screen only in the lines that use it; a long-lens shot swings round the focus until
    no tool / glove, worker or hero sits on the camera ray (a section keeps yaw 0 and looks down instead); a crack leaves with its prop.
 3. **It moves.** Every line has an action on the focus or a reveal a muted viewer reads; something already on screen pulses, it does not

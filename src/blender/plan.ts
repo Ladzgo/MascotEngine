@@ -3,7 +3,7 @@
 // objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
 // from the others; the camera flies between them.
 import {z} from 'zod';
-import {Spec, cameraGrammar, cameraPose, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
@@ -703,7 +703,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'vanish': acts.push({id: oid, do: 'vanish', at: [0.15, 0.5]}, {id: oid, do: 'hide', at: [0.5, 0.52]}); break;
         case 'hide': acts.push({id: oid, do: 'hide', at: [0.8, 0.85]}); break;
         case 'fall': acts.push({id: oid, do: 'move', by: [0, 0, r(-Math.max(ph * 6, 1.5))], at: [0.2, 0.8]}, {id: oid, do: 'rotate', by: [35, 0, 0], at: [0.2, 0.8]}); break;
-        case 'lift': acts.push({id: oid, do: 'move', by: [0, 0, r(Math.max(ph, size * 0.6))], at: [0.15, 0.7], ease: 'weight'}); break;
+        case 'lift': acts.push({id: oid, do: 'move', by: [0, 0, r(ph > 2 ? ph * 0.3 : Math.max(ph, size * 0.6))], at: [0.15, 0.7], ease: 'weight'}); break; // a 10 m building lifted by its own height left the frame (bl-bunker 6)
         case 'slide_out': acts.push({id: oid, do: 'loosen', by: [0, 0, r(ph * 0.7)], turns: 0.4, wobble: 6, amount: r(ph * 0.03), at: [0.1, 0.9]}); break;
         case 'spin': acts.push({id: oid, do: 'spin', turns: 2, at: [0.1, 0.9]}); break;
         case 'unscrew': acts.push({id: oid, do: 'loosen', turns: -3, by: [0, 0, r(ph * 0.5)], wobble: 3, amount: r(ph * 0.015), at: [0.1, 0.9]}); break;
@@ -923,7 +923,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const focusBox: [V3, V3] = worker ? [[r(worker.loc![0] - 0.4), r(worker.loc![1] - 0.4), 0], [r(worker.loc![0] + 0.4), r(worker.loc![1] + 0.4), 1.8]]
       : tp ? [[r(tp[0] - P(focus).h * 0.5), r(tp[1] - P(pb.target!).w), tp[2]], [r(tp[0] + P(pb.target!).w), r(tp[1] + P(pb.target!).w), r(top(pb.target!) + P(focus).h * 0.2)]]
         : [[r(fx - w / 2 + off3[0]), r(fy - dy + off3[1]), r(inBase && byId.has(inBase) && shot !== 'section' ? Math.min(Math.max(fz, top(inBase)), fz + h * 0.9) : fz + off3[2])], [r(fx + w / 2 + off3[0]), r(fy + dy + off3[1]), r(fz + h + off3[2])]];
-    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, focus: focusBox,
+    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, focus: focusBox, ...(worker || tp ? {} : {focus_id: focus}),
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
       // camera grammar (A4.17): a line that opens on a prop action cuts on it, even in a one-glide video (a glide hid the action's start)
@@ -982,7 +982,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // from the distance where it fills the frame like the preset wants; what still fails stays a cameraGrammar error (the lint gate)
   out.forEach((b, k) => {
     if (!focusErrors(b).length) return;
-    const [a, c] = b.focus!, sh = b.shot, lens = sh.lens ?? 35, frac = sh.preset ? FILL[sh.preset].frac : 0.6;
+    const path = [0, 0.5, 1].map(u => focusAt(b, u)); // a focus that moves in the beat: frame its whole path (start, middle, end)
+    const a = [0, 1, 2].map(j => Math.min(...path.map(p => p[0][j]))), c = [0, 1, 2].map(j => Math.max(...path.map(p => p[1][j]))), sh = b.shot, lens = sh.lens ?? 35, frac = sh.preset ? FILL[sh.preset].frac : 0.6;
     const ext = Math.max(c[0] - a[0], c[1] - a[1], (c[2] - a[2]) * 9 / 16, 0.01);
     sh.target = [r((a[0] + c[0]) / 2), r((a[1] + c[1]) / 2), r((a[2] + c[2]) / 2)];
     sh.dist = r(Math.min(caps[k], ext * lens / (20.25 * Math.min(frac, 1))));

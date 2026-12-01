@@ -157,13 +157,25 @@ export function screenCover(shot: z.infer<typeof Shot>, [a, b]: Box, u = 0): {co
 /** a close / macro / section shot (lens >= 85 mm) must fill at least this much of the frame with its focus (bl-bunker: a gauge close aimed
  *  0.75 m under the dial showed bare floor) */
 export const MIN_CLOSE_COVER = 0.05;
-/** framing problems of one beat with a focus box: its centre leaves the frame, or a long-lens shot shows too little of it (start and end) */
-export function focusErrors(b: Pick<z.infer<typeof SpecBeat>, 'shot' | 'focus'>): string[] {
+/** the focus box at beat progress u: shifted by the `move by` actions of focus_id (linear in each action's window, easing ignored) */
+export function focusAt(b: Pick<z.infer<typeof SpecBeat>, 'focus' | 'focus_id' | 'actions'>, u: number): Box {
+  const d = [0, 0, 0];
+  for (const a of b.actions ?? []) if (a.id === b.focus_id && a.do === 'move' && a.by) { // shortcut: `move to` (absolute) is not followed, needs the object's loc
+    const [t0, t1] = a.at ?? [0, 1], t = t1 > t0 ? Math.max(0, Math.min(1, (u - t0) / (t1 - t0))) : +(u >= t0);
+    a.by.forEach((v, j) => { d[j] += v * t; });
+  }
+  const [lo, hi] = b.focus!;
+  return [lo.map((v, j) => v + d[j]) as Box[0], hi.map((v, j) => v + d[j]) as Box[1]];
+}
+const AT = ['the start', 'the middle', 'the end'];
+/** framing problems of one beat with a focus box: its centre leaves the frame, or a long-lens shot shows too little of it - at the start,
+ *  middle and end (bl-bunker 6: a lifted building flew out of a medium shot between two framed ends) */
+export function focusErrors(b: Pick<z.infer<typeof SpecBeat>, 'shot' | 'focus' | 'focus_id' | 'actions'>): string[] {
   if (!b.focus) return [];
   const long = (b.shot.lens ?? (b.shot.preset ? PRESET_VIEW[b.shot.preset].lens : 35)) >= 85;
-  return [0, 1].flatMap(u => {
-    const c = screenCover(b.shot, b.focus!, u);
-    return !c.in ? [`focus outside the frame at ${u ? 'the end' : 'the start'}`] : long && c.cover < MIN_CLOSE_COVER ? [`focus fills ${(c.cover * 100).toFixed(1)} % of the frame at ${u ? 'the end' : 'the start'} (close/macro needs ${MIN_CLOSE_COVER * 100} %)`] : [];
+  return [0, 0.5, 1].flatMap((u, k) => {
+    const c = screenCover(b.shot, focusAt(b, u), u);
+    return !c.in ? [`focus outside the frame at ${AT[k]}`] : long && c.cover < MIN_CLOSE_COVER ? [`focus fills ${(c.cover * 100).toFixed(1)} % of the frame at ${AT[k]} (close/macro needs ${MIN_CLOSE_COVER * 100} %)`] : [];
   });
 }
 
@@ -185,6 +197,8 @@ export const SpecBeat = z.object({
   intro: Shot.optional(), until: z.number().min(0.05).max(1).optional(),
   /** world box [min, max] of what the line is about (compilePlan): the framing check (focusErrors) keeps it in frame and big enough */
   focus: z.tuple([v3, v3]).optional(),
+  /** the object the focus box rides with: its `move by` actions in this beat shift the box (focusAt) */
+  focus_id: z.string().optional(),
   /** key light for this beat (switched on its first frame, held until the next beat's light): mood / time-of-day variety */
   light: z.object({sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional()}).optional(),
 });
