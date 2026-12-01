@@ -82,7 +82,10 @@ test('no picture holds >4.5 s without a motion event; J-cut puts the next voice 
     const ev = [0, ...sc.elements, ...sc.punchIns.map(p => p.t), sc.durSec].filter(x => x >= 0).sort((a, b) => a - b);
     for (let k = 1; k < ev.length; k++) assert.ok(ev[k] - ev[k - 1] <= 4.5 + 1e-6, `scene ${sc.index} still for ${ev[k] - ev[k - 1]}s`);
   }
-  assert.ok(d.scenes.slice(1).every(sc => sc.speechStart < 0));
+  assert.ok(d.scenes.slice(1, -1).every(sc => sc.speechStart < 0));
+  const {PAYOFF_BEAT, payoffIndex} = await import('./direct.js');
+  assert.ok(Math.abs(d.scenes.at(-1)!.speechStart - d.scenes[1].speechStart - PAYOFF_BEAT) < 1e-9, 'a beat of silence before the payoff (last) line');
+  assert.deepEqual([payoffIndex([{}, {payoff: true}, {}]), payoffIndex([{}, {}])], [1, 1]);
 });
 
 test('retention weights shorten/lengthen the still limit within 0.9-1.1; empty = neutral', async () => {

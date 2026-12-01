@@ -14,6 +14,8 @@ export const VisualKind = z.enum(VISUAL_KINDS);
 export type VisualKind = z.infer<typeof VisualKind>;
 
 const Overrides = {
+  /** The payoff line: the director puts a beat of silence before it (default: the last scene). */
+  payoff: z.boolean().optional(),
   /** Video editor: the beat's pop-up word (kinetic headline / side title / callout). text replaces the auto pick, off hides it. */
   pop: z.object({text: z.string().min(1).max(40).optional(), off: z.boolean().optional()}).optional(),
   layout: z.string().optional(),

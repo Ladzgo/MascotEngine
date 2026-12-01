@@ -119,6 +119,9 @@ const OUTRO_TAIL = 0.7;
 const MIN_TAIL = 0.2;
 // Shorts: the next scene's voice follows after ~0.08 s (refs A-F have ~0% pause share; 0.3 s per boundary made ours 19-27%)
 const SHORT_TAIL = 0.06, SHORT_LEAD = 0.02;
+/** A beat of silence before the payoff line (the scene flagged `payoff`, else the last one): the one pause that lands the ending. */
+export const PAYOFF_BEAT = 0.4;
+export const payoffIndex = (scenes: {payoff?: boolean}[]) => { const i = scenes.findIndex(s => s.payoff); return i >= 0 ? i : scenes.length - 1; };
 export const itemGap = (speechDur: number, n: number) => Math.max(speechDur * 0.85 / n, 1.1);
 // // unvoiced list/timeline items must stay readable even when the narration is just "Three tips."
 const JCUT = 0.3;
@@ -234,6 +237,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
   const treat: {type: string; layout: string; camera: string}[] = [];
   const decided: SceneDecision[] = [];
   let cursor = 0;
+  const payoffAt = payoffIndex(ep.scenes);
   let sfxVariantLast: Record<string, number[]> = {}, lastObjSfx = -9, lastWhoosh = -9;
   let prevPose = '';
 
@@ -285,7 +289,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
 
     // timing (relative to scene start)
     const speechDur = tm.end - tm.start;
-    const lead = i === 0 ? (pro ? 0.15 : 0.3) : (ep.format === 'short' ? SHORT_LEAD : 0.1) - JCUT; // J-cut: narration starts JCUT s before the picture cut (the transition midpoint); the tail below pays it back
+    const lead = i === 0 ? (pro ? 0.15 : 0.3) : (ep.format === 'short' ? SHORT_LEAD : 0.1) - JCUT + (i === payoffAt ? PAYOFF_BEAT : 0); // J-cut: narration starts JCUT s before the picture cut (the transition midpoint); the tail below pays it back
     const words = tm.words.map(w => ({w: w.w, start: w.start - tm.start + lead, end: w.end - tm.start + lead}));
     const speechEnd = lead + speechDur;
     let elements: number[] = [];

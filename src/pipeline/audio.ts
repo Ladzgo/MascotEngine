@@ -186,8 +186,20 @@ export function sceneGains(scenes: Float32Array[]): number[] {
   });
 }
 
-/** Narration clean-up: rumble cut, a little warmth and presence, de-ess (synthetic sibilants are harsh), gentle compression so quiet words stay audible under music. */
-const VOICE_FX = 'highpass=f=85,equalizer=f=170:t=q:w=1:g=1.5,equalizer=f=3200:t=q:w=1.2:g=1.8,deesser=i=0.35:m=0.5:f=0.5,lowpass=f=12000,acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2,';
+/** Voice finish chain (A3.13): rumble cut, a little warmth and presence, de-ess (synthetic sibilants are harsh), light compression so quiet words
+ *  stay audible under music, then a peak catch at -9 dBFS. The voice reaches it at VOICE_RMS, so the peak-to-loudness ratio ends near 12 dB and the
+ *  final -14 LUFS gain fits under -1 dBTP (before: the mix ended at -15.6 LUFS on s3-spices because the final limiter ate the gain). */
+const VOICE_FX = 'highpass=f=80,equalizer=f=170:t=q:w=1:g=1.5,equalizer=f=3200:t=q:w=1.2:g=1.8,deesser=i=0.35:m=0.5:f=0.5,lowpass=f=12000,acompressor=threshold=0.1:ratio=3:attack=2:release=100:makeup=2,alimiter=limit=0.35:level=disabled:attack=2:release=60,';
+/** Speech level (active RMS, dBFS) the voice stem is normalised to before VOICE_FX. */
+export const VOICE_RMS = -20;
+/** Final mix: -14 LUFS integrated, sample ceiling -1.7 dBFS (true peak lands near -1.5 dBTP; the qa gate wants <= -1). */
+const MIX_LUFS = -14, MIX_CEIL = 0.82;
+/** Integrated loudness (LUFS) of `file` through filter `af` (ffmpeg ebur128); NaN when silent. */
+export function lufs(file: string, af = ''): number {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-af', `${af}ebur128`, '-f', 'null', '-'], {encoding: 'utf8', maxBuffer: 1 << 26});
+  const s = (r.stderr ?? '').slice((r.stderr ?? '').lastIndexOf('Summary:'));
+  return Number(/I:\s+(-?[\d.]+) LUFS/.exec(s)?.[1] ?? NaN);
+}
 
 /** Music gain curve: +4 dB lift (1.6x) with 0.6 s ramps over the cold open, every big_number/stats beat and the outro, 1.0 elsewhere. */
 export function swellExpr(dec: EpisodeDecisions, total: number): string {
@@ -229,6 +241,8 @@ export async function mixAudio(dir: string, ep: Episode, dec: EpisodeDecisions, 
   fs.mkdirSync(`${dir}build`, {recursive: true});
   const sfxWav = `${dir}build/sfx.wav`, voiceWav = `${dir}build/voice.wav`, mixed = `${dir}build/mix-raw.wav`, out = `${dir}build/mix.wav`;
   writeWav(sfxWav, sfx);
+  const vDb = activeRmsDb(voice), vPeak = voice.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  if (Number.isFinite(vDb)) { const vg = Math.min(10 ** ((VOICE_RMS - vDb) / 20), 0.99 / vPeak); for (let i = 0; i < voice.length; i++) voice[i] *= vg; } // voice loudness normalised, never clipped by the 16-bit stem
   writeWav(voiceWav, voice);
 
   const musicDir = process.env.YT_MUSIC_DIR ? process.env.YT_MUSIC_DIR.replace(/\/?$/, '/') : new URL('../../assets/music/', import.meta.url).pathname;
@@ -253,17 +267,12 @@ export async function mixAudio(dir: string, ep: Episode, dec: EpisodeDecisions, 
   }
   execFileSync('ffmpeg', [...args, '-filter_complex', filter, '-map', '[o]', '-t', totalSec.toFixed(3), mixed]);
 
-  // soft pre-limit tames hot voice peaks so linear two-pass loudnorm lands near -14 LUFS (target -13.5 because the final limiter shaves about 0.6 LU); final alimiter enforces the ceiling
-  const pre = 'alimiter=limit=0.5:level=disabled:attack=5:release=50,';
-  const probe = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', mixed, '-af', pre + 'loudnorm=I=-13.5:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], {encoding: 'utf8', maxBuffer: 1 << 26});
-  const m = /\{[^{}]*"input_i"[^{}]*\}/.exec(probe.stderr ?? '');
-  let norm = 'loudnorm=I=-13.5:TP=-1.5:LRA=11';
-  if (m) {
-    const j = JSON.parse(m[0]) as Record<string, string>;
-    if (Number.isFinite(Number(j.input_i)))
-      norm += `:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true`;
-  }
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mixed, '-af', `${pre}${norm},aresample=44100,alimiter=limit=0.78:level=disabled:attack=5:release=50`, '-ar', '44100', out]);
+  // linear gain to -14 LUFS into a peak limiter; the limiter shaves a little loudness, so the gain is measured and corrected (at most twice)
+  const fin = (g: number) => `volume=${g.toFixed(2)}dB,alimiter=limit=${MIX_CEIL}:level=disabled:attack=5:release=50`;
+  let g = MIX_LUFS - lufs(mixed);
+  if (!Number.isFinite(g)) g = 0; // silent mix
+  for (let k = 0; k < 2 && g; k++) { const d = MIX_LUFS - lufs(mixed, `${fin(g)},`); if (!(Math.abs(d) > 0.2)) break; g += d; }
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mixed, '-af', fin(g), '-ar', '44100', out]);
   void hasVoice;
   return out;
 }
