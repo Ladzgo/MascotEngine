@@ -1,6 +1,6 @@
 /** Licensed stock providers. Keyless: Openverse, Wikimedia Commons (CC0 / public domain / CC BY only). Optional keys: PIXABAY_API_KEY (recommended), PEXELS_API_KEY (Pexels paused new keys; kept for existing ones). */
 export type StockHit = {
-  id: string; provider: 'pexels' | 'pixabay' | 'openverse' | 'wikimedia'; kind: 'photo' | 'video';
+  id: string; provider: 'pexels' | 'pixabay' | 'openverse' | 'wikimedia' | 'comfy'; kind: 'photo' | 'video';
   url: string; width: number; height: number; pageUrl: string; author: string; license: string; title: string; tags?: string;
   thumb?: string; duration?: number; // preview image (for the vision check) and clip length in seconds
 };
