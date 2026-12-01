@@ -129,7 +129,9 @@ const NOUNS: Partial<Record<string, RegExp>> = {
 };
 /** a person in the narration (repairPlan); "they" only counts in a MUST SHOW note (in narration it is mostly the parts: "they shake") */
 const PERSON_WORDS = /\bperson\b|\bworkers?\b|\bm[ae]n\b|\bwom[ae]n\b|\bpeople\b|\bsomeone\b|\bcrews?\b|\bhe\b|\bshe\b|\bfirefighters?\b/;
-const noun = (kind: string) => NOUNS[kind] ??new RegExp(`\\b${kind.replace(/_/g, ' ')}s?\\b`);
+const noun = (kind: string) => NOUNS[kind] ?? new RegExp(`\\b${kind.replace(/_/g, ' ')}s?\\b`);
+/** the kit kinds a MUST SHOW note names (one of them must be on screen in that line) */
+export const mustShow = (see: string | undefined, kit: readonly string[]) => see ? kit.filter(k => !PRIMITIVES.has(k) && noun(k).test(see.toLowerCase())) : [];
 export type PropKind = keyof typeof PROPS;
 /** PBR variants per kind when the plan names no material: picked by the prop id, so two pipes (or two videos' pipes) differ */
 export const MAT_VARIANTS: Partial<Record<PropKind, string[]>> = {
@@ -426,7 +428,7 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
       // what stands on/in the shown props (or carries them) is in frame too (the shaft under its cover); a worker actor is a person on screen
       const linked = plan.props.filter(p => ids.some(i => p.place?.endsWith(`:${i}`) || plan.props.find(q => q.id === i)?.place?.endsWith(`:${p.id}`))).map(p => p.kind as string);
       const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...(b.actor === 'person' || b.hero || ids.some(x => kindOf.get(x) === 'crowd') ? ['person'] : [])];
-      const see = (lines[b.i - 1]?.see ?? '').toLowerCase(), named = see ? kit.filter(k => !PRIMITIVES.has(k) && noun(k).test(see)) : [];
+      const named = mustShow(lines[b.i - 1]?.see, kit);
       if (named.length && !shown.some(k => named.includes(k))) err.push(`line ${b.i}: MUST SHOW names ${named.join('/')} but the line shows ${shown.join(', ') || 'nothing'}: focus that prop`);
       const stage = plan.sets.find(s => s.id === set.get(b.focus))?.stage;
       if (shown.length && shown.every(k => PRIMITIVES.has(k)) && (stage === 'studio' || named.length)) err.push(`line ${b.i}: only primitive shapes (${shown.join(', ')})${stage === 'studio' ? ' on a void' : ''}: show the real thing`);
@@ -473,7 +475,7 @@ export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar:
 /** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
 const REVEAL: string[] = ['appear', 'grow', 'drop', 'swap'];
 /** a line that repeats the previous line's shot gets this one instead (section stays: the cutaway is the point; its yaw swings below) */
-const SHOT_ALT: Record<Shot, Shot> = {wide: 'low', medium: 'dutch', close: 'macro', macro: 'close', overhead: 'medium', low: 'medium', section: 'section', dutch: 'medium'};
+export const SHOT_ALT: Record<Shot, Shot> = {wide: 'low', medium: 'dutch', close: 'macro', macro: 'close', overhead: 'medium', low: 'medium', section: 'section', dutch: 'medium'};
 /** per-beat key light, cycled so no two beats in a row share one (user: every beat a different light); strength x the world's sun */
 export const LIGHTS = [
   {sun_elevation: 24, sun_rotation: 140, sun_strength: 1, sun_color: [1, 0.86, 0.68]},   // warm late afternoon from the front left
@@ -853,7 +855,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (fit < half) { objects.splice(objects.indexOf(sl), 1); for (let j = acts.length; j--;) if (acts[j].id === sl.id) acts.splice(j, 1); } // they would cover the prop: the prop + camera shake carry it
       else { sl.radius = r(Math.min(sl.radius!, fit)); sl.thickness = r(Math.max(0.001, view * 0.003)); }
     }
-    const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
+    const cz0 = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
+    // a nail driven into a sheet: aim at the part above the sheet (aimed at its middle a macro camera sat inside the sheet: black frames); a cutaway looks inside on purpose
+    const inBase = fp.place?.match(/^in:(.+)$/)?.[1], cz = inBase && byId.has(inBase) && shot !== 'section' && !worker && !tool ? Math.max(cz0, top(inBase) + h * 0.15) : cz0;
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     // wide = the place: aim at the set centre, slid sideways so the focus sits on a vertical third (aimed at the prop it read as a medium)
     let [tx, ty, tz] = [fx, fy, cz];

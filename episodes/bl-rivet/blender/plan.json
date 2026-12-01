@@ -1,0 +1,149 @@
+{
+  "world": "hangar",
+  "sets": [
+    {
+      "id": "wing",
+      "stage": "hangar"
+    },
+    {
+      "id": "bench",
+      "stage": "hangar"
+    }
+  ],
+  "props": [
+    {
+      "id": "plane",
+      "kind": "airplane",
+      "set": "wing"
+    },
+    {
+      "id": "skin",
+      "kind": "sheet",
+      "set": "bench"
+    },
+    {
+      "id": "skin_top",
+      "kind": "sheet",
+      "set": "bench",
+      "place": "on:skin"
+    },
+    {
+      "id": "nail",
+      "kind": "nail",
+      "set": "bench",
+      "place": "in:skin"
+    },
+    {
+      "id": "hammer",
+      "kind": "hammer",
+      "set": "bench"
+    },
+    {
+      "id": "bolt",
+      "kind": "screw",
+      "set": "bench",
+      "place": "in:skin"
+    },
+    {
+      "id": "torch",
+      "kind": "torch",
+      "set": "bench"
+    },
+    {
+      "id": "rivet",
+      "kind": "rivet",
+      "set": "bench",
+      "place": "in:skin"
+    },
+    {
+      "id": "gun",
+      "kind": "rivet_gun",
+      "set": "bench"
+    }
+  ],
+  "beats": [
+    {
+      "i": 1,
+      "focus": "hammer",
+      "shot": "close",
+      "action": "hit",
+      "target": "nail",
+      "actor": "hand"
+    },
+    {
+      "i": 2,
+      "focus": "nail",
+      "shot": "macro",
+      "action": "slide_out",
+      "also": [
+        {
+          "id": "skin",
+          "action": "shake"
+        }
+      ]
+    },
+    {
+      "i": 3,
+      "focus": "bolt",
+      "shot": "medium",
+      "action": "appear"
+    },
+    {
+      "i": 4,
+      "focus": "bolt",
+      "shot": "macro",
+      "action": "unscrew"
+    },
+    {
+      "i": 5,
+      "focus": "torch",
+      "shot": "close",
+      "action": "sparks",
+      "actor": "hand"
+    },
+    {
+      "i": 6,
+      "focus": "skin_top",
+      "shot": "overhead",
+      "action": "crack"
+    },
+    {
+      "i": 7,
+      "focus": "rivet",
+      "shot": "macro",
+      "action": "appear"
+    },
+    {
+      "i": 8,
+      "focus": "gun",
+      "shot": "medium",
+      "action": "hit",
+      "target": "rivet",
+      "actor": "hand"
+    },
+    {
+      "i": 9,
+      "focus": "rivet",
+      "shot": "section",
+      "action": "squash"
+    },
+    {
+      "i": 10,
+      "focus": "rivet",
+      "shot": "close",
+      "action": "still"
+    },
+    {
+      "i": 11,
+      "focus": "plane",
+      "shot": "low",
+      "action": "still"
+    },
+    {
+      "i": 12,
+      "focus": "plane",
+      "shot": "wide",
+      "action": "still"
+    }
+  ]
+}

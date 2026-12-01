@@ -6,6 +6,7 @@ import path from 'node:path';
 import {Spec, MATERIALS, cameraGrammar, framingRepeats, project} from './spec.js';
 import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
+import {migratePlan} from './migrate.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -122,6 +123,17 @@ test('blender: repairPlan puts a person in frame for a line about one and drops 
   assert.deepEqual(comedy.beats[0].hero, {pose: 'idle', near: 'lid'});
   // "they" in narration is mostly the parts, not people: no worker
   assert.equal(repairPlan(raw, [{text: 'They shake loose.'}]).beats[0].actor, undefined);
+});
+
+test('blender: migratePlan lifts a pre-world plan (no sets, world "sky", too few beats, repeated shots) to one that passes the lint', () => {
+  const lines = [{text: 'Why are airplane windows round?'}, {text: 'The cabin swells.', see: 'air arrows fill the cabin'}, {text: 'And shrinks.'}];
+  const old = {world: 'sky', props: [{id: 'jet', kind: 'airplane'}, {id: 'win', kind: 'sheet'}], beats: [{i: 1, focus: 'jet', shot: 'wide', action: 'none'}, {i: 2, focus: 'jet', shot: 'wide', action: 'glow'}]};
+  const p = migratePlan(old, lines);
+  assert.equal(p.world, 'hangar');
+  assert.deepEqual(p.sets, [{id: 'main', stage: 'hangar'}]);
+  assert.deepEqual(p.beats.map(b => [b.i, b.shot]), [[1, 'wide'], [2, 'low'], [3, 'wide']]); // line 3 had no beat: the last one repeats (its old shot), no shot twice in a row
+  assert.deepEqual(p.beats[1].also, [{id: 'arrow', action: 'none'}]); // the MUST SHOW arrows joined the line
+  assert.deepEqual(lintPlan(p, lines), []);
 });
 
 test('blender: every section beat gets its own key light, on for that beat only', () => {

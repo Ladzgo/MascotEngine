@@ -1,15 +1,28 @@
 {
-  "world": "sky",
+  "world": "hangar",
+  "sets": [
+    {
+      "id": "main",
+      "stage": "hangar"
+    }
+  ],
   "props": [
     {
       "id": "airplane",
       "kind": "airplane",
+      "set": "main",
       "material": "aluminium"
     },
     {
       "id": "window",
       "kind": "sheet",
+      "set": "main",
       "material": "aluminium"
+    },
+    {
+      "id": "arrow",
+      "kind": "arrow",
+      "set": "main"
     }
   ],
   "beats": [
@@ -23,12 +36,18 @@
       "i": 2,
       "focus": "airplane",
       "shot": "medium",
-      "action": "glow"
+      "action": "glow",
+      "also": [
+        {
+          "id": "arrow",
+          "action": "none"
+        }
+      ]
     },
     {
       "i": 3,
       "focus": "airplane",
-      "shot": "medium",
+      "shot": "dutch",
       "action": "cool"
     },
     {
@@ -52,7 +71,7 @@
     {
       "i": 7,
       "focus": "window",
-      "shot": "close",
+      "shot": "macro",
       "action": "cool"
     },
     {
@@ -64,7 +83,7 @@
     {
       "i": 9,
       "focus": "airplane",
-      "shot": "top",
+      "shot": "overhead",
       "action": "grow"
     },
     {
@@ -76,7 +95,7 @@
     {
       "i": 11,
       "focus": "window",
-      "shot": "close",
+      "shot": "macro",
       "action": "cool"
     },
     {

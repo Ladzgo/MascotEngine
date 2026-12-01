@@ -318,6 +318,16 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   worker (`actor: person`, kits with a person), a close/macro opens to medium/low/dutch (not the neighbours' shot); a crowd counts as
   the person; a set no line focuses is dropped with its props. Prompt says both. Re-lint of the c5 bl-manhole answers: 6 -> 2 (only
   props outside the kit left), 2 -> 0. Still c6/w4-manhole-grid.png (answer 3): the worker is in frame on the lift / fall / roll beats.
+- `src/blender/migrate.ts` (`npx tsx src/blender/migrate.ts <id>...`): old plan.json -> today's Plan (world from the script words when
+  the old one is no world, e.g. bl-window's "sky"; one set on the world's stage; every prop in a set; one beat per line; no shot twice in
+  a row; a MUST SHOW kit thing the plan never had joins the line in "also"; then repairPlan), keeps plan.json.bak / spec.json.bak and
+  recompiles spec.json when the lint passes. bl-window migrated (world hangar, + arrow prop); bl-rivet never had a plan.json (its spec
+  was hand-tuned), so a 12-beat hangar plan was written by hand (lines 11/12 `still`: the verb table read "Sink the heads" as fall and
+  dropped the airliner through the floor). Both pass `--recompile` (lint + camera grammar). Stills: c6/w5-window-grid.png,
+  c6/w5-rivet-grid.png. compilePlan: a prop driven `in:` a base is aimed above the base (a macro camera sat inside the sheet: black).
+  Honest: the recompiled specs are far plainer than the hand-tuned ones (spec.json.bak: cutaway bay in the wing, fuselage section,
+  panels with holes); bl-rivet's bench is 1.8 m with every part on it, so the gloved hands of the hit / weld lines stay there and fill
+  the later macros (beats 2-4, 7, 9-10). Next: hide an actor hand outside its own line, spread the bench props.
 
 ## PBR variation per world kit (A4 #19, 2026-11-30)
 - `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the

@@ -5,994 +5,100 @@
     1920
   ],
   "fstop": 2.8,
-  "wear_dist": 0.3,
+  "wear_dist": 1.423,
   "world": {
-    "sun_elevation": 38,
-    "sun_rotation": 60,
-    "sun_strength": 4.2,
+    "sun_elevation": 55,
+    "sun_rotation": 215,
+    "sun_strength": 4,
     "sun_color": [
-      1,
-      0.97,
-      0.92
+      0.78,
+      0.87,
+      1
     ],
-    "sun_angle": 8,
-    "sky_strength": 1.2,
-    "exposure": 0,
-    "look": "AgX - Medium High Contrast",
-    "ground": "clouds",
-    "cloud_scale": 0.35,
-    "cloud_strength": 0.9,
-    "gradient": [
-      [
-        0.004,
-        0.03,
-        0.2
-      ],
-      [
-        0.12,
-        0.3,
-        0.66
-      ]
-    ],
+    "sun_angle": 1,
+    "sky_strength": 0.25,
+    "exposure": -0.3,
+    "look": "AgX - High Contrast",
+    "ground": "none",
     "reflect": "aircraft_workshop",
-    "reflect_strength": 1
+    "reflect_strength": 0.5
   },
   "section": {
-    "y": -1000
+    "y": -1000000
   },
   "objects": [
     {
-      "id": "jet",
-      "part": "airplane",
-      "color": [
-        0.03,
-        0.12,
-        0.5
-      ],
-      "length": 38,
-      "loc": [
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "id": "lab_cabin",
+      "id": "main_stage",
       "part": "stage",
-      "color": [
-        0.32,
-        0.32,
-        0.33
-      ],
       "size": [
-        44,
-        26
+        71.162,
+        49.813
       ],
       "loc": [
         0,
-        -200,
-        -2.6
-      ],
-      "preset": "hangar"
-    },
-    {
-      "id": "cabin",
-      "part": "tube",
-      "material": "paint_white",
-      "radius": 2,
-      "length": 10,
-      "thickness": 0.22,
-      "loc": [
         0,
-        -195,
         0
-      ],
-      "rot": [
-        0,
-        0,
-        90
       ],
       "cut": true,
-      "windows": 8
-    },
-    {
-      "id": "air0",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        0.45,
-        -200.15,
-        0
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "air1",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        0.318,
-        -200.15,
-        -0.318
-      ],
-      "rot": [
-        90,
-        45,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "air2",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        0,
-        -200.15,
-        -0.45
-      ],
-      "rot": [
-        90,
-        90,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "air3",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        -0.318,
-        -200.15,
-        -0.318
-      ],
-      "rot": [
-        90,
-        135,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "air4",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        -0.45,
-        -200.15,
-        0
-      ],
-      "rot": [
-        90,
-        180,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "air5",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        -0.318,
-        -200.15,
-        0.318
-      ],
-      "rot": [
-        90,
-        225,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "air6",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        0,
-        -200.15,
-        0.45
-      ],
-      "rot": [
-        90,
-        270,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "air7",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        0.318,
-        -200.15,
-        0.318
-      ],
-      "rot": [
-        90,
-        315,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in0",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        1.9,
-        -200.15,
-        0
-      ],
-      "rot": [
-        90,
-        180,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in1",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        1.3435,
-        -200.15,
-        -1.3435
-      ],
-      "rot": [
-        90,
-        225,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in2",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        0,
-        -200.15,
-        -1.9
-      ],
-      "rot": [
-        90,
-        270,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in3",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        -1.3435,
-        -200.15,
-        -1.3435
-      ],
-      "rot": [
-        90,
-        315,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in4",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        -1.9,
-        -200.15,
-        0
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in5",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        -1.3435,
-        -200.15,
-        1.3435
-      ],
-      "rot": [
-        90,
-        45,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in6",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        0,
-        -200.15,
-        1.9
-      ],
-      "rot": [
-        90,
-        90,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "in7",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 0.42,
-      "length": 0.9,
-      "thickness": 0.1,
-      "loc": [
-        1.3435,
-        -200.15,
-        1.3435
-      ],
-      "rot": [
-        90,
-        135,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "pullL",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 1.3,
-      "length": 2.2,
-      "thickness": 0.12,
-      "loc": [
-        -3.2,
-        -400,
-        0.24
-      ],
-      "rot": [
-        0,
-        0,
-        180
-      ],
-      "hidden": true
-    },
-    {
-      "id": "pullR",
-      "part": "arrow",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 1.3,
-      "length": 2.2,
-      "thickness": 0.12,
-      "loc": [
-        3.2,
-        -400,
-        0.24
-      ],
-      "hidden": true
-    },
-    {
-      "id": "lab",
-      "part": "stage",
-      "color": [
-        0.45,
-        0.45,
-        0.45
-      ],
-      "size": [
-        50,
-        44
-      ],
-      "loc": [
-        0,
-        -400,
-        -0.13
-      ],
       "preset": "hangar"
     },
     {
-      "id": "panelSq",
+      "id": "airplane",
+      "part": "airplane",
+      "material": "aluminium",
+      "length": 38,
+      "loc": [
+        -0.77,
+        0,
+        3.4
+      ]
+    },
+    {
+      "id": "window",
       "part": "box",
-      "material": "paint_white",
-      "color": [
+      "material": "aluminium",
+      "size": [
         0.6,
-        0.62,
-        0.64
-      ],
-      "size": [
-        14,
-        10,
-        0.25
-      ],
-      "loc": [
-        0,
-        -400,
-        0
-      ],
-      "bevel": 0.03,
-      "rivets": 0.5
-    },
-    {
-      "id": "cutSq",
-      "part": "box",
-      "size": [
-        3,
-        3,
-        2
-      ],
-      "loc": [
-        0,
-        -400,
-        0
-      ],
-      "carve": "panelSq"
-    },
-    {
-      "id": "plug",
-      "part": "box",
-      "material": "paint_white",
-      "color": [
-        0.6,
-        0.62,
-        0.64
-      ],
-      "size": [
-        2.98,
-        2.98,
-        0.25
-      ],
-      "loc": [
-        0,
-        -400,
-        0
-      ],
-      "bevel": 0.02
-    },
-    {
-      "id": "panelRd",
-      "part": "box",
-      "material": "paint_white",
-      "color": [
-        0.6,
-        0.62,
-        0.64
-      ],
-      "size": [
-        14,
-        10,
-        0.25
-      ],
-      "loc": [
-        0,
-        -400,
-        0
-      ],
-      "bevel": 0.03,
-      "hidden": true,
-      "holes": [
-        [
-          0,
-          0
-        ]
-      ],
-      "hole_radius": 1.7,
-      "rivets": 0.5
-    },
-    {
-      "id": "flowSq",
-      "part": "flowlines",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 1.5,
-      "length": 12.4,
-      "thickness": 0.055,
-      "count": 12,
-      "shape": "square",
-      "spacing": 0.7,
-      "loc": [
-        0,
-        -400,
-        0.17
-      ],
-      "hidden": true
-    },
-    {
-      "id": "flowRd",
-      "part": "flowlines",
-      "material": "paint_blue",
-      "color": [
-        0.03,
-        0.22,
-        0.85
-      ],
-      "radius": 1.7,
-      "length": 12.4,
-      "thickness": 0.055,
-      "count": 12,
-      "shape": "round",
-      "spacing": 0.7,
-      "loc": [
-        0,
-        -400,
-        0.17
-      ],
-      "hidden": true
-    },
-    {
-      "id": "hotTop",
-      "part": "sphere",
-      "material": "hot",
-      "color": [
-        1,
-        0.04,
-        0.01
-      ],
-      "radius": 0.42,
-      "loc": [
-        -1.5,
-        -398.5,
-        0.14
-      ],
-      "scale": [
-        1,
-        1,
-        0.25
-      ],
-      "hidden": true,
-      "array": {
-        "count": 2,
-        "offset": [
-          3,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "hotBot",
-      "part": "sphere",
-      "material": "hot",
-      "color": [
-        1,
-        0.04,
-        0.01
-      ],
-      "radius": 0.42,
-      "loc": [
-        -1.5,
-        -401.5,
-        0.14
-      ],
-      "scale": [
-        1,
-        1,
-        0.25
-      ],
-      "hidden": true,
-      "array": {
-        "count": 2,
-        "offset": [
-          3,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "pileA",
-      "part": "torus",
-      "material": "paint_blue",
-      "color": [
-        0.85,
-        0.05,
+        0.396,
         0.02
       ],
-      "radius": 1.1,
-      "thickness": 0.07,
       "loc": [
-        1.5,
-        -398.5,
-        0.16
+        26.25,
+        0,
+        0.01
       ],
+      "bevel": 0.002,
+      "cut": true,
       "hidden": true
     },
     {
-      "id": "pileB",
-      "part": "torus",
+      "id": "arrow",
+      "part": "arrow",
       "material": "paint_blue",
-      "color": [
-        0.85,
-        0.05,
-        0.02
-      ],
-      "radius": 1.1,
-      "thickness": 0.07,
+      "radius": 0.15,
+      "length": 0.5,
       "loc": [
-        -1.5,
-        -398.5,
-        0.16
-      ],
-      "hidden": true
-    },
-    {
-      "id": "shake6",
-      "part": "shakelines",
-      "material": "crack",
-      "radius": 0.7,
-      "thickness": 0.05,
-      "loc": [
-        1.5,
-        -398.7,
-        0.5
-      ],
-      "rot": [
-        -40,
+        27.02,
         0,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "shake11a",
-      "part": "shakelines",
-      "material": "crack",
-      "radius": 6.2,
-      "thickness": 0.28,
-      "loc": [
-        0,
-        -389.3,
-        0.5
-      ],
-      "rot": [
-        -56,
-        0,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "shake11b",
-      "part": "shakelines",
-      "material": "crack",
-      "radius": 6.2,
-      "thickness": 0.28,
-      "loc": [
-        0,
-        -400.3,
-        0.5
-      ],
-      "rot": [
-        -56,
-        0,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "crack",
-      "part": "crack",
-      "material": "crack",
-      "radius": 0.5,
-      "length": 5,
-      "thickness": 0.09,
-      "branches": 3,
-      "anchor": "start",
-      "depth": 1,
-      "loc": [
-        1.52,
-        -398.48,
-        0.13
-      ],
-      "rot": [
-        0,
-        0,
-        45
-      ],
-      "hidden": true
-    },
-    {
-      "id": "comet",
-      "part": "airplane",
-      "color": [
-        0.55,
-        0.06,
-        0.05
-      ],
-      "length": 34,
-      "split": "front",
-      "split_x": 1,
-      "loc": [
-        -3000,
-        -900,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        20
-      ]
-    },
-    {
-      "id": "comet2",
-      "part": "airplane",
-      "color": [
-        0.55,
-        0.06,
-        0.05
-      ],
-      "length": 34,
-      "split": "back",
-      "split_x": 1,
-      "loc": [
-        -3000,
-        -900,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        20
-      ]
-    },
-    {
-      "id": "comet3",
-      "part": "airplane",
-      "color": [
-        0.55,
-        0.06,
-        0.05
-      ],
-      "length": 34,
-      "loc": [
-        -3000,
-        -1300,
-        0
-      ]
-    },
-    {
-      "id": "roofFrame",
-      "part": "box",
-      "material": "paint_white",
-      "color": [
-        0.42,
-        0.43,
-        0.45
-      ],
-      "size": [
-        0.8,
-        0.8,
         0.06
-      ],
-      "loc": [
-        -2998,
-        -1300,
-        1.785
-      ],
-      "bevel": 0.01,
-      "rivets": 0.12
+      ]
     },
     {
-      "id": "roofWin",
-      "part": "box",
-      "material": "dark_glass",
-      "size": [
-        0.52,
-        0.52,
-        0.08
-      ],
-      "loc": [
-        -2998,
-        -1300,
-        1.8
-      ],
-      "bevel": 0.005
-    },
-    {
-      "id": "roofCrack",
-      "part": "crack",
-      "material": "crack",
-      "radius": 0.12,
-      "length": 1.5,
-      "thickness": 0.035,
-      "branches": 2,
-      "anchor": "start",
-      "depth": 1,
-      "loc": [
-        -2998.3,
-        -1299.74,
-        1.775
-      ],
-      "rot": [
-        0,
-        0,
-        172
-      ],
-      "hidden": true
-    },
-    {
-      "id": "burst",
-      "part": "sparks",
-      "radius": 6,
-      "count": 70,
-      "loc": [
-        -2999,
-        -899.6,
-        0.3
-      ],
-      "hidden": true
-    },
-    {
-      "id": "puff",
-      "part": "smoke",
+      "id": "key_section5",
+      "part": "light",
       "color": [
-        0.25,
-        0.24,
-        0.23
+        1,
+        0.95,
+        0.88
       ],
-      "radius": 2.2,
-      "length": 7,
       "loc": [
-        -2999,
-        -899.6,
-        -2
+        24.988,
+        -1.803,
+        1.551
       ],
       "hidden": true,
-      "density": 1.2
+      "kind": "point",
+      "energy": 577.34
     }
   ],
   "beats": [
@@ -1000,1236 +106,150 @@
       "start": 0,
       "end": 3.333,
       "text": "Why does every airplane window have rounded corners?",
+      "move": "glide",
       "shot": {
-        "preset": "close",
+        "preset": "wide",
         "target": [
-          0,
-          -2,
-          0.7
+          13.781,
+          -10.767,
+          23.033
         ],
-        "dist": 9,
-        "yaw": -18,
-        "pitch": 6
-      },
-      "intro": {
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "dist": 75,
-        "yaw": -35,
-        "pitch": 14,
-        "lens": 35,
-        "orbit": 6,
-        "drift": 0
-      },
-      "until": 0.5
+        "dist": 150.123,
+        "yaw": -38,
+        "pitch": 12,
+        "lens": 28,
+        "orbit": 16,
+        "fstop": 8
+      }
     },
     {
       "start": 3.333,
       "end": 6.866,
       "text": "On every flight, the cabin is pumped full of air like a balloon.",
-      "move": "whip",
+      "move": "cut",
       "shot": {
-        "preset": "section",
+        "preset": "medium",
         "target": [
+          -0.77,
           0,
-          -198.5,
-          0
+          3.3
         ],
-        "dist": 17,
-        "yaw": -38,
-        "pitch": 16,
-        "lens": 40
+        "dist": 156.379,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50,
+        "fstop": 4
       },
       "actions": [
         {
-          "id": "section",
-          "do": "move",
+          "id": "airplane",
+          "do": "color",
           "to": [
-            0,
-            -200,
-            0
+            0.9,
+            0.08,
+            0.03
           ],
-          "at": [
-            0,
-            0.08
-          ]
-        },
-        {
-          "id": "air0",
-          "do": "show",
           "at": [
             0.1,
-            0.12
+            0.5
           ]
         },
         {
-          "id": "air0",
-          "do": "move",
-          "by": [
-            0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "air1",
-          "do": "show",
+          "id": "airplane",
+          "do": "glow",
+          "to": 6,
           "at": [
             0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "air1",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "air2",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "air2",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            -0.75
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "air3",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "air3",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "air4",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "air4",
-          "do": "move",
-          "by": [
-            -0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "air5",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "air5",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "air6",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "air6",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            0.75
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "air7",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "air7",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.15,
-            0.8
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1.14,
-            1.14
-          ],
-          "at": [
-            0.15,
-            0.8
+            0.5
           ]
         }
-      ],
-      "light": {
-        "sun_elevation": 30,
-        "sun_rotation": 100
-      }
+      ]
     },
     {
       "start": 6.866,
-      "end": 9.998999999999999,
+      "end": 9.999,
       "text": "Then it lands and lets the air out. Thousands of times.",
+      "move": "cut",
       "shot": {
         "preset": "dutch",
         "target": [
+          -0.77,
           0,
-          -200,
-          0
+          3.3
         ],
-        "dist": 17,
-        "yaw": -28,
-        "pitch": 12
+        "dist": 136.476,
+        "yaw": 25,
+        "pitch": 10,
+        "lens": 40,
+        "fstop": 4
       },
       "actions": [
         {
-          "id": "air0",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "air1",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "air2",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "air3",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "air4",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "air5",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "air6",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "air7",
-          "do": "hide",
-          "at": [
-            0,
-            0.05
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1,
-            1
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1.14,
-            1.14
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "cabin",
-          "do": "scale",
-          "to": [
-            1,
-            1,
-            1
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "air0",
-          "do": "move",
-          "by": [
-            -0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air1",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air2",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            0.75
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air3",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air4",
-          "do": "move",
-          "by": [
-            0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air5",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air6",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            -0.75
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air7",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.06,
-            0.07
-          ]
-        },
-        {
-          "id": "air0",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air0",
-          "do": "move",
-          "by": [
-            0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air0",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "air1",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air1",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air1",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "air2",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air2",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            -0.75
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air2",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "air3",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air3",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air3",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "air4",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air4",
-          "do": "move",
-          "by": [
-            -0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air4",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "air5",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air5",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air5",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "air6",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air6",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            0.75
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air6",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "air7",
-          "do": "show",
-          "at": [
-            0.33,
-            0.34
-          ]
-        },
-        {
-          "id": "air7",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.35,
-            0.62
-          ]
-        },
-        {
-          "id": "air7",
-          "do": "hide",
-          "at": [
-            0.65,
-            0.66
-          ]
-        },
-        {
-          "id": "in0",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in0",
-          "do": "move",
-          "by": [
-            -0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in0",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in0",
-          "do": "move",
-          "by": [
-            0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in0",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in0",
-          "do": "move",
-          "by": [
-            -0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "in1",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in1",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in1",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in1",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in1",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in1",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "in2",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in2",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            0.75
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in2",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in2",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            -0.75
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in2",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in2",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            0.75
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "in3",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in3",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in3",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in3",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in3",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in3",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "in4",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in4",
-          "do": "move",
-          "by": [
-            0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in4",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in4",
-          "do": "move",
-          "by": [
-            -0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in4",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in4",
-          "do": "move",
-          "by": [
-            0.75,
-            0,
-            0
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "in5",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in5",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in5",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in5",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in5",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in5",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "in6",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in6",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            -0.75
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in6",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in6",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            0.75
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in6",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in6",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            -0.75
-          ],
-          "at": [
-            0.68,
-            0.95
-          ]
-        },
-        {
-          "id": "in7",
-          "do": "show",
-          "at": [
-            0.02,
-            0.04
-          ]
-        },
-        {
-          "id": "in7",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "in7",
-          "do": "hide",
-          "at": [
-            0.31,
-            0.32
-          ]
-        },
-        {
-          "id": "in7",
-          "do": "move",
-          "by": [
-            0.53,
-            0,
-            0.53
-          ],
-          "at": [
-            0.32,
-            0.33
-          ]
-        },
-        {
-          "id": "in7",
-          "do": "show",
-          "at": [
-            0.66,
-            0.67
-          ]
-        },
-        {
-          "id": "in7",
-          "do": "move",
-          "by": [
-            -0.53,
-            0,
-            -0.53
-          ],
-          "at": [
-            0.68,
-            0.95
+          "id": "airplane",
+          "do": "cool",
+          "at": [
+            0.1,
+            0.8
           ]
         }
-      ],
-      "light": {
-        "sun_elevation": 18,
-        "sun_rotation": 140,
-        "sun_color": [
-          1,
-          0.8,
-          0.6
-        ]
-      }
+      ]
     },
     {
       "start": 9.999,
       "end": 12.666,
       "text": "Now cut a square hole in that stretched metal skin.",
-      "move": "whip",
+      "move": "cut",
       "shot": {
+        "preset": "close",
         "target": [
+          26.25,
           0,
-          -400,
-          0
+          0.01
         ],
-        "dist": 20,
-        "yaw": -20,
-        "pitch": 50,
-        "lens": 50,
-        "orbit": 10
+        "dist": 2.963,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
+        "drift": 0.25,
+        "fstop": 1.8
+      },
+      "actions": [
+        {
+          "id": "window",
+          "do": "show",
+          "at": [
+            0.1,
+            0.12
+          ]
+        },
+        {
+          "id": "window",
+          "do": "grow",
+          "at": [
+            0.12,
+            0.6
+          ],
+          "axis": "z"
+        }
+      ]
+    },
+    {
+      "start": 12.666,
+      "end": 15.066,
+      "text": "The pulling force has to flow around the hole.",
+      "move": "cut",
+      "shot": {
+        "preset": "section",
+        "target": [
+          26.25,
+          0,
+          0.01
+        ],
+        "dist": 3.358,
+        "yaw": 0,
+        "pitch": 2,
+        "lens": 85,
+        "fstop": 5.6
       },
       "actions": [
         {
@@ -2237,127 +257,42 @@
           "do": "move",
           "to": [
             0,
-            -1000,
+            0,
             0
           ],
           "at": [
             0,
-            0.05
+            0.2
           ]
         },
         {
-          "id": "plug",
-          "do": "move",
-          "to": [
-            0,
-            -400,
-            3
-          ],
-          "at": [
-            0.3,
-            0.7
-          ]
-        },
-        {
-          "id": "plug",
+          "id": "window",
           "do": "rotate",
-          "to": [
-            25,
-            15,
-            30
+          "by": [
+            0,
+            70,
+            0
           ],
           "at": [
-            0.7,
-            0.85
+            0.15,
+            0.7
+          ],
+          "ease": "weight"
+        },
+        {
+          "id": "key_section5",
+          "do": "show",
+          "at": [
+            0,
+            0.01
           ]
         },
         {
-          "id": "plug",
+          "id": "key_section5",
           "do": "hide",
           "at": [
-            0.86,
-            0.88
-          ]
-        }
-      ],
-      "light": {
-        "sun_elevation": 50,
-        "sun_rotation": 30
-      }
-    },
-    {
-      "start": 12.666,
-      "end": 15.066,
-      "text": "The pulling force has to flow around the hole.",
-      "shot": {
-        "preset": "overhead",
-        "target": [
-          0,
-          -400,
-          0
-        ],
-        "dist": 27,
-        "yaw": -6,
-        "lens": 50
-      },
-      "actions": [
-        {
-          "id": "flowSq",
-          "do": "show",
-          "at": [
-            0.05,
-            0.07
-          ]
-        },
-        {
-          "id": "flowSq",
-          "do": "grow",
-          "at": [
-            0.07,
-            0.3
-          ],
-          "axis": "x"
-        },
-        {
-          "id": "pullL",
-          "do": "show",
-          "at": [
-            0.03,
-            0.05
-          ]
-        },
-        {
-          "id": "pullL",
-          "do": "move",
-          "by": [
-            -0.9,
-            0,
-            0
-          ],
-          "at": [
-            0.05,
-            0.45
-          ]
-        },
-        {
-          "id": "pullR",
-          "do": "show",
-          "at": [
-            0.03,
-            0.05
-          ]
-        },
-        {
-          "id": "pullR",
-          "do": "move",
-          "by": [
-            0.9,
-            0,
-            0
-          ],
-          "at": [
-            0.05,
-            0.45
+            0.99,
+            1
           ]
         }
       ]
@@ -2366,251 +301,84 @@
       "start": 15.066,
       "end": 18.233,
       "text": "At each sharp corner, it piles up in one tiny spot.",
+      "move": "cut",
       "shot": {
         "preset": "close",
         "target": [
-          1.5,
-          -398.5,
-          0.2
+          26.25,
+          0,
+          0.01
         ],
-        "dist": 10,
-        "yaw": 20,
-        "pitch": 40,
-        "lens": 60,
-        "shake": 0.004
+        "dist": 2.963,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
+        "fstop": 1.8
       },
       "actions": [
         {
-          "id": "pileA",
-          "do": "show",
-          "at": [
-            0.04,
-            0.05
-          ]
-        },
-        {
-          "id": "pileB",
-          "do": "show",
-          "at": [
-            0.04,
-            0.05
-          ]
-        },
-        {
-          "id": "pileA",
-          "do": "scale",
-          "to": 0.12,
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "pileB",
-          "do": "scale",
-          "to": 0.12,
-          "at": [
-            0.05,
-            0.3
-          ]
-        },
-        {
-          "id": "pileA",
-          "do": "scale",
-          "to": 1,
-          "at": [
-            0.3,
-            0.31
-          ]
-        },
-        {
-          "id": "pileB",
-          "do": "scale",
-          "to": 1,
-          "at": [
-            0.3,
-            0.31
-          ]
-        },
-        {
-          "id": "pileA",
-          "do": "scale",
-          "to": 0.12,
-          "at": [
-            0.31,
-            0.56
-          ]
-        },
-        {
-          "id": "pileB",
-          "do": "scale",
-          "to": 0.12,
-          "at": [
-            0.31,
-            0.56
-          ]
-        },
-        {
-          "id": "pileA",
-          "do": "scale",
-          "to": 1,
-          "at": [
-            0.56,
-            0.57
-          ]
-        },
-        {
-          "id": "pileB",
-          "do": "scale",
-          "to": 1,
-          "at": [
-            0.56,
-            0.57
-          ]
-        },
-        {
-          "id": "pileA",
-          "do": "scale",
-          "to": 0.12,
-          "at": [
-            0.57,
-            0.82
-          ]
-        },
-        {
-          "id": "pileB",
-          "do": "scale",
-          "to": 0.12,
-          "at": [
-            0.57,
-            0.82
-          ]
-        },
-        {
-          "id": "pileA",
-          "do": "hide",
-          "at": [
-            0.82,
-            0.83
-          ]
-        },
-        {
-          "id": "pileB",
-          "do": "hide",
-          "at": [
-            0.82,
-            0.83
-          ]
-        },
-        {
-          "id": "shake6",
-          "do": "show",
-          "at": [
-            0.3,
-            0.31
-          ]
-        },
-        {
-          "id": "shake6",
-          "do": "loosen",
-          "at": [
-            0.31,
-            0.97
+          "id": "section",
+          "do": "move",
+          "to": [
+            0,
+            -1000000,
+            0
           ],
-          "amount": 0.1,
-          "wobble": 12
-        },
-        {
-          "id": "shake6",
-          "do": "hide",
           "at": [
-            0.98,
-            0.99
+            0,
+            0.2
           ]
         },
         {
-          "id": "hotTop",
-          "do": "show",
+          "id": "window",
+          "do": "color",
+          "to": [
+            0.9,
+            0.08,
+            0.03
+          ],
           "at": [
             0.1,
-            0.12
+            0.5
           ]
         },
         {
-          "id": "hotBot",
-          "do": "show",
+          "id": "window",
+          "do": "glow",
+          "to": 6,
           "at": [
             0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "hotTop",
-          "do": "appear",
-          "at": [
-            0.12,
-            0.35
-          ]
-        },
-        {
-          "id": "hotBot",
-          "do": "appear",
-          "at": [
-            0.12,
-            0.35
+            0.5
           ]
         }
-      ],
-      "light": {
-        "sun_elevation": 25,
-        "sun_rotation": 200,
-        "sun_strength": 2.5
-      }
+      ]
     },
     {
       "start": 18.233,
       "end": 21.3,
       "text": "Flight after flight, a crack creeps out from that corner.",
+      "move": "cut",
       "shot": {
         "preset": "macro",
         "target": [
-          2.9,
-          -397.1,
-          0.15
+          26.25,
+          0,
+          0.01
         ],
-        "dist": 8,
-        "yaw": -30,
-        "pitch": 58,
-        "lens": 60,
-        "shake": 0.003
+        "dist": 2.116,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100,
+        "fstop": 2
       },
       "actions": [
         {
-          "id": "crack",
-          "do": "show",
+          "id": "window",
+          "do": "cool",
           "at": [
-            0.08,
-            0.1
+            0.1,
+            0.8
           ]
-        },
-        {
-          "id": "crack",
-          "do": "grow",
-          "at": [
-            0.1,
-            0.6
-          ],
-          "axis": "x"
-        },
-        {
-          "id": "panelSq",
-          "do": "shake",
-          "at": [
-            0.1,
-            0.7
-          ],
-          "amount": 0.05,
-          "axis": "z"
         }
       ]
     },
@@ -2618,227 +386,102 @@
       "start": 21.3,
       "end": 25.533,
       "text": "In 1954, a Comet jetliner broke apart high in the sky.",
-      "move": "whip",
+      "move": "glide",
       "shot": {
-        "preset": "dutch",
+        "preset": "wide",
         "target": [
-          -3000,
-          -900,
-          0
+          13.781,
+          -10.767,
+          23.033
         ],
-        "dist": 62,
-        "yaw": -40,
+        "dist": 150.123,
+        "yaw": -38,
         "pitch": 12,
-        "lens": 35
+        "lens": 28,
+        "drift": 0.25,
+        "fstop": 8
       },
       "actions": [
         {
-          "id": "burst",
+          "id": "airplane",
           "do": "show",
           "at": [
-            0.25,
-            0.27
+            0.1,
+            0.12
           ]
         },
         {
-          "id": "burst",
-          "do": "spin",
-          "at": [
-            0.27,
-            0.9
-          ],
-          "turns": 2
-        },
-        {
-          "id": "burst",
-          "do": "hide",
-          "at": [
-            0.9,
-            0.92
-          ]
-        },
-        {
-          "id": "puff",
-          "do": "show",
-          "at": [
-            0.25,
-            0.27
-          ]
-        },
-        {
-          "id": "puff",
+          "id": "airplane",
           "do": "grow",
           "at": [
-            0.27,
+            0.12,
             0.6
           ],
           "axis": "z"
-        },
-        {
-          "id": "comet",
-          "do": "move",
-          "by": [
-            8,
-            3,
-            -5
-          ],
-          "at": [
-            0.28,
-            0.98
-          ]
-        },
-        {
-          "id": "comet",
-          "do": "rotate",
-          "to": [
-            18,
-            -28,
-            34
-          ],
-          "at": [
-            0.28,
-            0.98
-          ]
-        },
-        {
-          "id": "comet2",
-          "do": "move",
-          "by": [
-            -7,
-            -3,
-            -9
-          ],
-          "at": [
-            0.28,
-            0.98
-          ]
-        },
-        {
-          "id": "comet2",
-          "do": "rotate",
-          "to": [
-            -22,
-            32,
-            4
-          ],
-          "at": [
-            0.28,
-            0.98
-          ]
         }
-      ],
-      "light": {
-        "sun_elevation": 30,
-        "sun_rotation": 80
-      }
+      ]
     },
     {
       "start": 25.533,
       "end": 29.1,
       "text": "The crack started at the corner of a small square window on its roof.",
-      "move": "whip",
+      "move": "cut",
       "shot": {
         "preset": "overhead",
         "target": [
-          -2998.6,
-          -1300,
-          1.75
+          -0.77,
+          0,
+          3.3
         ],
-        "dist": 6,
-        "yaw": -25,
-        "pitch": 62,
-        "lens": 45
+        "dist": 109.465,
+        "yaw": -10,
+        "pitch": 70,
+        "lens": 35,
+        "drift": 0.25,
+        "fstop": 8
       },
       "actions": [
         {
-          "id": "puff",
-          "do": "hide",
-          "at": [
-            0,
-            0.02
-          ]
-        },
-        {
-          "id": "roofCrack",
+          "id": "airplane",
           "do": "show",
           "at": [
-            0.08,
-            0.1
+            0.1,
+            0.12
           ]
         },
         {
-          "id": "roofCrack",
+          "id": "airplane",
           "do": "grow",
           "at": [
-            0.1,
-            0.5
+            0.12,
+            0.6
           ],
-          "axis": "x"
+          "axis": "z"
         }
-      ],
-      "light": {
-        "sun_elevation": 45,
-        "sun_rotation": 60
-      }
+      ]
     },
     {
       "start": 29.1,
       "end": 32.167,
       "text": "Round the corners off, and the force spreads along the curve.",
+      "move": "cut",
       "shot": {
-        "preset": "medium",
+        "preset": "close",
         "target": [
+          26.25,
           0,
-          -400,
-          0
+          0.01
         ],
-        "dist": 19,
-        "yaw": -12,
-        "pitch": 52
+        "dist": 2.963,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
+        "drift": 0.25,
+        "fstop": 1.8
       },
       "actions": [
         {
-          "id": "crack",
-          "do": "hide",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "hotTop",
-          "do": "hide",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "hotBot",
-          "do": "hide",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "flowSq",
-          "do": "hide",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "panelSq",
-          "do": "hide",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "panelRd",
+          "id": "window",
           "do": "show",
           "at": [
             0.1,
@@ -2846,27 +489,15 @@
           ]
         },
         {
-          "id": "flowRd",
-          "do": "show",
-          "at": [
-            0.12,
-            0.14
-          ]
-        },
-        {
-          "id": "flowRd",
+          "id": "window",
           "do": "grow",
           "at": [
-            0.14,
-            0.35
+            0.12,
+            0.6
           ],
-          "axis": "x"
+          "axis": "z"
         }
-      ],
-      "light": {
-        "sun_elevation": 55,
-        "sun_rotation": 20
-      }
+      ]
     },
     {
       "start": 32.167,
@@ -2874,196 +505,25 @@
       "text": "No hot spot, so no crack.",
       "move": "cut",
       "shot": {
-        "preset": "medium",
+        "preset": "macro",
         "target": [
+          26.25,
           0,
-          -394.5,
-          0
+          0.01
         ],
-        "dist": 36,
-        "yaw": -4,
-        "pitch": 56,
-        "lens": 45,
-        "shake": 0.006
+        "dist": 2.116,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100,
+        "fstop": 2
       },
       "actions": [
         {
-          "id": "panelSq",
-          "do": "move",
-          "by": [
-            0,
-            11,
-            0
-          ],
+          "id": "window",
+          "do": "cool",
           "at": [
-            0,
-            0.01
-          ]
-        },
-        {
-          "id": "panelSq",
-          "do": "show",
-          "at": [
-            0.01,
-            0.02
-          ]
-        },
-        {
-          "id": "flowSq",
-          "do": "move",
-          "by": [
-            0,
-            11,
-            0
-          ],
-          "at": [
-            0,
-            0.01
-          ]
-        },
-        {
-          "id": "flowSq",
-          "do": "show",
-          "at": [
-            0.01,
-            0.02
-          ]
-        },
-        {
-          "id": "hotTop",
-          "do": "move",
-          "by": [
-            0,
-            11,
-            0
-          ],
-          "at": [
-            0,
-            0.01
-          ]
-        },
-        {
-          "id": "hotTop",
-          "do": "show",
-          "at": [
-            0.01,
-            0.02
-          ]
-        },
-        {
-          "id": "hotBot",
-          "do": "move",
-          "by": [
-            0,
-            11,
-            0
-          ],
-          "at": [
-            0,
-            0.01
-          ]
-        },
-        {
-          "id": "hotBot",
-          "do": "show",
-          "at": [
-            0.01,
-            0.02
-          ]
-        },
-        {
-          "id": "crack",
-          "do": "move",
-          "by": [
-            0,
-            11,
-            0
-          ],
-          "at": [
-            0,
-            0.01
-          ]
-        },
-        {
-          "id": "crack",
-          "do": "show",
-          "at": [
-            0.01,
-            0.02
-          ]
-        },
-        {
-          "id": "panelSq",
-          "do": "loosen",
-          "at": [
-            0.05,
-            0.9
-          ],
-          "amount": 0.08,
-          "axis": "z",
-          "wobble": 0
-        },
-        {
-          "id": "panelRd",
-          "do": "loosen",
-          "at": [
-            0.05,
-            0.9
-          ],
-          "amount": 0.08,
-          "axis": "z",
-          "wobble": 0
-        },
-        {
-          "id": "shake11a",
-          "do": "show",
-          "at": [
-            0.03,
-            0.04
-          ]
-        },
-        {
-          "id": "shake11b",
-          "do": "show",
-          "at": [
-            0.03,
-            0.04
-          ]
-        },
-        {
-          "id": "shake11a",
-          "do": "loosen",
-          "at": [
-            0.04,
-            0.95
-          ],
-          "amount": 0.45,
-          "wobble": 9
-        },
-        {
-          "id": "shake11b",
-          "do": "loosen",
-          "at": [
-            0.04,
-            0.95
-          ],
-          "amount": 0.45,
-          "wobble": 9
-        },
-        {
-          "id": "shake11a",
-          "do": "hide",
-          "at": [
-            0.97,
-            0.98
-          ]
-        },
-        {
-          "id": "shake11b",
-          "do": "hide",
-          "at": [
-            0.97,
-            0.98
+            0.1,
+            0.8
           ]
         }
       ]
@@ -3072,24 +532,40 @@
       "start": 33.767,
       "end": 36.2,
       "text": "That's why your window has no corners.",
-      "move": "whip",
+      "move": "cut",
       "shot": {
-        "preset": "macro",
+        "preset": "wide",
         "target": [
-          0,
-          -2,
-          0.7
+          13.781,
+          -10.767,
+          23.033
         ],
-        "dist": 3,
-        "yaw": -5,
-        "pitch": 4,
-        "lens": 85,
-        "drift": -2.5
+        "dist": 150.123,
+        "yaw": -38,
+        "pitch": 12,
+        "lens": 28,
+        "drift": 0.25,
+        "fstop": 8
       },
-      "light": {
-        "sun_elevation": 38,
-        "sun_rotation": 60
-      }
+      "actions": [
+        {
+          "id": "airplane",
+          "do": "show",
+          "at": [
+            0.1,
+            0.12
+          ]
+        },
+        {
+          "id": "airplane",
+          "do": "grow",
+          "at": [
+            0.12,
+            0.6
+          ],
+          "axis": "z"
+        }
+      ]
     }
   ]
 }

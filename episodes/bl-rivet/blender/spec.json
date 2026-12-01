@@ -4,608 +4,171 @@
     1080,
     1920
   ],
-  "fstop": 0.7,
-  "wear_dist": 0.6,
+  "fstop": 2.8,
+  "wear_dist": 0.035,
   "world": {
-    "sun_elevation": 42,
-    "sun_rotation": 60,
-    "sun_strength": 4.2,
+    "sun_elevation": 55,
+    "sun_rotation": 215,
+    "sun_strength": 4,
     "sun_color": [
-      1,
-      0.97,
-      0.92
+      0.78,
+      0.87,
+      1
     ],
-    "sun_angle": 8,
-    "sky_strength": 1.2,
-    "exposure": 0,
-    "look": "AgX - Medium High Contrast",
-    "ground": "clouds",
-    "cloud_scale": 0.35,
-    "cloud_strength": 0.9,
-    "gradient": [
-      [
-        0.004,
-        0.03,
-        0.2
-      ],
-      [
-        0.12,
-        0.3,
-        0.66
-      ]
-    ],
+    "sun_angle": 1,
+    "sky_strength": 0.25,
+    "exposure": -0.3,
+    "look": "AgX - High Contrast",
+    "ground": "none",
     "reflect": "aircraft_workshop",
-    "reflect_strength": 1
+    "reflect_strength": 0.5
   },
   "section": {
-    "y": -20
+    "y": -1000000
   },
   "objects": [
     {
-      "id": "plane",
-      "part": "airplane",
-      "color": [
-        0.03,
-        0.12,
-        0.5
+      "id": "wing_stage",
+      "part": "stage",
+      "size": [
+        69.16,
+        48.412
       ],
-      "length": 3800,
       "loc": [
-        353,
-        995.9,
-        91.04
-      ],
-      "rot": [
-        5.16,
+        0,
         0,
         0
+      ],
+      "preset": "hangar"
+    },
+    {
+      "id": "bench_stage",
+      "part": "stage",
+      "size": [
+        1.765,
+        1.236
+      ],
+      "loc": [
+        0,
+        -1063.8809999999999,
+        0
+      ],
+      "cut": true,
+      "preset": "hangar"
+    },
+    {
+      "id": "plane",
+      "part": "airplane",
+      "material": "paint_white",
+      "length": 38,
+      "loc": [
+        0,
+        0,
+        3.4
       ]
     },
     {
-      "id": "bay",
+      "id": "skin",
       "part": "box",
+      "material": "aluminium",
       "size": [
-        130,
-        128,
-        41
+        0.6,
+        0.396,
+        0.02
       ],
       "loc": [
-        20,
-        -56,
-        -19.5
+        -0.259,
+        -1063.8809999999999,
+        0.01
       ],
-      "carve": "plane"
+      "bevel": 0.002,
+      "cut": true
     },
     {
-      "id": "wall",
+      "id": "skin_top",
       "part": "box",
-      "material": "primer",
-      "color": [
-        0.2,
-        0.27,
-        0.11
-      ],
+      "material": "galvanized",
       "size": [
-        130,
-        39.4,
-        1.2
+        0.6,
+        0.396,
+        0.02
       ],
       "loc": [
-        20,
-        7.4,
-        -20.1
+        -0.259,
+        -1063.8809999999999,
+        0.03
       ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "bevel": 0.2
-    },
-    {
-      "id": "floor",
-      "part": "box",
-      "material": "primer",
-      "color": [
-        0.16,
-        0.22,
-        0.09
-      ],
-      "size": [
-        130,
-        128,
-        1
-      ],
-      "loc": [
-        20,
-        -56,
-        -39.5
-      ],
-      "bevel": 0.2
-    },
-    {
-      "id": "sideL",
-      "part": "box",
-      "material": "primer",
-      "color": [
-        0.16,
-        0.22,
-        0.09
-      ],
-      "size": [
-        1,
-        128,
-        39.4
-      ],
-      "loc": [
-        -44.5,
-        -56,
-        -20.1
-      ],
-      "bevel": 0.2
-    },
-    {
-      "id": "sideR",
-      "part": "box",
-      "material": "primer",
-      "color": [
-        0.16,
-        0.22,
-        0.09
-      ],
-      "size": [
-        1,
-        128,
-        39.4
-      ],
-      "loc": [
-        84.5,
-        -56,
-        -20.1
-      ],
-      "bevel": 0.2
-    },
-    {
-      "id": "fill",
-      "part": "light",
-      "color": [
-        1,
-        0.94,
-        0.86
-      ],
-      "radius": 40,
-      "loc": [
-        10,
-        -70,
-        45
-      ],
-      "rot": [
-        55,
-        0,
-        0
-      ],
-      "kind": "area",
-      "energy": 70000
-    },
-    {
-      "id": "sheetTop",
-      "part": "box",
-      "material": "paint_white",
-      "size": [
-        110,
-        16,
-        0.3
-      ],
-      "loc": [
-        20,
-        0,
-        0.15
-      ],
-      "bevel": 0.04,
-      "cut": true,
-      "holes": [
-        [
-          -40,
-          0
-        ],
-        [
-          -28,
-          0
-        ],
-        [
-          4,
-          0
-        ],
-        [
-          14,
-          -3,
-          1
-        ],
-        [
-          18,
-          -3,
-          1
-        ],
-        [
-          22,
-          -3,
-          1
-        ],
-        [
-          26,
-          -3,
-          1
-        ],
-        [
-          30,
-          -3,
-          1
-        ],
-        [
-          34,
-          -3,
-          1
-        ],
-        [
-          14,
-          3,
-          1
-        ],
-        [
-          18,
-          3,
-          1
-        ],
-        [
-          22,
-          3,
-          1
-        ],
-        [
-          26,
-          3,
-          1
-        ],
-        [
-          30,
-          3,
-          1
-        ],
-        [
-          34,
-          3,
-          1
-        ]
-      ],
-      "hole_radius": 0.3
-    },
-    {
-      "id": "sheetBot",
-      "part": "box",
-      "material": "primer",
-      "size": [
-        110,
-        20,
-        0.3
-      ],
-      "loc": [
-        20,
-        -2,
-        -0.15
-      ],
-      "bevel": 0.04,
-      "cut": true,
-      "holes": [
-        [
-          -40,
-          2
-        ],
-        [
-          -28,
-          2
-        ],
-        [
-          4,
-          2
-        ],
-        [
-          14,
-          -1
-        ],
-        [
-          18,
-          -1
-        ],
-        [
-          22,
-          -1
-        ],
-        [
-          26,
-          -1
-        ],
-        [
-          30,
-          -1
-        ],
-        [
-          34,
-          -1
-        ],
-        [
-          14,
-          5
-        ],
-        [
-          18,
-          5
-        ],
-        [
-          22,
-          5
-        ],
-        [
-          26,
-          5
-        ],
-        [
-          30,
-          5
-        ],
-        [
-          34,
-          5
-        ]
-      ],
-      "hole_radius": 0.3
+      "bevel": 0.002,
+      "cut": true
     },
     {
       "id": "nail",
       "part": "nail",
-      "material": "steel",
-      "radius": 0.28,
-      "length": 2.4,
+      "material": "galvanized",
+      "radius": 0.011,
+      "length": 0.1,
       "loc": [
-        -20,
-        0,
-        -0.6
+        -0.259,
+        -1063.8809999999999,
+        -0.05
       ],
-      "bevel": 0.02,
       "cut": true
     },
     {
       "id": "hammer",
       "part": "hammer",
-      "radius": 0.5,
-      "length": 12,
+      "material": "forged",
+      "radius": 0.014,
+      "length": 0.33,
       "loc": [
-        -32,
-        0,
-        3.4
+        -0.592,
+        -1063.8809999999999,
+        0.115
       ],
       "rot": [
         0,
-        62,
+        90,
         0
       ],
-      "bevel": 0.06
+      "bevel": 0.002
     },
     {
-      "id": "hammerHand",
-      "part": "hand",
-      "color": [
-        0.42,
-        0.27,
-        0.15
-      ],
-      "length": 9,
-      "holds": "hammer",
-      "sleeve": [
-        0.12,
-        0.16,
-        0.22
-      ]
-    },
-    {
-      "id": "shake1",
-      "part": "shakelines",
-      "material": "crack",
-      "radius": 1.5,
-      "thickness": 0.05,
-      "loc": [
-        -20,
-        -0.5,
-        1.4
-      ],
-      "hidden": true
-    },
-    {
-      "id": "screw",
+      "id": "bolt",
       "part": "screw",
       "material": "chrome",
-      "radius": 0.3,
-      "length": 2.6,
+      "radius": 0.011,
+      "length": 0.1,
       "loc": [
-        -8,
-        0,
-        7
+        -0.259,
+        -1063.8809999999999,
+        -0.05
       ],
-      "bevel": 0.02,
-      "hidden": true
-    },
-    {
-      "id": "nut",
-      "part": "nut",
-      "material": "steel",
-      "radius": 0.62,
-      "length": 0.5,
-      "loc": [
-        -8,
-        0,
-        -6
-      ],
-      "bevel": 0.06,
-      "hidden": true
-    },
-    {
-      "id": "shake2",
-      "part": "shakelines",
-      "material": "crack",
-      "radius": 1.2,
-      "thickness": 0.04,
-      "loc": [
-        -8,
-        -1.2,
-        -1.3
-      ],
+      "cut": true,
       "hidden": true
     },
     {
       "id": "torch",
       "part": "torch",
-      "radius": 0.35,
-      "length": 2.5,
+      "material": "copper",
+      "radius": 0.013,
+      "length": 0.1,
       "loc": [
-        2,
-        -8.35,
-        0.5
-      ],
-      "rot": [
-        0,
-        -20,
-        0
-      ],
-      "hidden": true
-    },
-    {
-      "id": "torchHand",
-      "part": "hand",
-      "color": [
-        0.42,
-        0.27,
-        0.15
-      ],
-      "length": 3,
-      "holds": "torch",
-      "sleeve": [
-        0.12,
-        0.16,
-        0.22
+        0.441,
+        -1063.8809999999999,
+        0.02
       ]
-    },
-    {
-      "id": "spark",
-      "part": "sphere",
-      "material": "lamp",
-      "color": [
-        0.7,
-        0.85,
-        1
-      ],
-      "radius": 0.22,
-      "loc": [
-        2,
-        -8.15,
-        0.2
-      ],
-      "hidden": true
-    },
-    {
-      "id": "sparks",
-      "part": "sparks",
-      "material": "hot",
-      "color": [
-        1,
-        0.75,
-        0.35
-      ],
-      "radius": 1.4,
-      "thickness": 0.025,
-      "count": 60,
-      "loc": [
-        2,
-        -8.15,
-        0.2
-      ],
-      "hidden": true
-    },
-    {
-      "id": "weldLight",
-      "part": "light",
-      "color": [
-        0.75,
-        0.85,
-        1
-      ],
-      "loc": [
-        2,
-        -8.6,
-        0.9
-      ],
-      "hidden": true,
-      "kind": "point",
-      "energy": 40
-    },
-    {
-      "id": "bead",
-      "part": "bead",
-      "material": "hot",
-      "radius": 0.28,
-      "length": 10,
-      "loc": [
-        2,
-        -8.08,
-        0.1
-      ],
-      "hidden": true
-    },
-    {
-      "id": "crack",
-      "part": "crack",
-      "material": "crack",
-      "radius": 0.35,
-      "length": 10,
-      "thickness": 0.09,
-      "branches": 6,
-      "loc": [
-        7,
-        -8.08,
-        0.22
-      ],
-      "hidden": true
     },
     {
       "id": "rivet",
       "part": "rivet",
       "material": "aluminium",
-      "radius": 0.25,
-      "length": 0.6,
+      "radius": 0.008,
+      "length": 0.024,
       "loc": [
-        24,
-        0,
-        4
+        -0.259,
+        -1063.8809999999999,
+        -0.008
       ],
-      "bevel": 0.02,
-      "cut": true,
-      "hidden": true
-    },
-    {
-      "id": "tail",
-      "part": "cylinder",
-      "material": "aluminium",
-      "radius": 0.25,
-      "length": 0.6,
-      "loc": [
-        0,
-        0,
-        0
-      ],
-      "rot": [
-        180,
-        0,
-        0
-      ],
-      "parent": "rivet",
       "cut": true,
       "hidden": true
     },
@@ -613,236 +176,87 @@
       "id": "gun",
       "part": "rivet_gun",
       "material": "plastic_yellow",
-      "radius": 1,
-      "length": 7,
+      "radius": 0.038,
+      "length": 0.3,
       "loc": [
-        24,
+        -0.561,
+        -1063.8809999999999,
+        0.091
+      ],
+      "rot": [
         0,
-        12
-      ],
-      "bevel": 0.06,
-      "hidden": true
-    },
-    {
-      "id": "gunHand",
-      "part": "hand",
-      "color": [
-        0.42,
-        0.27,
-        0.15
-      ],
-      "length": 6,
-      "holds": "gun",
-      "sleeve": [
-        0.12,
-        0.16,
-        0.22
+        90,
+        0
       ]
     },
     {
-      "id": "bar",
-      "part": "box",
-      "material": "dark_metal",
-      "size": [
-        3,
-        2.4,
-        1.6
-      ],
+      "id": "hammer_hand",
+      "part": "hand",
+      "length": 0.264,
+      "holds": "hammer"
+    },
+    {
+      "id": "torch_fx5",
+      "part": "sparks",
+      "radius": 0.16,
+      "count": 50,
       "loc": [
-        24,
-        0,
-        -7
+        0.441,
+        -1063.8809999999999,
+        0.02
       ],
-      "bevel": 0.12,
       "hidden": true
     },
     {
-      "id": "domeA",
-      "part": "rivet",
-      "material": "matte_alu",
-      "radius": 0.3,
-      "length": 0.6,
-      "loc": [
-        34,
-        -3,
-        -0.3
-      ],
-      "array": {
-        "count": 3,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
+      "id": "torch_hand",
+      "part": "hand",
+      "length": 0.16,
+      "holds": "torch"
     },
     {
-      "id": "domeB",
-      "part": "rivet",
-      "material": "matte_alu",
-      "radius": 0.3,
-      "length": 0.6,
+      "id": "skin_top_fx6",
+      "part": "crack",
+      "material": "crack",
+      "radius": 0.016,
+      "length": 0.27,
+      "thickness": 0.008,
+      "branches": 2,
+      "anchor": "start",
+      "depth": 1,
       "loc": [
-        34,
-        3,
-        -0.3
+        -0.319,
+        -1063.911,
+        0.041
       ],
-      "array": {
-        "count": 3,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
+      "rot": [
+        0,
+        0,
+        25
+      ],
+      "hidden": true
     },
     {
-      "id": "sinkA",
-      "part": "rivet",
-      "material": "matte_alu",
-      "radius": 0.3,
-      "length": 0.6,
-      "loc": [
-        46,
-        -3,
-        -0.3
-      ],
-      "array": {
-        "count": 3,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
+      "id": "gun_hand",
+      "part": "hand",
+      "length": 0.24,
+      "holds": "gun"
     },
     {
-      "id": "sinkB",
-      "part": "rivet",
-      "material": "matte_alu",
-      "radius": 0.3,
-      "length": 0.6,
-      "loc": [
-        46,
-        3,
-        -0.3
-      ],
-      "array": {
-        "count": 3,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "flushA",
-      "part": "rivet",
-      "material": "matte_alu",
+      "id": "key_section9",
+      "part": "light",
       "color": [
-        0.9,
-        0.9,
-        0.92
+        1,
+        0.95,
+        0.88
       ],
-      "radius": 0.3,
-      "length": 0.6,
-      "head": "flush",
       "loc": [
-        46,
-        -3,
-        -0.3
+        -0.322,
+        -1063.971,
+        0.089
       ],
       "hidden": true,
-      "array": {
-        "count": 3,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "flushB",
-      "part": "rivet",
-      "material": "matte_alu",
-      "color": [
-        0.9,
-        0.9,
-        0.92
-      ],
-      "radius": 0.3,
-      "length": 0.6,
-      "head": "flush",
-      "loc": [
-        46,
-        3,
-        -0.3
-      ],
-      "hidden": true,
-      "array": {
-        "count": 3,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "manyA",
-      "part": "rivet",
-      "material": "matte_alu",
-      "color": [
-        0.9,
-        0.9,
-        0.92
-      ],
-      "radius": 0.3,
-      "length": 0.6,
-      "head": "flush",
-      "loc": [
-        -32,
-        -6.5,
-        -0.29
-      ],
-      "hidden": true,
-      "array": {
-        "count": 27,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "manyB",
-      "part": "rivet",
-      "material": "matte_alu",
-      "color": [
-        0.9,
-        0.9,
-        0.92
-      ],
-      "radius": 0.3,
-      "length": 0.6,
-      "head": "flush",
-      "loc": [
-        -32,
-        6.5,
-        -0.29
-      ],
-      "hidden": true,
-      "array": {
-        "count": 27,
-        "offset": [
-          4,
-          0,
-          0
-        ]
-      }
+      "kind": "point",
+      "energy": 1.445
     }
   ],
   "beats": [
@@ -850,16 +264,19 @@
       "start": 0,
       "end": 4.367,
       "text": "Hammer a nail through two aluminum sheets, and you've built the skin of an airplane.",
+      "move": "glide",
       "shot": {
-        "preset": "medium",
+        "preset": "close",
         "target": [
-          -22,
-          0,
-          1.5
+          -0.391,
+          -1063.8809999999999,
+          0.1
         ],
-        "dist": 40,
-        "yaw": -32,
-        "pitch": 16
+        "dist": 2.444,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
+        "fstop": 1.8
       },
       "actions": [
         {
@@ -867,38 +284,12 @@
           "do": "rotate",
           "to": [
             0,
-            90,
+            60,
             0
           ],
           "at": [
-            0.44,
-            0.52
-          ]
-        },
-        {
-          "id": "nail",
-          "do": "move",
-          "to": [
-            -20,
-            0,
-            -1.4
-          ],
-          "at": [
-            0.49,
-            0.52
-          ]
-        },
-        {
-          "id": "hammer",
-          "do": "rotate",
-          "to": [
-            0,
-            62,
-            0
-          ],
-          "at": [
-            0.54,
-            0.64
+            0.1,
+            0.3
           ]
         },
         {
@@ -910,1087 +301,500 @@
             0
           ],
           "at": [
-            0.66,
-            0.72
+            0.3,
+            0.4
+          ]
+        },
+        {
+          "id": "hammer",
+          "do": "rotate",
+          "to": [
+            0,
+            60,
+            0
+          ],
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "hammer",
+          "do": "rotate",
+          "to": [
+            0,
+            90,
+            0
+          ],
+          "at": [
+            0.7,
+            0.8
           ]
         },
         {
           "id": "nail",
           "do": "move",
-          "to": [
-            -20,
+          "by": [
             0,
-            -1.95
+            0,
+            -0.03
           ],
           "at": [
-            0.69,
-            0.72
-          ]
-        },
-        {
-          "id": "hammer",
-          "do": "move",
-          "to": [
-            -32,
-            0,
-            12
-          ],
-          "at": [
-            0.78,
-            0.98
+            0.4,
+            0.8
           ]
         }
-      ],
-      "intro": {
-        "target": [
-          -22,
-          0,
-          1.5
-        ],
-        "dist": 4200,
-        "yaw": -40,
-        "pitch": 22,
-        "lens": 35,
-        "orbit": 6,
-        "drift": 0
-      }
+      ]
     },
     {
       "start": 4.367,
       "end": 7.3,
       "text": "Then the plane vibrates, and every nail wiggles loose.",
+      "move": "cut",
       "shot": {
+        "preset": "macro",
         "target": [
-          -20,
-          0,
-          1
+          -0.259,
+          -1063.8809999999999,
+          0.035
         ],
-        "dist": 10,
-        "yaw": -24,
-        "pitch": 26,
-        "lens": 50,
-        "orbit": -8,
-        "shake": 0.004
+        "dist": 0.198,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100,
+        "fstop": 2
       },
       "actions": [
-        {
-          "id": "hammer",
-          "do": "hide",
-          "at": [
-            0,
-            0.03
-          ]
-        },
-        {
-          "id": "shake1",
-          "do": "show",
-          "at": [
-            0.03,
-            0.05
-          ]
-        },
-        {
-          "id": "shake1",
-          "do": "shake",
-          "at": [
-            0.05,
-            0.95
-          ],
-          "amount": 0.12
-        },
-        {
-          "id": "shake1",
-          "do": "hide",
-          "at": [
-            0.96,
-            0.98
-          ]
-        },
-        {
-          "id": "sheetTop",
-          "do": "shake",
-          "at": [
-            0.05,
-            0.95
-          ],
-          "amount": 0.15,
-          "axis": "z"
-        },
-        {
-          "id": "sheetBot",
-          "do": "shake",
-          "at": [
-            0.05,
-            0.95
-          ],
-          "amount": 0.15,
-          "axis": "z"
-        },
         {
           "id": "nail",
           "do": "loosen",
           "by": [
             0,
             0,
-            3.35
+            0.07
           ],
           "at": [
-            0.05,
-            0.95
+            0.1,
+            0.9
           ],
-          "amount": 0.07,
-          "turns": 0.6,
-          "wobble": 8
+          "amount": 0.003,
+          "turns": 0.4,
+          "wobble": 6
+        },
+        {
+          "id": "skin",
+          "do": "shake",
+          "at": [
+            0.08,
+            0.92
+          ],
+          "amount": 0.012
         }
-      ],
-      "light": {
-        "sun_elevation": 30,
-        "sun_rotation": 100
-      }
+      ]
     },
     {
       "start": 7.3,
       "end": 10.067,
       "text": "So you swap in bolts, each with a nut underneath.",
-      "move": "whip",
+      "move": "cut",
       "shot": {
-        "preset": "dutch",
+        "preset": "medium",
         "target": [
-          -8,
-          0,
-          -0.8
+          -0.259,
+          -1063.8809999999999,
+          0.035
         ],
-        "dist": 18,
-        "yaw": -30,
-        "pitch": 5
+        "dist": 0.231,
+        "yaw": -28,
+        "pitch": 12,
+        "lens": 50,
+        "drift": 0.25,
+        "fstop": 4
       },
       "actions": [
         {
-          "id": "section",
-          "do": "move",
-          "to": [
-            0,
-            0,
-            0
-          ],
-          "at": [
-            0,
-            0.06
-          ]
-        },
-        {
-          "id": "nail",
-          "do": "hide",
-          "at": [
-            0,
-            0.1
-          ]
-        },
-        {
-          "id": "screw",
+          "id": "bolt",
           "do": "show",
-          "at": [
-            0.05,
-            0.1
-          ]
-        },
-        {
-          "id": "screw",
-          "do": "move",
-          "to": [
-            -8,
-            0,
-            -2.3
-          ],
           "at": [
             0.1,
-            0.45
+            0.12
           ]
         },
         {
-          "id": "nut",
-          "do": "show",
+          "id": "bolt",
+          "do": "appear",
           "at": [
-            0.4,
+            0.12,
             0.45
-          ]
-        },
-        {
-          "id": "nut",
-          "do": "spin",
-          "by": [
-            0,
-            0,
-            5.2
           ],
-          "at": [
-            0.45,
-            0.9
-          ],
-          "turns": 3
+          "ease": "weight"
         }
-      ],
-      "light": {
-        "sun_elevation": 50,
-        "sun_rotation": 20
-      }
+      ]
     },
     {
       "start": 10.067,
       "end": 13.067,
       "text": "But the vibration slowly spins the nuts right off.",
+      "move": "cut",
       "shot": {
+        "preset": "macro",
         "target": [
-          -8,
-          0,
-          -2.4
+          -0.259,
+          -1063.8809999999999,
+          0.035
         ],
-        "dist": 10,
-        "yaw": -14,
-        "pitch": 3,
-        "lens": 35,
-        "orbit": 8,
-        "shake": 0.005
+        "dist": 0.198,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100,
+        "fstop": 2
       },
       "actions": [
         {
-          "id": "shake2",
-          "do": "show",
-          "at": [
-            0,
-            0.02
-          ]
-        },
-        {
-          "id": "shake2",
-          "do": "shake",
-          "at": [
-            0.02,
-            0.72
-          ],
-          "amount": 0.1
-        },
-        {
-          "id": "shake2",
-          "do": "hide",
-          "at": [
-            0.72,
-            0.74
-          ]
-        },
-        {
-          "id": "sheetTop",
-          "do": "shake",
-          "at": [
-            0,
-            0.72
-          ],
-          "amount": 0.12,
-          "axis": "z"
-        },
-        {
-          "id": "sheetBot",
-          "do": "shake",
-          "at": [
-            0,
-            0.72
-          ],
-          "amount": 0.12,
-          "axis": "z"
-        },
-        {
-          "id": "nut",
+          "id": "bolt",
           "do": "loosen",
           "by": [
             0,
             0,
-            -1.5
+            0.05
           ],
           "at": [
-            0.04,
-            0.72
+            0.1,
+            0.9
           ],
-          "amount": 0.05,
+          "amount": 0.002,
           "turns": -3,
-          "wobble": 4
-        },
-        {
-          "id": "nut",
-          "do": "move",
-          "to": [
-            -8,
-            0,
-            -38.7
-          ],
-          "at": [
-            0.74,
-            0.98
-          ]
+          "wobble": 3
         }
-      ],
-      "light": {
-        "sun_elevation": 35,
-        "sun_rotation": 200,
-        "sun_color": [
-          0.85,
-          0.92,
-          1
-        ]
-      }
+      ]
     },
     {
       "start": 13.067,
       "end": 15.2,
       "text": "So you weld the sheets into one piece.",
-      "move": "whip",
-      "shot": {
-        "target": [
-          7,
-          -8,
-          0.3
-        ],
-        "dist": 26,
-        "yaw": -28,
-        "pitch": 30,
-        "lens": 50,
-        "orbit": 10
-      },
-      "actions": [
-        {
-          "id": "section",
-          "do": "move",
-          "to": [
-            0,
-            -20,
-            0
-          ],
-          "at": [
-            0,
-            0.1
-          ]
-        },
-        {
-          "id": "torch",
-          "do": "show",
-          "at": [
-            0,
-            0.04
-          ]
-        },
-        {
-          "id": "spark",
-          "do": "show",
-          "at": [
-            0.08,
-            0.1
-          ]
-        },
-        {
-          "id": "sparks",
-          "do": "show",
-          "at": [
-            0.08,
-            0.1
-          ]
-        },
-        {
-          "id": "weldLight",
-          "do": "show",
-          "at": [
-            0.08,
-            0.1
-          ]
-        },
-        {
-          "id": "bead",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "bead",
-          "do": "grow",
-          "at": [
-            0.12,
-            1
-          ],
-          "axis": "x"
-        },
-        {
-          "id": "torch",
-          "do": "move",
-          "to": [
-            12,
-            -8.35,
-            0.5
-          ],
-          "at": [
-            0.12,
-            1
-          ]
-        },
-        {
-          "id": "spark",
-          "do": "move",
-          "to": [
-            12,
-            -8.15,
-            0.2
-          ],
-          "at": [
-            0.12,
-            1
-          ]
-        },
-        {
-          "id": "sparks",
-          "do": "spin",
-          "by": [
-            10,
-            0,
-            0
-          ],
-          "at": [
-            0.12,
-            1
-          ],
-          "turns": 9
-        },
-        {
-          "id": "weldLight",
-          "do": "move",
-          "to": [
-            12,
-            -8.6,
-            0.9
-          ],
-          "at": [
-            0.12,
-            1
-          ]
-        }
-      ],
-      "light": {
-        "sun_elevation": 14,
-        "sun_rotation": 120,
-        "sun_strength": 2.2,
-        "sun_color": [
-          1,
-          0.72,
-          0.48
-        ]
-      }
-    },
-    {
-      "start": 15.2,
-      "end": 19.633699999999997,
-      "text": "But heat ruins the strong aluminum planes are made of, and the weld cracks.",
-      "shot": {
-        "preset": "wide",
-        "target": [
-          7,
-          -8,
-          0.3
-        ],
-        "dist": 14,
-        "yaw": 8,
-        "pitch": 45,
-        "orbit": 6,
-        "drift": 0.12
-      },
-      "actions": [
-        {
-          "id": "spark",
-          "do": "hide",
-          "at": [
-            0,
-            0.03
-          ]
-        },
-        {
-          "id": "sparks",
-          "do": "hide",
-          "at": [
-            0,
-            0.03
-          ]
-        },
-        {
-          "id": "weldLight",
-          "do": "hide",
-          "at": [
-            0,
-            0.03
-          ]
-        },
-        {
-          "id": "torch",
-          "do": "move",
-          "to": [
-            12,
-            -8.35,
-            9
-          ],
-          "at": [
-            0,
-            0.1
-          ]
-        },
-        {
-          "id": "torch",
-          "do": "hide",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "bead",
-          "do": "cool",
-          "at": [
-            0,
-            0.25
-          ]
-        },
-        {
-          "id": "bead",
-          "do": "color",
-          "to": [
-            0.3,
-            0.28,
-            0.26
-          ],
-          "at": [
-            0,
-            0.25
-          ]
-        },
-        {
-          "id": "crack",
-          "do": "show",
-          "at": [
-            0.1,
-            0.12
-          ]
-        },
-        {
-          "id": "crack",
-          "do": "grow",
-          "at": [
-            0.12,
-            0.45
-          ],
-          "axis": "x"
-        },
-        {
-          "id": "sheetTop",
-          "do": "shake",
-          "at": [
-            0.12,
-            0.45
-          ],
-          "amount": 0.05,
-          "axis": "z"
-        }
-      ],
-      "light": {
-        "sun_elevation": 22,
-        "sun_rotation": 160,
-        "sun_strength": 4.5
-      }
-    },
-    {
-      "start": 19.6337,
-      "end": 23.7007,
-      "text": "So you go back to the nail. Soft metal, flat end, no point.",
-      "move": "whip",
+      "move": "cut",
       "shot": {
         "preset": "close",
         "target": [
-          24,
-          0,
-          2.6
+          0.441,
+          -1063.8809999999999,
+          0.1
         ],
-        "dist": 24,
-        "yaw": -22,
-        "orbit": 12
+        "dist": 0.556,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
+        "fstop": 1.8
       },
       "actions": [
         {
-          "id": "nail",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            3.2
-          ],
-          "at": [
-            0,
-            0.012
-          ]
-        },
-        {
-          "id": "nail",
-          "do": "rotate",
-          "to": [
-            0,
-            0,
-            0
-          ],
-          "at": [
-            0.012,
-            0.03
-          ]
-        },
-        {
-          "id": "nail",
+          "id": "torch_fx5",
           "do": "show",
           "at": [
-            0.04,
-            0.06
+            0.12,
+            0.14
           ]
         },
         {
-          "id": "nail",
-          "do": "vanish",
+          "id": "torch_fx5",
+          "do": "spin",
           "at": [
-            0.42,
-            0.52
+            0.14,
+            0.9
+          ],
+          "turns": 3
+        },
+        {
+          "id": "torch_fx5",
+          "do": "hide",
+          "at": [
+            0.9,
+            0.92
+          ]
+        }
+      ]
+    },
+    {
+      "start": 15.2,
+      "end": 19.634,
+      "text": "But heat ruins the strong aluminum planes are made of, and the weld cracks.",
+      "move": "glide",
+      "shot": {
+        "preset": "overhead",
+        "target": [
+          -0.259,
+          -1063.8809999999999,
+          0.03
+        ],
+        "dist": 1.728,
+        "yaw": -10,
+        "pitch": 70,
+        "lens": 35,
+        "fstop": 8
+      },
+      "actions": [
+        {
+          "id": "skin_top_fx6",
+          "do": "show",
+          "at": [
+            0.1,
+            0.12
           ]
         },
+        {
+          "id": "skin_top_fx6",
+          "do": "grow",
+          "at": [
+            0.12,
+            0.6
+          ],
+          "axis": "x"
+        }
+      ]
+    },
+    {
+      "start": 19.634,
+      "end": 23.701,
+      "text": "So you go back to the nail. Soft metal, flat end, no point.",
+      "move": "glide",
+      "shot": {
+        "preset": "macro",
+        "target": [
+          -0.259,
+          -1063.8809999999999,
+          0.026
+        ],
+        "dist": 0.106,
+        "yaw": -10,
+        "pitch": 6,
+        "lens": 100,
+        "drift": 0.25,
+        "fstop": 2
+      },
+      "actions": [
         {
           "id": "rivet",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            2.2
-          ],
-          "at": [
-            0,
-            0.02
-          ]
-        },
-        {
-          "id": "rivet",
           "do": "show",
           "at": [
-            0.42,
-            0.44
-          ]
-        },
-        {
-          "id": "tail",
-          "do": "show",
-          "at": [
-            0.42,
-            0.44
+            0.1,
+            0.12
           ]
         },
         {
           "id": "rivet",
           "do": "appear",
           "at": [
-            0.44,
-            0.58
-          ]
+            0.12,
+            0.45
+          ],
+          "ease": "weight"
         }
-      ],
-      "light": {
-        "sun_elevation": 60,
-        "sun_rotation": 60
-      }
+      ]
     },
     {
-      "start": 23.7007,
-      "end": 26.300700000000003,
+      "start": 23.701,
+      "end": 26.301,
       "text": "Drop it into a drilled hole and pound the bottom.",
+      "move": "cut",
       "shot": {
+        "preset": "medium",
         "target": [
-          24,
-          0,
-          1.6
+          -0.379,
+          -1063.8809999999999,
+          0.077
         ],
-        "dist": 30,
-        "yaw": 0,
-        "pitch": 6,
+        "dist": 1.852,
+        "yaw": -28,
+        "pitch": 12,
         "lens": 50,
-        "orbit": 6
+        "fstop": 4
       },
       "actions": [
         {
-          "id": "section",
-          "do": "move",
+          "id": "gun",
+          "do": "rotate",
           "to": [
             0,
-            0,
+            60,
             0
           ],
           "at": [
-            0,
-            0.1
-          ]
-        },
-        {
-          "id": "rivet",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            -0.3
-          ],
-          "at": [
-            0.08,
-            0.32
-          ]
-        },
-        {
-          "id": "gun",
-          "do": "show",
-          "at": [
-            0.28,
+            0.1,
             0.3
           ]
         },
         {
           "id": "gun",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            0.53
-          ],
-          "at": [
-            0.3,
-            0.62
-          ]
-        },
-        {
-          "id": "bar",
-          "do": "show",
-          "at": [
-            0.28,
-            0.3
-          ]
-        },
-        {
-          "id": "bar",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            -1.7
-          ],
-          "at": [
-            0.3,
-            0.62
-          ]
-        },
-        {
-          "id": "gun",
-          "do": "shake",
-          "at": [
-            0.66,
-            1
-          ],
-          "amount": 0.1,
-          "axis": "z"
-        }
-      ],
-      "light": {
-        "sun_elevation": 40,
-        "sun_rotation": 0
-      }
-    },
-    {
-      "start": 26.3007,
-      "end": 29.6007,
-      "text": "The end mushrooms into a second head, clamping both sheets.",
-      "shot": {
-        "preset": "section",
-        "target": [
-          24,
-          0,
-          -0.4
-        ],
-        "dist": 11
-      },
-      "actions": [
-        {
-          "id": "gun",
-          "do": "shake",
-          "at": [
-            0.05,
-            0.9
-          ],
-          "amount": 0.12,
-          "axis": "z"
-        },
-        {
-          "id": "tail",
-          "do": "squash",
-          "at": [
-            0.05,
-            0.45
-          ],
-          "amount": 0.3
-        },
-        {
-          "id": "rivet",
-          "do": "scale",
-          "to": [
-            1.2,
-            1.2,
-            1
-          ],
-          "at": [
-            0.05,
-            0.45
-          ]
-        },
-        {
-          "id": "bar",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            -1.5
-          ],
-          "at": [
-            0.05,
-            0.45
-          ]
-        },
-        {
-          "id": "tail",
-          "do": "squash",
-          "at": [
-            0.5,
-            0.85
-          ],
-          "amount": 0.35
-        },
-        {
-          "id": "bar",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            -1.37
-          ],
-          "at": [
-            0.5,
-            0.85
-          ]
-        }
-      ],
-      "light": {
-        "sun_elevation": 42,
-        "sun_rotation": 60
-      }
-    },
-    {
-      "start": 29.6007,
-      "end": 30.9007,
-      "text": "That's a rivet.",
-      "shot": {
-        "target": [
-          24,
-          0,
-          0.2
-        ],
-        "dist": 8,
-        "yaw": -38,
-        "pitch": 32,
-        "lens": 60,
-        "orbit": 16
-      },
-      "actions": [
-        {
-          "id": "gun",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            14
-          ],
-          "at": [
-            0,
-            0.3
-          ]
-        },
-        {
-          "id": "bar",
-          "do": "move",
-          "to": [
-            24,
-            0,
-            -12
-          ],
-          "at": [
-            0,
-            0.3
-          ]
-        },
-        {
-          "id": "section",
-          "do": "move",
+          "do": "rotate",
           "to": [
             0,
-            -20,
+            90,
             0
           ],
           "at": [
-            0.25,
+            0.3,
             0.4
           ]
         },
         {
           "id": "gun",
-          "do": "hide",
+          "do": "rotate",
+          "to": [
+            0,
+            60,
+            0
+          ],
           "at": [
-            0.4,
-            0.45
+            0.5,
+            0.7
           ]
         },
         {
-          "id": "bar",
-          "do": "hide",
+          "id": "gun",
+          "do": "rotate",
+          "to": [
+            0,
+            90,
+            0
+          ],
           "at": [
-            0.4,
-            0.45
+            0.7,
+            0.8
           ]
         }
       ]
     },
     {
-      "start": 30.9007,
-      "end": 34.5337,
-      "text": "Sink the heads so the skin stays smooth, and set them by the thousands.",
-      "move": "whip",
+      "start": 26.301,
+      "end": 29.601,
+      "text": "The end mushrooms into a second head, clamping both sheets.",
+      "move": "cut",
       "shot": {
+        "preset": "section",
         "target": [
-          44,
-          -3,
-          0.35
+          -0.259,
+          -1063.8809999999999,
+          0.012
         ],
-        "dist": 18,
+        "dist": 0.168,
         "yaw": 0,
-        "pitch": 7,
+        "pitch": 2,
         "lens": 85,
-        "orbit": 3,
-        "drift": -1.2
+        "fstop": 5.6
       },
       "actions": [
         {
-          "id": "sinkA",
+          "id": "section",
           "do": "move",
-          "by": [
+          "to": [
             0,
-            0,
-            -0.6
+            -1063.8809999999999,
+            0
           ],
           "at": [
-            0.28,
-            0.48
+            0,
+            0.2
           ]
         },
         {
-          "id": "sinkB",
-          "do": "move",
-          "by": [
-            0,
-            0,
-            -0.6
+          "id": "rivet",
+          "do": "squash",
+          "at": [
+            0.2,
+            0.8
           ],
-          "at": [
-            0.28,
-            0.48
-          ]
+          "amount": 0.4,
+          "ease": "weight"
         },
         {
-          "id": "flushA",
+          "id": "key_section9",
           "do": "show",
           "at": [
-            0.44,
-            0.46
+            0,
+            0.01
           ]
         },
         {
-          "id": "flushB",
-          "do": "show",
-          "at": [
-            0.44,
-            0.46
-          ]
-        },
-        {
-          "id": "sinkA",
+          "id": "key_section9",
           "do": "hide",
           "at": [
-            0.47,
-            0.49
-          ]
-        },
-        {
-          "id": "sinkB",
-          "do": "hide",
-          "at": [
-            0.47,
-            0.49
-          ]
-        },
-        {
-          "id": "manyA",
-          "do": "show",
-          "at": [
-            0.68,
-            0.7
-          ]
-        },
-        {
-          "id": "manyB",
-          "do": "show",
-          "at": [
-            0.68,
-            0.7
+            0.99,
+            1
           ]
         }
-      ],
-      "light": {
-        "sun_elevation": 14,
-        "sun_rotation": 180,
-        "sun_color": [
-          1,
-          0.88,
-          0.74
-        ]
+      ]
+    },
+    {
+      "start": 29.601,
+      "end": 30.901,
+      "text": "That's a rivet.",
+      "move": "cut",
+      "shot": {
+        "preset": "close",
+        "target": [
+          -0.259,
+          -1063.8809999999999,
+          0.026
+        ],
+        "dist": 0.148,
+        "yaw": -18,
+        "pitch": 10,
+        "lens": 85,
+        "fstop": 1.8
+      },
+      "actions": [
+        {
+          "id": "section",
+          "do": "move",
+          "to": [
+            0,
+            -1000000,
+            0
+          ],
+          "at": [
+            0,
+            0.2
+          ]
+        }
+      ]
+    },
+    {
+      "start": 30.901,
+      "end": 34.534,
+      "text": "Sink the heads so the skin stays smooth, and set them by the thousands.",
+      "move": "cut",
+      "shot": {
+        "preset": "low",
+        "target": [
+          0,
+          0,
+          3.3
+        ],
+        "dist": 131.358,
+        "yaw": -30,
+        "pitch": 1.047,
+        "lens": 35,
+        "fstop": 5.6
       }
     },
     {
-      "start": 34.5337,
-      "end": 37.5337,
+      "start": 34.534,
+      "end": 37.534,
       "text": "That's how a nail ends up holding a plane together.",
       "move": "glide",
       "shot": {
         "preset": "wide",
         "target": [
-          44,
-          0,
-          0.6
+          -14.259,
+          11.141,
+          23.033
         ],
-        "dist": 4500,
-        "yaw": -55,
-        "pitch": 24,
-        "lens": 35,
-        "orbit": 14,
-        "drift": 0
-      },
-      "light": {
-        "sun_elevation": 42,
-        "sun_rotation": 60
+        "dist": 150.123,
+        "yaw": -38,
+        "pitch": 12,
+        "lens": 28,
+        "orbit": 16,
+        "fstop": 8
       }
     }
   ]
