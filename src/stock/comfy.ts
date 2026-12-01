@@ -38,6 +38,8 @@ export async function comfy(f: Fetcher, a: Query, env: Env, o: {pollMs?: number;
     const job = hist[id];
     if (job?.status?.status_str === 'error') throw new Error('ComfyUI: generation failed (see the ComfyUI console on the PC)');
     const img = job?.outputs?.['9']?.images?.[0];
+    // unload the model after the picture: it pins ~7 GB of the PC's 16 GB RAM / VRAM that the next Blender render needs
+    if (img) await f(`${base}/free`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({unload_models: true, free_memory: true})}).catch(() => undefined);
     if (img) return [{id: `comfy-${id}`, provider: 'comfy', kind: 'photo', width: w, height: h, title: a.query, tags: a.query, pageUrl: base,
       url: `${base}/view?${new URLSearchParams({filename: img.filename, subfolder: img.subfolder, type: img.type})}`,
       author: 'AI image (SDXL-Lightning, generated locally)', license: 'AI-generated (OpenRAIL++)'}];
