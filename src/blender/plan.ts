@@ -3,7 +3,7 @@
 // objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
 // from the others; the camera flies between them.
 import {z} from 'zod';
-import {Spec, cameraGrammar, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, cameraGrammar, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
@@ -462,6 +462,8 @@ export const balanceEnds = (L: number, tilt: number): [number, number][] => { co
 type V3 = [number, number, number];
 /** a worker's clip per action (Quaternius rigs in scripts/blender/assets.json) */
 const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_SwordSlash'], lift: ['person', 'PickUp'], walk: ['man', 'Man_Walk'], roll: ['man', 'Man_Walk'], shake: ['person', 'RecieveHit'], tilt: ['person', 'PickUp']};
+/** kinds that are long or wide but thin front to back (their framing box is 0.3 m deep, not w) */
+const THIN = new Set<string>(['pipe', 'beam', 'wall', 'door', 'gauge', 'sign', 'phone', 'card']);
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
 const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number; fstop: number}> = { // fstop: shallow focus on close/macro, deep on wide
@@ -663,6 +665,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const g = grow[focus] ?? 1; // giant springs under a building: frame them at their grown size
     let w: number = P(focus).w * g, h: number = P(focus).h * g, [fx, fy, fz] = pos[focus], heroSplash = false;
     if (fp.kind === 'arrow' && byId.get(fp.place?.slice(3) ?? '')?.kind === 'shaft') w = PROPS.shaft.w * 1.7; // a measuring arrow: frame the whole hole + the diagonal
+    if (fp.kind === 'gauge') fz = r(fz + 1 - h / 2); // the dial hangs at eye height (part loc z + 1): aimed at its foot a close showed bare floor
     const acts: NonNullable<SpecBeat['actions']> = [];
     const add = (oid: string, a: Action, tgt?: string) => {
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
@@ -687,7 +690,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'glow': acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
         case 'cool': acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
         case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85], ease: 'weight'}); break;
-        case 'tilt': acts.push({id: oid, do: 'rotate', by: [0, 70, 0], at: [0.15, 0.7], ease: 'weight'}); break;
+        case 'tilt': acts.push({id: oid, do: 'rotate', by: [0, op && ['pipe', 'beam'].includes(op.kind) ? -30 : 70, 0], at: [0.15, 0.7], ease: 'weight'}); break; // a lying pipe lifts its far end (+70 swung it into the floor)
         case 'roll': { // tips onto its side (axis along Y), rolls along +X on its radius; framed on its path, later lines find it there
           const by: V3 = [r(size * 4), 0, r(op ? PROPS[op.kind].w / 2 : size / 2)];
           acts.push({id: oid, do: 'rotate', by: [90, 0, 0], at: [0.05, 0.2]}, {id: oid, do: 'move', by, at: [0.2, 0.9]}, {id: oid, do: 'spin', axis: 'y', turns: 2, at: [0.2, 0.9]});
@@ -869,7 +872,13 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const pr = pitch * Math.PI / 180, roof = world === 'medieval_kitchen' ? 2.7 : caps[k] < Infinity ? stageW[fp.set] * 0.5 : Infinity;
       tz = cz + Math.max(0, Math.min(dist * 18 / f.lens * (WIDE_LIFT[world!] ?? 1 / 3) / Math.cos(pr), roof - cz - dist * Math.sin(pr)));
     }
-    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
+    // what the line is about, as a world box (focusErrors keeps it in frame and big enough): the worker, the struck target + tool head, or the focus
+    const off3: V3 = fp.kind === 'mountain' ? [0, h, -h * 0.05] : fp.kind === 'smoke' ? [0, w * 3, 0] : [0, 0, 0], dy = THIN.has(fp.kind) ? 0.15 : w / 2;
+    const tp = tool ? pos[pb.target!] : undefined;
+    const focusBox: [V3, V3] = worker ? [[r(worker.loc![0] - 0.4), r(worker.loc![1] - 0.4), 0], [r(worker.loc![0] + 0.4), r(worker.loc![1] + 0.4), 1.8]]
+      : tp ? [[r(tp[0] - P(focus).h * 0.5), r(tp[1] - P(pb.target!).w), tp[2]], [r(tp[0] + P(pb.target!).w), r(tp[1] + P(pb.target!).w), r(top(pb.target!) + P(focus).h * 0.2)]]
+        : [[r(fx - w / 2 + off3[0]), r(fy - dy + off3[1]), r(fz + off3[2])], [r(fx + w / 2 + off3[0]), r(fy + dy + off3[1]), r(fz + h + off3[2])]];
+    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, focus: focusBox,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
       // camera grammar (A4.17): a line that opens on a prop action cuts on it, even in a one-glide video (a glide hid the action's start)
@@ -901,6 +910,16 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   for (const b of out) if (cameraGrammar({beats: [b]}).errors.length) {
     const m = shotMotion(b.shot); b.shot.orbit = r((m.orbit < 0 ? -1 : 1) * (MIN_CAMERA_RATE * (b.end - b.start) - Math.abs(m.rise) - 100 * Math.abs(m.drift) + 0.01));
   }
+  // the focus in frame and, on a long lens, big enough (bl-bunker: a gauge close and a pipe macro showed bare floor): aim at the box centre
+  // from the distance where it fills the frame like the preset wants; what still fails stays a cameraGrammar error (the lint gate)
+  out.forEach((b, k) => {
+    if (!focusErrors(b).length) return;
+    const [a, c] = b.focus!, sh = b.shot, lens = sh.lens ?? 35, frac = sh.preset ? FILL[sh.preset].frac : 0.6;
+    const ext = Math.max(c[0] - a[0], c[1] - a[1], (c[2] - a[2]) * 9 / 16, 0.01);
+    sh.target = [r((a[0] + c[0]) / 2), r((a[1] + c[1]) / 2), r((a[2] + c[2]) / 2)];
+    sh.dist = r(Math.min(caps[k], ext * lens / (20.25 * Math.min(frac, 1))));
+    for (const p of [35, 60]) if (focusErrors(b).length && (sh.pitch ?? 10) < p) sh.pitch = p; // a flat sheet seen edge-on: look down onto it
+  });
   // a line that names the hero has him inside the frame at its start and end (compile error = the LLM retries with it)
   for (const [k, pts] of heroPts.entries()) if (pts) {
     const sh = out[k].shot, inside = () => [0, 1].every(u => pts.every(p => { const q = project(sh, p, u); return !!q && Math.abs(q[0]) <= 0.95 && Math.abs(q[1]) <= 0.95; }));

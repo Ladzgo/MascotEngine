@@ -130,15 +130,41 @@ const PRESET_VIEW: Record<(typeof SHOT_PRESETS)[number], {yaw?: number; pitch: n
 /** Where world point p lands in a shot at beat progress u (build.py pose(): orbit/drift/rise; sensor 36 mm on the long side of the 9:16
  *  frame): [x, y] with -1..1 = the frame edges, null when it is behind the camera. Handheld drift and shake are ignored. */
 export function project(shot: z.infer<typeof Shot>, p: [number, number, number], u = 0): [number, number] | null {
-  const s = {orbit: 6, drift: 0.08, rise: 0, roll: 0, yaw: 0, pitch: 10, lens: 35, ...(shot.preset ? PRESET_VIEW[shot.preset] : {}), ...shot};
-  const d = s.dist * (1 - s.drift * u), yaw = (s.yaw + s.orbit * u) * Math.PI / 180, pit = (s.pitch + s.rise * u) * Math.PI / 180;
-  const f = [-Math.sin(yaw) * Math.cos(pit), Math.cos(yaw) * Math.cos(pit), -Math.sin(pit)]; // camera -> target
-  const loc = s.target.map((t, j) => t - d * f[j]), v = p.map((c, j) => c - loc[j]);
+  const {s, f, loc} = cameraPose(shot, u), v = p.map((c, j) => c - loc[j]);
   const rt = [f[1], -f[0], 0].map(c => c / Math.hypot(f[0], f[1])), up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]];
   const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], z_ = dot(v, f);
   if (z_ <= 0) return null;
   const x = dot(v, rt) / z_ / (10.125 / s.lens), y = dot(v, up) / z_ / (18 / s.lens), a = -s.roll * Math.PI / 180;
   return [x * Math.cos(a) - y * Math.sin(a) * 16 / 9, x * Math.sin(a) * 9 / 16 + y * Math.cos(a)];
+}
+/** camera position (loc) and view direction (f) of a shot at beat progress u, with its filled-in settings (s) */
+export function cameraPose(shot: z.infer<typeof Shot>, u = 0) {
+  const s = {orbit: 6, drift: 0.08, rise: 0, roll: 0, yaw: 0, pitch: 10, lens: 35, ...(shot.preset ? PRESET_VIEW[shot.preset] : {}), ...shot};
+  const d = s.dist * (1 - s.drift * u), yaw = (s.yaw + s.orbit * u) * Math.PI / 180, pit = (s.pitch + s.rise * u) * Math.PI / 180;
+  const f = [-Math.sin(yaw) * Math.cos(pit), Math.cos(yaw) * Math.cos(pit), -Math.sin(pit)]; // camera -> target
+  return {s, f, loc: s.target.map((t, j) => t - d * f[j]) as [number, number, number]};
+}
+type Box = [[number, number, number], [number, number, number]];
+/** How much of the frame a world box fills in a shot at progress u: its 8 corners projected, their bounding rect clipped to the frame,
+ *  as a fraction of the frame area (0 = outside or behind the camera). in = the box centre lands inside the frame. */
+export function screenCover(shot: z.infer<typeof Shot>, [a, b]: Box, u = 0): {cover: number; in: boolean} {
+  const pts = [0, 1, 2, 3, 4, 5, 6, 7].map(k => project(shot, [k & 1 ? b[0] : a[0], k & 2 ? b[1] : a[1], k & 4 ? b[2] : a[2]], u)).filter(q => !!q) as [number, number][];
+  const c = project(shot, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], u);
+  if (!pts.length) return {cover: 0, in: false};
+  const cl = (v: number) => Math.max(-1, Math.min(1, v)), xs = pts.map(q => cl(q[0])), ys = pts.map(q => cl(q[1]));
+  return {cover: (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) / 4, in: !!c && Math.abs(c[0]) <= 1 && Math.abs(c[1]) <= 1};
+}
+/** a close / macro / section shot (lens >= 85 mm) must fill at least this much of the frame with its focus (bl-bunker: a gauge close aimed
+ *  0.75 m under the dial showed bare floor) */
+export const MIN_CLOSE_COVER = 0.05;
+/** framing problems of one beat with a focus box: its centre leaves the frame, or a long-lens shot shows too little of it (start and end) */
+export function focusErrors(b: Pick<z.infer<typeof SpecBeat>, 'shot' | 'focus'>): string[] {
+  if (!b.focus) return [];
+  const long = (b.shot.lens ?? (b.shot.preset ? PRESET_VIEW[b.shot.preset].lens : 35)) >= 85;
+  return [0, 1].flatMap(u => {
+    const c = screenCover(b.shot, b.focus!, u);
+    return !c.in ? [`focus outside the frame at ${u ? 'the end' : 'the start'}`] : long && c.cover < MIN_CLOSE_COVER ? [`focus fills ${(c.cover * 100).toFixed(1)} % of the frame at ${u ? 'the end' : 'the start'} (close/macro needs ${MIN_CLOSE_COVER * 100} %)`] : [];
+  });
 }
 
 export const Shot = z.object({
@@ -157,6 +183,8 @@ export const SpecBeat = z.object({
   shot: Shot, actions: z.array(SpecAction).optional(),
   /** establishing move inside the beat: the camera starts on `intro` and flies into `shot` by fraction `until` (default 0.4) */
   intro: Shot.optional(), until: z.number().min(0.05).max(1).optional(),
+  /** world box [min, max] of what the line is about (compilePlan): the framing check (focusErrors) keeps it in frame and big enough */
+  focus: z.tuple([v3, v3]).optional(),
   /** key light for this beat (switched on its first frame, held until the next beat's light): mood / time-of-day variety */
   light: z.object({sun_elevation: z.number().optional(), sun_rotation: z.number().optional(), sun_strength: z.number().optional(), sun_color: rgb.optional()}).optional(),
 });
@@ -241,6 +269,7 @@ export function cameraGrammar(s: Pick<Spec, 'beats'>): {errors: string[]; warnin
       gap = Math.max(gap, dur - t);
       if (gap > 1.5) errors.push(`beat ${i + 1}: static for ${gap.toFixed(1)} s (camera ${cameraRate(b.shot, dur).toFixed(1)} deg/s, no prop action): add a move, push, orbit or prop action`);
     }
+    for (const e of focusErrors(b)) errors.push(`beat ${i + 1}: ${e}: move the camera to the focus`);
     const first = openingAction(b.actions, dur);
     if (i > 0 && first && (b.move ?? 'glide') === 'glide') warnings.push(`beat ${i + 1}: starts on a prop action (${first.id} ${first.do}) but glides in: cut on the action`);
   });

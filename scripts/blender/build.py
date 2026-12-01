@@ -1624,9 +1624,12 @@ for b in spec['beats']:
             k = a.get('amount', 0.5); s = Vector(st['scale']); st['scale'] = Vector((s.x * (1 + k), s.y * (1 + k), s.z * (1 - k)))
         elif do == 'grow':  # from nothing along one axis (crack, weld bead)
             i = AXIS[a.get('axis', 'x')]; s = Vector(st['scale']); s0 = Vector(s); s0[i] = 0.001
+            if f0 > 1: key_state(oid, f0 - 1, paths)  # earlier beats keep it full size (the first key, scale 0, held back to frame 1: a gauge seen before its grow was a line)
             st['scale'] = s0; key_state(oid, f0, paths); st['scale'] = s; s0 = [Vector(st['loc']), Vector(st['rot']), Vector(s0)]
         elif do == 'appear':
-            s = Vector(st['scale']); st['scale'] = s * 0.001; key_state(oid, f0, paths); st['scale'] = s; s0[2] = s * 0.001
+            s = Vector(st['scale'])
+            if f0 > 1: key_state(oid, f0 - 1, paths)
+            st['scale'] = s * 0.001; key_state(oid, f0, paths); st['scale'] = s; s0[2] = s * 0.001
         elif do == 'vanish': st['scale'] = Vector(st['scale']) * 0.001
         elif do == 'open':  # door swing about its hinge (local Z)
             r = Vector(st['rot']); r[2] += math.radians(a.get('amount', -100)); st['rot'] = r

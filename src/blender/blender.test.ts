@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {Spec, MATERIALS, cameraGrammar, framingRepeats, project} from './spec.js';
+import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, focusErrors, framingRepeats, project, screenCover} from './spec.js';
 import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
@@ -331,6 +331,19 @@ test('blender: a line that names the hero has him inside the camera frame (the h
     props: ['door', 'crate', 'pipe', 'barrel', 'beam'].map(k => ({id: k, kind: k, set: 'vault'})),
     beats: [{i: 1, focus: 'beam', shot: 'close', action: 'none', hero: {pose: 'idle', near: 'door'}}]});
   assert.throws(() => compilePlan(cave, [{start: 0, end: 2, text: 'x'}], MATERIALS), /line 1: the hero is outside the camera frame/);
+});
+
+test('blender: close/macro focus check - every beat carries its focus box; the gauge close aims at the dial, a thin sheet section looks down onto it, a shot at bare floor is a camera error', () => {
+  const plan = Plan.parse({world: 'bunker', sets: [{id: 'a', stage: 'cave'}], props: [{id: 'g', kind: 'gauge', set: 'a'}, {id: 'w', kind: 'wall', set: 'a'}, {id: 's', kind: 'sheet', set: 'a'}, {id: 'p', kind: 'pipe', set: 'a'}],
+    beats: [{i: 1, focus: 'g', shot: 'close', action: 'none'}, {i: 2, focus: 's', shot: 'section', action: 'none'}, {i: 3, focus: 'p', shot: 'macro', action: 'tilt'}]});
+  const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  assert.deepEqual(cameraGrammar(s).errors, []);
+  for (const b of s.beats) assert.ok(b.focus && focusErrors(b).length === 0, JSON.stringify(b.shot));
+  assert.ok(s.beats[0].shot.target[2] > 0.8, `gauge close aims at the dial (z ~1): ${s.beats[0].shot.target}`);
+  assert.ok(screenCover(s.beats[0].shot, s.beats[0].focus!).cover >= MIN_CLOSE_COVER);
+  assert.deepEqual(s.beats[2].actions!.find(a => a.id === 'p')!.by, [0, -30, 0]); // a lying pipe lifts its end, not into the floor
+  const floor = {...s.beats[0], shot: {...s.beats[0].shot, target: [s.beats[0].shot.target[0] + 3, s.beats[0].shot.target[1], 0] as [number, number, number]}};
+  assert.match(cameraGrammar({beats: [floor]}).errors.join(), /beat 1: focus (outside the frame|fills)/);
 });
 
 test('blender: a wide shot frames the place - aimed at the set centre with the focus on a vertical third (aimed at the prop it read as a medium)', () => {
