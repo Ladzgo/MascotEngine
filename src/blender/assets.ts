@@ -6,7 +6,9 @@ import path from 'node:path';
 const ROOT = new URL('../../', import.meta.url).pathname;
 export const CATALOG = `${ROOT}scripts/blender/assets.json`;
 export const ASSET_CACHE = `${ROOT}scripts/blender/cache/`;
-export type Asset = {name: string; kind: 'model' | 'character' | 'hdri' | 'texture'; tags: string[]; height?: number; source: 'polyhaven' | 'polypizza'; id?: string; url?: string; page?: string; author: string; license: string};
+export type Asset = {name: string; kind: 'model' | 'character' | 'hdri' | 'texture'; tags: string[]; height?: number; source: 'polyhaven' | 'polypizza' | 'objaverse' | 'sketchfab'; id?: string; url?: string; page?: string; author: string; license: string;
+  /** added by fetch.ts: footprint width (m), the worlds whose kit gets it as a prop kind; the cached model.glb is already normalised */
+  fetched?: {w: number; worlds: string[]}};
 export const catalog = (): Asset[] => JSON.parse(fs.readFileSync(CATALOG, 'utf8')).assets;
 
 async function get(url: string, file: string, f: typeof fetch): Promise<void> {
@@ -19,7 +21,7 @@ async function get(url: string, file: string, f: typeof fetch): Promise<void> {
 
 /** Files to fetch for one asset: [url, path relative to its cache folder]. Poly Haven: the 1k glTF (with its .bin and textures) or 1k HDR. */
 export async function assetFiles(a: Asset, f: typeof fetch = fetch): Promise<[string, string][]> {
-  if (a.source === 'polypizza') return [[a.url!, 'model.glb']];
+  if (a.source !== 'polyhaven') return [[a.url!, 'model.glb']]; // one GLB (a fetched Objaverse / Sketchfab model is re-normalised by fetch.ts)
   const r = await f(`https://api.polyhaven.com/files/${a.id}`, {signal: AbortSignal.timeout(30000)});
   const j = await r.json() as any;
   if (a.kind === 'hdri') return [[j.hdri['1k'].hdr.url, 'env.hdr']];
@@ -44,4 +46,5 @@ export async function fetchAssets(names?: string[], o: {fetcher?: typeof fetch; 
   }
 }
 
-if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) await fetchAssets(process.argv.slice(2), {log: m => console.log(m)});
+// no top-level await: plan.ts imports this module and must stay loadable as CommonJS too
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) void fetchAssets(process.argv.slice(2), {log: m => console.log(m)});

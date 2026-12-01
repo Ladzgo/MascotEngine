@@ -3,6 +3,7 @@
 // objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
 // from the others; the camera flies between them.
 import {z} from 'zod';
+import {catalog, type Asset} from './assets.js';
 import {Spec, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, screenCover, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
@@ -97,7 +98,8 @@ export function worldFor(lines: {text?: string; see?: string}[]): {world: World;
   const t = lines.map(l => `${l.text ?? ''} ${l.see ?? ''}`).join(' ').toLowerCase();
   let best: {world: World; strong: boolean; score: number} | undefined;
   for (const [w, [strong, weak]] of Object.entries(WORLD_WORDS) as [World, [RegExp, RegExp?]][]) {
-    const s = t.match(strong)?.length ?? 0, score = s * 3 + (weak ? t.match(weak)?.length ?? 0 : 0);
+    const s = t.match(strong)?.length ?? 0, score = s * 3 + (weak ? t.match(weak)?.length ?? 0 : 0)
+      + FETCHED.filter(a => a.fetched!.worlds.includes(w) && noun(a.name).test(t)).length; // a fetched model's words are weak words of its worlds
     if (score > (best?.score ?? 0)) best = {world: w, strong: s > 0, score};
   }
   return best && {world: best.world, strong: best.strong};
@@ -143,6 +145,17 @@ const NOUNS: Partial<Record<string, RegExp>> = {
   bunsen_burner: /\bburners?\b|\bbunsen\b/, microscope: /\bmicroscopes?\b|\bmolecules?\b/, magnifier: /\bmagnif|\bloupe\b/, lemon: /\blemons?\b|\bcitrus\b|\blimes?\b/,
   vase: /\bvases?\b|\bflowers?\b|\bfloral\b|\broses?\b/, bust: /\bbusts?\b|\bstatues?\b/, bulb: /\bbulbs?\b|\bfilament/, pocket_watch: /\bpocket watch|\bclocks?\b|\bclockwork\b|\bwatch face/,
 };
+/** models fetch.ts added to the catalog (Poly Haven / Objaverse / Sketchfab, CC0 or CC-BY): each one a prop kind of its own at its measured
+ *  size, in its worlds' kits, named by its tags in MUST SHOW notes and in worldFor; fetch.ts registers a new one at run time */
+const FETCHED: Asset[] = [];
+export function registerFetched(a: Asset): void {
+  if (!a.fetched || !a.height || a.name in PROPS) return;
+  FETCHED.push(a);
+  (PROPS as unknown as Record<string, {w: number; h: number; mat: string; asset: string}>)[a.name] = {w: a.fetched.w, h: a.height, mat: 'steel', asset: a.name};
+  for (const w of a.fetched.worlds) if (w in WORLDS) (WORLDS[w as World].kit as unknown as string[]).push(a.name);
+  NOUNS[a.name] ??= new RegExp(a.tags.map(t => `\\b${t.replace(/[^a-z0-9 ]/gi, '')}s?\\b`).join('|'));
+}
+catalog().forEach(registerFetched);
 /** a person in the narration (repairPlan); "they" only counts in a MUST SHOW note (in narration it is mostly the parts: "they shake") */
 const PERSON_WORDS = /\bperson\b|\bworkers?\b|\bm[ae]n\b|\bwom[ae]n\b|\bpeople\b|\bsomeone\b|\bcrews?\b|\bhe\b|\bshe\b|\bfirefighters?\b/;
 const noun = (kind: string) => NOUNS[kind] ?? new RegExp(`\\b${kind.replace(/_/g, ' ')}s?\\b`);
@@ -211,7 +224,7 @@ export const Plan = z.object({
   world: z.enum(Object.keys(WORLDS) as [World, ...World[]]).optional(),
   sets: z.array(z.object({id, stage: z.enum(STAGES).catch('studio')})).min(1).max(24),
   props: z.array(z.object({
-    id, kind: z.enum(Object.keys(PROPS) as [PropKind, ...PropKind[]]), set: z.string(),
+    id, kind: z.custom<PropKind>(k => typeof k === 'string' && Object.hasOwn(PROPS, k), {message: 'unknown prop kind'}), set: z.string(), // checked at parse time: fetched kinds join at run time
     /** row (default) | on:<id> (stands on top of it) | in:<id> (inside it / driven into it) | under:<id> (holds it up) | air (high above the floor) */
     place: z.string().optional(),
     material: z.string().optional(), shape: z.enum(['round', 'square']).optional(), asset: z.string().optional(),
@@ -770,7 +783,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (fp.kind === 'gauge') fz = r(fz + 1 - h / 2); // the dial hangs at eye height (part loc z + 1): aimed at its foot a close showed bare floor
     const acts: NonNullable<SpecBeat['actions']> = [];
     const add = (oid: string, a: Action, tgt?: string) => {
-      if (['appear', 'grow'].includes(a) && seen.has(oid) && !off.has(oid)) a = 'pulse'; // already on screen: it swells, not pops out of nothing again (bl-window's plane re-grew 3x)
+      if (['appear', 'grow'].includes(a) && seen.has(oid) && !off.has(oid)) a = 'pulse';
+      if (a === 'glow' && byId.get(oid) && 'asset' in PROPS[byId.get(oid)!.kind]) a = 'pulse'; // a model keeps its own textures (build.py cannot heat them): it throbs instead // already on screen: it swells, not pops out of nothing again (bl-window's plane re-grew 3x)
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
       off.delete(oid);
       if (['vanish', 'hide'].includes(a)) off.add(oid);

@@ -46,6 +46,11 @@ Every entry below is CC0: no attribution required (credited anyway). Add only CC
 | brass_pot, goblet, candle, candelabra, lantern, chest, cask, basket, bowl, plate, board, jug, bucket, stool, apple, onion, books, ship | glTF 1k (medieval_kitchen world kit) | Poly Haven | CC0 | https://polyhaven.com/a/<id in assets.json> |
 | pomegranate, spinning_wheel, hatchet, ceramic_pot (kitchen); vice, hand_plane, handsaw, oil_can, hand_drill (workshop); welding_cart, tool_cart, gas_tank, hand_truck, ladder (hangar); utility_box, trash_bag, tyre (street); boulder, log, mossy_rocks (mountain); ammo_box, generator, jerrycan (bunker); multimeter, circuit_board, bulb, pocket_watch (studio) | glTF 1k, real size (A4.19 kit depth, 2026-12-01) | Poly Haven | CC0 | https://polyhaven.com/a/<id in assets.json> |
 | chemistry_set, bunsen_burner, microscope (industrial_microscope), magnifier (magnifying_glass_01), lemon, vase (ceramic_vase_01), bust (marble_bust_01) | glTF 1k, real size (world lab: perfume, chemistry, cosmetics; 2026-12-01) | Poly Haven | CC0 | https://polyhaven.com/a/<id in assets.json> |
+| perfume_bottle ("05 Parfum") | fetched by `npx tsx src/blender/fetch.ts perfume bottle --height 0.12 --world lab` (Objaverse LVIS "perfume") | pedrofbfranca | CC-BY 4.0 (credited in the description via stock.json) | https://sketchfab.com/3d-models/05-parfum-c6de4b728fb74cddaa5ca1e156e45c17 |
+
+Fetched models (`src/blender/fetch.ts`): Poly Haven first, then Objaverse (LVIS category -> Sketchfab uid, licence + author from the public
+Sketchfab API, CC0 / CC-BY only), then Sketchfab search when `SKETCHFAB_TOKEN` is set; < 20 MB, normalised by `scripts/blender/normalize.py`,
+cached in `scripts/blender/cache/<name>/` (gitignored), one catalog line with `fetched: {w, worlds}`; CC-BY ones reach the video credits.
 
 Tried and dropped (A4.19): `old_military_crate` (1k diffuse HTTP 500 on dl.polyhaven.org), `food_ginger_01` (stands 0.58 m tall, not a
 root on a table), `caged_hanging_light` (comes with its chain, 1.2 m wide), `korean_fire_extinguisher_01` (Korean label text in EN videos),

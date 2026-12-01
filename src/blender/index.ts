@@ -101,14 +101,20 @@ export function cutClips(video: string, beats: Beat[], epDir: string, id: string
 }
 
 /** Merge blender records into episodes/<id>/stock.json: they replace any stock record for the same scene, other scenes keep theirs. */
-export function writeStock(epDir: string, recs: StockRecord[]): void {
+/** credit lines for the non-CC0 models a spec loads (CC-BY Objaverse / Sketchfab models from fetch.ts): they go into stock.json credits -> description */
+export function modelCredits(spec: Pick<Spec, 'objects'>, cat = catalog()): string[] {
+  const used = new Set(spec.objects.filter(o => o.part === 'asset' && o.asset).map(o => o.asset!));
+  return cat.filter(a => used.has(a.name) && a.license !== 'CC0').map(a => `3D model "${a.name.replace(/_/g, ' ')}" by ${a.author} (${a.license}) ${a.page ?? ''}`.trim());
+}
+
+export function writeStock(epDir: string, recs: StockRecord[], extraCredits: string[] = []): void {
   const f = path.join(epDir, 'stock.json');
   let prev: {items: StockRecord[]} = {items: []};
   try { prev = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* none yet */ }
   const scenes = new Set(recs.map(r => r.scene));
   const items = [...prev.items.filter(x => !scenes.has(x.scene)), ...recs].sort((a, b) => a.scene - b.scene);
   // credits: own renders need none
-  const credits = [...new Set(items.filter(i => i.provider !== 'blender').map(i => `${i.title ? `"${i.title.slice(0, 60)}" ` : ''}by ${i.author} (${i.license}) ${i.pageUrl}`))];
+  const credits = [...new Set([...items.filter(i => i.provider !== 'blender').map(i => `${i.title ? `"${i.title.slice(0, 60)}" ` : ''}by ${i.author} (${i.license}) ${i.pageUrl}`), ...extraCredits])];
   fs.writeFileSync(f, JSON.stringify({items, credits}, null, 2));
 }
 
@@ -136,7 +142,7 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
   log(`rendering ${video} (Blender, ${(beats.at(-1)!.end).toFixed(1)} s)`);
   renderSpec(specFile, video, {preview: o.preview});
   const recs = cutClips(video, beats, epDir, id);
-  writeStock(epDir, recs);
+  writeStock(epDir, recs, modelCredits(Spec.parse(JSON.parse(fs.readFileSync(specFile, 'utf8')))));
   log(`${recs.length} clips -> ${dir}, stock.json updated`);
   return recs;
 }

@@ -99,6 +99,7 @@
     {"name": "magnifier", "kind": "model", "tags": ["magnifying glass", "inspect", "detail"], "height": 0.27, "source": "polyhaven", "id": "magnifying_glass_01", "page": "https://polyhaven.com/a/magnifying_glass_01", "author": "Poly Haven", "license": "CC0"},
     {"name": "lemon", "kind": "model", "tags": ["lemon", "citrus", "fruit"], "height": 0.095, "source": "polyhaven", "id": "lemon", "page": "https://polyhaven.com/a/lemon", "author": "Poly Haven", "license": "CC0"},
     {"name": "vase", "kind": "model", "tags": ["vase", "ceramic", "flowers"], "height": 0.4, "source": "polyhaven", "id": "ceramic_vase_01", "page": "https://polyhaven.com/a/ceramic_vase_01", "author": "Poly Haven", "license": "CC0"},
-    {"name": "bust", "kind": "model", "tags": ["bust", "statue", "marble", "art"], "height": 0.51, "source": "polyhaven", "id": "marble_bust_01", "page": "https://polyhaven.com/a/marble_bust_01", "author": "Poly Haven", "license": "CC0"}
+    {"name": "bust", "kind": "model", "tags": ["bust", "statue", "marble", "art"], "height": 0.51, "source": "polyhaven", "id": "marble_bust_01", "page": "https://polyhaven.com/a/marble_bust_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "perfume_bottle", "kind": "model", "tags": ["perfume", "bottle"], "height": 0.12, "source": "objaverse", "id": "c6de4b728fb74cddaa5ca1e156e45c17", "url": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-033/c6de4b728fb74cddaa5ca1e156e45c17.glb", "page": "https://sketchfab.com/3d-models/05-parfum-c6de4b728fb74cddaa5ca1e156e45c17", "author": "pedrofbfranca", "license": "CC-BY 4.0", "fetched": {"w": 0.0802, "worlds": ["lab"]}}
   ]
 }

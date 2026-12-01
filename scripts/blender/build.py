@@ -1628,6 +1628,7 @@ for b in spec['beats']:
         if do == 'show': key_visible(oid, f0, True); continue
         if do == 'hide': key_visible(oid, f1, False); continue
         if do in ('glow', 'cool', 'color'):
+            if oid not in UNIQUE: print('no own material to glow on', oid); continue  # a model asset keeps its textures
             m = UNIQUE[oid]; bs = m.node_tree.nodes[m['bsdf']]
             sock, val = ('Base Color', (*a['to'], 1)) if do == 'color' else ('Emission Strength', a.get('to', 0.0 if do == 'cool' else 25.0))
             key_mat(oid, f0, sock, tuple(bs.inputs[sock].default_value) if do == 'color' else bs.inputs[sock].default_value)
