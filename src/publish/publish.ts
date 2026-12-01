@@ -97,13 +97,15 @@ export function fmtTime(sec: number): string {
 export const DISCLAIMER = TXT.en.disclaimer;
 export const AI_DISCLOSURE = TXT.en.ai;
 
-export function buildDescription(ep: Episode, chapters: Chapter[], lang = 'en'): string {
+/** lead: the AI's 2-3 sentence teaser (falls back to the hook line); tail: hashtags line (Shorts: #Shorts first). */
+export function buildDescription(ep: Episode, chapters: Chapter[], lang = 'en', lead?: string, hashtags: string[] = []): string {
   const T = txt(lang);
-  const parts: string[] = [ep.scenes[0].narration.trim()];
+  const parts: string[] = [(lead?.trim() || ep.scenes[0].narration.trim())];
   if (chapters.length) parts.push(chapters.map(c => `${fmtTime(c.startSec)} ${c.title}`).join('\n'));
   if (ep.sources.length) parts.push(T.sources + '\n' + ep.sources.map((u, i) => `${i + 1}. ${u}`).join('\n'));
   if (ep.disclaimer) parts.push(T.disclaimer);
   parts.push(T.ai);
+  if (hashtags.length) parts.push(hashtags.join(' '));
   return parts.join('\n\n');
 }
 
@@ -224,6 +226,8 @@ const Meta = z.object({
   titles: z.array(z.string().min(3).max(100)).length(5),
   tags: z.array(z.string().min(1)).min(3).max(25),
   thumbnailText: z.array(z.string().min(1)).length(3),
+  summary: z.string().min(20).max(600).optional(),
+  hashtags: z.array(z.string().min(2).max(40)).max(5).optional(),
 }).superRefine((m, ctx) => {
   m.thumbnailText.forEach((t, i) => {
     if (t.trim().split(/\s+/).length > 4) ctx.addIssue({code: 'custom', message: `thumbnailText.${i}: more than 4 words`});
@@ -235,10 +239,11 @@ const Meta = z.object({
   if (m.tags.join(',').length > 500) ctx.addIssue({code: 'custom', message: 'tags exceed 500 characters total'});
 });
 
-export function buildSystem(channel?: Channel): string {
+export function buildSystem(channel?: Channel, short = false): string {
   const voice = channel ? `Channel: ${channel.name} (${channel.niche}). Audience: ${channel.audience}. Voice: ${channel.tone}${channel.bannedTopics.length ? ` Never touch: ${channel.bannedTopics.join(', ')}.` : ''}` : 'Channel: educational explainers. Tone: casual, dry, no hype.';
-  return `You write YouTube packaging for an educational explainer channel. ${voice} Write every title, tag and thumbnail text in ${langInfo(channel?.language).name}. Titles are specific and honest: no clickbait, no fear-baiting, no guarantees, no advice ("you should buy"), max 100 characters. thumbnailText options have at most 4 words each.
-Output ONLY one JSON object (no prose, no code fences): {"titles": [5 strings], "tags": [5-15 strings], "thumbnailText": [3 strings]}`;
+  return `You write YouTube packaging for an educational explainer channel. ${voice} Write every title, tag and thumbnail text in ${langInfo(channel?.language).name}. Titles are specific and honest: no clickbait, no fear-baiting, no guarantees, no advice ("you should buy"), max 100 characters. thumbnailText options have at most 4 words each.${short ? ' This is a YouTube SHORT (vertical, under 60 s): titles max 60 characters, punchy curiosity hooks that name the surprising thing ("Why coins have ridges (it\'s Newton\'s fault)"), never "The History of ..." or "A Simple ..."; thumbnailText 2-3 huge words.' : ''}
+"summary": 2-3 short sentences that open the description: the curiosity gap and a hint of the payoff, specific and honest, no hashtags. "hashtags": 3 relevant hashtags (#word, no spaces).
+Output ONLY one JSON object (no prose, no code fences): {"titles": [5 strings], "tags": [5-15 strings], "thumbnailText": [3 strings], "summary": string, "hashtags": [3 strings]}`;
 }
 
 export function buildUser(ep: Episode): string {
@@ -246,10 +251,11 @@ export function buildUser(ep: Episode): string {
 }
 
 export async function aiMeta(client: Client, ep: Episode, model = MODEL, channel?: Channel): Promise<z.infer<typeof Meta>> {
+  const short = ep.format === 'short';
   const messages: Array<{role: 'user' | 'assistant'; content: string}> = [{role: 'user', content: buildUser(ep)}];
   let errors: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await client.messages.create({model, max_tokens: 2000, system: buildSystem(channel), messages});
+    const res = await client.messages.create({model, max_tokens: 2000, system: buildSystem(channel, short), messages});
     const text = res.content.filter(c => c.type === 'text').map(c => c.text ?? '').join('');
     try {
       const r = Meta.safeParse(extractJson(text));
@@ -268,14 +274,17 @@ export async function buildPack(o: {
   const warn = o.warn ?? console.error;
   const chapters = buildChapters(o.ep.scenes, o.timings, o.totalSec, o.ep.title, lang);
   if (!chapters.length) warn('Warning: video too short for YouTube chapters (need 3 chapters of 10s+); chapters omitted.');
-  const description = buildDescription(o.ep, chapters, lang) + (o.credits?.length ? `\n\nImages and footage:\n${o.credits.map(c => `- ${c}`).join('\n')}` : ''); // licence credit lines from stock.json
-  let meta: Pick<Pack, 'titles' | 'tags' | 'thumbnailText'> = fallbackMeta(o.ep, o.totalSec, kind, lang);
+  let meta: Pick<Pack, 'titles' | 'tags' | 'thumbnailText'> & {summary?: string; hashtags?: string[]} = fallbackMeta(o.ep, o.totalSec, kind, lang);
   let source: Pack['source'] = 'fallback';
   if (o.client) {
     try { meta = await aiMeta(o.client, o.ep, o.model, o.channel); source = 'ai'; }
     catch (e) { warn(`AI metadata failed, using fallback: ${(e as Error).message}`); }
   } else warn(`${NO_PROVIDER} Using offline fallback titles.`);
-  const pack = fixPack({...meta, description, chapters, source, uploadNotes: [...UPLOAD_NOTES, 'After publishing, post the text in pinnedComment as the first comment and pin it (Studio > Comments > three dots > Pin).', `Category: ${categoryFor(kind).name} (Studio > Details > Show more).`], category: categoryFor(kind), pinnedComment: pinnedComment(o.ep, kind, lang)});
+  // a Short: #Shorts first in the hashtags line (YouTube reads the first hashtags); long videos keep the AI's hashtags only
+  const tags = [...(o.ep.format === 'short' ? ['#Shorts'] : []), ...(meta.hashtags ?? []).map(h => `#${h.replace(/^#+/, '').replace(/\s+/g, '')}`)].filter((h, i, a) => h.length > 1 && a.findIndex(x => x.toLowerCase() === h.toLowerCase()) === i).slice(0, 4);
+  const description = buildDescription(o.ep, chapters, lang, meta.summary, tags) + (o.credits?.length ? `\n\nImages and footage:\n${o.credits.map(c => `- ${c}`).join('\n')}` : ''); // licence credit lines from stock.json
+  const {summary: _s, hashtags: _h, ...metaOut} = meta;
+  const pack = fixPack({...metaOut, description, chapters, source, uploadNotes: [...UPLOAD_NOTES, 'After publishing, post the text in pinnedComment as the first comment and pin it (Studio > Comments > three dots > Pin).', `Category: ${categoryFor(kind).name} (Studio > Details > Show more).`], category: categoryFor(kind), pinnedComment: pinnedComment(o.ep, kind, lang)});
   validatePack(pack).forEach(m => warn(`Publish pack: ${m}`));
   return pack;
 }

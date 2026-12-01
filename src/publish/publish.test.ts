@@ -45,6 +45,15 @@ const mk = (outs: string[]) => {
 };
 const o = {ep, timings: times, totalSec: 40, warn: () => {}};
 
+test('a Short: AI teaser opens the description, #Shorts leads the hashtags, the prompt asks for short titles', async () => {
+  const c = mk([JSON.stringify({...good, summary: 'Coins used to lose silver at the edges. One rule from Newton fixed it.', hashtags: ['coins', '#history']})]);
+  const p = await buildPack({...o, ep: {...ep, format: 'short'}, client: c});
+  assert.match(p.description, /^Coins used to lose silver/);
+  assert.match(p.description, /#Shorts #coins #history$/m);
+  assert.match(c.calls[0].system, /YouTube SHORT/);
+  assert.equal((p as Record<string, unknown>).summary, undefined); // not a pack field
+});
+
 test('ai path, retry, and fallback', async () => {
   const p = await buildPack({...o, client: mk([JSON.stringify(good)])});
   assert.equal(p.source, 'ai');
