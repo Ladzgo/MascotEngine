@@ -25,7 +25,7 @@ import {acquire, etaMs, laneOf, release} from './lanes.js';
 import {engineState} from '../src/engine/make.js';
 import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
-import {hookVariants} from '../src/hooks/hookLab.js';
+import {hookVariants, workedFormulas} from '../src/hooks/hookLab.js';
 import {fixBeat} from '../src/hooks/beatFix.js';
 import {measureReference, toStyle} from '../src/reference/measure.js';
 import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
@@ -588,9 +588,9 @@ async function episodeDataApi(req: http.IncomingMessage, res: http.ServerRespons
     json(res, 200, await fixBeat({title: ep?.title ?? id, lines: b.lines, n: b.n, note: b.note}, o => llmChat(o), STAGE_MODELS.draft)); return true;
   }
   if (p[2] === 'hooks' && p.length === 3 && m === 'POST') { // hook lab: 5 scored first-line variants (one LLM call)
-    const ep = readJson<{title: string; scenes: {narration: string}[]; style?: {format?: string}}>(`${d}episode.json`);
+    const ep = readJson<{title: string; channel?: string; scenes: {narration: string}[]; style?: {format?: string}}>(`${d}episode.json`);
     if (!ep) throw new HttpError(404, 'Episode not found.');
-    const hooks = await hookVariants({title: ep.title, lines: ep.scenes.map(x => x.narration), format: ep.style?.format}, o => llmChat(o), STAGE_MODELS.draft);
+    const hooks = await hookVariants({title: ep.title, lines: ep.scenes.map(x => x.narration), format: ep.style?.format, worked: workedFormulas(ROOT, ep.channel)}, o => llmChat(o), STAGE_MODELS.draft); // worked: the channel's best hook formulas by retention (empty until analytics exist)
     if (!hooks.length) throw new HttpError(502, 'The model gave no usable hooks. Try again.');
     json(res, 200, hooks); return true;
   }
