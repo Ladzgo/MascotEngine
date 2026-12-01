@@ -24,6 +24,7 @@ import {withFormatStages} from '../src/pipeline/make3d.js';
 import {acquire, etaMs, laneOf, overallProgress, release} from './lanes.js';
 import {engineState} from '../src/engine/make.js';
 import {failReason, healFor, makeMessage, SOFT_STAGES} from '../src/engine/heal.js';
+import {pickVoice} from '../src/pipeline/voicePick.js';
 import {makeOptsOf, parseAdvanced, stagesFor, styleOf, type Advanced, type MakeOpts} from './advanced.js';
 import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
@@ -454,6 +455,9 @@ function startDraft(o: DraftOpts) {
       if (!ok) throw new Error(cliMessage(out, code));
       if (o.ideaId) { const f = readIdeas(o.channel), idea = f.ideas.find(i => i.id === o.ideaId); if (idea) { idea.status = 'drafted'; idea.episodeId = id; writeIdeas(o.channel, f); } }
       if (o.advanced) applyAdvanced(id, o.advanced);
+      // per-video voice (src/pipeline/voicePick.ts): the script's tone picks an approved voice unless Advanced or the drafter set one
+      if (!process.env.STUDIO_TEST_FAKE_JOBS) { const f = `${EPISODES}${id}/episode.json`, ep = readJson<{style?: Record<string, unknown>; scenes?: {narration?: string}[]}>(f);
+        if (ep && !ep.style?.voice) { const v = await pickVoice((ep.scenes ?? []).map(x => x.narration ?? '').join('\n')); if (v) fs.writeFileSync(f, `${JSON.stringify({...ep, style: {...ep.style, voice: v}}, null, 2)}\n`); } }
       if (o.make) job.jobId = enqueue(id, {stages: o.make.stages, engine: o.make.engine}).jobId;
       job.state = 'done'; persistDrafts();
     } catch (e) { job.state = 'error'; job.error = (e as Error).message || 'The draft failed.'; }
