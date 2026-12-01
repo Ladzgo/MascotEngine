@@ -3,7 +3,7 @@
 // objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
 // from the others; the camera flies between them.
 import {z} from 'zod';
-import {Spec, framingRepeats, project, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, cameraGrammar, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
@@ -815,7 +815,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
-      move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : 'glide',
+      // camera grammar (A4.17): a line that opens on a prop action cuts on it, even in a one-glide video (a glide hid the action's start)
+      move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : prevFocus && openingAction(acts, beats[k].end - beats[k].start) ? 'cut' : 'glide',
       // a hit frames the hand, the tool and the target
       shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: f.fstop, ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {})},
@@ -838,6 +839,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const sh = out[n - 1].shot; sh.yaw = -(sh.yaw ?? 0) + (pass + 1) * 25; sh.dist = r(sh.dist * (pass % 2 ? 0.6 : 1.6)); delete sh.preset;
     if (world === 'medieval_kitchen') sh.dist = Math.min(sh.dist, 4.5); // still inside the room
     sh.dist = Math.min(sh.dist, caps[n - 1]); // still inside the cave
+  }
+  // camera grammar (A4.17): never static > 1.5 s - a slow camera over a long line with no prop action gets enough orbit
+  for (const b of out) if (cameraGrammar({beats: [b]}).errors.length) {
+    const m = shotMotion(b.shot); b.shot.orbit = r((m.orbit < 0 ? -1 : 1) * (MIN_CAMERA_RATE * (b.end - b.start) - Math.abs(m.rise) - 100 * Math.abs(m.drift) + 0.01));
   }
   // a line that names the hero has him inside the frame at its start and end (compile error = the LLM retries with it)
   for (const [k, pts] of heroPts.entries()) if (pts) {

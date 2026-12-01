@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {blenderEpisode, episodeBeats, episodeStyle, planSpec, wants3d} from './index.js';
 import {Plan, compilePlan, lintPlan} from './plan.js';
-import {MATERIALS} from './spec.js';
+import {MATERIALS, cameraGrammar} from './spec.js';
 import {catalog} from './assets.js';
 
 const [id, ...flags] = process.argv.slice(2);
@@ -16,8 +16,9 @@ if (flags.includes('--recompile')) { // plan.json (LLM answer or hand-edited) ->
   const st = episodeStyle(dir), plan = Plan.parse(JSON.parse(fs.readFileSync(path.join(dir, 'blender', 'plan.json'), 'utf8')));
   const lint = lintPlan(plan, episodeBeats(dir), catalog().map(a => a.name));
   if (lint.length && !flags.includes('--force')) { console.error(`plan fails the lint gate, spec.json not written (--force writes it anyway):\n${lint.join('\n')}`); process.exit(3); }
-  fs.writeFileSync(path.join(dir, 'blender', 'spec.json'), JSON.stringify(compilePlan(plan, episodeBeats(dir), MATERIALS, {cutSec: st.cutSec}), null, 2));
-  console.log(lint.join('\n') || 'plan ok');
+  const spec = compilePlan(plan, episodeBeats(dir), MATERIALS, {cutSec: st.cutSec}), cam = cameraGrammar(spec);
+  fs.writeFileSync(path.join(dir, 'blender', 'spec.json'), JSON.stringify(spec, null, 2));
+  console.log([...lint, ...cam.errors, ...cam.warnings.map(w => `warning: ${w}`)].join('\n') || 'plan ok');
 } else if (flags.includes('--plan-only')) {
   const st = episodeStyle(dir);
   const {plan, spec} = await planSpec(episodeBeats(dir), {shape: st.shape, cutSec: st.cutSec});

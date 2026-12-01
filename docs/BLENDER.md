@@ -283,6 +283,11 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   medium / dutch 4, low / section 5.6, wide / overhead 8 (close shots blur the street, wides stay sharp).
 - Motion blur: the shutter opens to 1.0 for +-0.2 s around a whip (0.5 otherwise, `shutter`).
 - Stills (EXAMPLE_COMEDY variant): phone pops in + push-in with a soft street behind, wide orbit sharp, whip frame smeared.
+- Spec-level check (`cameraGrammar` in spec.ts, 2026-12-01): **error** = a beat static for > 1.5 s (camera under 1.5 deg/s of orbit + rise
+  + dolly, 1 % = 1 deg, no `intro`, and a gap no moving prop action covers); **warning** = a beat that opens on a prop action (it starts
+  < 0.45 s in, inside the glide) but glides in. compilePlan repairs both: a slow camera gets enough orbit, a line opening on a prop action
+  cuts on it (also with cutSec 0; a hero clip switch does not count). planSpec retries on the errors; `cli.ts --recompile` prints both.
+  All recompilable episode plans pass (bl-rivet / bl-window plans no longer parse); stills c5/grammar-sheet.png, grammar.mp4-010.5.png.
 
 ## PBR variation per world kit (A4 #19, 2026-11-30)
 - `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the

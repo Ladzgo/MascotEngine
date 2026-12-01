@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {Spec, MATERIALS, framingRepeats, project} from './spec.js';
+import {Spec, MATERIALS, cameraGrammar, framingRepeats, project} from './spec.js';
 import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
@@ -320,6 +320,24 @@ test('blender: weight - gags land 0.4 s before the line ends (reaction hold), pr
   assert.equal(s.objects.find(o => o.id === 'cask')!.follow, 'bus');
 });
 
+test('blender: camera grammar at spec level (A4.17) - never static > 1.5 s, cut on a prop action; compile passes it', () => {
+  const sh = {target: [0, 0, 0] as [number, number, number], dist: 2};
+  const g = cameraGrammar({beats: [
+    {start: 0, end: 4, shot: {...sh, orbit: 0, drift: 0}}, // locked off, nothing moves: error
+    {start: 4, end: 8, shot: {...sh, orbit: 0, drift: 0}, actions: [{id: 'a', do: 'spin', at: [0.2, 0.9]}]}, // a prop action carries it
+    {start: 8, end: 10, shot: {...sh, orbit: 8}, actions: [{id: 'a', do: 'rotate', at: [0, 0.3]}]}, // opens on an action but glides in: warning
+    {start: 10, end: 12, move: 'cut', shot: {...sh, orbit: 8}, actions: [{id: 'a', do: 'rotate', at: [0, 0.3]}, {id: 'h', do: 'play', at: [0, 0.05]}]},
+    {start: 12, end: 18, shot: {...sh, orbit: 0, drift: 0}, intro: {...sh, dist: 6}}]}); // an establishing move
+  assert.deepEqual(g.errors.map(e => e.split(':')[0]), ['beat 1']);
+  assert.deepEqual(g.warnings.map(e => e.split(':')[0]), ['beat 3']);
+  // compile: a long still macro gets enough orbit, a line that opens on a drop cuts in
+  const plan = Plan.parse({world: 'workshop', sets: [{id: 's', stage: 'workshop'}], props: [{id: 'n', kind: 'nail', set: 's'}, {id: 'w', kind: 'wrench', set: 's'}],
+    beats: [{i: 1, focus: 'n', shot: 'macro', action: 'still'}, {i: 2, focus: 'n', shot: 'close', action: 'drop'}]});
+  const s = compilePlan(plan, [{start: 0, end: 9, text: 'A nail.'}, {start: 9, end: 12, text: 'It drops.'}], MATERIALS, {cutSec: 0});
+  assert.deepEqual(cameraGrammar(s), {errors: [], warnings: []});
+  assert.ok(Math.abs(s.beats[0].shot.orbit!) > 4 && s.beats[1].move === 'cut');
+});
+
 test('blender: camera grammar - push-in on a reveal, slow orbit on wide, whip into a gag, shallow focus close / deep focus wide', () => {
   const p = structuredClone(EXAMPLE_COMEDY) as unknown as Plan; p.beats[0].action = 'appear';
   const s = compilePlan(Plan.parse(p), p.beats.map((_, k) => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
@@ -339,7 +357,7 @@ test('blender: planSpec retries once with the validation error, then compiles', 
   const prompts: string[] = [];
   const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages[0].content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({world: 'studio', sets: [{id: 'desk', stage: 'studio'}], props: [{id: 'phone', kind: 'device', set: 'desk'}], beats: ['close', 'wide', 'macro'].map((shot, k) => ({i: k + 1, focus: 'phone', shot, action: 'appear'}))}); };
   const {spec} = await planSpec(beats, {chat, assets: ['man'], cutSec: 0});
-  assert.ok(spec.beats.every(b => b.move === 'glide')); // cutSec 0: one continuous camera
+  assert.deepEqual(spec.beats.map(b => b.move), ['glide', 'cut', 'cut']); // cutSec 0: one continuous camera, but a line opening on "appear" cuts on it (A4.17)
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /invalid/);
   assert.ok(spec.objects.some(o => o.part === 'stage' && o.preset === 'studio'));

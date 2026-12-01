@@ -214,5 +214,37 @@ export function framingRepeats(s: Pick<Spec, 'beats'>): number[] {
   }
   return out;
 }
+/** actions that move something on screen over their window (show/hide/place/color are instant switches) */
+const MOTION_ACTIONS = new Set(['move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'loosen', 'glow', 'cool', 'play']);
+/** camera motion of a shot in degrees per second (orbit + rise; a 1 % dolly counts as 1 deg), build.py pose() defaults */
+export const shotMotion = (shot: z.infer<typeof Shot>) => ({orbit: 6, drift: 0.08, rise: 0, ...(shot.preset ? PRESET_VIEW[shot.preset] : {}), ...shot});
+export const cameraRate = (shot: z.infer<typeof Shot>, dur: number) => {
+  const s = shotMotion(shot);
+  return (Math.abs(s.orbit) + Math.abs(s.rise) + 100 * Math.abs(s.drift)) / Math.max(0.1, dur);
+};
+/** below this the camera reads as locked off */
+export const MIN_CAMERA_RATE = 1.5;
+/** the prop action a beat opens on: it starts inside the second half of a default glide (0.45 s), so the camera move would hide it; cut on it.
+ *  A character's clip switch is a pose, not a prop action. */
+export const openingAction = (actions: z.infer<typeof SpecAction>[] = [], dur: number) =>
+  actions.find(a => MOTION_ACTIONS.has(a.do) && a.do !== 'play' && (a.at ?? [0.15, 0.85])[0] * dur < 0.45);
+/** Camera grammar at spec level (ROADMAP A4.17). errors: a beat that stays static for more than 1.5 s (camera under MIN_CAMERA_RATE, no intro,
+ *  and a gap that no moving prop action covers). warnings: a beat that starts on a prop action (openingAction) but glides in: cut on the action. */
+export function cameraGrammar(s: Pick<Spec, 'beats'>): {errors: string[]; warnings: string[]} {
+  const errors: string[] = [], warnings: string[] = [];
+  s.beats.forEach((b, i) => {
+    const dur = b.end - b.start, acts = (b.actions ?? []).filter(a => MOTION_ACTIONS.has(a.do));
+    if (!b.intro && cameraRate(b.shot, dur) < MIN_CAMERA_RATE) {
+      const win = acts.map(a => (a.at ?? [0.15, 0.85]).map(u => u * dur)).sort((p, q) => p[0] - q[0]);
+      let t = 0, gap = 0;
+      for (const [a0, a1] of win) { gap = Math.max(gap, a0 - t); t = Math.max(t, a1); }
+      gap = Math.max(gap, dur - t);
+      if (gap > 1.5) errors.push(`beat ${i + 1}: static for ${gap.toFixed(1)} s (camera ${cameraRate(b.shot, dur).toFixed(1)} deg/s, no prop action): add a move, push, orbit or prop action`);
+    }
+    const first = openingAction(b.actions, dur);
+    if (i > 0 && first && (b.move ?? 'glide') === 'glide') warnings.push(`beat ${i + 1}: starts on a prop action (${first.id} ${first.do}) but glides in: cut on the action`);
+  });
+  return {errors, warnings};
+}
 export type SpecObject = z.infer<typeof SpecObject>;
 export type SpecBeat = z.infer<typeof SpecBeat>;
