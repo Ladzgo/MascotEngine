@@ -820,8 +820,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       case 'sack': objects.push({...base, part: 'sack', material: 'burlap', radius: w / 2, length: h, ...(/pepper|spice|corn/.test(p.id) ? {fill: [0.06, 0.045, 0.03] as V3} : /salt|flour|grain/.test(p.id) ? {fill: [0.9, 0.88, 0.82] as V3} : {})}); break;
       case 'jar': objects.push({...base, part: 'jar', material: 'terracotta', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
       // a coin stands on its edge, turned so its face and its reeded rim both show (lying flat the rim was a 3 mm line)
-      // 48 deep ridges, not 90 fine ones: at macro scale the fine reeding read as plain metal stripes
-      case 'coin': objects.push({...base, part: 'coin', material: coinMetal(), radius: w / 2, length: r(w * 0.11), count: 48,
+      // 120 fine shallow ridges in bright brushed metal: they read through the raking light (48 deep teeth read as a gear)
+      case 'coin': objects.push({...base, part: 'coin', material: coinMetal(), ...(coinMetal() === 'aluminium' ? {color: [0.9, 0.9, 0.92] as V3} : {}), radius: w / 2, length: r(w * 0.11), count: 120,
         ...(/clip|shav|smooth|bitten|cut/.test(p.id) ? {clip: true} : {}), loc: at(w / 2), rot: [90, 0, 55]}); break;
       case 'file': objects.push({...base, part: 'file', radius: w / 2, length: h, loc: at(w * 0.3), rot: [0, 90, 0]}); break; // lies on the table
       case 'perfume': case 'beaker': objects.push({...base, part: p.kind, material: 'glass', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;

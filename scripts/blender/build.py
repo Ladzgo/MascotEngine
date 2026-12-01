@@ -1157,7 +1157,7 @@ def part_mesh(o):
         mb.cyl(mat('wood'), r * 0.45, L * 0.1, T(0, 0, L * 1.0), segs=24)
     elif p == 'coin':  # one coin lying in XY (radius r, thickness L): raised rim on both faces, a portrait boss, `count` reeded ridges round the
         # edge; `clip` = a clipped coin: a 70 deg sector of the edge shaved smooth and flat, no ridges (the whole point of a reeded edge)
-        m_ = M(); n = int(o.get('count', 90)); clip = o.get('clip'); flat = r * 0.9
+        m_ = M(); n = int(o.get('count', 120)); clip = o.get('clip'); flat = r * 0.86
         disc = mb.cyl(m_, r * 0.975, L, T(0, 0, 0), segs=128)
         if clip:  # shave the disc flat along the chord y = flat (the clipped sector, 55..125 deg)
             for v in {v for f in disc for v in f.verts}:
@@ -1168,7 +1168,8 @@ def part_mesh(o):
         for k in range(n):
             a = 2 * math.pi * k / n
             if clip and math.radians(55) < a < math.radians(125): continue  # the shaved sector is at local +Y: the top once the coin stands up
-            mb.box(m_, [r * 0.09, 2 * math.pi * r / n * 0.55, L * 0.92], T(math.cos(a) * r * 0.985, math.sin(a) * r * 0.985, 0) @ RZ(math.degrees(a)))
+            # real reeding: fine shallow grooves (~2.5 % of the radius proud) that read through the light, not depth (48 deep teeth read as a gear)
+            mb.box(m_, [r * 0.05, 2 * math.pi * r / n * 0.5, L * 0.92], T(math.cos(a) * r * 0.975, math.sin(a) * r * 0.975, 0) @ RZ(math.degrees(a)))
         if clip: mb.box(mat('section', (0.75, 0.75, 0.74)), [r * 0.02, 2 * r * math.sin(math.radians(35)) * 0.96, L * 0.96], T(0, flat, 0) @ RZ(90))  # the bright shaved facet
     elif p == 'file':  # metal file along +Z (handle at the bottom, like the hammer, so a hand / strike holds it): wooden handle, ferrule, flat
         # tapered steel blade (`radius` = half its width) with diagonal cut teeth on both faces
