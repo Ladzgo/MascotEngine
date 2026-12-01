@@ -66,9 +66,11 @@ export async function researchFacts(client: Client, topic: string, o: {model?: s
   let titles: string[] = [];
   try {
     // "Why are airplane windows round" named only "Round window" (the ear): mechanism topics ask for the object and the event that explains it
-    const want = o.mechanism ? 'that explain how or why this works: the object itself and the event, material or engineering problem behind it (e.g. for "why manhole covers are round": "Manhole cover")' : 'most likely to contain surprising, numeric facts about this exact topic';
-    const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 300, system: `Name the 3 English Wikipedia article titles ${want} (specific articles, not broad ones like "Inflation" when a narrower one exists; never a different thing with the same words). Exact article titles only. Output ONLY JSON: {"titles": [3 strings]}`, messages: [{role: 'user', content: `Topic: ${topic}`}]}))) as {titles?: unknown};
-    titles = (Array.isArray(j.titles) ? j.titles : []).map(x => String(x).trim()).filter(Boolean).slice(0, 3);
+    // + one story article (user 12-01, coin Short "flat, textbook"): Newton hunting coin clippers was the story, Wikipedia's "Coin" never says it
+    const want = o.mechanism ? 'that explain how or why this works: the object itself and the event, material or engineering problem behind it (e.g. for "why manhole covers are round": "Manhole cover"), and as the 4th title the most dramatic REAL story connected to it: a person, crime, disaster, trial or record (e.g. for "why coins have ridged edges": "William Chaloner")' : 'most likely to contain surprising, numeric facts about this exact topic';
+    const n = o.mechanism ? 4 : 3;
+    const j = extractJson(text(await client.messages.create({model: o.model ?? MODEL, max_tokens: 300, system: `Name the 3 English Wikipedia article titles ${want} (specific articles, not broad ones like "Inflation" when a narrower one exists; never a different thing with the same words). Exact article titles only. Output ONLY JSON: {"titles": [${n} strings]}`, messages: [{role: 'user', content: `Topic: ${topic}`}]}))) as {titles?: unknown};
+    titles = (Array.isArray(j.titles) ? j.titles : []).map(x => String(x).trim()).filter(Boolean).slice(0, n);
   } catch (e) { log(`facts: no article titles (${(e as Error).message.slice(0, 60)})`); return []; }
   const pages = (await Promise.all(titles.map(t => wikiText(t, o.fetcher)))).filter((p): p is NonNullable<typeof p> => !!p);
   // model titles are guesses ("Shape of an airplane window" does not exist): fewer than 2 found -> Wikipedia's own search on the topic fills up

@@ -151,8 +151,12 @@ export function claimErrors(lines: Line3d[], pages: Page[]): string[] {
 /** (b2) Punch: one concrete real event/record/name from the articles (verified verbatim) + a 3-second hook built on it. */
 export async function findPunch(client: Client, model: string, plan: Plan, pages: Page[], o: {verify?: string; log?: (m: string) => void} = {}): Promise<Punch | null> {
   const kw = stems(`${plan.question} ${plan.answer}`);
-  const cand = pages.flatMap(p => sentencesOf(p.text)).filter(s => /\b(1[5-9]\d\d|20[0-2]\d)\b|disaster|crash|collaps|fail|accident|killed|died|record|first|famous|explo|derail|broke|sank|fire|tested|largest|heaviest|fastest/i.test(s));
-  const ranked = [...cand.filter(s => stems(s).some(w => kw.includes(w))), ...cand.filter(s => !stems(s).some(w => kw.includes(w)))].join('\n').slice(0, 4500);
+  const DRAMA = /\b(1[5-9]\d\d|20[0-2]\d)\b|disaster|crash|collaps|fail|accident|killed|died|record|first|famous|explo|derail|broke|sank|fire|tested|largest|heaviest|fastest|hanged|execut|convict|trial|arrest|prison|counterfeit|forg|fraud|stole|theft|smuggl|scandal/i;
+  // round robin over the articles: a long "Coin" article's dated sentences filled the whole budget and the story article (William
+  // Chaloner, hanged after Newton hunted him) never reached the model (coin Short 12-01)
+  const per = pages.map(p => { const c = sentencesOf(p.text).filter(x => DRAMA.test(x)); return [...c.filter(x => stems(x).some(w => kw.includes(w))), ...c.filter(x => !stems(x).some(w => kw.includes(w)))]; });
+  const mixed: string[] = []; for (let i = 0; per.some(c => i < c.length); i++) for (const c of per) if (c[i]) mixed.push(c[i]);
+  const ranked = mixed.join('\n').slice(0, 4500);
   const out = extractJson(await ask(client, model, `You find the PUNCH of a 30-45 second 3D explainer Short: ONE concrete real event, record, number or name from the source sentences that makes the question dramatic AND is caused by (or proves) the mechanism in the answer, like "In 1954 a Comet jetliner broke apart" for rounded airplane windows. A famous failure or disaster beats a record, a record beats a dry number. Copy "quote" WORD FOR WORD from one sentence (8-30 words). Leave event and quote "" when no sentence is a real event tied to this mechanism; never stretch.
 Then write 3 hooks for the first 3 seconds, each from a different formula: "curiosity gap" (the reason is not what you think), "visual-first" (the dramatic action is on screen before a word; the line names it), "callout" (talks to the viewer: "you sit next to one every flight"). Every hook: ONE spoken line, max ${HOOK_MAX} words, specific (the event, a name, a year, a number) not vague, ends with a question mark (a short claim + "Why?" is fine), opens exactly the question the answer closes, no greetings or "in this video". "see" = the first frame, already in motion, works with the sound off. Pick the strongest.
 Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", "line": "...", "see": "..."}], "best": 0}`,
@@ -164,7 +168,7 @@ Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", 
   if (quote && !pages.some(p => qnorm(p.text).includes(qnorm(quote)))) event = quote = ''; // a model-invented event is worse than none
   // the writer happily blamed Eschede (a cracked wheel tyre) on wheel coning: a second model must confirm the causal link from the quote alone
   if (event && o.verify) {
-    const v = extractJson(await ask(client, o.verify, `Does the quoted source sentence show that this real event was caused by the exact problem that the answer's mechanism solves (or that the mechanism prevented it)? A different failure of the same object does not count. Output ONLY JSON: {"linked": true|false, "why": "max 20 words"}`,
+    const v = extractJson(await ask(client, o.verify, `Does the quoted source sentence show that this real event was caused by the exact problem that the answer's mechanism solves, is a real case of that exact problem (a person committing it, a trial or punishment for it), or that the mechanism prevented it? A different failure of the same object does not count. Output ONLY JSON: {"linked": true|false, "why": "max 20 words"}`,
       [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}\nEvent: ${event}\nQuote: "${quote}"`}], 1500)) as any;
     if (v?.linked !== true) { o.log?.(`punch: dropped "${event}" (${str(v?.why) || 'not linked to the mechanism'})`); return null; }
   }
