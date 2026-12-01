@@ -279,3 +279,7 @@ test('designed voices: list for the picker, each reference take served, unknown 
   assert.equal((await fetch(`${BASE}/api/voices/designed/nope`)).status, 404);
   assert.equal((await fetch(`${BASE}/api/voices/designed/..%2Fsecret`)).status, 404);
 });
+
+test('assetfile: malformed percent-encoding is a 400, not a 500', async () => {
+  assert.equal((await fetch(`${BASE}/api/assetfile/%E0%A4%A`)).status, 400);
+});

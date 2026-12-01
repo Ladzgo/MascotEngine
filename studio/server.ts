@@ -1092,7 +1092,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       return json(res, 200, {total: all.length, kinds, rows: all.slice(0, 240)});
     }
     if (p[0] === 'assetfile' && m === 'GET') { // a file under assets/ (previews); path checked to stay inside
-      const rel = decodeURIComponent(url.pathname.replace(/^\/api\/assetfile\//, '')), abs = path.resolve(`${ROOT}assets`, rel);
+      const rel = (() => { try { return decodeURIComponent(url.pathname.replace(/^\/api\/assetfile\//, '')); } catch { throw new HttpError(400, 'Bad path.'); } })(), abs = path.resolve(`${ROOT}assets`, rel);
       if (!abs.startsWith(path.resolve(`${ROOT}assets`) + path.sep)) throw new HttpError(400, 'Bad path.');
       sendFile(req, res, abs); return true;
     }
