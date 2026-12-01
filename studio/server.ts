@@ -1191,7 +1191,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const ask = (o: Parameters<typeof llmChat>[0]) => llmChat(o);
       if (!p[1] && m === 'GET') return json(res, 200, fs.existsSync(DECKS) ? fs.readdirSync(DECKS).flatMap(id => { const d = ID_RE.test(id) ? readJson<Deck>(`${DECKS}${id}/deck.json`) : null; return d ? [{id, title: d.title, slides: d.slides.length, theme: d.brief.theme, updatedAt: d.updatedAt}] : []; }).sort((a, b) => b.updatedAt - a.updatedAt) : []);
       if (!p[1] && m === 'POST') {
-        const b = await body(req, undefined, 25e6); // uploaded PDFs/XLSX arrive base64 inside the JSON
+        const b = await body<z.ZodType<Record<string, unknown>>>(req, undefined, 25e6); // uploaded PDFs/XLSX arrive base64 inside the JSON
         const brief = (() => { try { return Brief.parse(b.brief); } catch (e) { throw new HttpError(400, `brief: ${(e as Error).message.slice(0, 200)}`); } })();
         const files = Array.isArray(b.files) ? b.files.filter((f): f is {name: string; text: string} => !!f && typeof f.name === 'string' && typeof f.text === 'string' && !/\.(xlsx|pdf)$/i.test(f.name)).slice(0, 20) : [];
         const src = ingest(files);
