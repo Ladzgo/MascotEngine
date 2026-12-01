@@ -9,7 +9,7 @@ const META: Record<Stage, Meta> = {
   blender: {id: 'blender', label: '3D', Icon: Reel}, clips: {id: 'clips', label: 'Clips', Icon: Reel},
   preview: {id: 'preview', label: 'Preview', Icon: Reel}, final: {id: 'final', label: 'Final', Icon: Film},
   qa: {id: 'qa', label: 'QA', Icon: Check}, shorts: {id: 'shorts', label: 'Shorts', Icon: Phone},
-  check: {id: 'check', label: 'Check', Icon: Check}, make: {id: 'make', label: 'Make', Icon: Wand},
+  check: {id: 'check', label: 'Check', Icon: Check}, fix: {id: 'fix', label: 'Rewrite', Icon: Wand}, make: {id: 'make', label: 'Make', Icon: Wand},
 };
 const DEFAULT: Stage[] = ['voice', 'direct', 'preview', 'final', 'shorts'];
 

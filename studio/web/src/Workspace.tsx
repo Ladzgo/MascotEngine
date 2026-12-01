@@ -225,7 +225,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
   const insp = (view: 'voice' | 'visuals' | 'episode' | 'report') => (
     <Inspector view={view} cfg={cfg} hasVideo={st.voice} doc={doc} decisions={data.decisions} variety={data.variety} meaning={data.meaning} audio={data.audio} onAudio={refreshAudio} sel={sel}
       onScene={s => upd(sel, s)} onDoc={edit} onMove={move} onRemove={remove} busy={!!blocked} voiceChars={doc.scenes[sel]?.narration.length}
-      onRegen={feat.regen === false ? undefined : regen} notes={notes ? notes[String(sel)] ?? [] : undefined} onNotes={setSceneNotes} />
+      onRegen={feat.regen === false ? undefined : regen} hasFinal={!!st.final} onFix={doc.style?.format !== '3d' ? undefined : () => void generate(['fix'])} notes={notes ? notes[String(sel)] ?? [] : undefined} onNotes={setSceneNotes} />
   );
   const canUndo = hist.current.past.length > 0, canRedo = hist.current.future.length > 0;
   const mac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);

@@ -236,6 +236,10 @@ test('make 3d: s3- id, script only (no queued run, the line editor comes first);
     assert.equal(((await (await fetch(`${BASE}/api/jobs?episode=${id}`)).json()) as {running: string | null}).running, jobId);
     assert.equal(((await (await fetch(`${BASE}/api/jobs?episode=no-such-ep`)).json()) as {running: string | null}).running, null);
     await fetch(`${BASE}/api/jobs/${jobId}/cancel`, {method: 'POST', headers: J, body: '{}'}).catch(() => {});
+    // the Render step's "Rewrite automatically" button queues the fix stage (script3d --fix-sentence)
+    const f = await fetch(`${BASE}/api/episodes/${id}/generate`, {method: 'POST', headers: J, body: JSON.stringify({stages: ['fix']})});
+    assert.equal(f.status, 202);
+    await fetch(`${BASE}/api/jobs/${(await f.json() as {jobId: string}).jobId}/cancel`, {method: 'POST', headers: J, body: '{}'}).catch(() => {});
   } finally { await new Promise(r => setTimeout(r, 500)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-s3')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
 });
 

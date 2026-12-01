@@ -122,7 +122,7 @@ function episodeSummary(id: string) {
 }
 
 // ---------- jobs (one pipeline run at a time) ----------
-type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check' | 'make';
+type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check' | 'make' | 'fix';
 type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>; stageMs?: Record<string, number>; waiting?: string; stageAt?: number; warnings?: string[]};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
@@ -146,6 +146,7 @@ const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean})
   final: id => ['render', id, '--final', '--sentence-warn'],
   qa: id => ['qa', id],
   shorts: id => ['shorts', id],
+  fix: id => ['src/draft/script3d.ts', '--fix-sentence', id], // auto-rewrite a script whose one-sentence check failed (files change only on a pass)
   make: (id, o) => ['make', id, '--engine', o.engine], // engine v2: every stage gated; stops at the first failed gate (storyboard waits for approval)
   // LLM verdicts from the line editor (Groq quota; a spent one falls back to the local judge, marked provisional): own scripts, not pipeline/cli.ts
   check: id => readJson<{style?: {format?: string}}>(`${epDir(id)}episode.json`)?.style?.format === 'commentary' ? ['src/commentary/cli.ts', '--check', id] : ['scripts/qa/meaning.ts', id],
@@ -207,7 +208,7 @@ function pump() {
 function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
   const d = epDir(id);
   if (!fs.existsSync(`${d}episode.json`)) throw new HttpError(404, 'Episode not found.');
-  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts, check, make.');
+  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts, check, make, fix.');
   const stages = withFormatStages(b.stages as Stage[], readJson<{style?: {format?: string}}>(`${d}episode.json`)?.style?.format);
   // rate limit: bounded queue, and no second identical run for the same episode while one is waiting
   const active = [...jobs.values()].filter(j => j.status === 'queued' || j.status === 'running');
@@ -254,7 +255,7 @@ async function runJob(job: Job, engine: string) {
     if (cancelled()) return;
     if (code !== 0 && SOFT_STAGES.has(stage)) { // qa / shorts: the video is finished, their failure is a warning
       (job.warnings ??= []).push(`${stage}: ${failReason(job.log.slice(from), code)}`); job.done.push(stage);
-    } else if (code !== 0 && stage !== 'check') { // check: exit 1 = issues found, a result (the verdicts are in the files), not a crash
+    } else if (code !== 0 && stage !== 'check' && stage !== 'fix') { // check / fix: exit 1 = issues found / still failing, a result (the verdicts are in the files), not a crash
       job.status = 'error';
       const lines = job.log.slice(from), last = failReason(lines, code), tail = lines.slice(-12).join('\n'), friendly = friendlyError(tail);
       job.error = (stage === 'make' && makeMessage(lines.join('\n'))) || `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendly !== tail ? friendly : last}${heal ? ` (self-heal tried: ${heal.why})` : ''}`;

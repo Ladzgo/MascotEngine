@@ -54,12 +54,15 @@ function Variety({text}: {text: string}) {
 }
 
 /** Meaning-first QA: one-sentence takeaway (sentence.json) and mute test (build/mute.json), from `npm run qa:meaning -- <id>`. */
-function MeaningQa({m}: {m?: Meaning}) {
+function MeaningQa({m, hasFinal, onFix, busy}: {m?: Meaning; hasFinal?: boolean; onFix?: () => void; busy?: boolean}) {
   const s = m?.sentence, u = m?.mute;
   const badge = (ok: boolean, stale: boolean) => <strong className={stale ? 'muted' : ok ? 'ok-text' : 'err-text'}>{stale ? 'STALE' : ok ? 'PASS' : 'FAIL'}</strong>;
+  // a final made with --sentence-warn: the video exists, the verdict is a warning to act on, not a red stop
+  const warn = !!s && !s.ok && !s.stale && hasFinal;
   return (
     <div className="variety" aria-label="Meaning QA">
-      <p><b>One sentence</b> {s ? <>{badge(s.ok, s.stale)} {s.ok ? `“${s.summary}”` : `Rewrite the script: ${s.why}`}</> : <span className="muted">not run</span>}</p>
+      <p><b>One sentence</b> {s ? <>{warn ? <strong style={{color: 'var(--warn)'}}>WARNING</strong> : badge(s.ok, s.stale)} {s.ok ? `“${s.summary}”` : warn ? `The video was made, but the script has no single takeaway: ${s.why}` : `Rewrite the script: ${s.why}`}</> : <span className="muted">not run</span>}</p>
+      {s && !s.ok && onFix && <p><button className="btn sm" onClick={onFix} disabled={busy}>Rewrite automatically</button> <span className="small muted">up to 3 AI rewrites, the script changes only when one passes; then generate again</span></p>}
       {s?.hookQuestion && <p className="muted">Hook: {s.hookQuestion}{s.answersHook !== undefined && ` · answered: ${s.answersHook ? 'yes' : 'no'}`}{s.oneTakeaway !== undefined && ` · one takeaway: ${s.oneTakeaway ? 'yes' : 'no'}`}{s.ok && s.why && ` · ${s.why}`}</p>}
       <p><b>Mute test</b> {u ? <>{badge(u.ok, u.stale)} {u.score}/10{u.scores && u.scores.length > 1 && ` (median of ${u.scores.join(', ')})`}{u.invisible.length > 0 && ` · lines not visible: ${u.invisible.join(', ')}`}{u.why && ` · ${u.why}`}</> : <span className="muted">not run</span>}</p>
       {u?.story && <p className="muted">Story from the pictures alone: {u.story}{u.model && ` (${u.model})`}</p>}
@@ -80,7 +83,7 @@ function RegenBtn({kind, n, onRegen, busy, note, paid}: {kind: 'voice' | 'previe
   );
 }
 
-export function Inspector({cfg, hasVideo, doc, decisions, variety, meaning, audio, onAudio, sel, onScene, onDoc, onMove, onRemove, view, notes, onNotes, onRegen, busy, voiceChars}: {view?: InspView; notes?: string[]; onNotes?: (n: string[]) => void; onRegen?: (k: 'voice' | 'preview', confirm: boolean) => void; busy?: boolean; voiceChars?: number; cfg: Settings | null; hasVideo: boolean; doc: EpisodeDoc; decisions: Decisions | null; variety: string | null; meaning?: Meaning; audio: SceneAudio[]; onAudio: () => void; sel: number; onScene: (s: Scene) => void; onDoc: (d: EpisodeDoc) => void; onMove: (dir: -1 | 1) => void; onRemove: () => void}) {
+export function Inspector({cfg, hasVideo, doc, decisions, variety, meaning, audio, onAudio, sel, onScene, onDoc, onMove, onRemove, view, notes, onNotes, onRegen, busy, voiceChars, hasFinal, onFix}: {hasFinal?: boolean; onFix?: () => void; view?: InspView; notes?: string[]; onNotes?: (n: string[]) => void; onRegen?: (k: 'voice' | 'preview', confirm: boolean) => void; busy?: boolean; voiceChars?: number; cfg: Settings | null; hasVideo: boolean; doc: EpisodeDoc; decisions: Decisions | null; variety: string | null; meaning?: Meaning; audio: SceneAudio[]; onAudio: () => void; sel: number; onScene: (s: Scene) => void; onDoc: (d: EpisodeDoc) => void; onMove: (dir: -1 | 1) => void; onRemove: () => void}) {
   const [tab0, setTab] = useState<Tab>('scene');
   const tab: Tab = view === 'episode' ? 'episode' : view === 'report' ? 'report' : view ? 'scene' : tab0;
   const showV = (k: 'voice' | 'visuals') => !view || view === k;
@@ -198,7 +201,7 @@ export function Inspector({cfg, hasVideo, doc, decisions, variety, meaning, audi
           </>
         )}
         {tab === 'publish' && <Publish epId={doc.id} cfg={cfg} hasVideo={hasVideo} />}
-        {tab === 'report' && <MeaningQa m={meaning} />}
+        {tab === 'report' && <MeaningQa m={meaning} hasFinal={hasFinal} onFix={onFix} busy={busy} />}
         {tab === 'report' && (
           decisions ? (
             <>
