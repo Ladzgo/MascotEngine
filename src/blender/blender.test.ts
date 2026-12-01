@@ -269,6 +269,16 @@ test('blender: a wide shot frames the place - aimed at the set centre with the f
   }
 });
 
+test('blender: prop shake lines scale with the frame - thin arcs that fit a wide shot, none on a close-up where they would cover the prop', () => {
+  const plan = Plan.parse({world: 'workshop', sets: [{id: 'bench', stage: 'workshop'}], props: [{id: 'drum', kind: 'barrel', set: 'bench'}, {id: 'crate', kind: 'crate', set: 'bench'}],
+    beats: [{i: 1, focus: 'drum', shot: 'low', action: 'shake'}, {i: 2, focus: 'drum', shot: 'close', action: 'shake'}]});
+  const s = compilePlan(plan, [0, 1].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  const wide = s.objects.find(o => o.id === 'drum_fx1')!, view = s.beats[0].shot.dist * 20.25 / s.beats[0].shot.lens!;
+  assert.ok(wide && wide.radius! * 2.88 <= view * 0.95 + 1e-3 && Math.abs(wide.thickness! - view * 0.003) < 2e-3, JSON.stringify({wide, view}));
+  assert.ok(!s.objects.some(o => o.id === 'drum_fx2') && !s.beats[1].actions!.some(a => a.id === 'drum_fx2'));
+  assert.ok(s.beats[1].actions!.some(a => a.id === 'drum' && a.do === 'shake') && s.beats[1].shot.shake);
+});
+
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {
   const p = structuredClone(EXAMPLE_COMEDY) as unknown as Plan;
   p.beats[2].hero!.gag = 'squash'; p.props.push({id: 'cask', kind: 'barrel', set: 'crossing', place: 'on:bus'});

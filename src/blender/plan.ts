@@ -758,6 +758,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (view < 2.4) { objects.splice(objects.indexOf(lines), 1); for (let j = acts.length; j--;) if (acts[j].id === sid) acts.splice(j, 1); } // the arcs (2 m across) do not fit
       else lines.thickness = r(Math.max(0.006, view * 0.002));
     }
+    for (const sl of objects.filter(x => x.part === 'shakelines' && x.id.endsWith(`_fx${k + 1}`))) { // a prop shake's ")))": by the frame width, like the shiver
+      const view = dist * 20.25 / f.lens, op = byId.get(sl.id.slice(0, -`_fx${k + 1}`.length)), half = op ? PROPS[op.kind].w * g / 2 : w / 2, fit = view * 0.95 / 2.88; // outer arcs span 2.88 r
+      if (fit < half) { objects.splice(objects.indexOf(sl), 1); for (let j = acts.length; j--;) if (acts[j].id === sl.id) acts.splice(j, 1); } // they would cover the prop: the prop + camera shake carry it
+      else { sl.radius = r(Math.min(sl.radius!, fit)); sl.thickness = r(Math.max(0.001, view * 0.003)); }
+    }
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     // wide = the place: aim at the set centre, slid sideways so the focus sits on a vertical third (aimed at the prop it read as a medium)
