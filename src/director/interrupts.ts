@@ -2,6 +2,8 @@
 import type {SceneDecision} from './types.js';
 
 export const MAX_INTERRUPT_GAP = 5;
+/** The director fills to this: snapCuts (beatSnap.ts) later lengthens a scene by up to 0.1 s (80 ms rounded up to frames), which must not open a > 5 s gap. */
+export const FILL_GAP = MAX_INTERRUPT_GAP - 0.1;
 
 /** Times (s, from scene start) that change the picture or the sound in one scene: its start, punch-ins, SFX cues. */
 const sceneEvents = (s: Pick<SceneDecision, 'punchIns' | 'sfx'>) => [0, ...s.punchIns.map(p => p.t), ...s.sfx.map(c => c.t)];

@@ -3,7 +3,7 @@ import {bedBpm, musicOffset, snapCuts} from './beatSnap.js';
 import {episodeDir, loadEpisode, type Scene} from '../schema.js';
 import type {Timings} from '../pipeline/tts.js';
 import {sfxForShot} from './sfxMap.js';
-import {fillInterrupts} from './interrupts.js';
+import {FILL_GAP, fillInterrupts} from './interrupts.js';
 import {arrowTarget, pickOverlay} from './overlay.js';
 import {fbCuts} from '../fullbleed/cuts.js';
 import type {EpisodeDecisions, History, HistoryEntry, SceneDecision, SfxCue} from './types.js';
@@ -426,7 +426,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     if (ep.style?.format === '3d') sfx.splice(0, sfx.length, ...(i > 0 && moves3d[i] === 'whip' ? [{t: 0, kind: 'whoosh' as const, variant: variant('whoosh')}] : []), ...(['big_number', 'stats'].includes(s.type) ? [{t: round(elements[1] ?? elements[0] ?? lead), kind: 'thud' as const, variant: variant('thud')}] : []));
     // Shorts: a pattern interrupt (cut, punch-in or SFX) at least every 5 s (A6.24); elements landing silently don't count, so close the rest with soft punch-ins
     // shortcut: fullbleed 3d/commentary clips play unzoomed (the source camera is the only camera), so there the punch-in is data only; a > 5 s 3d beat needs a camera move in the plan
-    if (ep.format === 'short') { for (const t of fillInterrupts({durSec, punchIns, sfx})) punchIns.push({t, scale: 1.07, dur: 0.8}); punchIns.sort((a, b) => a.t - b.t); }
+    if (ep.format === 'short') { for (const t of fillInterrupts({durSec, punchIns, sfx}, FILL_GAP)) punchIns.push({t, scale: 1.07, dur: 0.8}); punchIns.sort((a, b) => a.t - b.t); }
 
     // A6.26: one kinetic overlay (stat / word / arrow) per footage beat; FullBleedScene draws it only over 3d, commentary and stock clips
     const overlay = ep.look === 'fullbleed' ? pickOverlay({narration: s.narration, emphasis: s.emphasis, words, lead, pop: s.pop, overlay: s.overlay,
