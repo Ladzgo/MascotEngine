@@ -33,6 +33,20 @@ export const PROPS = {
   bucket: {w: 0.3, h: 0.3, mat: 'wood', asset: 'bucket'}, stool: {w: 0.45, h: 0.44, mat: 'wood', asset: 'stool'}, apple: {w: 0.09, h: 0.085, mat: 'wood', asset: 'apple'},
   hydrant: {w: 0.35, h: 0.8, mat: 'paint_white', asset: 'hydrant'}, barrier: {w: 1.55, h: 0.84, mat: 'concrete', asset: 'road_barrier'},
   onion: {w: 0.09, h: 0.086, mat: 'wood', asset: 'onion'}, ship: {w: 0.4, h: 0.4, mat: 'wood', asset: 'ship'}, books: {w: 0.55, h: 0.24, mat: 'wood', asset: 'books'},
+  // kit depth (A4.19): CC0 Poly Haven models per world, real sizes measured in Blender
+  pomegranate: {w: 0.115, h: 0.115, mat: 'wood', asset: 'pomegranate'}, spinning_wheel: {w: 1.03, h: 0.97, mat: 'wood', asset: 'spinning_wheel'}, hatchet: {w: 0.1, h: 0.29, mat: 'wood', asset: 'hatchet'},
+  ceramic_pot: {w: 0.66, h: 0.37, mat: 'terracotta', asset: 'ceramic_pot'},
+  vice: {w: 0.3, h: 0.2, mat: 'steel', asset: 'vice'}, hand_plane: {w: 0.33, h: 0.2, mat: 'steel', asset: 'hand_plane'}, saw: {w: 0.63, h: 0.17, mat: 'steel', asset: 'handsaw'},
+  oil_can: {w: 0.27, h: 0.24, mat: 'steel', asset: 'oil_can'}, hand_drill: {w: 0.13, h: 0.49, mat: 'steel', asset: 'hand_drill'},
+  welder: {w: 0.84, h: 1.56, mat: 'painted_steel', asset: 'welding_cart'}, tool_cart: {w: 1.27, h: 0.97, mat: 'painted_steel', asset: 'tool_cart'}, gas_tank: {w: 0.34, h: 0.55, mat: 'painted_steel', asset: 'gas_tank'},
+  hand_truck: {w: 0.69, h: 1.4, mat: 'steel', asset: 'hand_truck'}, ladder: {w: 0.66, h: 2.14, mat: 'aluminium', asset: 'ladder'},
+  lamp_post: {w: 1, h: 4.5, mat: 'dark_metal', asset: 'street_lamp'}, utility_box: {w: 0.52, h: 1.12, mat: 'painted_steel', asset: 'utility_box'}, trash_bag: {w: 0.53, h: 0.58, mat: 'rubber', asset: 'trash_bag'},
+  tyre: {w: 0.6, h: 0.6, mat: 'rubber', asset: 'tyre'},
+  boulder: {w: 1.83, h: 1.0, mat: 'rock', asset: 'boulder'}, log: {w: 3.05, h: 0.29, mat: 'wood', asset: 'log'}, rocks: {w: 8, h: 1.77, mat: 'rock', asset: 'mossy_rocks'},
+  stump: {w: 0.8, h: 0.6, mat: 'wood', asset: 'tree_stump'}, cliff: {w: 3, h: 3, mat: 'rock', asset: 'rock'},
+  ammo_box: {w: 0.26, h: 0.18, mat: 'painted_steel', asset: 'ammo_box'}, generator: {w: 0.82, h: 0.58, mat: 'painted_steel', asset: 'generator'}, jerrycan: {w: 0.34, h: 0.32, mat: 'rubber', asset: 'jerrycan'},
+  multimeter: {w: 0.22, h: 0.28, mat: 'dark_metal', asset: 'multimeter'}, circuit_board: {w: 0.4, h: 0.08, mat: 'dark_metal', asset: 'circuit_board'},
+  bulb: {w: 0.06, h: 0.1, mat: 'chrome', asset: 'bulb'}, pocket_watch: {w: 0.06, h: 0.076, mat: 'brass', asset: 'pocket_watch'},
 } as const;
 const PRIMITIVES = new Set(['box', 'cylinder', 'sphere', 'sheet', 'panel', 'asset']);
 /** One world per video (user, 2026-11-30): one stage, one palette, one light mood; variety comes from the camera and which corner is in frame.
@@ -40,19 +54,19 @@ const PRIMITIVES = new Set(['box', 'cylinder', 'sphere', 'sheet', 'panel', 'asse
 export const WORLDS = {
   medieval_kitchen: {stage: 'kitchen', about: 'a medieval stone kitchen with a hearth, a market corner and a long hall table: food, spices, trade, coins, books',
     kit: ['meat', 'ham', 'bread', 'coins', 'pile', 'sack', 'jar', 'map', 'balance', 'book', 'fire', 'pot', 'table', 'long_table', 'crate', 'goblet', 'candle', 'candelabra', 'lantern',
-      'chest', 'cask', 'basket', 'bowl', 'plate', 'board', 'jug', 'bucket', 'stool', 'apple', 'onion', 'ship', 'books']},
+      'chest', 'cask', 'basket', 'bowl', 'plate', 'board', 'jug', 'bucket', 'stool', 'apple', 'onion', 'ship', 'books', 'pomegranate', 'spinning_wheel', 'hatchet', 'ceramic_pot']},
   workshop: {stage: 'workshop', about: 'a wooden workbench: small mechanical parts and hand tools',
-    kit: ['nail', 'screw', 'nut', 'rivet', 'hammer', 'torch', 'rivet_gun', 'wrench', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'drawer', 'arrow', 'barrel', 'beam', 'gauge', 'crate', 'smoke']},
+    kit: ['nail', 'screw', 'nut', 'rivet', 'hammer', 'torch', 'rivet_gun', 'wrench', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'drawer', 'arrow', 'barrel', 'beam', 'gauge', 'crate', 'smoke', 'vice', 'hand_plane', 'saw', 'oil_can', 'hand_drill']},
   hangar: {stage: 'hangar', about: 'an aircraft hangar: airliners, skin panels, rivets, tools',
-    kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring']},
+    kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring', 'welder', 'tool_cart', 'gas_tank', 'hand_truck', 'ladder']},
   street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
-    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier', 'helicopter']},
+    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier', 'helicopter', 'lamp_post', 'utility_box', 'trash_bag', 'tyre']},
   mountain: {stage: 'mountain', about: 'rocky mountain terrain with a forest: cabins, smoke, bunker doors',
-    kit: ['mountain', 'tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall']},
+    kit: ['mountain', 'tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall', 'boulder', 'log', 'rocks', 'stump', 'cliff']},
   bunker: {stage: 'cave', about: 'a rock tunnel / bunker interior: blast doors, springs, pipes, crates',
-    kit: ['door', 'building', 'spring', 'pipe', 'box', 'crate', 'beam', 'barrel', 'person', 'arrow', 'wall', 'gauge', 'cylinder']},
+    kit: ['door', 'building', 'spring', 'pipe', 'box', 'crate', 'beam', 'barrel', 'person', 'arrow', 'wall', 'gauge', 'cylinder', 'ammo_box', 'generator', 'jerrycan', 'gas_tank']},
   studio: {stage: 'studio', about: 'a clean product-shot studio: abstract demos of technical parts',
-    kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft']},
+    kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
 /** the light mood of a world: one key light for the whole video */

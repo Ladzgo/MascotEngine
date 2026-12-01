@@ -291,6 +291,20 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   colour a small per-object hue / saturation / value shift. Stills (bunker, 5 barrels, A/B): before the three rust barrels showed the
   same stain at the same spot; now each has its own pattern and tone.
 
+## Kit depth per world (A4.19, 2026-12-01)
+CC0 models each world's kit can place (PROPS kind -> catalog asset; new ones marked +, real sizes measured in Blender; stills
+c4/kit-wide.png, kit-medium.png, kit-thumbs.png; the rest of each kit is procedural parts in build.py):
+| world | CC0 models |
+|---|---|
+| medieval_kitchen | table, crate, brass_pot, goblet, candle, candelabra, lantern, chest, cask, basket, bowl, plate, board, jug, bucket, stool, apple, onion, ship, books, + pomegranate, spinning_wheel, hatchet, ceramic_pot |
+| workshop | crate, + vice, hand_plane (kind hand_plane), handsaw (saw), oil_can, hand_drill |
+| hangar | man (worker), + welding_cart (welder), tool_cart, gas_tank, hand_truck, ladder |
+| street | car, hydrant, road_barrier (barrier), helicopter, man / crowd, + street_lamp (lamp_post), utility_box, trash_bag, tyre |
+| mountain | man, + boulder, log, mossy_rocks (rocks), tree_stump (stump), rock (cliff) |
+| bunker | crate, man, + ammo_box, generator, jerrycan, gas_tank |
+| studio | (none before) + multimeter, circuit_board, bulb, pocket_watch |
+Download: `npx tsx src/blender/assets.ts` (skips what is cached). Dropped candidates: see scripts/blender/ASSETS.md.
+
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |
 |---|---|---|---|---|
