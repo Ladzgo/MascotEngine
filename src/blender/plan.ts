@@ -69,6 +69,27 @@ export const WORLDS = {
     kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
+/** topic words -> world, deterministic first (2026-12-01: the planner put the Cheyenne Mountain bunker on grass in world mountain).
+ *  [strong, weak]: a strong word scores 3 and makes the world fixed, a weak (context) word 1; the best score wins, ties go to the first. */
+const WORLD_WORDS: Record<World, [RegExp, RegExp?]> = {
+  bunker: [/\bbunkers?\b|\bcaves?\b|\bcaverns?\b|\btunnels?\b|\bunderground\b|\bblast doors?\b/g, /\bshelters?\b|\brock\b/g],
+  medieval_kitchen: [/\bkitchens?\b|\bcook(s|ed|ing)?\b|\bmedieval\b|\bspices?\b|\bbread\b|\bfeasts?\b|\bhearth\b/g, /\bfood\b|\bmeat\b|\bmerchants?\b/g],
+  hangar: [/\b(air)?planes?\b|\baircraft\b|\bairliners?\b|\bjetliners?\b|\bjets?\b|\bhangars?\b|\bfuselage\b|\bflights?\b/g, /\bwings?\b|\bpilots?\b/g],
+  street: [/\bstreets?\b|\bcity\b|\bmanholes?\b|\bsidewalks?\b|\btraffic\b|\bbridges?\b|\broads?\b/g, /\bcars?\b|\bbus\b|\btires?\b|\btyres?\b/g],
+  workshop: [/\bworkshops?\b|\bworkbench\b|\btools?\b|\bgarage\b/g, /\bhammer\b|\bnails?\b|\bscrews?\b|\bbolts?\b|\bnuts?\b|\bdrill/g],
+  studio: [/\blab(oratory)?\b|\bstudio\b|\bexperiments?\b|\bcircuits?\b|\belectronics?\b/g],
+  mountain: [/\bforests?\b|\blog cabins?\b|\bwildfires?\b|\bpines?\b|\bcliffs?\b|\bhik(e|ing)\b|\bsequoias?\b/g, /\bmountains?\b|\bcabins?\b|\btrees?\b/g],
+};
+/** the world the script's words ask for; strong = a strong word hit it, so the planner gets it fixed and the lint enforces it */
+export function worldFor(lines: {text?: string; see?: string}[]): {world: World; strong: boolean} | undefined {
+  const t = lines.map(l => `${l.text ?? ''} ${l.see ?? ''}`).join(' ').toLowerCase();
+  let best: {world: World; strong: boolean; score: number} | undefined;
+  for (const [w, [strong, weak]] of Object.entries(WORLD_WORDS) as [World, [RegExp, RegExp?]][]) {
+    const s = t.match(strong)?.length ?? 0, score = s * 3 + (weak ? t.match(weak)?.length ?? 0 : 0);
+    if (score > (best?.score ?? 0)) best = {world: w, strong: s > 0, score};
+  }
+  return best && {world: best.world, strong: best.strong};
+}
 /** the light mood of a world: one key light for the whole video */
 const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_strength: number; sun_color: [number, number, number]}> = {
   medieval_kitchen: {sun_elevation: 30, sun_rotation: 200, sun_strength: 0.6, sun_color: [0.75, 0.82, 1]},  // dim cool window light; the hearth fire is the key
@@ -245,10 +266,11 @@ export const EXAMPLE_COMEDY = {
     {i: 7, focus: 'hero', shot: 'close', action: 'none', hero: {pose: 'idle', near: 'fans', gag: 'dizzy', state: ['spiral_eyes']}, also: [{id: 'fans', action: 'none'}]}],
 };
 
-export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string): string {
+/** world: fixed by the script's words (worldFor); the planner gets only that one */
+export function planPrompt(materials: readonly string[], assets: string[] = [], shape?: string, world?: World): string {
   const comedy = shape === 'backfire_chain';
-  const worlds = `ONE WORLD for the whole video: put "world": one of ${Object.keys(WORLDS).join(', ')} at the top. Worlds:
-${Object.entries(WORLDS).map(([k, w]) => `- ${k} (stage ${w.stage}): ${w.about}. Props ONLY from: ${w.kit.join(', ')}`).join('\n')}
+  const worlds = `${world ? `ONE WORLD for the whole video, FIXED by the script: put "world": "${world}" at the top (no other world). It is:` : `ONE WORLD for the whole video: put "world": one of ${Object.keys(WORLDS).join(', ')} at the top. Worlds:`}
+${Object.entries(WORLDS).filter(([k]) => !world || k === world).map(([k, w]) => `- ${k} (stage ${w.stage}): ${w.about}. Props ONLY from: ${w.kit.join(', ')}`).join('\n')}
 Every set uses that world's stage: the sets are corners of the SAME place (the hearth, the shelf, the table, the door), one palette, one light, one mood. Variety comes from the camera (shot, which corner is in frame), never from changing the place.
 Props must belong to the world and to the line: when a MUST SHOW note names a thing the kit has (meat, coins, map, scale, sack, jar, book, fire...), that line's focus (or "also") IS that prop. The same hero props recur across lines (the same pepper sack, the same table, the same coins): plan 6-14 props, not one per line. People are not in the historical kit: show what a person does through the objects (a lifted cloth = the cut "lift", a weighing = "tilt" on the balance).
 `;
@@ -372,6 +394,8 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
   const kindOf = new Map(plan.props.map(p => [p.id, p.kind as string]));
   {
     const w = plan.world && WORLDS[plan.world];
+    const want = worldFor(lines);
+    if (want?.strong && plan.world && plan.world !== want.world) err.push(`world ${plan.world} contradicts the script: its words say ${want.world} (${WORLDS[want.world].about}): use "world": "${want.world}"`);
     if (!w) err.push(`no "world": pick ONE of ${Object.keys(WORLDS).join(', ')} for the whole video`);
     else {
       const stages = [...new Set(plan.sets.map(s => s.stage))];

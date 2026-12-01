@@ -8,7 +8,7 @@ import {reachable, remoteConfig, renderRemote} from './remote.js';
 import {chat as llmChat, STAGE_MODELS} from '../llm/llm.js';
 import {extractJson} from '../llm/json.js';
 import {MATERIALS, Spec, cameraGrammar} from './spec.js';
-import {Plan, compilePlan, lintPlan, planPrompt, repairPlan} from './plan.js';
+import {Plan, compilePlan, lintPlan, planPrompt, repairPlan, worldFor} from './plan.js';
 import {catalog} from './assets.js';
 
 /** Episode.style (src/schema.ts StyleProfile): the 3D path runs for format "3d"; shape picks the scene style, cutSec 0 = one gliding camera. */
@@ -59,7 +59,8 @@ function timedBeats(epDir: string): Beat[] {
 /** Ask the LLM for a plan (one retry with the validation error), then compile it. Throws when both answers are unusable. */
 export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]; shape?: string; cutSec?: number} = {}): Promise<{plan: Plan; spec: Spec}> {
   const assets = o.assets ?? catalog().filter(a => a.kind !== 'hdri').map(a => a.name);
-  const env = o.chat ? undefined : planEnv(), ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, assets, o.shape);
+  const fixed = worldFor(beats); // deterministic first: the script's words pick the world, the LLM fills it
+  const env = o.chat ? undefined : planEnv(), ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, assets, o.shape, fixed?.strong ? fixed.world : undefined);
   const user = beats.map((b, i) => `${i + 1}. ${b.text}${b.see ? `\n   MUST SHOW: ${b.see}` : ''}`).join('\n');
   let err = '', best: {plan: Plan; spec: Spec} | undefined;
   for (let k = 0; k < 3 && !(best && !err); k++) {

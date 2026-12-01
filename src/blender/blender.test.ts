@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, cameraGrammar, framingRepeats, project} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, WORLD_MATS} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
@@ -89,6 +89,22 @@ test('blender: MUST SHOW lint knows the kit-depth props (A4.19) by their everyda
   assert.deepEqual(ws('workshop', 'workshop', ['hand_drill', 'vice', 'saw'], ['he cranks the old drill', 'the part sits in a clamp', 'sawdust flies']), []);
   assert.deepEqual(ws('bunker', 'cave', ['jerrycan', 'generator', 'ammo_box'], ['fuel cans line the wall', 'the diesel generator hums', 'a stack of ammo']), []);
   assert.ok(ws('street', 'street', ['barrel', 'tyre'], ['a street light flickers', 'a tire rolls'])[0]?.includes('MUST SHOW names lamp_post'));
+});
+
+test('blender: the world comes from the script words first (bunker in a mountain = bunker), the planner gets it fixed, the lint enforces it', () => {
+  const bunker = [{text: 'First, you dig deep inside a mountain.', see: 'A tunnel portal at the mountain foot'}, {text: 'Bolt your buildings to the cave floor.'}, {text: 'That is Cheyenne Mountain, the bunker.'}];
+  assert.deepEqual(worldFor(bunker), {world: 'bunker', strong: true});
+  assert.equal(worldFor([{text: 'A wildfire is coming to this log cabin.', see: 'old log cabin in a pine forest'}, {text: 'the fire shelter'}])?.world, 'mountain');
+  assert.equal(worldFor([{text: 'Why does every airplane window have rounded corners?'}, {text: 'the cabin is pumped full of air'}])?.world, 'hangar');
+  assert.equal(worldFor([{text: 'Why are manhole covers round?'}])?.world, 'street');
+  assert.equal(worldFor([{text: 'Why was medieval bread so hard?'}])?.world, 'medieval_kitchen');
+  assert.equal(worldFor([{text: 'It just works.'}]), undefined);
+  const plan = (world: string, stage: string) => Plan.parse({world, sets: [{id: 's', stage}], props: [{id: 'd', kind: 'door', set: 's'}],
+    beats: bunker.map((_, k) => ({i: k + 1, focus: 'd', shot: ['wide', 'close', 'low'][k], action: 'none'}))});
+  assert.ok(lintPlan(plan('mountain', 'mountain'), bunker).some(e => /world mountain contradicts the script: .*"world": "bunker"/.test(e)));
+  assert.ok(!lintPlan(plan('bunker', 'cave'), bunker).some(e => /contradicts/.test(e)));
+  const p = planPrompt(MATERIALS, [], undefined, 'bunker');
+  assert.ok(p.includes('FIXED by the script: put "world": "bunker"') && !p.includes('- mountain (stage'));
 });
 
 test('blender: repairPlan moves a prop placed on/in a prop of another set to that set (top re-plan error); mountain terrain counts as the mountain', () => {

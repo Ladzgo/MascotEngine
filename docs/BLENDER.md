@@ -300,6 +300,13 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   mountain for the bunker (the cave beats play on grass); the `mountain` prop next to a building reads as a sand heap; a section beat in a
   mountain set went dark; manhole beats read well (round cover, hole, worker, crowd).
 
+## Plan fixes after the quality run (2026-12-01, stills in scratchpad c6/)
+- World choice is deterministic first: `worldFor(lines)` (plan.ts WORLD_WORDS) scores the narration + MUST SHOW words per world (strong
+  word 3: bunker/cave/tunnel, kitchen/cook/bread, plane/jet/fuselage/hangar, street/city/manhole/bridge/road, workshop/tools, lab/studio,
+  forest/log cabin/wildfire; weak context word 1: mountain, shelter, rock, car, nail...). A strong winner is passed to the planner as
+  FIXED (the prompt lists only that world) and `lintPlan` fails a plan whose world contradicts it. bl-bunker re-plan (groq): world
+  bunker on the first answer, every beat in the cave (c6/w1-bunker-grid.png; was grass + mountain in c5/bl-bunker-grid.png).
+
 ## PBR variation per world kit (A4 #19, 2026-11-30)
 - `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the
   fallback): bunker = rust / painted steel / galvanized, studio = clean white / matte alu / chrome, hangar = painted steel / galvanized,
