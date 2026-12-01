@@ -17,7 +17,7 @@ before(async () => {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`${BASE}/api/readiness`)).ok) return; } catch { /* not up yet */ } await new Promise(r => setTimeout(r, 300)); }
   throw new Error('server did not start');
 });
-after(() => { child?.kill(); fs.rmSync(JOBS_TMP, {force: true}); fs.rmSync(JOBS_TMP + '.drafts', {force: true}); fs.rmSync(`${ROOT}data/uploads/zz-test.mp4`, {force: true}); });
+after(() => { child?.kill(); fs.rmSync(JOBS_TMP, {force: true}); fs.rmSync(JOBS_TMP + '.drafts', {force: true}); });
 
 test('guard: bad host, foreign origin and non-JSON mutations are rejected', async () => {
   assert.equal((await fetch(`${BASE}/api/queue`)).status, 200);
@@ -48,12 +48,17 @@ test('clip: validation, root restriction, upload and listing', async () => {
   assert.equal((await post({upload: '../x.mp4'})).status, 400);
   const bad = await fetch(`${BASE}/api/clips/upload?name=notes.txt`, {method: 'POST', body: 'x'});
   assert.equal(bad.status, 400);
-  const up = await fetch(`${BASE}/api/clips/upload?name=zz-test.mp4`, {method: 'POST', headers: {'Content-Type': 'video/mp4'}, body: 'not a real video'});
-  assert.equal(up.status, 201);
-  assert.equal((await fetch(`${BASE}/api/clips/upload?name=zz-test.mp4`, {method: 'POST', body: 'again'})).status, 409);
-  const list = await (await fetch(`${BASE}/api/clips`)).json() as {sources: string[]; items: unknown[]};
-  assert.ok(list.sources.includes('zz-test.mp4'));
-  assert.equal((await fetch(`${BASE}/api/clips/../etc/x.mp4`)).status, 404);
+  // flaky before: a fixed name in the shared data/uploads collided with a killed or parallel run (409 instead of 201); per-process name, removed either way
+  const name = `zz-test-${process.pid}.mp4`, file = `${ROOT}data/uploads/${name}`;
+  fs.rmSync(file, {force: true});
+  try {
+    const up = await fetch(`${BASE}/api/clips/upload?name=${name}`, {method: 'POST', headers: {'Content-Type': 'video/mp4'}, body: 'not a real video'});
+    assert.equal(up.status, 201);
+    assert.equal((await fetch(`${BASE}/api/clips/upload?name=${name}`, {method: 'POST', body: 'again'})).status, 409);
+    const list = await (await fetch(`${BASE}/api/clips`)).json() as {sources: string[]; items: unknown[]};
+    assert.ok(list.sources.includes(name));
+    assert.equal((await fetch(`${BASE}/api/clips/../etc/x.mp4`)).status, 404);
+  } finally { fs.rmSync(file, {force: true}); }
 });
 
 test('episode ZIP: export, import under a new id, rejects traversal and duplicates', async () => {
