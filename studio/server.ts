@@ -1120,6 +1120,12 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       // no filmed footage can exist (prehistory, "first person to ...") -> stock straight away, not minutes of failed CC BY discovery
       if ((format === '3d' || format === 'commentary') && !process.env.STUDIO_TEST) {
         const f = await fit3d(topic), was = format === '3d' ? '3D' : 'Commentary';
+        // 3D the catalog cannot build yet: fetch free CC0/CC-BY models for the missing objects first (max 2 min), keep 3D when all arrive
+        if (format === '3d' && !f.ok && f.missing?.length && f.missing.length <= 3) {
+          const {ensureModels} = await import('../src/blender/fetch.js');
+          const got = await Promise.race([ensureModels(f.missing, {log: m => console.log(m)}), new Promise<string[]>(r => setTimeout(() => r([]), 120000))]);
+          if (got.length >= f.missing.length) { f.ok = true; routed = `Fetched free 3D models for: ${f.missing.join(', ')}.`; }
+        }
         if (format === '3d' && f.ok) { /* keep 3D */ } else if (!f.footage) { format = 'short'; routed = `Made as a stock-footage Short instead of ${was}: ${f.why}`; } else if (format === '3d') { format = 'commentary'; routed = `Made as Commentary instead of 3D: ${f.why}`; }
       }
       // 3d stops after the script: the line editor (see / source per line) comes before minutes of Blender, then "Make 3D video" queues make3d

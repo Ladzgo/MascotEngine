@@ -19,7 +19,7 @@ Also list "objects": the 1-4 main physical objects a viewer must SEE for this to
 Answer JSON {"fit3d": true|false, "footage": true|false, "objects": ["..."], "why": "<one short sentence>"}.`;
 
 /** Never blocks a run: an AI error keeps the user's choice (3D). footage false = commentary would find no CC BY clips (cm alcohol 12-01), go to stock. */
-export async function fit3d(topic: string, chat: Chat = llmChat as Chat): Promise<{ok: boolean; footage: boolean; why: string}> {
+export async function fit3d(topic: string, chat: Chat = llmChat as Chat): Promise<{ok: boolean; footage: boolean; why: string; missing?: string[]}> {
   try {
     const j = extractJson(await chat({system: SYSTEM, json: true, model: STAGE_MODELS.check, messages: [{role: 'user', content: `Topic: ${topic}`}]})) as {fit3d?: unknown; footage?: unknown; objects?: unknown; why?: unknown};
     // the model's yes/no is noisy (perfume true one run, false the next; manhole false): decide on the objects instead, deterministically.
@@ -28,6 +28,7 @@ export async function fit3d(topic: string, chat: Chat = llmChat as Chat): Promis
     const objects = Array.isArray(j.objects) ? j.objects.filter((o): o is string => typeof o === 'string') : [];
     // the model also maps objects onto the list ("perfume" -> jar, oil_can): a "no" stands unless the topic itself names a buildable object
     const ok3d = buildable(topic) || (j.fit3d !== false && (!objects.length || objects.every(buildable)));
-    return {ok: ok3d, footage: j.footage !== false, why: typeof j.why === 'string' ? j.why.slice(0, 200) : ''};
+    // missing = objects the catalog lacks: the caller may fetch CC0 models for them (src/blender/fetch.ts) and keep 3D
+    return {ok: ok3d, missing: objects.filter(x => !buildable(x)), footage: j.footage !== false, why: typeof j.why === 'string' ? j.why.slice(0, 200) : ''};
   } catch (e) { return {ok: true, footage: true, why: `format check skipped (${(e as Error).message.slice(0, 80)})`}; }
 }
