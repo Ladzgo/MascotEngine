@@ -4,7 +4,7 @@
 // from the others; the camera flies between them.
 import {z} from 'zod';
 import {catalog, type Asset} from './assets.js';
-import {Spec, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, screenCover, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, locsOf, MIN_CAMERA_RATE, openingAction, project, screenCover, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
@@ -861,8 +861,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           acts.push({id: oid, do: 'rotate', by: [90, 0, 0], at: [0.05, 0.2]}, {id: oid, do: 'move', by, at: [0.2, 0.9]}, {id: oid, do: 'spin', axis: 'y', turns: 2, at: [0.2, 0.9]});
           if (pos[oid]) pos[oid] = [r(pos[oid][0] + by[0]), pos[oid][1], pos[oid][2]]; break;
         }
-        case 'pulse': for (const [u0, u1, s] of [[0.1, 0.3, 1.15], [0.3, 0.5, 1], [0.5, 0.7, 1.15], [0.7, 0.9, 1]] as const) acts.push({id: oid, do: 'scale', to: s, at: [u0, u1]}); break;
-        case 'swell': acts.push({id: oid, do: 'scale', to: 1.15, at: [0.15, 0.7], ease: 'weight'}); break;
+        // scale `to` is absolute: x the prop's own grown scale (bl-bunker 9: pulsing to 1 shrank the giant springs under a building to 30 cm)
+        case 'pulse': for (const [u0, u1, s] of [[0.1, 0.3, 1.15], [0.3, 0.5, 1], [0.5, 0.7, 1.15], [0.7, 0.9, 1]] as const) acts.push({id: oid, do: 'scale', to: r(s * (grow[oid] ?? 1)), at: [u0, u1]}); break;
+        case 'swell': acts.push({id: oid, do: 'scale', to: r(1.15 * (grow[oid] ?? 1)), at: [0.15, 0.7], ease: 'weight'}); break;
         case 'shake': {
           acts.push({id: oid, do: 'shake', amount: r(size * 0.02), at: [0.08, 0.92]});
           objects.push({id: fxId, part: 'shakelines', material: 'paint_white', radius: r(size * 0.7), thickness: r(size * 0.025), loc: [loc[0], loc[1], r(loc[2] + ph / 2)], hidden: true});
@@ -1015,6 +1016,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     else if (fp.kind === 'panel' && !heroOn && (shot === 'close' || shot === 'macro')) {
       const hole = w * 0.12; [fx, fy, w] = shot === 'macro' ? [r(fx + hole), r(fy - hole), r(w * 0.3)] : [fx, fy, r(w * 0.55)];
     }
+    // a cutaway of a building = the cut and what is around / above it (bl-bunker 3: a 10 m building cut square-on filled the frame with its
+    // floor slabs, a striped wall); an opening door = its whole swing round the hinge at x - h / 2 (bl-bunker 11 framed the opening: bare rock)
+    if (shot === 'section' && ['building', 'cabin'].includes(fp.kind) && !heroOn) [w, h] = [r(w * 2.4), r(h * 1.6)];
+    if (fp.kind === 'door' && pb.action === 'open' && !heroOn) [fx, w] = [r(fx - h * 0.4), r(h * 1.8)];
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : world === 'lab' ? Math.min(stageW[fp.set] * 0.45, Math.max(w, h, 0.12) * 3) /* a tabletop: the focus and its neighbours, not the whole 3 m counter (10 cm bottles were dots) */
@@ -1026,6 +1031,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // the set centre whatever the yaw/pitch/orbit (a wide shot at 1.8 W left the cave and made the props dots)
     caps[k] = sets.find(s => s.id === fp.set)?.stage === 'cave' ? r(stageW[fp.set] * 0.7 * 0.45) : Infinity;
     const dist = Math.min(caps[k], world === 'medieval_kitchen' ? Math.min(dist0, half / Math.max(0.05, Math.sin(ya)) / pc, 7.4 / Math.cos(ya) / pc, (3.0 - 0.3) / Math.max(0.05, Math.sin(Math.max(0, f.pitch) * Math.PI / 180))) : dist0);
+    // a camera held in (cave rock, kitchen walls) widens its lens to frame what it could not back off for (bl-bunker 3: a 85 mm cutaway from 12 m)
+    const lens = dist < dist0 * 0.95 ? r(Math.max(18, f.lens * dist / dist0)) : f.lens;
     if (heroOn && pb.hero!.gag === 'shiver') { // scaled to the frame width: thick white ")))" arcs filled a close shot; there the body shake alone carries it
       const view = dist * 20.25 / f.lens, sid = `hero_shiver${k + 1}`, lines = obj(sid)!, body = acts.find(x => x.id === 'hero' && x.do === 'shake');
       if (body) body.amount = r(Math.min(0.05, view * 0.02));
@@ -1067,7 +1074,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : prevFocus && openingAction(acts, beats[k].end - beats[k].start) ? 'cut' : 'glide',
       // a hit frames the hand, the tool and the target; depth of field ~ fstop x size, so small subjects stop down (a 4 cm rivet at f/2:
       // 0.5 mm in focus, every macro a blur)
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: r(f.fstop * Math.min(8, Math.max(1, 0.3 / subj))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens, fstop: r(f.fstop * Math.min(8, Math.max(1, 0.3 / subj))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {}),
         ...(pb.camera ? {push: {drift: 0.3}, pull: {drift: -0.3}, orbit: {orbit: 24}, rise: {rise: 10}}[pb.camera] : {})},
       ...(acts.length ? {actions: acts} : {})});
@@ -1119,19 +1126,20 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     sh.dist = Math.min(sh.dist, caps[n - 1]); // still inside the cave
   }
   // camera grammar (A4.17): never static > 1.5 s - a slow camera over a long line with no prop action gets enough orbit
-  for (const b of out) if (cameraGrammar({beats: [b]}).errors.length) {
+  const locOf = locsOf(objects); // the focus check follows a drop's `move to` from its raised start
+  for (const b of out) if (cameraGrammar({beats: [b], objects}).errors.length) {
     const m = shotMotion(b.shot); b.shot.orbit = r((m.orbit < 0 ? -1 : 1) * (MIN_CAMERA_RATE * (b.end - b.start) - Math.abs(m.rise) - 100 * Math.abs(m.drift) + 0.01));
   }
   // the focus in frame and, on a long lens, big enough (bl-bunker: a gauge close and a pipe macro showed bare floor): aim at the box centre
   // from the distance where it fills the frame like the preset wants; what still fails stays a cameraGrammar error (the lint gate)
   out.forEach((b, k) => {
-    if (!focusErrors(b).length) return;
-    const path = [0, 0.5, 1].map(u => focusAt(b, u)); // a focus that moves in the beat: frame its whole path (start, middle, end)
+    if (!focusErrors(b, locOf).length) return;
+    const path = [0, 0.5, 1].map(u => focusAt(b, u, locOf)); // a focus that moves in the beat: frame its whole path (start, middle, end)
     const a = [0, 1, 2].map(j => Math.min(...path.map(p => p[0][j]))), c = [0, 1, 2].map(j => Math.max(...path.map(p => p[1][j]))), sh = b.shot, lens = sh.lens ?? 35, frac = sh.preset ? FILL[sh.preset].frac : 0.6;
     const ext = Math.max(c[0] - a[0], c[1] - a[1], (c[2] - a[2]) * 9 / 16, 0.01);
     sh.target = [r((a[0] + c[0]) / 2), r((a[1] + c[1]) / 2), r((a[2] + c[2]) / 2)];
     sh.dist = r(Math.min(caps[k], ext * lens / (20.25 * Math.min(frac, 1))));
-    for (const p of [35, 60]) if (focusErrors(b).length && (sh.pitch ?? 10) < p) sh.pitch = p; // a flat sheet seen edge-on: look down onto it
+    for (const p of [35, 60]) if (focusErrors(b, locOf).length && (sh.pitch ?? 10) < p) sh.pitch = p; // a flat sheet seen edge-on: look down onto it
   });
   // hero-object framing (user): the subject fills >= HERO_FILL of the frame height over the whole beat; the camera moves in along its ray and the
   // aim point slides towards the focus by the same ratio, so the focus keeps its place in the frame (bl-window: the airliner a sliver in the hangar)
@@ -1142,10 +1150,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (sh.preset === 'wide' && Math.max(b.focus![1][0] - b.focus![0][0], b.focus![1][1] - b.focus![0][1]) < stageW[fp.set] * 0.25) return;
     const fc = [0, 1, 2].map(j => (b.focus![0][j] + b.focus![1][j]) / 2), [lo, hi] = b.focus!, flat = hi[2] - lo[2] <= 0.1 * Math.max(hi[0] - lo[0], hi[1] - lo[1]);
     // its height on screen = the vertical through its centre (the box's 38 m depth made a 12 m tall airliner count as 21 % at 9 %); a flat thing: its whole box
-    const tall = (u: number) => { const [a, c] = focusAt(b, u), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], p = project(sh, [m[0], m[1], a[2]], u), q = project(sh, [m[0], m[1], c[2]], u), cl = (v: number) => Math.max(-1, Math.min(1, v)); return p && q ? Math.abs(cl(p[1]) - cl(q[1])) / 2 : 0; };
-    const hAt = () => Math.min(...[0, 0.5, 1].map(u => flat || sh.preset === 'overhead' ? screenCover(sh, focusAt(b, u), u).h : tall(u)));
+    const tall = (u: number) => { const [a, c] = focusAt(b, u, locOf), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], p = project(sh, [m[0], m[1], a[2]], u), q = project(sh, [m[0], m[1], c[2]], u), cl = (v: number) => Math.max(-1, Math.min(1, v)); return p && q ? Math.abs(cl(p[1]) - cl(q[1])) / 2 : 0; };
+    const hAt = () => Math.min(...[0, 0.5, 1].map(u => flat || sh.preset === 'overhead' ? screenCover(sh, focusAt(b, u, locOf), u).h : tall(u)));
     // ... but never so close that a long thing leaves the frame sideways (bl-window: the wide on the 38 m airliner cut its tail off)
-    const sides = () => [0, 0.5, 1].every(u => { const [a, c] = focusAt(b, u); return [0, 1, 2, 3, 4, 5, 6, 7].every(n => { const p = project(sh, [n & 1 ? c[0] : a[0], n & 2 ? c[1] : a[1], n & 4 ? c[2] : a[2]], u); return !p || Math.abs(p[0]) <= 1; }); });
+    const sides = () => [0, 0.5, 1].every(u => { const [a, c] = focusAt(b, u, locOf); return [0, 1, 2, 3, 4, 5, 6, 7].every(n => { const p = project(sh, [n & 1 ? c[0] : a[0], n & 2 ? c[1] : a[1], n & 4 ? c[2] : a[2]], u); return !p || Math.abs(p[0]) <= 1; }); });
     const fitAtStart = sh.preset === 'wide' && sides(); // a medium may crop a long thing (the airliner's nose section), a wide shows all of it
     for (let t = 0, h = hAt(), q = 0; t < 8 && h < min; t++, h = hAt()) {
       q = q && q < 1 ? (1 + q) / 2 : Math.max(0.3, h / min * 0.97); // after a step that cut the sides: half that step
@@ -1198,7 +1206,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (!blocked()) return;
     const yaw0 = sh.yaw ?? 0, pitch0 = sh.pitch ?? 10;
     const tries = sh.preset === 'section' ? [0, 25, 45].map(p => [0, p]) : [0, 30, 50].flatMap(p => [40, -40, 80, -80, 130, -130, 180].map(y => [y, p]));
-    for (const [dy, dp] of tries) { sh.yaw = r(yaw0 + dy); sh.pitch = r(Math.max(pitch0, pitch0 + dp)); if (!blocked() && !focusErrors(b).length) return; }
+    for (const [dy, dp] of tries) { sh.yaw = r(yaw0 + dy); sh.pitch = r(Math.max(pitch0, pitch0 + dp)); if (!blocked() && !focusErrors(b, locOf).length) return; }
     sh.yaw = yaw0; sh.pitch = pitch0; // nothing clear: the frame would show the blocker, not the line's subject - an error the planner fixes
     const by = blocked();
     if (by && by !== 'a hand, worker or the hero') throw new Error(`line ${k + 1}: ${fid} is hidden inside / behind ${by} from every camera angle: place them apart (another base or the row)`);

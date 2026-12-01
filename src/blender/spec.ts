@@ -158,12 +158,18 @@ export function screenCover(shot: z.infer<typeof Shot>, [a, b]: Box, u = 0): {co
 /** a close / macro / section shot (lens >= 85 mm) must fill at least this much of the frame with its focus (bl-bunker: a gauge close aimed
  *  0.75 m under the dial showed bare floor) */
 export const MIN_CLOSE_COVER = 0.05;
-/** the focus box at beat progress u: shifted by the `move by` actions of focus_id (linear in each action's window, easing ignored) */
-export function focusAt(b: Pick<z.infer<typeof SpecBeat>, 'focus' | 'focus_id' | 'actions'>, u: number): Box {
+/** an object's spec loc by id (focusAt follows `move to` with it) */
+export type LocOf = (id: string) => readonly number[] | undefined;
+export const locsOf = (objects?: readonly {id: string; loc?: readonly number[]}[]): LocOf | undefined => objects && (id => objects.find(o => o.id === id)?.loc);
+/** the focus box at beat progress u: shifted by the `move by` actions of focus_id and by its `move to` ones (linear in each action's window,
+ *  easing ignored). A `move to` lands the object on its box (compilePlan's drop: it starts at its raised spec loc), so the box is offset by
+ *  (loc - to) until the move ends; without locOf it is not followed. */
+export function focusAt(b: Pick<z.infer<typeof SpecBeat>, 'focus' | 'focus_id' | 'actions'>, u: number, locOf?: LocOf): Box {
   const d = [0, 0, 0];
-  for (const a of b.actions ?? []) if (a.id === b.focus_id && a.do === 'move' && a.by) { // shortcut: `move to` (absolute) is not followed, needs the object's loc
+  for (const a of b.actions ?? []) if (a.id === b.focus_id && a.do === 'move') {
     const [t0, t1] = a.at ?? [0, 1], t = t1 > t0 ? Math.max(0, Math.min(1, (u - t0) / (t1 - t0))) : +(u >= t0);
-    a.by.forEach((v, j) => { d[j] += v * t; });
+    if (a.by) a.by.forEach((v, j) => { d[j] += v * t; });
+    else if (Array.isArray(a.to) && locOf?.(a.id)) { const loc = locOf(a.id)!; (a.to as number[]).forEach((v, j) => { d[j] += (loc[j] - v) * (1 - t); }); }
   }
   const [lo, hi] = b.focus!;
   return [lo.map((v, j) => v + d[j]) as Box[0], hi.map((v, j) => v + d[j]) as Box[1]];
@@ -171,11 +177,11 @@ export function focusAt(b: Pick<z.infer<typeof SpecBeat>, 'focus' | 'focus_id' |
 const AT = ['the start', 'the middle', 'the end'];
 /** framing problems of one beat with a focus box: its centre leaves the frame, or a long-lens shot shows too little of it - at the start,
  *  middle and end (bl-bunker 6: a lifted building flew out of a medium shot between two framed ends) */
-export function focusErrors(b: Pick<z.infer<typeof SpecBeat>, 'shot' | 'focus' | 'focus_id' | 'actions'>): string[] {
+export function focusErrors(b: Pick<z.infer<typeof SpecBeat>, 'shot' | 'focus' | 'focus_id' | 'actions'>, locOf?: LocOf): string[] {
   if (!b.focus) return [];
   const long = (b.shot.lens ?? (b.shot.preset ? PRESET_VIEW[b.shot.preset].lens : 35)) >= 85;
   return [0, 0.5, 1].flatMap((u, k) => {
-    const c = screenCover(b.shot, focusAt(b, u), u);
+    const c = screenCover(b.shot, focusAt(b, u, locOf), u);
     return !c.in ? [`focus outside the frame at ${AT[k]}`] : long && c.cover < MIN_CLOSE_COVER ? [`focus fills ${(c.cover * 100).toFixed(1)} % of the frame at ${AT[k]} (close/macro needs ${MIN_CLOSE_COVER * 100} %)`] : [];
   });
 }
@@ -273,8 +279,8 @@ export const openingAction = (actions: z.infer<typeof SpecAction>[] = [], dur: n
   actions.find(a => MOTION_ACTIONS.has(a.do) && a.do !== 'play' && (a.at ?? [0.15, 0.85])[0] * dur < 0.45);
 /** Camera grammar at spec level (ROADMAP A4.17). errors: a beat that stays static for more than 1.5 s (camera under MIN_CAMERA_RATE, no intro,
  *  and a gap that no moving prop action covers). warnings: a beat that starts on a prop action (openingAction) but glides in: cut on the action. */
-export function cameraGrammar(s: Pick<Spec, 'beats'>): {errors: string[]; warnings: string[]} {
-  const errors: string[] = [], warnings: string[] = [];
+export function cameraGrammar(s: Pick<Spec, 'beats'> & {objects?: Spec['objects']}): {errors: string[]; warnings: string[]} {
+  const errors: string[] = [], warnings: string[] = [], locOf = locsOf(s.objects);
   s.beats.forEach((b, i) => {
     const dur = b.end - b.start, acts = (b.actions ?? []).filter(a => MOTION_ACTIONS.has(a.do));
     if (!b.intro && cameraRate(b.shot, dur) < MIN_CAMERA_RATE) {
@@ -284,7 +290,7 @@ export function cameraGrammar(s: Pick<Spec, 'beats'>): {errors: string[]; warnin
       gap = Math.max(gap, dur - t);
       if (gap > 1.5) errors.push(`beat ${i + 1}: static for ${gap.toFixed(1)} s (camera ${cameraRate(b.shot, dur).toFixed(1)} deg/s, no prop action): add a move, push, orbit or prop action`);
     }
-    for (const e of focusErrors(b)) errors.push(`beat ${i + 1}: ${e}: move the camera to the focus`);
+    for (const e of focusErrors(b, locOf)) errors.push(`beat ${i + 1}: ${e}: move the camera to the focus`);
     const first = openingAction(b.actions, dur);
     if (i > 0 && first && (b.move ?? 'glide') === 'glide') warnings.push(`beat ${i + 1}: starts on a prop action (${first.id} ${first.do}) but glides in: cut on the action`);
   });

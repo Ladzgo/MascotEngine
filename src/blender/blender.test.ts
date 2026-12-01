@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusErrors, framingRepeats, project, screenCover} from './spec.js';
+import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, project, screenCover} from './spec.js';
 import {compilePlan, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, rayHitsBox, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
@@ -450,6 +450,14 @@ test('blender: regression 12-01 vs the hand-made bl-window - hangar skin panels 
   assert.equal(s.objects.find(o => o.id === 'window')!.material, 'paint_white');
   const width = (k: number) => s.beats[k].focus![1][0] - s.beats[k].focus![0][0];
   assert.ok(width(0) < PROPS.panel.w * 0.6 && width(1) < PROPS.panel.w * 0.35, 'framed on the hole, not the whole panel');
+});
+
+test('blender: focusAt follows a drop (`move to` from the raised spec loc onto the box) when it knows the locs', () => {
+  const b = {focus: [[0, 0, 0], [1, 1, 1]] as [[number, number, number], [number, number, number]], focus_id: 'n', actions: [{id: 'n', do: 'move' as const, to: [0, 0, 0] as [number, number, number], at: [0.1, 0.4] as [number, number]}]};
+  const locOf = (id: string) => id === 'n' ? [0, 0, 3] : undefined;
+  assert.equal(focusAt(b, 0, locOf)[0][2], 3); // starts 3 m up
+  assert.equal(focusAt(b, 1, locOf)[0][2], 0); // lands on its box
+  assert.equal(focusAt(b, 0)[0][2], 0); // without locs: not followed
 });
 
 test('blender: set dressing - kit models behind the planned props, inside the set, overlapping nothing; none in the studio or a comedy plan', () => {
