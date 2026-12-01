@@ -48,6 +48,9 @@ export const PROPS = {
   ammo_box: {w: 0.26, h: 0.18, mat: 'painted_steel', asset: 'ammo_box'}, generator: {w: 0.82, h: 0.58, mat: 'painted_steel', asset: 'generator'}, jerrycan: {w: 0.34, h: 0.32, mat: 'rubber', asset: 'jerrycan'},
   multimeter: {w: 0.22, h: 0.28, mat: 'dark_metal', asset: 'multimeter'}, circuit_board: {w: 0.4, h: 0.08, mat: 'dark_metal', asset: 'circuit_board'},
   bulb: {w: 0.06, h: 0.1, mat: 'chrome', asset: 'bulb'}, pocket_watch: {w: 0.06, h: 0.076, mat: 'brass', asset: 'pocket_watch'},
+  // a key object with its key detail (s3-coins: the reeded edge was never on screen, only a stack): one coin, reeded edge, a clipped one
+  // (id with clip/shav/smooth/bitten) has a shaved smooth sector; a metal file (the hatchet stood in for it)
+  coin: {w: 0.04, h: 0.04, mat: 'chrome'}, file: {w: 0.03, h: 0.3, mat: 'steel', tool: true},
   // world lab (perfume, chemistry, cosmetics): procedural glass parts (build.py; color = the liquid) and CC0 Poly Haven models
   perfume: {w: 0.09, h: 0.15, mat: 'glass'}, beaker: {w: 0.1, h: 0.14, mat: 'glass'}, dropper: {w: 0.02, h: 0.09, mat: 'glass'} /* a 9 cm pipette: at 13 cm it out-sized the bottle */,
   chemistry_set: {w: 1.08, h: 0.43, mat: 'glass', asset: 'chemistry_set'}, bunsen_burner: {w: 0.14, h: 0.17, mat: 'brass', asset: 'bunsen_burner'},
@@ -59,10 +62,10 @@ const PRIMITIVES = new Set(['box', 'cylinder', 'sphere', 'sheet', 'panel', 'asse
  *  kit = the only prop kinds the planner may use in that world. Comedy plans (hero) are exempt: they jump locations by design. */
 export const WORLDS = {
   medieval_kitchen: {stage: 'kitchen', about: 'a medieval stone kitchen with a hearth, a market corner and a long hall table: food, spices, trade, coins, books',
-    kit: ['meat', 'ham', 'bread', 'coins', 'pile', 'sack', 'jar', 'map', 'balance', 'book', 'fire', 'pot', 'table', 'long_table', 'crate', 'goblet', 'candle', 'candelabra', 'lantern',
+    kit: ['meat', 'ham', 'bread', 'coins', 'coin', 'file', 'pile', 'sack', 'jar', 'map', 'balance', 'book', 'fire', 'pot', 'table', 'long_table', 'crate', 'goblet', 'candle', 'candelabra', 'lantern',
       'chest', 'cask', 'basket', 'bowl', 'plate', 'board', 'jug', 'bucket', 'stool', 'apple', 'onion', 'ship', 'books', 'pomegranate', 'spinning_wheel', 'hatchet', 'ceramic_pot']},
   workshop: {stage: 'workshop', about: 'a wooden workbench: small mechanical parts and hand tools',
-    kit: ['nail', 'screw', 'nut', 'rivet', 'hammer', 'torch', 'rivet_gun', 'wrench', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'drawer', 'arrow', 'barrel', 'beam', 'gauge', 'crate', 'smoke', 'vice', 'hand_plane', 'saw', 'oil_can', 'hand_drill']},
+    kit: ['nail', 'screw', 'nut', 'rivet', 'hammer', 'torch', 'rivet_gun', 'wrench', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'drawer', 'arrow', 'barrel', 'beam', 'gauge', 'crate', 'smoke', 'vice', 'hand_plane', 'saw', 'oil_can', 'hand_drill', 'coin', 'file']},
   hangar: {stage: 'hangar', about: 'an aircraft hangar: airliners, skin panels, rivets, tools',
     kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring', 'welder', 'tool_cart', 'gas_tank', 'hand_truck', 'ladder']},
   street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
@@ -77,7 +80,7 @@ export const WORLDS = {
     kit: ['perfume', 'beaker', 'dropper', 'jar', 'chemistry_set', 'bunsen_burner', 'microscope', 'magnifier', 'lemon', 'vase', 'bust', 'apple', 'pomegranate',
       'bowl', 'book', 'books', 'candle', 'pocket_watch', 'bulb', 'arrow']},
   studio: {stage: 'studio', about: 'a product-shot set (coloured sweep, white display plinth): technical parts and gadgets',
-    kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch']},
+    kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch', 'coin']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
 /** topic words -> world, deterministic first (2026-12-01: the planner put the Cheyenne Mountain bunker on grass in world mountain).
@@ -125,7 +128,8 @@ export const LOOK: Partial<Record<World, {look?: string; reflect?: string; refle
 };
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
 const NOUNS: Partial<Record<string, RegExp>> = {
-  meat: /\bmeat\b|\bcuts?\b|\bsteak|\bbeef\b|\bpork\b/, ham: /\bham\b|\bhams\b/, bread: /\bbread\b|\bloaf|\bloaves/, coins: /\bcoins?\b|\bmoney\b|\bgold\b|\bsilver\b/,
+  meat: /\bmeat\b|\bcuts?\b|\bsteak|\bbeef\b|\bpork\b/, ham: /\bham\b|\bhams\b/, bread: /\bbread\b|\bloaf|\bloaves/, coins: /\bcoins\b|\bmoney\b|\bgold\b/, coin: /\bcoin\b|\bcoin's\b|\bdollar\b|\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b/,
+  file: /\bfiles?\b|\bfiling\b|\brasps?\b|\bscrap(e|es|ed|ing)\b|\bshav(e|es|ed|ing)\b/,
   pile: /\bpeppercorns?\b|\bsalt\b|\bcloves?\b|\bcinnamon\b|\bspices?\b/, sack: /\bsacks?\b|\bbags?\b/, jar: /\bjars?\b|\bspices?\b/, map: /\bmaps?\b|\broute\b/,
   balance: /\bscales?\b|\bbalance\b|\bweighs?\b/, book: /\bbooks?\b/, books: /\bbooks\b|\blibrary\b/, fire: /\bfire\b|\bhearth\b|\bflames?\b|\bsmok/, pot: /\bpots?\b|\bcauldron/,
   long_table: /\bbanquet|\blong table|\bfeast/, table: /\btables?\b/, goblet: /\bgoblets?\b|\bcups?\b|\bwine\b/, candle: /\bcandles?\b/, chest: /\bchests?\b|\bspice box|\bbox\b/,
@@ -401,6 +405,17 @@ function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beat
   return {...b, action, hero: {...b.hero, pose: b.hero.pose === 'idle' ? firstVerb(VERB_POSES, text) ?? 'idle' : b.hero.pose, gag: b.hero.gag ?? firstVerb(VERB_GAGS, text)}};
 }
 
+/** key detail words per kind (repairPlan / lintPlan): a line using them is about that detail and must show it up close */
+export const DETAIL: Partial<Record<PropKind, RegExp>> = {coin: /\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b|\bgrooves?\b|\bpattern\b|\bsmooth spot\b/};
+/** words that the detail is damaged (show the damaged variant: a clipped coin) and the prop ids that are that variant */
+const DAMAGE = /\bsmooth\b|\bmissing\b|\bdestroyed\b|\bshaved\b|\bbitten\b|\bclipped\b|\bworn\b/, DAMAGED = /clip|shav|smooth|bitten|cut/;
+/** where a prop a repair adds stands: a small one on the set's table / workbench prop when there is one (s3-coins: the added coins stood on
+ *  the flagstones under the table), else in the row */
+const restOn = (props: Plan['props'], set: string, k: PropKind): {place?: string} => {
+  const t = PROPS[k].h < 0.4 ? props.find(p => p.set === set && ['table', 'long_table', 'board', 'crate'].includes(p.kind) && !p.place) : undefined;
+  return t ? {place: `on:${t.id}`} : {};
+};
+const lineOf = (l?: {text?: string; see?: string}) => `${l?.text ?? ''} ${l?.see ?? ''}`.toLowerCase();
 /** a line where nothing moves on screen: no prop action (nor one from its verb), no also action, no hero, no worker, no camera move */
 export const staticBeat = (b: Plan['beats'][number], l?: {text?: string; see?: string}) =>
   !b.camera && !b.hero && b.actor !== 'person' && ['none', 'still'].includes(withVerbs(b, l?.text ?? '', l?.see).action) && !(b.also ?? []).some(x => !['none', 'still'].includes(x.action));
@@ -430,7 +445,7 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
   // a line about a person (MUST SHOW "a worker", "he", "they"; narration "he", "people") shows one: the hero, else a worker on the set;
   // a close/macro would crop him out, so it opens to a shot its neighbours do not use (2nd top re-plan error: "MUST SHOW names person")
   const kit = plan.world ? WORLDS[plan.world].kit as readonly string[] : [], kind = new Map(props.map(p => [p.id, p.kind as string]));
-  const beats = plan.beats.map(b => ({...b}));
+  const beats = plan.beats.map(b => ({...b})), replaced = new Set<string>(); // replaced = props a repair took a line away from
   if (plan.hero || kit.includes('person')) beats.forEach((b, k) => {
     const l = lines[b.i - 1], ids = [b.focus, b.target, ...(b.also ?? []).map(x => x.id)];
     if (!l || !(noun('person').test((l.see ?? '').toLowerCase()) || PERSON_WORDS.test((l.text ?? '').toLowerCase()))) return;
@@ -449,10 +464,15 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
       return [...ids.map(i => kind.get(i)!), ...linked, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
     };
     const named = mustShow(lines[b.i - 1]?.see, kitAll), home = props.find(p => p.id === b.focus)?.set ?? props[0]?.set;
-    if (named.length && !shot().some(k => named.includes(k)) && home) {
+    // a line that names a tool and strikes with something else (s3-coins: a hatchet as the file) gets the named tool, never a stand-in
+    const tool = b.action === 'hit' ? named.find(k => 'tool' in PROPS[k as PropKind]) : undefined;
+    if (tool && kind.get(b.focus) !== tool && home) {
+      const t = props.find(q => q.kind === tool) ?? (() => { const q = {id: props.some(x => x.id === tool) ? `${tool}_tool` : tool, kind: tool as PropKind, set: home}; props.push(q); kind.set(q.id, tool); return q; })();
+      replaced.add(b.focus); b.focus = t.id; b.actor ??= 'hand';
+    } else if (named.length && !shot().some(k => named.includes(k)) && home) {
       let p = props.find(q => named.includes(q.kind));
-      if (!p) { p = {id: `${named[0]}_auto${b.i}`, kind: named[0] as PropKind, set: home}; props.push(p); kind.set(p.id, p.kind); }
-      b.focus = p.id;
+      if (!p) { p = {id: `${named[0]}_auto${b.i}`, kind: named[0] as PropKind, set: home, ...restOn(props, home, named[0] as PropKind)}; props.push(p); kind.set(p.id, p.kind); }
+      replaced.add(b.focus); b.focus = p.id;
     }
     const ks = shot();
     if (ks.length && !ks.some(real) && !b.hero && b.actor !== 'person') {
@@ -470,11 +490,38 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
     const person = !!b.hero || b.actor === 'person';
     b.shot = [...NEAR_SHOT[b.shot], ...SHOTS].find(s => s !== 'section' && s !== beats[k - 1].shot && s !== beats[k + 1]?.shot && !(person && ['close', 'macro'].includes(s))) ?? b.shot;
   });
+  // key detail (s3-coins: the reeded edge, the point of the video, was never on screen - only a stack): a line about a kind's key detail looks
+  // at that prop (added when the plan has none) in macro / close; damage words show its damaged variant (a clipped coin beside it). A tool
+  // line keeps its tool and strikes the detail prop instead.
+  if (!plan.hero) for (const [k, re] of Object.entries(DETAIL) as [PropKind, RegExp][]) {
+    const hits = kitAll.includes(k) ? beats.filter(b => re.test(lineOf(lines[b.i - 1]))) : [];
+    if (!hits.length) continue;
+    const add = (id: string) => {
+      const set = props.find(p => p.kind === k)?.set ?? props.find(p => p.id === hits[0].focus)?.set ?? props[0].set;
+      const q = {id: props.some(p => p.id === id) ? `${id}_${k}` : id, kind: k, set, ...restOn(props, set, k)}; props.push(q); kind.set(q.id, k); return q;
+    };
+    const whole = props.find(p => p.kind === k && !DAMAGED.test(p.id)) ?? add(k);
+    let hurt = props.find(p => p.kind === k && DAMAGED.test(p.id));
+    for (const b of hits) {
+      const p = DAMAGE.test(lineOf(lines[b.i - 1])) ? (hurt ??= add(`${k}_clipped`)) : whole;
+      if (b.action === 'hit' && 'tool' in PROPS[(kind.get(b.focus) ?? 'box') as PropKind]) { b.target = p.id; continue; }
+      b.focus = p.id; b.also = b.also?.filter(x => x.id !== p.id);
+    }
+    for (const b of hits) if (b.focus === whole.id || b.focus === hurt?.id) { const prev = beats[beats.indexOf(b) - 1]; b.shot = prev?.shot === 'macro' ? 'close' : 'macro'; }
+  }
+  // exposure guard: an overhead on a metal prop in a dark interior mirrors the black ceiling (s3-coins 4: the gold stack as black blobs): medium
+  if (plan.world === 'medieval_kitchen' || plan.world === 'bunker') beats.forEach((b, k) => {
+    if (b.shot === 'overhead' && ['gold', 'brass', 'chrome', 'steel', 'copper'].includes(PROPS[(kind.get(b.focus) ?? 'box') as PropKind].mat))
+      b.shot = (['medium', 'dutch', 'low'] as const).find(s => beats[k - 1]?.shot !== s && beats[k + 1]?.shot !== s)!;
+  });
   // every line moves (s3-parfume's vision check: "static shot ... no movement"): a line where nothing moves gets a camera move
   beats.forEach((b, k) => { if (staticBeat(b, lines[b.i - 1])) b.camera = CAMERA_MOVE[b.shot].find(m => m !== beats[k - 1]?.camera)!; });
   // every set holds the focus of a line: a set no line looks at is dropped with its props (compilePlan never built it anyway)
   const focused = new Set(beats.map(b => kind.has(beatProp(b)) ? props.find(p => p.id === beatProp(b))!.set : ''));
-  const kept = props.filter(p => focused.has(p.set)), keep = kept.length ? kept : props; // no valid focus at all: the lint says so
+  // a stand-in a repair replaced (the hatchet once the file came) is in no line: it goes, unless something stands on / in / under it
+  const used = new Set(beats.flatMap(b => [b.focus, b.target, b.hero?.near, ...(b.also ?? []).map(x => x.id)]));
+  for (let n = 0; n !== used.size; ) { n = used.size; for (const p of props) { const base = p.place?.match(/^(?:on|in|under):(.+)$/)?.[1]; if (used.has(p.id) && base) used.add(base); } }
+  const kept = props.filter(p => focused.has(p.set) && (used.has(p.id) || !replaced.has(p.id))), keep = kept.length ? kept : props; // no valid focus at all: the lint says so
   return {...plan, props: keep, beats, sets: plan.sets.filter(s => keep.some(p => p.set === s.id))};
 }
 
@@ -530,6 +577,8 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
     if (b.focus === 'hero' && !b.hero) err.push(`line ${b.i}: focus "hero" needs "hero": {pose, near}`);
     else if (!set.has(beatProp(b))) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
     if (['hit', 'swap'].includes(b.action) && !(b.target && set.get(b.target) === set.get(b.focus))) err.push(`line ${b.i}: ${b.action} needs "target", a prop of the same set`);
+    for (const [k, re] of Object.entries(DETAIL) as [string, RegExp][]) if (!plan.hero && plan.world && (WORLDS[plan.world].kit as readonly string[]).includes(k) && re.test(lineOf(lines[b.i - 1]))
+      && set.get(b.focus) !== undefined && plan.props.find(p => p.id === (b.action === 'hit' ? b.target : b.focus))?.kind !== k) err.push(`line ${b.i}: it is about the ${k}'s ${lineOf(lines[b.i - 1]).match(re)![0]}: focus a ${k} (macro / close), not ${plan.props.find(p => p.id === b.focus)?.kind}`);
     if (staticBeat(b, lines[b.i - 1])) err.push(`line ${b.i}: nothing moves (action ${b.action}, no also action): give the focus an action or "camera": push / pull / orbit / rise`);
   }
   // variety rule (user): every line a different shot, gags don't repeat; the place stays (one world): the camera changes, not the set
@@ -758,6 +807,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         color: p.color ?? (/salt/.test(p.id) ? [0.92, 0.92, 0.9] : /cinnamon|clove|nutmeg/.test(p.id) ? [0.42, 0.2, 0.09] : /saffron/.test(p.id) ? [0.85, 0.3, 0.05] : [0.06, 0.045, 0.03])}); break;
       case 'sack': objects.push({...base, part: 'sack', material: 'burlap', radius: w / 2, length: h, ...(/pepper|spice|corn/.test(p.id) ? {fill: [0.06, 0.045, 0.03] as V3} : /salt|flour|grain/.test(p.id) ? {fill: [0.9, 0.88, 0.82] as V3} : {})}); break;
       case 'jar': objects.push({...base, part: 'jar', material: 'terracotta', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
+      // a coin stands on its edge, turned so its face and its reeded rim both show (lying flat the rim was a 3 mm line)
+      case 'coin': objects.push({...base, part: 'coin', material: (materials.includes(p.material ?? '') ? p.material : /gold/.test(p.id) ? 'gold' : 'aluminium') as SpecObject['material'], radius: w / 2, length: r(w * 0.11), count: 90, // brushed silver: a chrome mirror blew out white
+        ...(/clip|shav|smooth|bitten|cut/.test(p.id) ? {clip: true} : {}), loc: at(w / 2), rot: [90, 0, 55]}); break;
+      case 'file': objects.push({...base, part: 'file', radius: w / 2, length: h, loc: at(w * 0.3), rot: [0, 90, 0]}); break; // lies on the table
       case 'perfume': case 'beaker': objects.push({...base, part: p.kind, material: 'glass', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'dropper': objects.push({...base, part: 'dropper', material: 'glass', radius: r(w / 3), length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'map': objects.push({...base, part: 'map', material: 'parchment', size: [w, r(w * 0.68)]}); break;
@@ -780,6 +833,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       let placed = 0;
       for (let j = 0; j < kinds.length && placed < 2; j++) {
         const k = kinds[(hsh + j) % kinds.length], {w, h} = PROPS[k], side = (hsh + placed) % 2 ? 1 : -1;
+        if (h > Math.max(pw, PROPS[p.kind].h) * 5) continue; // to scale: a 22 cm candle behind a 4 cm coin read as a black stick across its macro
         const x = px + side * (placed ? pw * 0.3 + w * 0.6 : pw * 0.15), y = py + dpy + w * (placed ? 1.4 : 0.6) + 0.05;
         const b: [number, number, number, number] = [x - w * 0.55, x + w * 0.55, y - w * 0.55, y + w * 0.55];
         if (b[3] > back || taken.some(t => b[0] < t[1] && b[1] > t[0] && b[2] < t[3] && b[3] > t[2])) continue;
@@ -812,6 +866,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const out: SpecBeat[] = [], refs: Set<string>[] = [], caps: number[] = [], heroPts: V3[][] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '', prevShot = '';
   const hotOf: Record<string, string[]> = {}; // live stress hot spots per sheet / panel (a later 'cool' fades them)
+  const struck = new Set<string>(); // tools a hit lifted above their target: they float there, so they are on screen only in their lines
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
     const pb = withVerbs(plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)], beats[k].text, beats[k].see);
@@ -824,7 +879,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const acts: NonNullable<SpecBeat['actions']> = [];
     const add = (oid: string, a: Action, tgt?: string) => {
       if (['appear', 'grow'].includes(a) && seen.has(oid) && !off.has(oid)) a = 'pulse';
-      if (a === 'glow' && byId.get(oid) && 'asset' in PROPS[byId.get(oid)!.kind]) a = 'pulse'; // a model keeps its own textures (build.py cannot heat them): it throbs instead // already on screen: it swells, not pops out of nothing again (bl-window's plane re-grew 3x)
+      if (a === 'glow' && byId.get(oid) && 'asset' in PROPS[byId.get(oid)!.kind]) a = 'pulse';
+      if (a === 'crack' && byId.get(oid)?.kind === 'coin') a = 'spin'; // a crack bar lay across the top of a standing coin like a floating stick (s3-coins 8-11); its damage is the clipped variant // a model keeps its own textures (build.py cannot heat them): it throbs instead // already on screen: it swells, not pops out of nothing again (bl-window's plane re-grew 3x)
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
       off.delete(oid);
       if (['vanish', 'hide'].includes(a)) off.add(oid);
@@ -856,7 +912,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
             });
             break;
           }
-          acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
+          acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 2, at: [0.1, 0.5]}); break; // 6 blew the coins out white (s3-coins 8)
         }
         case 'cool': if (hotOf[oid]?.length) { for (const hid of hotOf[oid].splice(0)) acts.push({id: hid, do: 'vanish', at: [0.15, 0.6]}, {id: hid, do: 'hide', at: [0.6, 0.62]}); break; }
           acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
@@ -881,7 +937,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'sparks': case 'hit': {
           if (a === 'hit' && tgt && byId.has(tgt) && op && 'tool' in PROPS[op.kind] && pb.actor !== 'person') {  // tool lies above the target and strikes it twice
             const tp = pos[tgt], tt = top(tgt), L = PROPS[op.kind].h, rr = L / 24;
-            const o2 = obj(oid)!; o2.rot = [0, 90, 0]; o2.loc = [r(tp[0] - L - rr * 0.2), tp[1], r(tt + rr * 4.4 + rr * 0.3)];
+            const o2 = obj(oid)!; struck.add(oid); o2.rot = [0, 90, 0]; o2.loc =[r(tp[0] - L - rr * 0.2), tp[1], r(tt + rr * 4.4 + rr * 0.3)];
             for (const [u0, u1, deg] of [[0.1, 0.3, 60], [0.3, 0.4, 90], [0.5, 0.7, 60], [0.7, 0.8, 90]] as const) acts.push({id: oid, do: 'rotate', to: [0, deg, 0], at: [u0, u1]});
             if (byId.get(tgt)!.kind === 'nail') acts.push({id: tgt, do: 'move', by: [0, 0, r(-P(tgt).h * 0.15)], at: [0.4, 0.8]}); // the head stays proud (sunk flush, the next macro had nothing to show)
           }
@@ -1029,6 +1085,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // floor slabs, a striped wall); an opening door = its whole swing round the hinge at x - h / 2 (bl-bunker 11 framed the opening: bare rock)
     if (shot === 'section' && ['building', 'cabin'].includes(fp.kind) && !heroOn) [w, h] = [r(w * 2.4), r(h * 1.6)];
     if (fp.kind === 'door' && pb.action === 'open' && !heroOn) [fx, w] = [r(fx - h * 0.4), r(h * 1.8)];
+    if (fp.kind === 'coin' && shot === 'macro' && !heroOn) [fz, h, w] = [r(fz + h * 0.5), r(h * 0.5), r(w * 0.6)]; // a coin macro = its upper rim: the reeded edge
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : world === 'lab' ? Math.min(stageW[fp.set] * 0.45, Math.max(w, h, 0.12) * 3) /* a tabletop: the focus and its neighbours, not the whole 3 m counter (10 cm bottles were dots) */
@@ -1108,6 +1165,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     for (let k = 1; k < out.length; k++) if (on[k] !== on[k - 1] && !out[k].actions?.some(a => a.id === oid && ['show', 'hide'].includes(a.do) && a.at![0] < 0.2)) (out[k].actions ??= []).unshift({id: oid, do: on[k] ? 'show' : 'hide', at: [0, 0.01]});
   };
   for (const t of new Set(objects.filter(x => x.holds).map(x => x.holds!))) visibleIn(t, toolOn(t));
+  // no prop floats doing nothing (s3-coins 18-21 s: the struck hatchet hung above the coins for several lines): a struck tool without a hand
+  // shows only in the lines that use it
+  for (const t of struck) if (!objects.some(x => x.holds === t)) visibleIn(t, toolOn(t));
   // a crack stays while its prop is on screen, then goes: left on the sheet it lay as a black log in front of the next macros (bl-rivet 7, 9, 10)
   for (const x of objects.filter(o => o.part === 'crack' && /_fx\d+$/.test(o.id))) {
     const k = Number(x.id.match(/_fx(\d+)$/)![1]) - 1, pid = x.id.replace(/_fx\d+$/, ''), j = out.findIndex((_, i) => i > k && !refs[i].has(pid));
@@ -1164,11 +1224,13 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // ... but never so close that a long thing leaves the frame sideways (bl-window: the wide on the 38 m airliner cut its tail off)
     const sides = () => [0, 0.5, 1].every(u => { const [a, c] = focusAt(b, u, locOf); return [0, 1, 2, 3, 4, 5, 6, 7].every(n => { const p = project(sh, [n & 1 ? c[0] : a[0], n & 2 ? c[1] : a[1], n & 4 ? c[2] : a[2]], u); return !p || Math.abs(p[0]) <= 1; }); });
     const fitAtStart = sh.preset === 'wide' && sides(); // a medium may crop a long thing (the airliner's nose section), a wide shows all of it
+    const framed = !focusErrors(b, locOf).length; // and never in so far that the focus leaves the frame (a drop's raised start)
     for (let t = 0, h = hAt(), q = 0; t < 8 && h < min; t++, h = hAt()) {
       q = q && q < 1 ? (1 + q) / 2 : Math.max(0.3, h / min * 0.97); // after a step that cut the sides: half that step
       const was = {dist: sh.dist, target: sh.target};
+      if (sh.dist * q < 0.05) break; // never into the subject (a drop's raised start kept it "too small": 8 steps took the camera to 0)
       sh.dist = r(Math.min(caps[k], sh.dist * q)); sh.target = sh.target.map((v, j) => r(fc[j] + (v - fc[j]) * q)) as V3;
-      if (fitAtStart && !sides()) Object.assign(sh, was); else q = 0;
+      if ((fitAtStart && !sides()) || (framed && focusErrors(b, locOf).length)) Object.assign(sh, was); else q = 0;
       if (q > 0.97) break;
     }
   });
@@ -1235,7 +1297,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // every cutaway gets its own key light (a section beat in the mountain set went near black: the cut face looks into the unlit inside),
   // a point light up and left of the camera, on for that beat only; energy ~ distance^2 so it lights the same at any scale
   out.forEach((b, k) => {
-    if (plan.beats.find(q => q.i === k + 1)?.shot !== 'section' && b.shot.preset !== 'section') return;
+    // ... and so does an overhead in a dark interior (s3-coins 4: gold coins from above mirrored the black ceiling: black blobs)
+    const darkTop = b.shot.preset === 'overhead' && (world === 'medieval_kitchen' || world === 'bunker');
+    if (plan.beats.find(q => q.i === k + 1)?.shot !== 'section' && b.shot.preset !== 'section' && !darkTop) return;
     const sh = b.shot, D = sh.dist * 0.8, yaw = ((sh.yaw ?? 0) - 35) * Math.PI / 180, el = 35 * Math.PI / 180, kid = `key_section${k + 1}`;
     objects.push({id: kid, part: 'light', kind: 'point', energy: r(80 * D * D), color: [1, 0.95, 0.88], hidden: true,
       loc: [r(sh.target[0] + D * Math.sin(yaw) * Math.cos(el)), r(sh.target[1] - D * Math.cos(yaw) * Math.cos(el)), r(sh.target[2] + D * Math.sin(el))]});

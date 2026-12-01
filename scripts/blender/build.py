@@ -1155,6 +1155,29 @@ def part_mesh(o):
         mb.sphere(tc, 1.0, T(0, 0, L * 0.42) @ Matrix.Diagonal((r, r, L * 0.42, 1)), segs=40)
         mb.cyl(tc, r * 0.55, L * 0.2, T(0, 0, L * 0.86), r2=r * 0.5, segs=32); mb.torus(tc, r * 0.52, r * 0.07, T(0, 0, L * 0.96), segs=32, rsegs=8)
         mb.cyl(mat('wood'), r * 0.45, L * 0.1, T(0, 0, L * 1.0), segs=24)
+    elif p == 'coin':  # one coin lying in XY (radius r, thickness L): raised rim on both faces, a portrait boss, `count` reeded ridges round the
+        # edge; `clip` = a clipped coin: a 70 deg sector of the edge shaved smooth and flat, no ridges (the whole point of a reeded edge)
+        m_ = M(); n = int(o.get('count', 90)); clip = o.get('clip'); flat = r * 0.9
+        disc = mb.cyl(m_, r * 0.975, L, T(0, 0, 0), segs=128)
+        if clip:  # shave the disc flat along the chord y = flat (the clipped sector, 55..125 deg)
+            for v in {v for f in disc for v in f.verts}:
+                if v.co.y > flat: v.co.y = flat
+        for sz in (-1, 1):
+            mb.torus(m_, r * 0.9, L * 0.14, T(0, 0, sz * L * 0.5), segs=96, rsegs=8)
+            mb.sphere(m_, 1.0, T(0, 0, sz * L * 0.5) @ Matrix.Diagonal((r * 0.42, r * 0.42, L * 0.22, 1)), segs=32)
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            if clip and math.radians(55) < a < math.radians(125): continue  # the shaved sector is at local +Y: the top once the coin stands up
+            mb.box(m_, [r * 0.05, 2 * math.pi * r / n * 0.5, L * 0.92], T(math.cos(a) * r * 0.985, math.sin(a) * r * 0.985, 0) @ RZ(math.degrees(a)))
+        if clip: mb.box(mat('section', (0.75, 0.75, 0.74)), [r * 0.02, 2 * r * math.sin(math.radians(35)) * 0.96, L * 0.96], T(0, flat, 0) @ RZ(90))  # the bright shaved facet
+    elif p == 'file':  # metal file along +Z (handle at the bottom, like the hammer, so a hand / strike holds it): wooden handle, ferrule, flat
+        # tapered steel blade (`radius` = half its width) with diagonal cut teeth on both faces
+        hw = r; blade = L * 0.64; hl = L - blade; st = M('steel'); dk = mat('dark_metal', (0.08, 0.08, 0.09))
+        mb.cyl(mat('wood', (0.42, 0.24, 0.1)), hw * 0.75, hl * 0.9, T(0, 0, hl * 0.45), r2=hw * 0.6, segs=24)
+        mb.cyl(mat('brass'), hw * 0.62, hl * 0.12, T(0, 0, hl * 0.94), segs=24)
+        mb.box(st, [hw * 2, hw * 0.35, blade], T(0, 0, hl + blade / 2))
+        for i in range(int(blade / (hw * 0.18))):
+            for sy in (-1, 1): mb.box(dk, [hw * 2.02, hw * 0.02, hw * 0.035], T(0, sy * hw * 0.18, hl + hw * 0.1 + i * hw * 0.18) @ RY(25))
     elif p == 'perfume':  # perfume bottle (radius r = half width, height L): faceted flat glass body, tinted scent inside (`color`), gold collar + cap
         flat = Matrix.Diagonal((1, 0.62, 1, 1)); body = L * 0.66
         mb.cyl(mat('glass'), r, body, T(0, 0, body / 2) @ flat, segs=8, smooth=False)
@@ -1643,7 +1666,9 @@ for b in spec['beats']:
         if do in ('glow', 'cool', 'color'):
             if oid not in UNIQUE: print('no own material to glow on', oid); continue  # a model asset keeps its textures
             m = UNIQUE[oid]; bs = m.node_tree.nodes[m['bsdf']]
-            sock, val = ('Base Color', (*a['to'], 1)) if do == 'color' else ('Emission Strength', a.get('to', 0.0 if do == 'cool' else 25.0))
+            sock, val = ('Base Color', (*a['to'], 1)) if do == 'color' else ('Emission Strength', min(4.0, a.get('to', 0.0 if do == 'cool' else 4.0)))
+            if do == 'color' and 'Emission Color' in bs.inputs: key_mat(oid, f0, 'Emission Color', (*a['to'], 1)); key_mat(oid, f1, 'Emission Color', (*a['to'], 1))  # a glow takes the heat colour, not white
+            if do == 'glow' and 'Emission Color' in bs.inputs and tuple(bs.inputs['Emission Color'].default_value)[:3] == (1.0, 1.0, 1.0): bs.inputs['Emission Color'].default_value = bs.inputs['Base Color'].default_value  # exposure guard: an untinted white emission blew the subject out
             key_mat(oid, f0, sock, tuple(bs.inputs[sock].default_value) if do == 'color' else bs.inputs[sock].default_value)
             key_mat(oid, f1, sock, val); continue
         if do == 'shake':  # baked jitter, ends where it started

@@ -476,6 +476,26 @@ test('blender: focusAt follows a drop (`move to` from the raised spec loc onto t
   assert.equal(focusAt(b, 0)[0][2], 0); // without locs: not followed
 });
 
+test('blender: the line shows its key object - edge lines macro a reeded coin, damage lines a clipped one, a named file replaces a hatchet, no glow blow-out', () => {
+  const lines = [{text: 'How can you tell if a coin was clipped?'}, {text: 'People used to shave metal from the edges.', see: 'a file scrapes the rim'},
+    {text: 'Mints added ridges.', see: 'close-up of the reeded edge'}, {text: 'You see a smooth spot where ridges should be.'}];
+  const raw = Plan.parse({world: 'medieval_kitchen', sets: [{id: 't', stage: 'kitchen'}], props: [{id: 'bench', kind: 'table', set: 't'}, {id: 'coins', kind: 'coins', set: 't', place: 'on:bench'}, {id: 'file', kind: 'hatchet', set: 't'}],
+    beats: [{i: 1, focus: 'coins', shot: 'wide', action: 'spin'}, {i: 2, focus: 'file', shot: 'close', action: 'hit', target: 'coins', actor: 'hand'}, {i: 3, focus: 'coins', shot: 'overhead', action: 'glow'}, {i: 4, focus: 'coins', shot: 'medium', action: 'crack'}]});
+  assert.ok(lintPlan(raw, lines).some(e => /about the coin's/.test(e)));
+  const p = repairPlan(raw, lines), kindOf = (id?: string) => p.props.find(x => x.id === id)?.kind;
+  assert.deepEqual(lintPlan(p, lines), []);
+  assert.equal(kindOf(p.beats[1].focus), 'file'); // the named tool, not the hatchet stand-in
+  assert.ok(!p.props.some(x => x.kind === 'hatchet'), 'the replaced stand-in is gone');
+  assert.equal(kindOf(p.beats[1].target), 'coin');
+  assert.ok(['macro', 'close'].includes(p.beats[2].shot) && kindOf(p.beats[2].focus) === 'coin');
+  assert.ok(/clip/.test(p.beats[3].focus) && kindOf(p.beats[3].focus) === 'coin');
+  assert.ok(p.props.filter(x => x.kind === 'coin').every(x => x.place === 'on:bench'), 'added coins lie on the table');
+  const s = compilePlan(p, [0, 1, 2, 3].map(k => ({start: k * 3, end: k * 3 + 3, text: lines[k].text})), MATERIALS);
+  assert.ok(s.objects.some(o => o.part === 'coin' && o.clip) && s.objects.some(o => o.part === 'coin' && !o.clip && o.count === 90));
+  assert.ok(s.beats.every(b => (b.actions ?? []).every(a => a.do !== 'glow' || (a.to as number) <= 4)));
+  assert.ok(!s.objects.some(o => o.part === 'crack'), 'no crack bar floating over a standing coin');
+});
+
 test('blender: set dressing - kit models behind the planned props, inside the set, overlapping nothing; none in the studio or a comedy plan', () => {
   const mk = (world: string, stage: string) => compilePlan(Plan.parse({world, sets: [{id: 's', stage}], props: [{id: 'jar1', kind: world === 'lab' ? 'beaker' : 'box', set: 's'}, {id: 'b2', kind: world === 'lab' ? 'perfume' : 'box', set: 's'}],
     beats: [{i: 1, focus: 'jar1', shot: 'medium', action: 'spin'}, {i: 2, focus: 'b2', shot: 'close', action: 'spin'}]}), [0, 1].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS);
