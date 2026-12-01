@@ -42,6 +42,7 @@ import {ensureOllama, llmSetupState, ollamaReachable, pickModel, testProvider, c
 import {Brief, Deck, factsCheck, generateDeck, ingest, rewriteSlide, type Sources} from '../src/deck/deck.js';
 import {deckPptx} from '../src/deck/pptx.js';
 import {xlsxTables} from '../src/deck/xlsx.js';
+import {pdfText} from '../src/deck/pdf.js';
 import {narrate, toEpisode} from '../src/deck/toVideo.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
@@ -1181,10 +1182,15 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       if (!p[1] && m === 'POST') {
         const b = await body(req);
         const brief = (() => { try { return Brief.parse(b.brief); } catch (e) { throw new HttpError(400, `brief: ${(e as Error).message.slice(0, 200)}`); } })();
-        const files = Array.isArray(b.files) ? b.files.filter((f): f is {name: string; text: string} => !!f && typeof f.name === 'string' && typeof f.text === 'string' && !/\.xlsx$/i.test(f.name)).slice(0, 20) : [];
+        const files = Array.isArray(b.files) ? b.files.filter((f): f is {name: string; text: string} => !!f && typeof f.name === 'string' && typeof f.text === 'string' && !/\.(xlsx|pdf)$/i.test(f.name)).slice(0, 20) : [];
         const src = ingest(files);
         for (const x of (Array.isArray(b.files) ? b.files : []).slice(0, 20)) if (x && typeof x.name === 'string' && /\.xlsx$/i.test(x.name) && typeof x.b64 === 'string') { // spreadsheets arrive as base64
           try { src.tables.push(...await xlsxTables(Buffer.from(x.b64, 'base64'), x.name)); } catch { throw new HttpError(400, `${x.name}: not a readable .xlsx file.`); }
+        }
+        for (const x of (Array.isArray(b.files) ? b.files : []).slice(0, 20)) if (x && typeof x.name === 'string' && /\.pdf$/i.test(x.name) && typeof x.b64 === 'string') { // PDF: text layer only
+          const text = await pdfText(Buffer.from(x.b64, 'base64')).catch(() => { throw new HttpError(400, `${x.name}: not a readable PDF.`); });
+          if (!text.trim()) throw new HttpError(422, `${x.name}: no text inside (a scanned PDF?). Paste the text instead.`);
+          src.texts.push({name: x.name, text: text.slice(0, 200_000)});
         }
         const id = `${brief.topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'deck'}-${Date.now().toString(36)}`;
         const deck = await generateDeck(id, brief, src, ask, STAGE_MODELS.draft);

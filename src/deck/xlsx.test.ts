@@ -21,4 +21,5 @@ test('finishSlide: a computed chart on a bullet-less slide gets the chart layout
   const {finishSlide, ingest} = await import('./deck.js');
   const src = ingest([{name: 's.csv', text: 'm,v\nJan,1\nFeb,2\n'}]);
   assert.equal(finishSlide({layout: 'bullets', title: 't', chart: {table: 's', x: 'm', y: 'v'}}, src, 'x').layout, 'chart');
+  assert.equal(finishSlide({layout: 'bullets', title: 't', stat: {value: '2', label: 'Feb'}}, src, 'y').layout, 'stat');
 });
