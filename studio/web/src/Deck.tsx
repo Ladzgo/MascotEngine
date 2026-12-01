@@ -158,8 +158,9 @@ function Editor({id}: {id: string}) {
   }, []);
   const patch = (i: number, p: Partial<Slide>) => d && commit({...d, slides: d.slides.map((s, k) => k === i ? {...s, ...p} : s)});
   const move = (i: number, by: number) => { if (!d) return; const j = i + by; if (j < 0 || j >= d.slides.length) return; const s = [...d.slides]; [s[i], s[j]] = [s[j], s[i]]; commit({...d, slides: s}); setCur(j); };
-  const undo = () => { const prev = hist.current.pop(); if (prev) { setD(prev); void api.save(prev); } };
-  const rewrite = async (instruction: string) => { if (!d) return; setBusy(true); setErr(null); try { const next = await api.rewrite(d.id, cur, instruction); hist.current.push(d); setD(next); setAsk(''); } catch (e) { setErr((e as Error).message); } setBusy(false); };
+  // a pending debounced save must not land after these: it overwrote the undo, or the server-side rewrite, with the older edit
+  const undo = () => { const prev = hist.current.pop(); if (prev) { clearTimeout(timer.current); setD(prev); void api.save(prev); } };
+  const rewrite = async (instruction: string) => { if (!d) return; setBusy(true); setErr(null); try { clearTimeout(timer.current); await api.save(d); const next = await api.rewrite(d.id, cur, instruction); hist.current.push(d); setD(next); setAsk(''); } catch (e) { setErr((e as Error).message); } setBusy(false); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).isContentEditable || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
@@ -185,7 +186,7 @@ function Editor({id}: {id: string}) {
         <button className="btn sm" onClick={undo} disabled={!hist.current.length} title="Undo (⌘Z)">Undo</button>
         <button className="btn sm" onClick={() => window.print()}>{t('Export PDF')}</button>
         <a className="btn sm" href={`/api/decks/${d.id}/pptx`} download>{t('Export PPTX')}</a>
-        <button className="btn sm" disabled={busy} title="Narrated 9:16 explainer from these slides (numbers carried over); opens it in the editor" onClick={async () => { setBusy(true); try { const r = await fetch(`/api/decks/${d.id}/video`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({format: 'short'})}), j = await r.json(); if (!r.ok) throw new Error(j.error ?? 'Failed'); location.hash = `#/ep/${j.episode}/script`; } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>Make video</button>
+        <button className="btn sm" disabled={busy} title="Narrated 9:16 explainer from these slides (numbers carried over); opens it in the editor" onClick={async () => { setBusy(true); try { clearTimeout(timer.current); await api.save(d); const r = await fetch(`/api/decks/${d.id}/video`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({format: 'short'})}), j = await r.json(); if (!r.ok) throw new Error(j.error ?? 'Failed'); location.hash = `#/ep/${j.episode}/script`; } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>Make video</button>
         <button className="btn sm primary" onClick={() => { setPresent(true); void document.documentElement.requestFullscreen?.().catch(() => {}); }}>{t('Present')}</button>
       </div>
       {err && <div className="alert" role="alert"><span>{err}</span><button className="btn ghost sm" onClick={() => setErr(null)}>Dismiss</button></div>}
