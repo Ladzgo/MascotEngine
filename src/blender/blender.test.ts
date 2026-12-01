@@ -107,6 +107,23 @@ test('blender: the world comes from the script words first (bunker in a mountain
   assert.ok(p.includes('FIXED by the script: put "world": "bunker"') && !p.includes('- mountain (stage'));
 });
 
+test('blender: repairPlan puts a person in frame for a line about one and drops sets no line focuses', () => {
+  const lines = [{text: 'Lift the cover.', see: 'A worker lifts the square cover'}, {text: 'It falls toward the man below.', see: 'the cover falls; he looks up'}, {text: 'It drops in.', see: 'the cover drops'}];
+  const raw = Plan.parse({world: 'street', sets: [{id: 's', stage: 'street'}, {id: 'far', stage: 'street'}],
+    props: [{id: 'hole', kind: 'shaft', set: 's'}, {id: 'lid', kind: 'manhole', set: 's', place: 'on:hole'}, {id: 'car', kind: 'car', set: 'far'}],
+    beats: [{i: 1, focus: 'lid', shot: 'close', action: 'lift'}, {i: 2, focus: 'lid', shot: 'macro', action: 'fall'}, {i: 3, focus: 'hole', shot: 'medium', action: 'none'}]});
+  const before = lintPlan(raw, lines);
+  assert.ok(before.some(e => /line 1: MUST SHOW names .*person/.test(e)) && before.some(e => /line 2: MUST SHOW names .*person/.test(e)) && before.some(e => /set far is never the focus/.test(e)));
+  const fixed = repairPlan(raw, lines);
+  assert.deepEqual(fixed.beats.map(b => [b.actor ?? 'none', b.shot]), [['person', 'medium'], ['person', 'low'], ['none', 'medium']]); // opened up, no shot twice in a row
+  assert.deepEqual([fixed.sets.map(s => s.id), fixed.props.map(p => p.id)], [['s'], ['hole', 'lid']]);
+  assert.deepEqual(lintPlan(fixed, lines), []);
+  const comedy = repairPlan(Plan.parse({...raw, hero: {}}), lines); // comedy: the hero stands at the focus
+  assert.deepEqual(comedy.beats[0].hero, {pose: 'idle', near: 'lid'});
+  // "they" in narration is mostly the parts, not people: no worker
+  assert.equal(repairPlan(raw, [{text: 'They shake loose.'}]).beats[0].actor, undefined);
+});
+
 test('blender: every section beat gets its own key light, on for that beat only', () => {
   const plan = Plan.parse({world: 'bunker', sets: [{id: 'h', stage: 'cave'}], props: [{id: 'b', kind: 'building', set: 'h'}, {id: 's', kind: 'spring', set: 'h', place: 'under:b'}],
     beats: [{i: 1, focus: 'b', shot: 'wide', action: 'still'}, {i: 2, focus: 'b', shot: 'section', action: 'still'}, {i: 3, focus: 's', shot: 'close', action: 'squash'}]});

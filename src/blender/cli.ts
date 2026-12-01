@@ -4,7 +4,7 @@ try { process.loadEnvFile(); } catch { /* .env optional: without it the planner 
 import path from 'node:path';
 import fs from 'node:fs';
 import {blenderEpisode, episodeBeats, episodeStyle, planSpec, wants3d} from './index.js';
-import {Plan, compilePlan, lintPlan} from './plan.js';
+import {Plan, compilePlan, lintPlan, repairPlan} from './plan.js';
 import {MATERIALS, cameraGrammar} from './spec.js';
 import {catalog} from './assets.js';
 
@@ -13,7 +13,7 @@ if (!id) { console.error('usage: tsx src/blender/cli.ts <episode-id> [--preview]
 const dir = path.join(new URL('../../', import.meta.url).pathname, 'episodes', id);
 if (!wants3d(dir) && !flags.includes('--force')) { console.error(`${id}: style.format is not "3d" (use --force)`); process.exit(2); }
 if (flags.includes('--recompile')) { // plan.json (LLM answer or hand-edited) -> spec.json, no LLM call
-  const st = episodeStyle(dir), plan = Plan.parse(JSON.parse(fs.readFileSync(path.join(dir, 'blender', 'plan.json'), 'utf8')));
+  const st = episodeStyle(dir), plan = repairPlan(Plan.parse(JSON.parse(fs.readFileSync(path.join(dir, 'blender', 'plan.json'), 'utf8'))), episodeBeats(dir));
   const lint = lintPlan(plan, episodeBeats(dir), catalog().map(a => a.name));
   if (lint.length && !flags.includes('--force')) { console.error(`plan fails the lint gate, spec.json not written (--force writes it anyway):\n${lint.join('\n')}`); process.exit(3); }
   const spec = compilePlan(plan, episodeBeats(dir), MATERIALS, {cutSec: st.cutSec}), cam = cameraGrammar(spec);

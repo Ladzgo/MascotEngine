@@ -313,6 +313,11 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   c6/w3-oldsection-grid.png); it is gone with the prop. Still, every section beat now gets its own key light (compilePlan: a point light
   up-left of the camera, energy 80 x distance^2, hidden, shown on the beat's first frame, hidden on its last): c6/w3-cut80-grid.png vs
   c6/w3-cut-nokey-grid.png (the cutaway beat lifts, the beats around it are unchanged).
+- `repairPlan(plan, lines)` (planSpec and `--recompile`): a line whose MUST SHOW names a person (person, worker, man, people, crew, he,
+  she, they) or whose narration does (same words without "they": in narration "they" is mostly the parts) gets the hero (comedy) or a
+  worker (`actor: person`, kits with a person), a close/macro opens to medium/low/dutch (not the neighbours' shot); a crowd counts as
+  the person; a set no line focuses is dropped with its props. Prompt says both. Re-lint of the c5 bl-manhole answers: 6 -> 2 (only
+  props outside the kit left), 2 -> 0. Still c6/w4-manhole-grid.png (answer 3): the worker is in frame on the lift / fall / roll beats.
 
 ## PBR variation per world kit (A4 #19, 2026-11-30)
 - `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the

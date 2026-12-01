@@ -115,7 +115,7 @@ const NOUNS: Partial<Record<string, RegExp>> = {
   pile: /\bpeppercorns?\b|\bsalt\b|\bcloves?\b|\bcinnamon\b|\bspices?\b/, sack: /\bsacks?\b|\bbags?\b/, jar: /\bjars?\b|\bspices?\b/, map: /\bmaps?\b|\broute\b/,
   balance: /\bscales?\b|\bbalance\b|\bweighs?\b/, book: /\bbooks?\b/, books: /\bbooks\b|\blibrary\b/, fire: /\bfire\b|\bhearth\b|\bflames?\b|\bsmok/, pot: /\bpots?\b|\bcauldron/,
   long_table: /\bbanquet|\blong table|\bfeast/, table: /\btables?\b/, goblet: /\bgoblets?\b|\bcups?\b|\bwine\b/, candle: /\bcandles?\b/, chest: /\bchests?\b|\bspice box|\bbox\b/,
-  cask: /\bbarrels?\b|\bcasks?\b/, plate: /\bplates?\b|\bdish/, ship: /\bships?\b|\bsea\b|\bvoyage/, person: /\bperson\b|\bworkers?\b|\bman\b|\bwoman\b/,
+  cask: /\bbarrels?\b|\bcasks?\b/, plate: /\bplates?\b|\bdish/, ship: /\bships?\b|\bsea\b|\bvoyage/, person: /\bperson\b|\bworkers?\b|\bm[ae]n\b|\bwom[ae]n\b|\bpeople\b|\bsomeone\b|\bcrews?\b|\bhe\b|\bshe\b|\bthey\b|\bfirefighters?\b/,
   // kit depth (A4.19); a kind's own name already matches (pomegranate, ladder, stump, generator)
   spinning_wheel: /\bspinning wheels?\b|\bspindles?\b|\bwool\b|\byarn\b/, hatchet: /\bhatchets?\b|\baxes?\b|\bcleavers?\b/, ceramic_pot: /\bceramic|\bamphoras?\b|\burns?\b|\bclay pots?\b/,
   vice: /\bvices?\b|\bvises?\b|\bclamps?\b/, hand_plane: /\bhand planes?\b|\bwood planes?\b|\bplaning\b|\bshavings?\b/, saw: /\bhand ?saws?\b|\bsaws\b|\bsawing\b|\bsawdust\b/,
@@ -127,7 +127,9 @@ const NOUNS: Partial<Record<string, RegExp>> = {
   jerrycan: /\bjerry ?cans?\b|\bfuel cans?\b|\bwater cans?\b|\bcanisters?\b/, multimeter: /\bmultimeters?\b|\bvoltmeters?\b|\bvoltage\b/,
   circuit_board: /\bcircuit|\bpcbs?\b|\bchips?\b|\bmotherboards?\b/, bulb: /\bbulbs?\b|\bfilament/, pocket_watch: /\bpocket watch|\bclocks?\b|\bclockwork\b|\bwatch face/,
 };
-const noun = (kind: string) => NOUNS[kind] ?? new RegExp(`\\b${kind.replace(/_/g, ' ')}s?\\b`);
+/** a person in the narration (repairPlan); "they" only counts in a MUST SHOW note (in narration it is mostly the parts: "they shake") */
+const PERSON_WORDS = /\bperson\b|\bworkers?\b|\bm[ae]n\b|\bwom[ae]n\b|\bpeople\b|\bsomeone\b|\bcrews?\b|\bhe\b|\bshe\b|\bfirefighters?\b/;
+const noun = (kind: string) => NOUNS[kind] ??new RegExp(`\\b${kind.replace(/_/g, ' ')}s?\\b`);
 export type PropKind = keyof typeof PROPS;
 /** PBR variants per kind when the plan names no material: picked by the prop id, so two pipes (or two videos' pipes) differ */
 export const MAT_VARIANTS: Partial<Record<PropKind, string[]>> = {
@@ -287,7 +289,7 @@ Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
-Rules: one world, 1-3 sets (corners of it)${comedy ? '; the hero stays in that one place and the gag chain happens there' : ''}; compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set is used by at least one line; on:/in:/swap/hit only between props of the same set.
+Rules: one world, 1-3 sets (corners of it)${comedy ? '; the hero stays in that one place and the gag chain happens there' : ''}; compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set holds the focus of at least one line; a line whose words or MUST SHOW name a person (person, worker, he, she, they, people) shows one: actor "person"${comedy ? ' or the hero' : ''} with a medium/wide/low shot; on:/in:/swap/hit only between props of the same set.
 Output ONLY JSON in this form. Examples from OTHER episodes (copy the form, not their sets or props):
 ${comedy ? `"You have 2 minutes to catch the bus." ${JSON.stringify(EXAMPLE_COMEDY)}
 "Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}` : `"Why are planes riveted, not nailed?" ${JSON.stringify(EXAMPLE_RIVET)}
@@ -366,13 +368,27 @@ const TEXT_PROPS = new Set(['card', 'sign']);
 
 /** Mechanical repairs before the lint (the top planner error on bl-manhole / bl-bunker re-plans: "on:/in: must name a prop of its own set"):
  *  a prop placed on / in / under a prop of another set moves to that set (it stands where its base is), and sets left empty are dropped. */
-export function repairPlan(plan: Plan): Plan {
+export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = []): Plan {
   const props = plan.props.map(p => ({...p}));
   for (let pass = 0; pass < props.length; pass++) for (const p of props) { // passes: a chain (springs in a building in the rock) follows its root
     const base = props.find(q => q.id === p.place?.match(/^(on|in|under):(.+)$/)?.[2] && q.id !== p.id);
     if (base && base.set !== p.set) p.set = base.set;
   }
-  return {...plan, props, sets: plan.sets.filter(s => props.some(p => p.set === s.id))};
+  // a line about a person (MUST SHOW "a worker", "he", "they"; narration "he", "people") shows one: the hero, else a worker on the set;
+  // a close/macro would crop him out, so it opens to a shot its neighbours do not use (2nd top re-plan error: "MUST SHOW names person")
+  const kit = plan.world ? WORLDS[plan.world].kit as readonly string[] : [], kind = new Map(props.map(p => [p.id, p.kind as string]));
+  const beats = plan.beats.map(b => ({...b}));
+  if (plan.hero || kit.includes('person')) beats.forEach((b, k) => {
+    const l = lines[b.i - 1], ids = [b.focus, b.target, ...(b.also ?? []).map(x => x.id)];
+    if (!l || !(noun('person').test((l.see ?? '').toLowerCase()) || PERSON_WORDS.test((l.text ?? '').toLowerCase()))) return;
+    if (b.hero || b.actor === 'person' || ids.some(i => ['person', 'crowd'].includes(kind.get(i ?? '') ?? ''))) return;
+    if (plan.hero && kind.has(b.focus)) b.hero = {pose: 'idle', near: b.focus}; else if (!plan.hero) b.actor = 'person'; else return;
+    if (['close', 'macro'].includes(b.shot)) b.shot = (['medium', 'low', 'dutch'] as const).find(s => beats[k - 1]?.shot !== s && beats[k + 1]?.shot !== s)!;
+  });
+  // every set holds the focus of a line: a set no line looks at is dropped with its props (compilePlan never built it anyway)
+  const focused = new Set(beats.map(b => kind.has(beatProp(b)) ? props.find(p => p.id === beatProp(b))!.set : ''));
+  const kept = props.filter(p => focused.has(p.set)), keep = kept.length ? kept : props; // no valid focus at all: the lint says so
+  return {...plan, props: keep, beats, sets: plan.sets.filter(s => keep.some(p => p.set === s.id))};
 }
 
 /** Plan problems the LLM should fix (sent back on the retry); an empty list = usable. assets = catalog names (a model outside it cannot load). */
@@ -409,7 +425,7 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
       const ids = [b.focus, b.target, b.hero?.near, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x)); // hero.near: he is framed with the prop he is at
       // what stands on/in the shown props (or carries them) is in frame too (the shaft under its cover); a worker actor is a person on screen
       const linked = plan.props.filter(p => ids.some(i => p.place?.endsWith(`:${i}`) || plan.props.find(q => q.id === i)?.place?.endsWith(`:${p.id}`))).map(p => p.kind as string);
-      const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
+      const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...(b.actor === 'person' || b.hero || ids.some(x => kindOf.get(x) === 'crowd') ? ['person'] : [])];
       const see = (lines[b.i - 1]?.see ?? '').toLowerCase(), named = see ? kit.filter(k => !PRIMITIVES.has(k) && noun(k).test(see)) : [];
       if (named.length && !shown.some(k => named.includes(k))) err.push(`line ${b.i}: MUST SHOW names ${named.join('/')} but the line shows ${shown.join(', ') || 'nothing'}: focus that prop`);
       const stage = plan.sets.find(s => s.id === set.get(b.focus))?.stage;
