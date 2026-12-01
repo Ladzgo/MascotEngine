@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {assembleCheck, captionProblems, clipProblems, clipStats, finalFile, parseStats, qaCheck, scriptCheck, visualsCheck, voiceCheck} from './checks.js';
+import {VOICE_LIMITS, assembleCheck, captionProblems, clipProblems, clipStats, finalFile, parseStats, parseTake, qaCheck, scriptCheck, takeStats, visualsCheck, voiceCheck, type TakeStats} from './checks.js';
 import {scriptHash} from '../draft/meaning.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'checks-'));
@@ -124,6 +124,42 @@ test('voiceCheck: timings + decisions per scene, 20-60 s', () => {
   assert.deepEqual(voiceCheck(d).problems, ['scene 2 is not voiced (no words)', 'voice is 12.0 s, must be 20-60 s']);
   fs.writeFileSync(path.join(d, 'build/timings.json'), JSON.stringify({total: 30, scenes: [{words: [{w: 'a'}]}, {words: [{w: 'c'}]}]}));
   assert.deepEqual(voiceCheck(d).problems, []);
+});
+
+test('parseTake: duration, volumes, only silences inside the take', () => {
+  const log = '  Duration: 00:00:04.50, start: 0\n[silencedetect @ 0x1] silence_end: 0.30 | silence_duration: 0.30\n[silencedetect @ 0x1] silence_end: 2.90 | silence_duration: 1.40\n' +
+    '[silencedetect @ 0x1] silence_end: 4.50 | silence_duration: 0.60\n[Parsed_volumedetect_1 @ 0x2] mean_volume: -21.3 dB\n[Parsed_volumedetect_1 @ 0x2] max_volume: -3.2 dB\n';
+  assert.deepEqual(parseTake(log), {dur: 4.5, meanDb: -21.3, maxDb: -3.2, silences: [1.4]});
+  assert.ok(Number.isNaN(parseTake('mean_volume: -inf dB').meanDb));
+});
+
+test('takeStats on real takes: a 1.5 s gap inside, a clipped tone', () => {
+  const gap = path.join(tmp, 'gap.wav'), hot = path.join(tmp, 'hot.wav');
+  spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', "aevalsrc='if(between(t,1,2.5),0,0.3*sin(2*PI*300*t))':d=3.5", gap]);
+  spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'aevalsrc=sin(2*PI*300*t):d=1', hot]);
+  const g = takeStats(gap), h = takeStats(hot);
+  assert.equal(g.silences.length, 1);
+  assert.ok(Math.abs(g.silences[0] - 1.5) < 0.05, `gap ${g.silences}`);
+  assert.ok(g.maxDb < -9 && h.maxDb >= VOICE_LIMITS.clipDb, `${g.maxDb} ${h.maxDb}`);
+});
+
+test('voiceCheck: voiced engine needs every take, not clipped or too quiet; long pauses and uneven levels warn', () => {
+  const d = epDir('v2', ['a b', 'c d', 'e f', 'g h']), take = (k: number) => path.join(d, 'audio', `scene-${k}.mp3`);
+  fs.mkdirSync(path.join(d, 'audio'), {recursive: true});
+  [1, 2, 3].forEach(k => fs.writeFileSync(take(k), ''));
+  fs.writeFileSync(path.join(d, 'build/decisions.json'), JSON.stringify({scenes: [{}, {}, {}, {}]}));
+  const sc = (k: number) => ({words: [{w: 'a'}], audioFile: `/moved/away/audio/scene-${k}.mp3`});
+  fs.writeFileSync(path.join(d, 'build/timings.json'), JSON.stringify({engine: 'kokoro', total: 30, scenes: [sc(1), sc(2), sc(3), sc(4)]}));
+  const st: Record<string, TakeStats> = {'scene-1.mp3': {dur: 2, meanDb: -20, maxDb: -3, silences: [1.6]}, 'scene-2.mp3': {dur: 2, meanDb: -18, maxDb: 0, silences: []}, 'scene-3.mp3': {dur: 2, meanDb: -45, maxDb: -30, silences: []}};
+  const c = voiceCheck(d, {stats: f => st[path.basename(f)]});
+  assert.deepEqual(c.problems, ['scene 2: voice clips (peak 0.0 dBFS)', 'scene 3: voice too quiet (mean -45.0 dB, min -40)', 'scene 4: voice take missing (scene-4.mp3): re-run tts']);
+  assert.deepEqual(c.warnings, ['scene 1: 1.6 s silence inside the take']);
+  st['scene-2.mp3'] = {dur: 2, meanDb: -30, maxDb: -6, silences: []};
+  st['scene-3.mp3'] = {dur: 2, meanDb: -19, maxDb: -6, silences: []};
+  fs.writeFileSync(take(4), '');
+  st['scene-4.mp3'] = {dur: 2, meanDb: -20, maxDb: -6, silences: []};
+  const c2 = voiceCheck(d, {stats: f => st[path.basename(f)]});
+  assert.deepEqual([c2.problems, c2.warnings], [[], ['scene 1: 1.6 s silence inside the take', 'scene 2: level -30.0 dB is 10.0 dB off the median take']]);
 });
 
 test('assembleCheck + qaCheck: final newer than its inputs, qa.json on this final and passing', () => {

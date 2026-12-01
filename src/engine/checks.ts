@@ -167,11 +167,25 @@ export function scriptCheck(epDir: string): Check {
   return {problems, inputs, warnings};
 }
 
-/** Voice gate (tts + direct): timings for every scene with words in each, the director timeline for the same scenes, total 20-60 s. */
-export function voiceCheck(epDir: string, o: {minSec?: number; maxSec?: number} = {}): Check {
+/** Scene takes: a peak at/over clipDb clips, a mean under quietDb is barely voiced (problems); a pause over silenceSec inside a take or a scene
+ *  more than unevenDb off the median level is a warning (the mix levels scenes by up to 6 dB, src/pipeline/audio.ts sceneGains). */
+export const VOICE_LIMITS = {clipDb: -0.1, quietDb: -40, unevenDb: 8, silenceSec: 1.2, edge: 0.05};
+export type TakeStats = {dur: number; meanDb: number; maxDb: number; silences: number[]};
+/** Pure: ffmpeg `silencedetect,volumedetect` stderr -> duration, mean/max volume (dB) and the lengths of silences inside the take (not at its edges). */
+export function parseTake(log: string): TakeStats {
+  const num = (re: RegExp) => Number(re.exec(log)?.[1] ?? NaN), d = /Duration: (\d+):(\d+):([\d.]+)/.exec(log);
+  const dur = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : NaN, E = VOICE_LIMITS.edge;
+  const silences = [...log.matchAll(/silence_end: ([\d.]+) \| silence_duration: ([\d.]+)/g)].map(m => [+m[1], +m[2]]).filter(([end, len]) => end - len > E && !(end > dur - E)).map(([, len]) => len);
+  return {dur, meanDb: num(/mean_volume: (-?[\d.]+|-inf) dB/), maxDb: num(/max_volume: (-?[\d.]+|-inf) dB/), silences};
+}
+export const takeStats = (file: string): TakeStats => parseTake(String(spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-af', 'silencedetect=n=-45dB:d=0.5,volumedetect', '-f', 'null', '-'], {encoding: 'utf8', maxBuffer: 1 << 26}).stderr));
+
+/** Voice gate (tts + direct): timings for every scene with words in each, the director timeline for the same scenes, total 20-60 s;
+ *  for a voiced engine (not silent) every scene's take exists and is neither clipped nor too quiet (VOICE_LIMITS; long pauses, uneven levels warn). */
+export function voiceCheck(epDir: string, o: {minSec?: number; maxSec?: number; stats?: (f: string) => TakeStats} = {}): Check {
   const tFile = path.join(epDir, 'build', 'timings.json'), dFile = path.join(epDir, 'build', 'decisions.json');
-  const inputs = [path.join(epDir, 'episode.json'), tFile, dFile], n = narration(epDir)?.lines.length ?? 0, problems: string[] = [];
-  const t = readJson<{total: number; scenes: {words?: unknown[]}[]}>(tFile), d = readJson<{scenes: unknown[]}>(dFile);
+  const inputs = [path.join(epDir, 'episode.json'), tFile, dFile], n = narration(epDir)?.lines.length ?? 0, problems: string[] = [], warnings: string[] = [];
+  const t = readJson<{engine?: string; total: number; scenes: {words?: unknown[]; audioFile?: string}[]}>(tFile), d = readJson<{scenes: unknown[]}>(dFile);
   const [lo, hi] = [o.minSec ?? 20, o.maxSec ?? 60];
   if (!n) problems.push('episode.json missing or without scenes');
   if (!t) problems.push('build/timings.json missing: run tts');
@@ -179,10 +193,26 @@ export function voiceCheck(epDir: string, o: {minSec?: number; maxSec?: number} 
     if (t.scenes.length !== n) problems.push(`timings has ${t.scenes.length} scenes, episode ${n}: re-run tts`);
     t.scenes.forEach((s, i) => { if (!s.words?.length) problems.push(`scene ${i + 1} is not voiced (no words)`); });
     if (!(t.total >= lo && t.total <= hi)) problems.push(`voice is ${Number(t.total).toFixed(1)} s, must be ${lo}-${hi} s`);
+    if (t.engine && t.engine !== 'silent') {
+      const L = VOICE_LIMITS, levels: [number, number][] = [];
+      t.scenes.forEach((s, i) => {
+        // timings hold absolute paths; a moved episode still finds its takes in audio/
+        const f = s.audioFile && (fs.existsSync(s.audioFile) ? s.audioFile : path.join(epDir, 'audio', path.basename(s.audioFile)));
+        if (!f || !fs.existsSync(f)) return void problems.push(`scene ${i + 1}: voice take missing${s.audioFile ? ` (${path.basename(s.audioFile)})` : ''}: re-run tts`);
+        inputs.push(f);
+        const st = (o.stats ?? takeStats)(f);
+        if (st.maxDb >= L.clipDb) problems.push(`scene ${i + 1}: voice clips (peak ${st.maxDb.toFixed(1)} dBFS)`);
+        if (!(st.meanDb >= L.quietDb)) problems.push(`scene ${i + 1}: voice too quiet (mean ${st.meanDb.toFixed(1)} dB, min ${L.quietDb})`);
+        else levels.push([i, st.meanDb]);
+        for (const len of st.silences.filter(x => x > L.silenceSec)) warnings.push(`scene ${i + 1}: ${len.toFixed(1)} s silence inside the take`);
+      });
+      const med = levels.map(x => x[1]).sort((a, b) => a - b)[Math.floor((levels.length - 1) / 2)];
+      for (const [i, db] of levels) if (Math.abs(db - med) > L.unevenDb) warnings.push(`scene ${i + 1}: level ${db.toFixed(1)} dB is ${Math.abs(db - med).toFixed(1)} dB off the median take`);
+    }
   }
   if (!d) problems.push('build/decisions.json missing: run direct --final');
   else if (d.scenes.length !== n) problems.push(`decisions has ${d.scenes.length} scenes, episode ${n}: re-run direct`);
-  return {problems, inputs};
+  return {problems, inputs, warnings};
 }
 
 const mtime = (f: string) => fs.statSync(f, {throwIfNoEntry: false})?.mtimeMs;
