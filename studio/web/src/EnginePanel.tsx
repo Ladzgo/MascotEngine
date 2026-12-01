@@ -3,7 +3,7 @@ import {call} from './api';
 import {t} from './i18n';
 
 // Engine v2 (docs/ENGINE.md): each stage's gate + the storyboard approval grid. Read-only state; the run itself is the 'make' job.
-type Gate = {ok: boolean; at: string; forced?: boolean; problems: string[]};
+type Gate = {ok: boolean; at: string; forced?: boolean; problems: string[]; warnings?: string[]};
 type StageState = {name: string; run: boolean; gate: Gate | null; block: string | null};
 type Score = {total: number; scores: Record<string, number | null>; flag?: {median: number; drop: number} | null};
 type Card = {beat: number; still: string | null; approved: boolean | null; note: string};
@@ -48,10 +48,10 @@ export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMa
           </li>
         ))}
       </ol>
-      {st?.filter(s => s.gate && (s.block || s.gate.forced)).map(s => (
+      {st?.filter(s => s.gate && (s.block || s.gate.forced || s.gate.warnings?.length)).map(s => (
         <details key={s.name} className="eng-prob" open={!!s.block}>
-          <summary>{s.name}: {s.block ?? 'passed with --force'}</summary>
-          <ul>{s.gate?.problems.slice(0, 12).map((p, i) => <li key={i}>{p}</li>)}</ul>
+          <summary>{s.name}: {s.block ?? (s.gate?.forced ? 'passed with --force' : `${s.gate?.warnings?.length} warning(s)`)}</summary>
+          <ul>{s.gate?.problems.slice(0, 12).map((p, i) => <li key={i}>{p}</li>)}{s.gate?.warnings?.slice(0, 8).map((p, i) => <li key={`w${i}`} className="eng-w">{p}</li>)}</ul>
         </details>
       ))}
       {board && (
