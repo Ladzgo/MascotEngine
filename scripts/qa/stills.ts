@@ -22,6 +22,8 @@ const decisions = parseDecisions(fs.readFileSync(`${dir}build/decisions.json`, '
 const inputProps = {episode, timings, decisions, assets: loadCharacterAssets()};
 const comp = await selectComposition({serveUrl: bundled, id: 'Episode', inputProps});
 const files: string[] = [];
+// 00.png: the hook moment (0.6 s), where the hook title card sits
+{ const f = path.join(out, '00.png'); await renderStill({composition: comp, serveUrl: bundled, output: f, frame: 18, inputProps, scale: 0.5, chromiumOptions: chromiumTuning()}); files.push(f); }
 for (const [i, s] of decisions.scenes.entries()) {
   const f = path.join(out, `${String(i + 1).padStart(2, '0')}.png`);
   await renderStill({composition: comp, serveUrl: bundled, output: f, frame: Math.round((s.startSec + s.durSec * 0.6) * 30), inputProps, scale: 0.5, chromiumOptions: chromiumTuning()});

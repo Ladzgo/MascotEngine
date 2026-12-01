@@ -14,7 +14,17 @@ No third-party (CC0 or other) tracks are included: none was added because a lice
 | Asset | Source | Licence |
 |---|---|---|
 | pop, whoosh (up/down sweeps), tick, ding, chime, 6 variants each | Generated in code, `synth()` in `src/pipeline/audio.ts`; no sample files | Original work, no third-party rights |
-| coin, click, thud, tick, ding recorded cues (`assets/lib/sfx/`, used by `src/pipeline/audio.ts` when present, synth otherwise) | Kenney audio packs (Interface Sounds, RPG Audio, Casino Audio, UI Audio, Digital Audio, Sci-fi Sounds) by Kenney (kenney.nl), downloaded from their OpenGameArt mirrors | CC0 1.0, no attribution required (credited as "Kenney (CC0)" in the catalog anyway) |
+| coin, click, thud, tick, ding, pop (sticker pop-ins) and hit (payoff impact) recorded cues (`assets/lib/sfx/`, used by `src/pipeline/audio.ts` when present, synth otherwise) | Kenney audio packs (Interface Sounds, RPG Audio, Casino Audio, UI Audio, Digital Audio, Sci-fi Sounds) by Kenney (kenney.nl), downloaded from their OpenGameArt mirrors | CC0 1.0, no attribution required (credited as "Kenney (CC0)" in the catalog anyway) |
+
+## Animated stickers (assets/lottie, JSON files gitignored; `npx tsx scripts/assets/lottie.ts`)
+| Asset | Source | Licence |
+|---|---|---|
+| ~77 Lottie animations, 2 per tag (arrow, check, cross, warning, money, coin, clock, timer, fire, explosion, heart, question, lightbulb, star, thumbs up, rocket, charts, lightning, confetti, search, lock, brain, emoji reactions, water, trophy, globe, gear, alarm, sparkle, eyes, skull, battery, speed, snow, sun, plane) | LottieFiles free animations, found with LottieFiles' public GraphQL search and downloaded from their CDN (assets*.lottiefiles.com); `assets/lottie/manifest.json` (committed) keeps the page URL, author and CDN source per file; `rejected.json` lists the ones dropped by eye | Lottie Simple License (lottiefiles.com/page/license): free for commercial and personal use, no attribution required |
+
+## Remotion Elements (src/fx/elements)
+| Element | Source | Licence |
+|---|---|---|
+| Speed Lines (hook title card), Text Marker (kinetic emphasis word) | remotion.dev/elements, copied per the Elements manual install and adapted | Remotion licence (same terms as Remotion itself: free for individuals and companies up to 3 people); Text Marker uses `@remotion/rough-notation` |
 
 ## Narration
 Local text-to-speech output (macOS `say` or the configured local engine) is generated per episode and is not stored in `assets/`. Check the licence of any voice you choose for commercial use; ElevenLabs output follows your ElevenLabs plan.

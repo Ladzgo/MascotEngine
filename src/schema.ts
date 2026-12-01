@@ -132,6 +132,16 @@ export const StyleProfile = z.object({
   captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop']).optional(), // reveal = word-by-word build-up, earlier words grey (ref F); pop = one word mid-frame, emphasis nouns yellow (ref G)
   /** seconds per hard cut; 0 = one continuous camera, cut only on a scene change (3d) */
   cutSec: z.number().min(0).max(10).optional(),
+  /** footage beats: animated stickers + pops (src/director/graphics.ts); low = only on matching words */
+  graphics: z.enum(['low', 'normal', 'high']).optional(),
+  /** footage beat boundaries: cuts (editor default), mixed (a move every 2nd cut), dynamic (every cut) */
+  transitions: z.enum(['cuts', 'mixed', 'dynamic']).optional(),
+  /** false = no sound effects in the mix */
+  sfx: z.boolean().optional(),
+  /** music bed mood (overrides the format's and the emotion arc) */
+  musicMood: z.enum(['calm', 'curious', 'tense', 'upbeat', 'warm', 'serious']).optional(),
+  /** script gate + drafters: max words in line 1 (overrides the format's) */
+  hookMaxWords: z.number().int().min(4).max(20).optional(),
 });
 export type StyleProfile = z.infer<typeof StyleProfile>;
 
@@ -172,8 +182,10 @@ export const SceneDecisionSchema = z.object({
   index: z.number().int().min(0), type: z.string(), layout: z.string(), charSide: z.enum(['left', 'right', 'center']), pose: z.string(), camera: z.string(), transition: z.string(),
   startSec: sec.min(0), durSec: sec.positive(), speechStart: sec, speechEnd: sec,
   punchIns: z.array(z.object({t: sec, scale: sec.positive(), dur: sec.positive()})),
-  sfx: z.array(z.object({t: sec, kind: z.enum(['pop', 'whoosh', 'tick', 'ding', 'chime', 'coin', 'click', 'thud']), variant: z.number().int().min(0)})),
+  sfx: z.array(z.object({t: sec, kind: z.enum(['pop', 'whoosh', 'tick', 'ding', 'chime', 'coin', 'click', 'thud', 'hit']), variant: z.number().int().min(0)})),
   hook: Hook.optional(), elements: z.array(sec),
+  stickers: z.array(z.object({file: z.string().regex(/^lottie\/[\w-]+\.json$/), tag: z.string(), at: sec, x: z.number().min(0).max(1), y: z.number().min(0).max(1), size: z.number().positive().max(1), dur: sec.positive()})).optional(),
+  cut: z.string().optional(),
   overlay: z.object({kind: z.enum(['stat', 'word', 'arrow']), text: z.string().optional(), unit: z.string().optional(), at: sec, x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional()}).optional(),
 });
 export const DecisionsSchema = z.object({

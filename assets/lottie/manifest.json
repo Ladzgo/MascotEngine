@@ -1,0 +1,1373 @@
+{
+  "licence": "Lottie Simple License - free for commercial and personal use, no attribution required: https://lottiefiles.com/page/license",
+  "items": [
+    {
+      "id": "lf-arrow-2",
+      "file": "arrow-2.json",
+      "tags": [
+        "arrow",
+        "down"
+      ],
+      "name": "arrow down",
+      "url": "https://lottiefiles.com/animations/arrow-down-r5TMjeBimV",
+      "author": "zhojhmtp2b",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d6a734ae-1175-11ee-86f1-475e158fa4b3/jM2M2r3jBM.json",
+      "w": 500,
+      "h": 500,
+      "fr": 30,
+      "sec": 1.13,
+      "bytes": 4016
+    },
+    {
+      "id": "lf-check-1",
+      "file": "check-1.json",
+      "tags": [
+        "check",
+        "mark",
+        "success"
+      ],
+      "name": "checkmark",
+      "url": "https://lottiefiles.com/animations/checkmark-3yTUIXzeNb",
+      "author": "jennyseong",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/a03173b0-4214-11ee-8796-83095fab89a7/RKafY46l2U.json",
+      "w": 512,
+      "h": 512,
+      "fr": 29.9700012207031,
+      "sec": 1,
+      "bytes": 6802
+    },
+    {
+      "id": "lf-check-2",
+      "file": "check-2.json",
+      "tags": [
+        "check",
+        "mark",
+        "success"
+      ],
+      "name": "celebration checkmark",
+      "url": "https://lottiefiles.com/animations/celebration-checkmark-mOkTobdub5",
+      "author": "e9cmarcdfwgcku3d",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/fd3bec18-dd5d-11ee-a03d-df32bfb300cd/FchETzxFBD.json",
+      "w": 240,
+      "h": 240,
+      "fr": 60,
+      "sec": 3,
+      "bytes": 17643
+    },
+    {
+      "id": "lf-cross-1",
+      "file": "cross-1.json",
+      "tags": [
+        "cross",
+        "error"
+      ],
+      "name": "cross",
+      "url": "https://lottiefiles.com/animations/cross-MhToAP9KFt",
+      "author": "Shibby",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/918a154e-1166-11ee-9c8a-d3ef57960825/dq9i8cJ7NG.json",
+      "w": 80,
+      "h": 80,
+      "fr": 25,
+      "sec": 1,
+      "bytes": 2857
+    },
+    {
+      "id": "lf-cross-2",
+      "file": "cross-2.json",
+      "tags": [
+        "cross",
+        "error"
+      ],
+      "name": "error",
+      "url": "https://lottiefiles.com/animations/error-CO36tddFve",
+      "author": "f2jyd1up33o2xhh4",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/c8b2daa8-1808-11ee-a1e5-93036bf76c7a/o30yp8X6RW.json",
+      "w": 800,
+      "h": 800,
+      "fr": 23.9759979248047,
+      "sec": 2.71,
+      "bytes": 5702
+    },
+    {
+      "id": "lf-warning-1",
+      "file": "warning-1.json",
+      "tags": [
+        "warning",
+        "alert"
+      ],
+      "name": "warning",
+      "url": "https://lottiefiles.com/animations/warning-e9WFFTzpgr",
+      "author": "oapfudbf0jjefiva",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/fc11831a-116c-11ee-b111-5f56283bf01c/5VGu6HDDqD.json",
+      "w": 32,
+      "h": 32,
+      "fr": 30,
+      "sec": 1,
+      "bytes": 4556
+    },
+    {
+      "id": "lf-warning-2",
+      "file": "warning-2.json",
+      "tags": [
+        "warning",
+        "alert"
+      ],
+      "name": "Alert Warning Informtion",
+      "url": "https://lottiefiles.com/animations/alert-warning-informtion-wrBUsmTwzq",
+      "author": "shubhamdeepgupta",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/307d3a68-50e2-11ee-949a-8f6539602a70/tafWykq7X0.json",
+      "w": 500,
+      "h": 500,
+      "fr": 29.9700012207031,
+      "sec": 2.67,
+      "bytes": 8019
+    },
+    {
+      "id": "lf-money-1",
+      "file": "money-1.json",
+      "tags": [
+        "money"
+      ],
+      "name": "loading1",
+      "url": "https://lottiefiles.com/animations/loading1-bMS9x59KKL",
+      "author": "j1zx4ukt1pv245x2",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d6887fd8-1151-11ee-b313-cf00d955ea40/wYNA4VbvFx.json",
+      "w": 750,
+      "h": 750,
+      "fr": 25,
+      "sec": 3,
+      "bytes": 39296
+    },
+    {
+      "id": "lf-money-2",
+      "file": "money-2.json",
+      "tags": [
+        "money"
+      ],
+      "name": "money",
+      "url": "https://lottiefiles.com/animations/money-jYFxLXP2WD",
+      "author": "7dyjifp3l1kns4c3",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/ece89234-1185-11ee-8914-d35dd59cd37d/15sb1L91w5.json",
+      "w": 360,
+      "h": 360,
+      "fr": 25,
+      "sec": 3,
+      "bytes": 22993
+    },
+    {
+      "id": "lf-coin-1",
+      "file": "coin-1.json",
+      "tags": [
+        "coin"
+      ],
+      "name": "coin",
+      "url": "https://lottiefiles.com/animations/coin-vxVR9OVTsG",
+      "author": "dnfsrix2mo",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/8b49ed46-116e-11ee-ba7f-83763e2b2890/uF49QHAs2H.json",
+      "w": 1024,
+      "h": 1024,
+      "fr": 30,
+      "sec": 1,
+      "bytes": 23432
+    },
+    {
+      "id": "lf-coin-2",
+      "file": "coin-2.json",
+      "tags": [
+        "coin"
+      ],
+      "name": "coin",
+      "url": "https://lottiefiles.com/animations/coin-hRt5Mwm7HG",
+      "author": "qndjmvty3ij4dd8y",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/4531d6a0-1152-11ee-b2e3-9f2f3e9b8b71/31wZbzs64M.json",
+      "w": 300,
+      "h": 500,
+      "fr": 29.9700012207031,
+      "sec": 2.97,
+      "bytes": 52601
+    },
+    {
+      "id": "lf-clock-1",
+      "file": "clock-1.json",
+      "tags": [
+        "clock"
+      ],
+      "name": "clock",
+      "url": "https://lottiefiles.com/animations/clock-72A721v06O",
+      "author": "7pdkgx2svl9y2xvt",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/b980ec84-1153-11ee-ab66-2f1386e036ab/md5LNqv6ci.json",
+      "w": 72,
+      "h": 72,
+      "fr": 60,
+      "sec": 2.97,
+      "bytes": 4231
+    },
+    {
+      "id": "lf-clock-2",
+      "file": "clock-2.json",
+      "tags": [
+        "clock"
+      ],
+      "name": "clock",
+      "url": "https://lottiefiles.com/animations/clock-1DlFPSB3NC",
+      "author": "tamim",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/0a73e9d2-116f-11ee-9661-477eaad50b9a/GhORivcoB5.json",
+      "w": 2000,
+      "h": 2000,
+      "fr": 30,
+      "sec": 2,
+      "bytes": 23420
+    },
+    {
+      "id": "lf-timer-1",
+      "file": "timer-1.json",
+      "tags": [
+        "timer",
+        "countdown"
+      ],
+      "name": "3,2,1 Go",
+      "url": "https://lottiefiles.com/animations/321-go-zxJXtObuj3",
+      "author": "senecalearn",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/7739193c-1176-11ee-ba0c-4bf089aec5e7/xVKuk8PzCI.json",
+      "w": 300,
+      "h": 300,
+      "fr": 30,
+      "sec": 5,
+      "bytes": 58040
+    },
+    {
+      "id": "lf-timer-2",
+      "file": "timer-2.json",
+      "tags": [
+        "timer",
+        "countdown"
+      ],
+      "name": "timer",
+      "url": "https://lottiefiles.com/animations/timer-3-second-loop-ISmVry1Kyo",
+      "author": "slykuiper",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/9249bc48-1150-11ee-b7ee-1b107c3cb0c3/VtvEE4VZ0U.json",
+      "w": 500,
+      "h": 500,
+      "fr": 24,
+      "sec": 3,
+      "bytes": 2024
+    },
+    {
+      "id": "lf-fire-1",
+      "file": "fire-1.json",
+      "tags": [
+        "fire"
+      ],
+      "name": "fire",
+      "url": "https://lottiefiles.com/animations/fire-TLLDXwQuCQ",
+      "author": "zhpeng",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/2b610cec-116a-11ee-917e-5b9b6a234276/pZ2qZ70SPT.json",
+      "w": 500,
+      "h": 500,
+      "fr": 30,
+      "sec": 1,
+      "bytes": 55408
+    },
+    {
+      "id": "lf-fire-2",
+      "file": "fire-2.json",
+      "tags": [
+        "fire"
+      ],
+      "name": "fire",
+      "url": "https://lottiefiles.com/animations/fire-gytSkBYUYM",
+      "author": "ae699dafd7be8elj",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/2eb7e182-a052-11ee-a0b8-efffc28c3ed2/rpmlQDNrqh.json",
+      "w": 2000,
+      "h": 2000,
+      "fr": 12,
+      "sec": 0.83,
+      "bytes": 97593
+    },
+    {
+      "id": "lf-explosion-2",
+      "file": "explosion-2.json",
+      "tags": [
+        "explosion"
+      ],
+      "name": "Bomb explode",
+      "url": "https://lottiefiles.com/animations/bomb-explode-m5cRDFcUya",
+      "author": "iejtbbrdxq",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/9241e6d4-1174-11ee-9d61-47d8e1354bd8/KxkKbcoc07.json",
+      "w": 500,
+      "h": 500,
+      "fr": 60,
+      "sec": 1.68,
+      "bytes": 402674
+    },
+    {
+      "id": "lf-explosion-1",
+      "file": "explosion-1.json",
+      "tags": [
+        "explosion"
+      ],
+      "name": "smoke explode",
+      "url": "https://lottiefiles.com/animations/smoke-explode-nS9ud6ZbbI",
+      "author": "hoishanpoon",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/6a404702-1188-11ee-be8a-db33a2e31821/V6EQc5K2qh.json",
+      "w": 342,
+      "h": 304,
+      "fr": 25,
+      "sec": 0.72,
+      "bytes": 548334
+    },
+    {
+      "id": "lf-heart-1",
+      "file": "heart-1.json",
+      "tags": [
+        "heart"
+      ],
+      "name": "heart",
+      "url": "https://lottiefiles.com/animations/heart-vZIgTDwXnn",
+      "author": "jewvtpfmbs",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d7660eb2-1178-11ee-8dfd-db6b97b23d91/Mt96Hj94c8.json",
+      "w": 300,
+      "h": 300,
+      "fr": 30,
+      "sec": 1,
+      "bytes": 5341
+    },
+    {
+      "id": "lf-heart-2",
+      "file": "heart-2.json",
+      "tags": [
+        "heart"
+      ],
+      "name": "heart",
+      "url": "https://lottiefiles.com/animations/heart-ZNS3KZ5vV8",
+      "author": "cy0etgrlkj",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d785a1aa-1178-11ee-8e18-9fa3ec420727/tOdXcQfTyG.json",
+      "w": 100,
+      "h": 100,
+      "fr": 20,
+      "sec": 1,
+      "bytes": 8563
+    },
+    {
+      "id": "lf-question-2",
+      "file": "question-2.json",
+      "tags": [
+        "question",
+        "mark"
+      ],
+      "name": "question",
+      "url": "https://lottiefiles.com/animations/question-ESUC7y16es",
+      "author": "7ipfdd5cwk",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/608d2188-1176-11ee-bc8f-5bf4634016f0/qapcCfFRtJ.json",
+      "w": 640,
+      "h": 640,
+      "fr": 60,
+      "sec": 3,
+      "bytes": 84870
+    },
+    {
+      "id": "lf-question-1",
+      "file": "question-1.json",
+      "tags": [
+        "question",
+        "mark"
+      ],
+      "name": "Question Mark",
+      "url": "https://lottiefiles.com/animations/question-mark-9mvpAoclGq",
+      "author": "qfpmj2he6w",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d8adf658-1174-11ee-bde1-9f06e9a3eb84/oE4JAHKZ3w.json",
+      "w": 512,
+      "h": 512,
+      "fr": 25,
+      "sec": 3,
+      "bytes": 6963
+    },
+    {
+      "id": "lf-lightbulb-1",
+      "file": "lightbulb-1.json",
+      "tags": [
+        "lightbulb",
+        "idea",
+        "light",
+        "bulb"
+      ],
+      "name": "Bulb Transparent",
+      "url": "https://lottiefiles.com/animations/bulb-transparent-CGIIB8M04e",
+      "author": "dnxd8tq1rz",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/b8d12e60-1177-11ee-8173-4f3df93de53c/I2CgRXXmE6.json",
+      "w": 300,
+      "h": 300,
+      "fr": 29.9700012207031,
+      "sec": 2.17,
+      "bytes": 13325
+    },
+    {
+      "id": "lf-lightbulb-2",
+      "file": "lightbulb-2.json",
+      "tags": [
+        "lightbulb",
+        "idea",
+        "light",
+        "bulb"
+      ],
+      "name": "light,idea,create",
+      "url": "https://lottiefiles.com/animations/lightideacreate-KD0NyJaKS1",
+      "author": "bsdphy0wun",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d7b47f4c-1174-11ee-bd4a-1b7744db9c2e/wuJjRlZU2O.json",
+      "w": 300,
+      "h": 300,
+      "fr": 29.9700012207031,
+      "sec": 2.17,
+      "bytes": 13299
+    },
+    {
+      "id": "lf-star-1",
+      "file": "star-1.json",
+      "tags": [
+        "star"
+      ],
+      "name": "star",
+      "url": "https://lottiefiles.com/animations/star-EcYGTzWbDn",
+      "author": "trufffle",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/58d20d3e-1151-11ee-874d-3be8964fdb40/tyjbWXoeMA.json",
+      "w": 400,
+      "h": 400,
+      "fr": 12,
+      "sec": 2.33,
+      "bytes": 30899
+    },
+    {
+      "id": "lf-star-2",
+      "file": "star-2.json",
+      "tags": [
+        "star"
+      ],
+      "name": "star",
+      "url": "https://lottiefiles.com/animations/star-YYFe7koQtA",
+      "author": "5ahf19fl9i2sm3d3",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/0d867e0c-1154-11ee-92cc-4fa7b2203cbb/pxWwalse4q.json",
+      "w": 44,
+      "h": 44,
+      "fr": 60,
+      "sec": 1.33,
+      "bytes": 32767
+    },
+    {
+      "id": "lf-thumbsup-1",
+      "file": "thumbsup-1.json",
+      "tags": [
+        "thumbsup",
+        "thumbs",
+        "up"
+      ],
+      "name": "Thumbs Up",
+      "url": "https://lottiefiles.com/animations/thumbs-up-0TqyxC9x9J",
+      "author": "c8rfnrl26y",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/064704c2-1177-11ee-ac51-cf76116c8a38/oLW6qzjOy9.json",
+      "w": 120,
+      "h": 120,
+      "fr": 60,
+      "sec": 3,
+      "bytes": 43209
+    },
+    {
+      "id": "lf-thumbsup-2",
+      "file": "thumbsup-2.json",
+      "tags": [
+        "thumbsup",
+        "thumbs",
+        "up"
+      ],
+      "name": "thumbs up",
+      "url": "https://lottiefiles.com/animations/thumbs-up-p8m1rBolT4",
+      "author": "d2nt1vet2no670cd",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/58d517ee-1152-11ee-bb7e-134e97062b4d/EFnpf7xHb6.json",
+      "w": 116,
+      "h": 116,
+      "fr": 30,
+      "sec": 2,
+      "bytes": 25743
+    },
+    {
+      "id": "lf-rocket-2",
+      "file": "rocket-2.json",
+      "tags": [
+        "rocket"
+      ],
+      "name": "rocket",
+      "url": "https://lottiefiles.com/animations/rocket-s7XkKYVwug",
+      "author": "vnv48a61a4jmmq13",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/3e3feb10-5f13-11ef-b4f4-8f6881eab3b0/rNw1LlNfkI.json",
+      "w": 1080,
+      "h": 1080,
+      "fr": 30,
+      "sec": 5.03,
+      "bytes": 84157
+    },
+    {
+      "id": "lf-rocket-1",
+      "file": "rocket-1.json",
+      "tags": [
+        "rocket"
+      ],
+      "name": "rocket",
+      "url": "https://lottiefiles.com/animations/rocket-MfWHRip89Y",
+      "author": "yogypgo1gnrotryn",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/f31692e4-f66a-11ee-a8ea-ebfd89743b7e/GgA69zebqE.json",
+      "w": 650,
+      "h": 650,
+      "fr": 30,
+      "sec": 5.83,
+      "bytes": 89235
+    },
+    {
+      "id": "lf-chartup-1",
+      "file": "chartup-1.json",
+      "tags": [
+        "chartup",
+        "growth",
+        "chart"
+      ],
+      "name": "Growth Chart",
+      "url": "https://lottiefiles.com/animations/growth-chart-eZxuGo1TB1",
+      "author": "vwao02hoxuqqd8u2",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/a99cb144-1186-11ee-8853-f76c7b2a928f/nvmHPy3jWC.json",
+      "w": 112,
+      "h": 93,
+      "fr": 30,
+      "sec": 5,
+      "bytes": 46609
+    },
+    {
+      "id": "lf-chartup-2",
+      "file": "chartup-2.json",
+      "tags": [
+        "chartup",
+        "growth",
+        "chart"
+      ],
+      "name": "growth",
+      "url": "https://lottiefiles.com/animations/growth-zDvfCYsrCV",
+      "author": "43cr1dtx19piidou",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/c4fc2340-1184-11ee-99d0-9b1f060269ee/pQNXSZVlOS.json",
+      "w": 112,
+      "h": 93,
+      "fr": 30,
+      "sec": 5,
+      "bytes": 46792
+    },
+    {
+      "id": "lf-chartdown-1",
+      "file": "chartdown-1.json",
+      "tags": [
+        "chartdown",
+        "chart",
+        "down"
+      ],
+      "name": "Down Chart",
+      "url": "https://lottiefiles.com/animations/down-chart-NFSQZ3MAn9",
+      "author": "HarryUtomo",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/55081998-1168-11ee-8db0-03bb348f465c/9tpPB6r699.json",
+      "w": 1080,
+      "h": 1080,
+      "fr": 60,
+      "sec": 1.33,
+      "bytes": 8248
+    },
+    {
+      "id": "lf-chartdown-2",
+      "file": "chartdown-2.json",
+      "tags": [
+        "chartdown",
+        "chart",
+        "down"
+      ],
+      "name": "down",
+      "url": "https://lottiefiles.com/animations/down-iKFcuXTMIQ",
+      "author": "qgn2pwpgpp0ypugm",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/bb44241e-1171-11ee-83c1-cbbf6b04981a/KRpS9gzQHo.json",
+      "w": 500,
+      "h": 500,
+      "fr": 30,
+      "sec": 1.1,
+      "bytes": 3992
+    },
+    {
+      "id": "lf-lightning-1",
+      "file": "lightning-1.json",
+      "tags": [
+        "lightning",
+        "bolt"
+      ],
+      "name": "Lightning Bolt",
+      "url": "https://lottiefiles.com/animations/lightning-bolt-bTP6SPKfqq",
+      "author": "vei7k4g4fz",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/e8f9c52c-1170-11ee-969a-8ba3869ba8f2/DNtP7MJmUy.json",
+      "w": 44,
+      "h": 44,
+      "fr": 60,
+      "sec": 2,
+      "bytes": 4656
+    },
+    {
+      "id": "lf-lightning-2",
+      "file": "lightning-2.json",
+      "tags": [
+        "lightning",
+        "bolt"
+      ],
+      "name": "lightning bolt",
+      "url": "https://lottiefiles.com/animations/lightning-bolt-YklFcF9sel",
+      "author": "animation_free",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/fae217d2-1808-11ee-91c1-3bf3869829f3/RDYP0ZhuCB.json",
+      "w": 512,
+      "h": 512,
+      "fr": 60,
+      "sec": 6,
+      "bytes": 2885
+    },
+    {
+      "id": "lf-confetti-1",
+      "file": "confetti-1.json",
+      "tags": [
+        "confetti"
+      ],
+      "name": "confetti",
+      "url": "https://lottiefiles.com/animations/confetti-coMR5KBYrt",
+      "author": "jojolafrite",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/b48a863e-1150-11ee-8fb8-9fe971b7941f/60ig8F7iw1.json",
+      "w": 800,
+      "h": 800,
+      "fr": 29.9700012207031,
+      "sec": 1.97,
+      "bytes": 30454
+    },
+    {
+      "id": "lf-search-2",
+      "file": "search-2.json",
+      "tags": [
+        "search",
+        "magnifying",
+        "glass"
+      ],
+      "name": "Magnifying Glass Screen Data Animation",
+      "url": "https://lottiefiles.com/animations/magnifying-glass-screen-data-animation-83hLC1tWpH",
+      "author": "kaankiziltug",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d3009f56-ad89-11ee-85ed-cb5e239d9204/wPojiC1BM0.json",
+      "w": 3062,
+      "h": 3062,
+      "fr": 29.9700012207031,
+      "sec": 5.01,
+      "bytes": 181732
+    },
+    {
+      "id": "lf-search-1",
+      "file": "search-1.json",
+      "tags": [
+        "search",
+        "magnifying",
+        "glass"
+      ],
+      "name": "Magnifying Glass",
+      "url": "https://lottiefiles.com/animations/magnifying-glass-pYJfQOYv1h",
+      "author": "nbadri87",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/89abb63c-1177-11ee-8507-5b8032ac059b/hEgrOHGoIx.json",
+      "w": 1000,
+      "h": 1000,
+      "fr": 23.9759979248047,
+      "sec": 3.8,
+      "bytes": 10983
+    },
+    {
+      "id": "lf-lock-1",
+      "file": "lock-1.json",
+      "tags": [
+        "lock"
+      ],
+      "name": "Locked",
+      "url": "https://lottiefiles.com/animations/locked-OyjqURQbbg",
+      "author": "zeffchris",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/744d2f6c-1151-11ee-b216-8b7ad60d4f52/P6AJZ4EZpL.json",
+      "w": 500,
+      "h": 500,
+      "fr": 29.9700012207031,
+      "sec": 1.67,
+      "bytes": 3512
+    },
+    {
+      "id": "lf-lock-2",
+      "file": "lock-2.json",
+      "tags": [
+        "lock"
+      ],
+      "name": "lock",
+      "url": "https://lottiefiles.com/animations/lock-uN7GcNJeVC",
+      "author": "c7ylhincsz",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/25f17d4e-1d8c-11ef-a87b-6bb40df20dde/Vv0JFOjnBE.json",
+      "w": 2048,
+      "h": 2048,
+      "fr": 29.9700012207031,
+      "sec": 3,
+      "bytes": 262518
+    },
+    {
+      "id": "lf-brain-1",
+      "file": "brain-1.json",
+      "tags": [
+        "brain"
+      ],
+      "name": "working brain",
+      "url": "https://lottiefiles.com/animations/working-brain-TZQYJcbQsv",
+      "author": "kunk2yvy81",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/c5b9b46e-1184-11ee-9a45-5f207e4ccf49/WvGAUshYII.json",
+      "w": 1080,
+      "h": 1080,
+      "fr": 29.9700012207031,
+      "sec": 5.14,
+      "bytes": 38684
+    },
+    {
+      "id": "lf-brain-2",
+      "file": "brain-2.json",
+      "tags": [
+        "brain"
+      ],
+      "name": "Blue and Orange Brain Network",
+      "url": "https://lottiefiles.com/animations/blue-and-orange-brain-network-UsSXFkbSZR",
+      "author": "91x51c2odicffuii",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/87de5f18-1185-11ee-a2a4-5bef6e529eb7/wlD4a0GBDn.json",
+      "w": 400,
+      "h": 400,
+      "fr": 30,
+      "sec": 5.6,
+      "bytes": 106976
+    },
+    {
+      "id": "lf-laugh-1",
+      "file": "laugh-1.json",
+      "tags": [
+        "laugh",
+        "laughing",
+        "emoji"
+      ],
+      "name": "emojiTest",
+      "url": "https://lottiefiles.com/animations/emojitest-1FMxgSFe5G",
+      "author": "i8gm7bugouzc85iz",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/0fc271b8-1162-11ee-abb2-1389e1e9a8f5/VCjOQsX25K.json",
+      "w": 512,
+      "h": 512,
+      "fr": 60,
+      "sec": 3,
+      "bytes": 103031
+    },
+    {
+      "id": "lf-laugh-2",
+      "file": "laugh-2.json",
+      "tags": [
+        "laugh",
+        "laughing",
+        "emoji"
+      ],
+      "name": "laugh",
+      "url": "https://lottiefiles.com/animations/laugh-SpoJX5k8vY",
+      "author": "mbm",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d47ba478-1150-11ee-82b8-8fa3db839649/aN5Nriawyn.json",
+      "w": 800,
+      "h": 800,
+      "fr": 60,
+      "sec": 2.6,
+      "bytes": 34825
+    },
+    {
+      "id": "lf-shocked-1",
+      "file": "shocked-1.json",
+      "tags": [
+        "shocked",
+        "emoji"
+      ],
+      "name": "Emoji Shock",
+      "url": "https://lottiefiles.com/animations/emoji-shock-PFuOtV6f7b",
+      "author": "lottiefilez",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/90616412-1150-11ee-b76e-57f4a5477131/wYa2tiGVnW.json",
+      "w": 100,
+      "h": 100,
+      "fr": 30,
+      "sec": 3,
+      "bytes": 18230
+    },
+    {
+      "id": "lf-shocked-2",
+      "file": "shocked-2.json",
+      "tags": [
+        "shocked",
+        "emoji"
+      ],
+      "name": "Shock",
+      "url": "https://lottiefiles.com/animations/shock-irnR3Nla6t",
+      "author": "a30op6edpz6eeymg",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/ba6a5978-1180-11ee-9a2a-afb3c7a43890/Mkd0HcuhFN.json",
+      "w": 492,
+      "h": 474,
+      "fr": 25,
+      "sec": 2.04,
+      "bytes": 23213
+    },
+    {
+      "id": "lf-thinking-1",
+      "file": "thinking-1.json",
+      "tags": [
+        "thinking",
+        "emoji"
+      ],
+      "name": "Thinking Emoji",
+      "url": "https://lottiefiles.com/animations/thinking-emoji-mqdt55xVCe",
+      "author": "zcpvi9ywkz72o8us",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/b463a8ea-658a-11ef-bc36-e7b604592ce5/LPVAuedbfw.json",
+      "w": 1024,
+      "h": 1024,
+      "fr": 60,
+      "sec": 2,
+      "bytes": 67326
+    },
+    {
+      "id": "lf-thinking-2",
+      "file": "thinking-2.json",
+      "tags": [
+        "thinking",
+        "emoji"
+      ],
+      "name": "thinking",
+      "url": "https://lottiefiles.com/animations/thinking-EWWA9Ad0WF",
+      "author": "dwhces0nku1h8fch",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/b9f47186-1180-11ee-99bb-bf84076fa4e3/JpT8YU2Hdb.json",
+      "w": 640,
+      "h": 640,
+      "fr": 60,
+      "sec": 3,
+      "bytes": 85373
+    },
+    {
+      "id": "lf-sad-1",
+      "file": "sad-1.json",
+      "tags": [
+        "sad",
+        "emoji"
+      ],
+      "name": "Sad Emoji",
+      "url": "https://lottiefiles.com/animations/sad-emoji-sWSDs4ux5z",
+      "author": "jkkim0124",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/bb27c692-1163-11ee-98ad-cb4c92bc3a59/pl1RMRaoNi.json",
+      "w": 1500,
+      "h": 1500,
+      "fr": 25,
+      "sec": 2.16,
+      "bytes": 13278
+    },
+    {
+      "id": "lf-sad-2",
+      "file": "sad-2.json",
+      "tags": [
+        "sad",
+        "emoji"
+      ],
+      "name": "sad emotion",
+      "url": "https://lottiefiles.com/animations/sad-emotion-RVZRh6KaL1",
+      "author": "xavth7b3rw",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/5ce28e44-1179-11ee-a2fc-6724980fa15e/LXJWo8pixh.json",
+      "w": 1080,
+      "h": 1080,
+      "fr": 30,
+      "sec": 2,
+      "bytes": 52191
+    },
+    {
+      "id": "lf-water-2",
+      "file": "water-2.json",
+      "tags": [
+        "water",
+        "drop"
+      ],
+      "name": "ripple",
+      "url": "https://lottiefiles.com/animations/ripple-LmNHwkXuv6",
+      "author": "phynkie",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/32e56502-1152-11ee-bf05-c711ad72b421/MEuoHcxIQD.json",
+      "w": 140,
+      "h": 140,
+      "fr": 25,
+      "sec": 1.2,
+      "bytes": 6824
+    },
+    {
+      "id": "lf-water-1",
+      "file": "water-1.json",
+      "tags": [
+        "water",
+        "drop"
+      ],
+      "name": "dash droplet",
+      "url": "https://lottiefiles.com/animations/dash-droplet-8pWeG099XQ",
+      "author": "b2eo4efr3ygoujsc",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/54988baa-1186-11ee-9a46-071258ff6040/C4pyIs8Nel.json",
+      "w": 150,
+      "h": 90,
+      "fr": 24,
+      "sec": 4.75,
+      "bytes": 42139
+    },
+    {
+      "id": "lf-trophy-1",
+      "file": "trophy-1.json",
+      "tags": [
+        "trophy"
+      ],
+      "name": "Trophy",
+      "url": "https://lottiefiles.com/animations/trophy-OJxKdZoIJh",
+      "author": "LucasNemo",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/a4e9145c-1150-11ee-a111-5f0b42c20def/6Lkpn1JCKE.json",
+      "w": 550,
+      "h": 400,
+      "fr": 29.9700012207031,
+      "sec": 2,
+      "bytes": 47829
+    },
+    {
+      "id": "lf-trophy-2",
+      "file": "trophy-2.json",
+      "tags": [
+        "trophy"
+      ],
+      "name": "Trophy",
+      "url": "https://lottiefiles.com/animations/trophy-aoIInYEubP",
+      "author": "akashastudio",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/ebeb1418-3b1f-11f0-8321-f329df889de7/xM0uGJcuB5.json",
+      "w": 500,
+      "h": 500,
+      "fr": 30,
+      "sec": 2,
+      "bytes": 26317
+    },
+    {
+      "id": "lf-globe-1",
+      "file": "globe-1.json",
+      "tags": [
+        "globe"
+      ],
+      "name": "Globe",
+      "url": "https://lottiefiles.com/animations/globe-PXROtZvjlH",
+      "author": "restfuldesigns",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d6b88046-2403-11ef-b1a2-4302af4a934c/CVAuy9oezp.json",
+      "w": 400,
+      "h": 400,
+      "fr": 25,
+      "sec": 3.04,
+      "bytes": 65932
+    },
+    {
+      "id": "lf-globe-2",
+      "file": "globe-2.json",
+      "tags": [
+        "globe"
+      ],
+      "name": "Globe",
+      "url": "https://lottiefiles.com/animations/globe-O7QDyGeNsE",
+      "author": "funspyer",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/7678261c-0faf-11f0-bb53-7b78acc2e7e7/SxipG9Yn6W.json",
+      "w": 1000,
+      "h": 1000,
+      "fr": 60,
+      "sec": 3.03,
+      "bytes": 33023
+    },
+    {
+      "id": "lf-gear-1",
+      "file": "gear-1.json",
+      "tags": [
+        "gear"
+      ],
+      "name": "Gear",
+      "url": "https://lottiefiles.com/animations/gear-ML0JUpqfxb",
+      "author": "luizgama",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/d5672be6-1150-11ee-8319-23e209928da1/hZAFj6EHQc.json",
+      "w": 128,
+      "h": 128,
+      "fr": 60,
+      "sec": 5,
+      "bytes": 5377
+    },
+    {
+      "id": "lf-gear-2",
+      "file": "gear-2.json",
+      "tags": [
+        "gear"
+      ],
+      "name": "Gear",
+      "url": "https://lottiefiles.com/animations/gear-oQtRIQyUEH",
+      "author": "bhargavsbg",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/a9e45a84-33d7-11ef-85f9-87dfd0ffbfde/Y6lCNpoDeb.json",
+      "w": 1000,
+      "h": 1000,
+      "fr": 30,
+      "sec": 4.03,
+      "bytes": 18690
+    },
+    {
+      "id": "lf-alarm-1",
+      "file": "alarm-1.json",
+      "tags": [
+        "alarm",
+        "bell"
+      ],
+      "name": "alarm",
+      "url": "https://lottiefiles.com/animations/alarm-ZCDFMBewV5",
+      "author": "qwohy5cvty",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/600ca634-1176-11ee-bc62-fbccc758bc2f/EMpAgBVDYl.json",
+      "w": 1000,
+      "h": 1000,
+      "fr": 30,
+      "sec": 3.53,
+      "bytes": 40946
+    },
+    {
+      "id": "lf-alarm-2",
+      "file": "alarm-2.json",
+      "tags": [
+        "alarm",
+        "bell"
+      ],
+      "name": "Bell - Alert",
+      "url": "https://lottiefiles.com/animations/bell-alert-1U6yoKzWkA",
+      "author": "christdesign",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/2abbd864-1163-11ee-892e-4bbd1779348c/gryy9AX21t.json",
+      "w": 500,
+      "h": 500,
+      "fr": 29.9700012207031,
+      "sec": 1.03,
+      "bytes": 10499
+    },
+    {
+      "id": "lf-sparkle-2",
+      "file": "sparkle-2.json",
+      "tags": [
+        "sparkle"
+      ],
+      "name": "Sparkle",
+      "url": "https://lottiefiles.com/animations/sparkle-ez76EYSmkq",
+      "author": "8u9yzfdmvhswrpex",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/bf9b8532-1187-11ee-a0bf-6f006858befb/ifqGCn2kUV.json",
+      "w": 400,
+      "h": 400,
+      "fr": 60,
+      "sec": 1.47,
+      "bytes": 4463
+    },
+    {
+      "id": "lf-eyes-1",
+      "file": "eyes-1.json",
+      "tags": [
+        "eyes",
+        "emoji"
+      ],
+      "name": "Eyes",
+      "url": "https://lottiefiles.com/animations/eyes-tocnms9MjP",
+      "author": "samedcetin",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/c309332e-1167-11ee-bf04-6f799f1ab558/sth4zwQhVl.json",
+      "w": 2000,
+      "h": 2000,
+      "fr": 60,
+      "sec": 2.75,
+      "bytes": 27231
+    },
+    {
+      "id": "lf-eyes-2",
+      "file": "eyes-2.json",
+      "tags": [
+        "eyes",
+        "emoji"
+      ],
+      "name": "Eyes",
+      "url": "https://lottiefiles.com/animations/eyes-5Ge4irUh2H",
+      "author": "lottiefiles_",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/1df5af64-1182-11ee-9fc4-17b7f5de272f/4YECd8ftST.json",
+      "w": 650,
+      "h": 650,
+      "fr": 24,
+      "sec": 2,
+      "bytes": 26772
+    },
+    {
+      "id": "lf-skull-2",
+      "file": "skull-2.json",
+      "tags": [
+        "skull"
+      ],
+      "name": "Haunted Skull",
+      "url": "https://lottiefiles.com/animations/haunted-skull-ifqMy5Bf0j",
+      "author": "mandysasaaa",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/00d549c2-96b5-11ee-8157-2bb1f372a8e8/OcVWjbYGKV.json",
+      "w": 1080,
+      "h": 1080,
+      "fr": 30,
+      "sec": 1.15,
+      "bytes": 225022
+    },
+    {
+      "id": "lf-skull-1",
+      "file": "skull-1.json",
+      "tags": [
+        "skull"
+      ],
+      "name": "Pixel Skull",
+      "url": "https://lottiefiles.com/animations/pixel-skull-ch4Y30LAhI",
+      "author": "Joe",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/ac58b6bc-116d-11ee-8284-1f2483a42c90/F6LnjLqzfj.json",
+      "w": 500,
+      "h": 500,
+      "fr": 23.9759979248047,
+      "sec": 1,
+      "bytes": 28078
+    },
+    {
+      "id": "lf-battery-1",
+      "file": "battery-1.json",
+      "tags": [
+        "battery"
+      ],
+      "name": "charge battery",
+      "url": "https://lottiefiles.com/animations/charge-battery-Exb0RJ9Hqx",
+      "author": "jvvk4i0rm2",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/57c4bdd2-117f-11ee-b53f-ff92c686e273/p4yoYMn2wq.json",
+      "w": 585,
+      "h": 720,
+      "fr": 30,
+      "sec": 2,
+      "bytes": 20539
+    },
+    {
+      "id": "lf-battery-2",
+      "file": "battery-2.json",
+      "tags": [
+        "battery"
+      ],
+      "name": "charging",
+      "url": "https://lottiefiles.com/animations/copy-of-untitled-file-Ti5yLifCyV",
+      "author": "wd75s1dtak",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/cd78be06-3e4d-4a80-afab-3feac18aea36/Ti5yLifCyV.json",
+      "w": 400,
+      "h": 400,
+      "fr": 60,
+      "sec": 3,
+      "bytes": 4722
+    },
+    {
+      "id": "lf-speed-1",
+      "file": "speed-1.json",
+      "tags": [
+        "speed",
+        "speedometer"
+      ],
+      "name": "Dashboard",
+      "url": "https://lottiefiles.com/animations/dashboard-Q5AZdqtiUD",
+      "author": "shubhamdeepgupta",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/542c313e-f9ad-11ee-a70b-97c60684a244/N4LuapW3yF.json",
+      "w": 36,
+      "h": 22,
+      "fr": 60,
+      "sec": 2.54,
+      "bytes": 56322
+    },
+    {
+      "id": "lf-speed-2",
+      "file": "speed-2.json",
+      "tags": [
+        "speed",
+        "speedometer"
+      ],
+      "name": "Speedometer",
+      "url": "https://lottiefiles.com/animations/speedometer-UepRvRhAZM",
+      "author": "makas",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/214719a0-1173-11ee-8358-0b49561818d8/Ol0Q7TcUDq.json",
+      "w": 400,
+      "h": 400,
+      "fr": 60,
+      "sec": 4.02,
+      "bytes": 79618
+    },
+    {
+      "id": "lf-snow-1",
+      "file": "snow-1.json",
+      "tags": [
+        "snow",
+        "snowflake"
+      ],
+      "name": "Snowflake",
+      "url": "https://lottiefiles.com/animations/snowflake-M8zVa44dtf",
+      "author": "vvr9woy4hy",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/66bb0880-1181-11ee-bc80-7b7fdd26324c/zRqgy05OeO.json",
+      "w": 24,
+      "h": 24,
+      "fr": 29.9700012207031,
+      "sec": 1,
+      "bytes": 6429
+    },
+    {
+      "id": "lf-snow-2",
+      "file": "snow-2.json",
+      "tags": [
+        "snow",
+        "snowflake"
+      ],
+      "name": "Snowflake",
+      "url": "https://lottiefiles.com/animations/snowflake-PjbEvqDcyc",
+      "author": "mhopi86f67cch86p",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/e8941750-117e-11ee-b331-f3992d2e0c52/42yTNO49ou.json",
+      "w": 1080,
+      "h": 1080,
+      "fr": 30,
+      "sec": 2.5,
+      "bytes": 11349
+    },
+    {
+      "id": "lf-sun-1",
+      "file": "sun-1.json",
+      "tags": [
+        "sun"
+      ],
+      "name": "little sun",
+      "url": "https://lottiefiles.com/animations/little-sun-AwD33kTUJR",
+      "author": "l2cady71wqe8i4di",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/c2ef0444-1181-11ee-bca8-9be55f68edac/QuKThsfAOw.json",
+      "w": 1080,
+      "h": 1080,
+      "fr": 30,
+      "sec": 3,
+      "bytes": 55173
+    },
+    {
+      "id": "lf-sun-2",
+      "file": "sun-2.json",
+      "tags": [
+        "sun"
+      ],
+      "name": "clear sun",
+      "url": "https://lottiefiles.com/animations/clear-sun-DXfJodJbMO",
+      "author": "animation_free",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/fbc5b050-1808-11ee-927d-aff5cc9bfc65/9sadt5gYXE.json",
+      "w": 512,
+      "h": 512,
+      "fr": 60,
+      "sec": 6,
+      "bytes": 3458
+    },
+    {
+      "id": "lf-plane-1",
+      "file": "plane-1.json",
+      "tags": [
+        "plane",
+        "airplane"
+      ],
+      "name": "plane",
+      "url": "https://lottiefiles.com/animations/plane-OPwOdZojrq",
+      "author": "cci49ssc5kv614nh",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/90a7e4d0-1152-11ee-bda6-3fc473628522/1zklNP3W0b.json",
+      "w": 1500,
+      "h": 1500,
+      "fr": 60,
+      "sec": 2.4,
+      "bytes": 27581
+    },
+    {
+      "id": "lf-plane-2",
+      "file": "plane-2.json",
+      "tags": [
+        "plane",
+        "airplane"
+      ],
+      "name": "airplane",
+      "url": "https://lottiefiles.com/animations/airplane-w2Pucnsemz",
+      "author": "gottostudio",
+      "licence": "Lottie Simple License",
+      "source": "https://assets-v2.lottiefiles.com/a/5e1cb7ae-116e-11ee-b645-c362a10ea9a7/U4G2MKRNcK.json",
+      "w": 673,
+      "h": 548,
+      "fr": 30,
+      "sec": 3.03,
+      "bytes": 65320
+    }
+  ]
+}

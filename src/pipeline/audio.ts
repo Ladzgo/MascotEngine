@@ -18,14 +18,14 @@ const PENTA = [1, 1.122, 1.26, 1.498, 1.682, 1.888];
 
 /** Synthesised SFX (no sample files needed). Variants 0-5 change pitch, sweep direction and character so neighbouring cues never sound identical. */
 /** Per-kind mix gain applied to a synthesised cue (scripts/qa/sfxAudit.ts measures the result against the voice). */
-export const SFX_GAIN: Partial<Record<SfxKind, number>> = {tick: 0.3, chime: 0.55, whoosh: 0.34, pop: 0.4, ding: 0.45, coin: 0.38, click: 0.35, thud: 0.5,
+export const SFX_GAIN: Partial<Record<SfxKind, number>> = {tick: 0.3, chime: 0.55, whoosh: 0.34, pop: 0.4, ding: 0.45, coin: 0.38, click: 0.35, thud: 0.5, hit: 0.5,
   clank: 0.42, clink: 0.27, rattle: 0.3, ratchet: 0.3, hiss: 0.17, crack: 0.35};
 export const sfxGain = (k: SfxKind) => SFX_GAIN[k] ?? 0.5;
 const SUSTAINED = new Set<SfxKind>(['rattle', 'ratchet', 'hiss']);
 
 /** `len` (seconds) only for the sustained kinds (rattle, ratchet, hiss): they last as long as the action on screen. */
 export function synth(kind: SfxKind, variant: number, len?: number): Float32Array {
-  const dur = SUSTAINED.has(kind) ? Math.max(0.15, Math.min(6, len ?? 0.8)) : {pop: 0.16, whoosh: 0.5, tick: 0.035, ding: 1.0, chime: 1.3, coin: 0.5, click: 0.05, thud: 0.4, clank: 0.7, clink: 0.3, crack: 0.5}[kind as 'pop'];
+  const dur = SUSTAINED.has(kind) ? Math.max(0.15, Math.min(6, len ?? 0.8)) : {pop: 0.16, whoosh: 0.5, tick: 0.035, ding: 1.0, chime: 1.3, coin: 0.5, click: 0.05, thud: 0.4, hit: 0.8, clank: 0.7, clink: 0.3, crack: 0.5}[kind as 'pop'];
   const n = Math.floor(dur * SR);
   const out = new Float32Array(n);
   const noise = lcg(1000 + variant);
@@ -100,6 +100,11 @@ export function synth(kind: SfxKind, variant: number, len?: number): Float32Arra
         v = Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 11) * Math.min(1, t * 500) * 0.7 + noise() * Math.exp(-t * 300) * 0.08;
         break;
       }
+      case 'hit': { // payoff impact: a deep sub drop under a short noise crack
+        const f = 70 - 35 * u - v6 * 2;
+        v = Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 6) * Math.min(1, t * 800) * 0.8 + noise() * Math.exp(-t * 90) * 0.25;
+        break;
+      }
       case 'chime': { // chapter start: two soft notes, a rising fifth
         const f = 523 * PENTA[v6 % 3], g = f * 1.498, t2 = Math.max(0, t - 0.16);
         v = (Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 4) + (t > 0.16 ? Math.sin(2 * Math.PI * g * t2) * Math.exp(-t2 * 4) : 0)) * Math.min(1, t * 600) * 0.22;
@@ -117,6 +122,8 @@ const SAMPLE_PREFIX: Partial<Record<SfxKind, string[]>> = {
   click: ['sfx-interface-click', 'sfx-ui-click', 'sfx-interface-select', 'sfx-interface-toggle'],
   thud: ['sfx-rpg-book-place', 'sfx-rpg-drop-leather', 'sfx-casino-card-place'],
   tick: ['sfx-interface-tick'],
+  pop: ['sfx-interface-pluck', 'sfx-interface-drop'],
+  hit: ['sfx-scifi-low-frequency-explosion', 'sfx-scifi-impact-metal'],
   ding: ['sfx-interface-confirmation', 'sfx-interface-bong'],
   clank: ['sfx-scifi-impact-metal'],
   clink: ['sfx-rpg-metal-click', 'sfx-rpg-metal-latch'],

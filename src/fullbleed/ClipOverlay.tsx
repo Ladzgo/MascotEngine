@@ -2,6 +2,7 @@ import React from 'react';
 import type {Overlay} from '../director/types';
 import {DISPLAY, SANS, clamp, easeOut} from '../theme';
 import {fitText} from './kit';
+import {MarkerWord} from '../fx/elements/text-marker.element';
 
 /** A6.26: the beat's one kinetic overlay over footage (3d / commentary / stock), timed to its word. It lives in the top band of the frame
  *  (tall: 13-45 % under the Shorts top bar and the "Source:" credit; pop captions sit at 46 %, punch captions at 70 %), so captions stay clear. */
@@ -25,8 +26,11 @@ export const ClipOverlay: React.FC<{ov: Overlay; t: number; dur: number; w: numb
     );
   }
   if (ov.kind === 'word') {
-    const {fs, lines} = fitText((ov.text ?? '').toUpperCase(), w * 0.84, tall ? h * 0.2 : h * 0.24, Math.min(w * 0.16, 200), 1);
-    return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top, textAlign: 'center', fontFamily: DISPLAY, fontSize: fs, lineHeight: 1, color: '#fff', textShadow: `0 8px 0 ${accent}, 0 18px 40px rgba(0,0,0,0.55)`, WebkitTextStroke: '4px rgba(0,0,0,0.3)', opacity: e * fade, transform: `scale(${0.7 + 0.3 * e + settle * 0.5}) rotate(${-2 * e}deg)`}}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
+    const {fs} = fitText((ov.text ?? '').toUpperCase(), w * 0.7, tall ? h * 0.2 : h * 0.24, Math.min(w * 0.15, 190), 1);
+    // kinetic emphasis word on a hand-drawn highlighter stroke (Remotion Element "Text Marker", src/fx/elements)
+    return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top, textAlign: 'center', opacity: e * fade, transform: `scale(${0.7 + 0.3 * e + settle * 0.5}) rotate(${-2 * e}deg)`, filter: 'drop-shadow(0 10px 18px rgba(0,0,0,0.45))'}}>
+      <MarkerWord text={(ov.text ?? '').toUpperCase()} t={t - ov.at} fontSize={fs} fontFamily={DISPLAY} color={`${accent}f0`} ink="#fff" />
+    </div>;
   }
   // arrow: a hand-drawn circle around the subject (3d: the focus prop's ov.x/y; else frame centre, above the captions) draws on, then an arrow strokes in from the side with more room
   const r = tall ? w * 0.22 : h * 0.22, cx = w * (ov.x ?? 0.5), cy = ov.y !== undefined ? h * ov.y : tall ? h * 0.33 : h * 0.45, sw = Math.max(6, w * 0.011), side = cx > w * 0.55 ? -1 : 1;

@@ -1,5 +1,5 @@
 // clank..crack: 3D action sounds (src/director/sfx3d.ts); rattle/ratchet/hiss are sustained and use the cue's dur
-export type SfxKind = 'pop' | 'whoosh' | 'tick' | 'ding' | 'chime' | 'coin' | 'click' | 'thud' | 'clank' | 'clink' | 'rattle' | 'ratchet' | 'hiss' | 'crack';
+export type SfxKind = 'pop' | 'whoosh' | 'tick' | 'ding' | 'chime' | 'coin' | 'click' | 'thud' | 'clank' | 'clink' | 'rattle' | 'ratchet' | 'hiss' | 'crack' | 'hit'; // hit: the payoff impact
 export type SfxCue = {t: number; kind: SfxKind; variant: number; dur?: number}; // t = seconds from scene start
 
 export type HookKind = 'punch_in' | 'slow_open';
@@ -25,7 +25,13 @@ export type SceneDecision = {
   elements: number[];
   /** Optional (A6.26, src/director/overlay.ts): the beat's one kinetic overlay on footage (3d / commentary / stock); at = seconds from scene start. */
   overlay?: Overlay;
+  /** Optional (src/director/graphics.ts): animated Lottie stickers on a footage beat (assets/lottie). */
+  stickers?: Sticker[];
+  /** Optional: footage beat boundary kind (cut / cam_pan / whip / zoom_through ...), chosen by style.transitions; absent = the renderer's fbCuts. */
+  cut?: string;
 };
+/** file: under assets/ (lottie/<tag>-<n>.json); at/dur seconds from scene start; x/y sticker centre 0-1; size = share of the frame width. */
+export type Sticker = {file: string; tag: string; at: number; x: number; y: number; size: number; dur: number};
 /** stat: count-up card (text '$4.8M' / '35,000', unit 'FEET'); word: kinetic word pop; arrow: drawn-on circle + arrow (text = optional label). */
 /** x/y (arrow on 3d beats): the focus prop's frame position 0-1 (x right, y down); absent = frame centre */
 export type Overlay = {kind: 'stat' | 'word' | 'arrow'; text?: string; unit?: string; at: number; x?: number; y?: number};

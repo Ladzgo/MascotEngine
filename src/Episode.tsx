@@ -64,7 +64,8 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
   const fbPlan = useMemo(() => (fullbleed ? planEpisode(episode.scenes, sceneWordsRel, decisions.scenes.map(d => d.durSec), {wide: width > height}) : []), [fullbleed, episode, sceneWordsRel, decisions, width, height]);
   // scene.stockCredit is injected by render.ts from stock.json; keyed by file so a re-cropped beat credits the clip it shows
   const credits = useMemo(() => Object.fromEntries(episode.scenes.flatMap(s => { const x = s as {stockCredit?: string; stockExtras?: {file: string; credit?: string}[]}; return [...(s.stockFile && x.stockCredit ? [[s.stockFile, x.stockCredit]] : []), ...(x.stockExtras ?? []).filter(e => e.credit).map(e => [e.file, e.credit])]; })), [episode]);
-  const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan).map((k, i) => (is3d(episode.scenes[i].stockFile) ? 'cut' : k)) : []), [fullbleed, episode, fbPlan]);
+  // the director's boundary kind (style.transitions, src/director/graphics.ts) wins; older decisions fall back to the editor's fbCuts (3d: hard cuts)
+  const fbKinds = useMemo(() => (fullbleed ? fbCuts(episode.scenes, fbPlan).map((k, i) => (is3d(episode.scenes[i].stockFile) ? 'cut' : k)).map((k, i) => decisions.scenes[i]?.cut ?? k) : []), [fullbleed, episode, fbPlan, decisions]);
   // caption mode + cues: shared with render.ts (.srt), footage-led Short = one word per cue (docs/VISUAL-BAR.md reference set 2), Shorts <= 3 words
   const {mode: capMode, phrases} = useMemo(() => episodeCaptions(episode, decisions.scenes.map((d, i): CaptionWord[] => sceneWordsRel[i].map(w => ({w: w.w, start: d.startSec + w.start, end: d.startSec + w.end}))), height > width), [episode, decisions, sceneWordsRel, width, height]);
   const popKeys = useMemo(() => new Set(episode.scenes.flatMap(s => s.emphasis.map(e => e.toLowerCase().replace(/[^a-z0-9']/g, '')))), [episode]);

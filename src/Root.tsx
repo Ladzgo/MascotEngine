@@ -6,6 +6,7 @@ import {H, W} from './theme';
 import {THUMB_H, THUMB_W, Thumbnail, type ThumbProps} from './Thumbnail';
 import {SHORT_H, SHORT_W, ShortVideo, outroFrames, shortFrames, type ShortProps} from './ShortEpisode';
 import {BrandLayer, type Branding} from './Branding';
+import {SHEET_H, SHEET_W, StickerSheet} from './fx/StickerSheet';
 
 import {CLIP_CAP_H, CLIP_CAP_W, ClipCaptions, ClipHook, type ClipCaptionProps} from './ClipCaptions';
 
@@ -44,7 +45,8 @@ export const Root: React.FC = () => (
   />
   <Composition id="Thumbnail" component={Thumbnail} width={THUMB_W} height={THUMB_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as ThumbProps} />
   <Composition id="BrandLayer" component={BrandLayer} width={SHORT_W} height={SHORT_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as {b: Branding; layer: 'watermark' | 'cta'}} />
-  <Composition id="ClipHook" component={ClipHook} width={SHORT_W} height={SHORT_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as {text: string}} />
+  <Composition id="StickerSheet" component={StickerSheet} width={SHEET_W} height={SHEET_H} fps={FPS} durationInFrames={FPS * 4} defaultProps={{files: [] as string[]}} />
+  <Composition id="ClipHook"component={ClipHook} width={SHORT_W} height={SHORT_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as {text: string}} />
   <Composition id="ClipCaptions"component={ClipCaptions} width={CLIP_CAP_W} height={CLIP_CAP_H} fps={FPS} durationInFrames={FPS}
     defaultProps={undefined as unknown as ClipCaptionProps}
     calculateMetadata={({props}) => ({durationInFrames: Math.max(1, Math.ceil((props as ClipCaptionProps).durationSec * FPS))})} />

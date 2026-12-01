@@ -6,6 +6,11 @@ import {sfxForShot} from './sfxMap.js';
 import {FILL_GAP, fillInterrupts} from './interrupts.js';
 import {arrowTarget, pickOverlay} from './overlay.js';
 import {fbCuts} from '../fullbleed/cuts.js';
+import {boundaryKinds, densityOf, pickStickers, type StickerItem} from './graphics.js';
+const LOTTIE = new URL('../../assets/lottie/', import.meta.url).pathname;
+let stickerCache: StickerItem[] | undefined;
+/** assets/lottie/manifest.json items whose file is on this machine (files are fetched by scripts/assets/lottie.ts, gitignored) */
+const STICKERS = () => stickerCache ??= (() => { try { return (JSON.parse(fs.readFileSync(`${LOTTIE}manifest.json`, 'utf8')).items as StickerItem[]).filter(x => fs.existsSync(LOTTIE + x.file)).map(x => ({...x, file: `lottie/${x.file}`})); } catch { return []; } })();
 import type {EpisodeDecisions, History, HistoryEntry, SceneDecision, SfxCue} from './types.js';
 
 import {ACCENT_HEX as ACCENTS} from '../accents.js';
@@ -206,13 +211,17 @@ function findWord(text: string, words: {w: string; start: number}[]): number | n
 export async function direct(idArg: string, opts: {final: boolean; weights?: Record<string, number>}) {
   const ep = loadEpisode(idArg);
   const pro = ep.look === "fullbleed" || ep.format === "short";
-  const fbKinds = ep.look === 'fullbleed' ? fbCuts(ep.scenes, []) : null;
+  const is3dEp = ep.style?.format === '3d', density = densityOf(ep.style?.graphics), sfxOn = ep.style?.sfx !== false;
+  // footage boundaries by style.transitions (default mixed: a camera move on about every 2nd cut, never the same twice); 3d clips cut hard in fbCuts
+  const fbBase = ep.look === 'fullbleed' ? fbCuts(ep.scenes, []).map(k => (is3dEp ? 'cut' : k)) : null;
   const weights = opts.weights ?? retentionWeights();
   const dir = episodeDir(ep.id);
   const timings: Timings = JSON.parse(fs.readFileSync(`${dir}build/timings.json`, 'utf8'));
   // 3D Short: the camera move into each beat from the kept Blender spec (docs/BLENDER.md); none yet = all glide (silent)
   const spec3d = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/spec.json`, 'utf8')); } catch { return undefined; } })();
   const moves3d: (string | undefined)[] = spec3d?.beats?.map((b: {move?: string}) => b.move) ?? [];
+  const fbKinds = fbBase ? boundaryKinds(fbBase, ep.style?.transitions ?? 'mixed', hash(ep.id), moves3d) : null;
+  const stickerUsed = new Map<string, number>();
   const focus3d: (string | undefined)[] = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/plan.json`, 'utf8')).beats.map((b: {focus?: string}) => b.focus); } catch { return []; } })();
   const history = loadHistory();
   const recent = recentForChannel(history, ep.channel, ep.id);
@@ -423,7 +432,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     }
     // 3D Short (refs A/C/E): the picture is one camera, so sound only marks its moves: a whoosh where the camera whip-pans into this beat
     // (episodes/<id>/blender/spec.json beats[i].move; glide and cut are silent), an impact on a number reveal; no pops/ticks/object cues
-    if (ep.style?.format === '3d') sfx.splice(0, sfx.length, ...(i > 0 && moves3d[i] === 'whip' ? [{t: 0, kind: 'whoosh' as const, variant: variant('whoosh')}] : []), ...(['big_number', 'stats'].includes(s.type) ? [{t: round(elements[1] ?? elements[0] ?? lead), kind: 'thud' as const, variant: variant('thud')}] : []));
+    if (ep.style?.format === '3d') sfx.splice(0, sfx.length, ...(i > 0 && (moves3d[i] === 'whip' || (fbKinds?.[i] ?? 'cut') !== 'cut') ? [{t: 0, kind: 'whoosh' as const, variant: variant('whoosh')}] : []), ...(['big_number', 'stats'].includes(s.type) ? [{t: round(elements[1] ?? elements[0] ?? lead), kind: 'thud' as const, variant: variant('thud')}] : []));
     // Shorts: a pattern interrupt (cut, punch-in or SFX) at least every 5 s (A6.24); elements landing silently don't count, so close the rest with soft punch-ins
     // shortcut: fullbleed 3d/commentary clips play unzoomed (the source camera is the only camera), so there the punch-in is data only; a > 5 s 3d beat needs a camera move in the plan
     if (ep.format === 'short') { for (const t of fillInterrupts({durSec, punchIns, sfx}, FILL_GAP)) punchIns.push({t, scale: 1.07, dur: 0.8}); punchIns.sort((a, b) => a.t - b.t); }
@@ -435,11 +444,16 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     if (overlay?.kind === 'arrow') lastArrowOverlay = i;
     // 3d: aim the arrow at the focus prop on screen; commentary/stock keep the frame centre
     if (overlay?.kind === 'arrow' && ep.style?.format === '3d' && spec3d?.objects) Object.assign(overlay, arrowTarget(spec3d, focus3d[i], i, overlay.at));
+    // animated stickers (graphics.ts): something moves every ~3 s on footage; each pops with a pop cue
+    const stickers = ep.look === 'fullbleed' ? pickStickers({narration: s.narration, emphasis: s.emphasis, emotion: s.emotion, words, lead, durSec, beat: i, density, overlayAt: overlay?.at}, STICKERS(), stickerUsed) : [];
+    for (const st of stickers) if (!sfx.some(c => Math.abs(c.t - st.at) < 0.25)) sfx.push({t: st.at, kind: 'pop', variant: variant('pop')});
+    if (i === payoffAt && i > 0) sfx.push({t: round(lead + 0.05), kind: 'hit', variant: variant('hit')}); // the payoff lands with an impact
+    if (!sfxOn) sfx.length = 0;
 
     decided.push({
       index: i, type: s.type, layout: combo.l, charSide, pose, camera: combo.c, transition,
       startSec: round(cursor), durSec: round(durSec), speechStart: lead, speechEnd: round(speechEnd),
-      punchIns, ...(hook ? {hook} : {}), sfx: sfx.sort((a, b) => a.t - b.t), elements: elements.map(round), ...(overlay ? {overlay} : {}),
+      punchIns, ...(hook ? {hook} : {}), sfx: sfx.sort((a, b) => a.t - b.t), elements: elements.map(round), ...(overlay ? {overlay} : {}), ...(stickers.length ? {stickers} : {}), ...(fbKinds ? {cut: fbKinds[i]} : {}),
     });
     cursor += durSec;
   });

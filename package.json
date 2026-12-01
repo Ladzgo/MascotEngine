@@ -72,6 +72,7 @@
     "@remotion/lottie": "^4.0.546",
     "@remotion/media-utils": "^4.0.546",
     "@remotion/renderer": "^4.0.546",
+    "@remotion/rough-notation": "^4.0.546",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
     "pptxgenjs": "^4.0.1",

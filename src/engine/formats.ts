@@ -40,8 +40,9 @@ export const FORMATS = Object.fromEntries(VIDEO_FORMATS.map(f => [f, load(f, For
 export const COMEDY = load('comedy', FormatSettings.partial().strict());
 
 /** The settings an episode runs with: its style.format (default footage), with comedy's overrides for a backfire chain. */
-export const formatFor = (style?: {format?: string; shape?: string}): FormatSettings =>
-  ({...FORMATS[(style?.format ?? 'footage') as FormatName] ?? FORMATS.footage, ...(style?.shape === 'backfire_chain' ? COMEDY : {})});
+export const formatFor = (style?: {format?: string; shape?: string; musicMood?: string; hookMaxWords?: number}): FormatSettings =>
+  ({...FORMATS[(style?.format ?? 'footage') as FormatName] ?? FORMATS.footage, ...(style?.shape === 'backfire_chain' ? COMEDY : {}),
+    ...(style?.musicMood ? {musicMood: style.musicMood} : {}), ...(style?.hookMaxWords ? {hookMaxWords: style.hookMaxWords} : {})}); // the episode's own picks (New video > Advanced) win
 
 /** qa speaking pace range (wpm of speech, pauses left out): Shorts 175-225, wide 140-180. A format planned faster widens the top to its
  *  wps max (comedy 4.4 w/s = 264 wpm): with a fixed 225 a 250 wpm backfire chain could never pass qa. Read by qa.ts and the ledger. */
