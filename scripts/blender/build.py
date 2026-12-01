@@ -1093,8 +1093,8 @@ def part_mesh(o):
         if bone:
             mb.sphere(mm, 1.0, T(r * 0.7, 0, r * 0.3) @ Matrix.Diagonal((r * 0.55, r * 0.45, r * 0.3, 1)), segs=32)  # tapering shank
             mb.cyl(bn, r * 0.1, r * 0.7, T(r * 1.35, 0, r * 0.32) @ RY(90), segs=16); mb.sphere(bn, r * 0.15, T(r * 1.72, 0, r * 0.32), segs=16)
-    elif p == 'coins':  # a stack of `count` gold coins (radius r, slight jitter) + loose coins fanned round it
-        gm = M('gold'); n = o.get('count', 12); th = r * 0.15; rr = random.Random(o.get('seed', 7))
+    elif p == 'coins':  # a stack of `count` coins (radius r, slight jitter) + loose coins fanned round it; gold unless `material` says (the video's one coin metal)
+        gm = M(o.get('material') or 'gold'); n = o.get('count', 12); th = r * 0.15; rr = random.Random(o.get('seed', 7))
         for i in range(n):
             x, y = rr.uniform(-1, 1) * r * 0.07, rr.uniform(-1, 1) * r * 0.07
             mb.cyl(gm, r, th * 0.9, T(x, y, th * (i + 0.5)), segs=40); mb.torus(gm, r * 0.86, th * 0.12, T(x, y, th * (i + 0.95)), segs=40, rsegs=6)
@@ -1168,7 +1168,7 @@ def part_mesh(o):
         for k in range(n):
             a = 2 * math.pi * k / n
             if clip and math.radians(55) < a < math.radians(125): continue  # the shaved sector is at local +Y: the top once the coin stands up
-            mb.box(m_, [r * 0.05, 2 * math.pi * r / n * 0.5, L * 0.92], T(math.cos(a) * r * 0.985, math.sin(a) * r * 0.985, 0) @ RZ(math.degrees(a)))
+            mb.box(m_, [r * 0.09, 2 * math.pi * r / n * 0.55, L * 0.92], T(math.cos(a) * r * 0.985, math.sin(a) * r * 0.985, 0) @ RZ(math.degrees(a)))
         if clip: mb.box(mat('section', (0.75, 0.75, 0.74)), [r * 0.02, 2 * r * math.sin(math.radians(35)) * 0.96, L * 0.96], T(0, flat, 0) @ RZ(90))  # the bright shaved facet
     elif p == 'file':  # metal file along +Z (handle at the bottom, like the hammer, so a hand / strike holds it): wooden handle, ferrule, flat
         # tapered steel blade (`radius` = half its width) with diagonal cut teeth on both faces

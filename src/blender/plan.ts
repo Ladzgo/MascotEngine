@@ -412,8 +412,9 @@ function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beat
 export const DETAIL: Partial<Record<PropKind, RegExp>> = {coin: /\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b|\bgrooves?\b|\bpattern\b|\bsmooth spot\b/};
 /** words that the detail is damaged (show the damaged variant: a clipped coin) and the prop ids that are that variant */
 const DAMAGE = /\bsmooth\b|\bmissing\b|\bdestroyed\b|\bshaved\b|\bbitten\b|\bclipped\b|\bworn\b/, DAMAGED = /clip|shav|smooth|bitten|cut/;
-/** camera yaw square to the rim of a coin compiled standing with rot [90, 0, 55] (its face normal at (sin 55, -cos 55)) */
-const COIN_EDGE_YAW = -35;
+/** camera yaw on the rim of a coin compiled standing with rot [90, 0, 55] (face normal at (sin 55, -cos 55)): square to it is -35; 15 deg
+ *  towards the face so the ridges catch highlights and the rim reads as the edge of a coin */
+const COIN_EDGE_YAW = -20;
 /** where a prop a repair adds stands: a small one on the set's table / workbench prop when there is one (s3-coins: the added coins stood on
  *  the flagstones under the table), else in the row */
 const restOn = (props: Plan['props'], set: string, k: PropKind): {place?: string} => {
@@ -727,6 +728,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // panel mirrored the dark hangar and read olive-black on the floor, its blue force lines lost: regression check 12-01)
   const skinMat = (p: Plan['props'][number]) => world === 'hangar' && ['sheet', 'panel'].includes(p.kind) ? layer(p) ?? 'paint_white' : undefined;
   const mat = (p: Plan['props'][number]) => (skinMat(p) ?? (materials.includes(p.material ?? '') ? p.material : layer(p) ?? matVariant(p.kind, p.id, world))) as SpecObject['material'];
+  // one coin metal per video (the first coin's: its plan material, gold by id, else brushed silver - a chrome mirror blew out white)
+  const coinMetal = () => { const c = props.find(q => q.kind === 'coin'); return (c && materials.includes(c.material ?? '') ? c.material : c && /gold/.test(c.id) ? 'gold' : 'aluminium') as SpecObject['material']; };
   for (const p of props) {
     const {w, h} = PROPS[p.kind], [px, py, pz] = pos[p.id];
     const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {}), ...(grow[p.id] ? {scale: r(grow[p.id])} : {})};
@@ -810,13 +813,15 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       }
       case 'long_table': objects.push({...base, part: 'asset', asset: 'table', height: h, material: undefined, loc: [r(px - w / 4), py, pz]}, {id: `${p.id}_2`, part: 'asset', asset: 'table', height: h, loc: [r(px + w / 4), py, pz]}); break;
       case 'bread': objects.push({...base, part: 'bread', material: 'pastry', radius: r(w / 2.5)}); break;
-      case 'coins': objects.push({...base, part: 'coins', material: 'gold', radius: 0.018, count: 14}); break;
+      // one coin type per video: next to a single coin the stack is the same coin (its metal, its size), not a different gold one
+      case 'coins': { const one = props.find(q => q.kind === 'coin'); objects.push({...base, part: 'coins', material: one ? coinMetal() : 'gold', radius: one ? r(PROPS.coin.w / 2) : 0.018, count: 14}); break; }
       case 'pile': objects.push({...base, part: 'pile', radius: w / 2, length: h, thickness: /salt/.test(p.id) ? 0.0028 : 0.0045, material: /salt/.test(p.id) ? 'paint_white' : 'rubber',
         color: p.color ?? (/salt/.test(p.id) ? [0.92, 0.92, 0.9] : /cinnamon|clove|nutmeg/.test(p.id) ? [0.42, 0.2, 0.09] : /saffron/.test(p.id) ? [0.85, 0.3, 0.05] : [0.06, 0.045, 0.03])}); break;
       case 'sack': objects.push({...base, part: 'sack', material: 'burlap', radius: w / 2, length: h, ...(/pepper|spice|corn/.test(p.id) ? {fill: [0.06, 0.045, 0.03] as V3} : /salt|flour|grain/.test(p.id) ? {fill: [0.9, 0.88, 0.82] as V3} : {})}); break;
       case 'jar': objects.push({...base, part: 'jar', material: 'terracotta', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
       // a coin stands on its edge, turned so its face and its reeded rim both show (lying flat the rim was a 3 mm line)
-      case 'coin': objects.push({...base, part: 'coin', material: (materials.includes(p.material ?? '') ? p.material : /gold/.test(p.id) ? 'gold' : 'aluminium') as SpecObject['material'], radius: w / 2, length: r(w * 0.11), count: 90, // brushed silver: a chrome mirror blew out white
+      // 48 deep ridges, not 90 fine ones: at macro scale the fine reeding read as plain metal stripes
+      case 'coin': objects.push({...base, part: 'coin', material: coinMetal(), radius: w / 2, length: r(w * 0.11), count: 48,
         ...(/clip|shav|smooth|bitten|cut/.test(p.id) ? {clip: true} : {}), loc: at(w / 2), rot: [90, 0, 55]}); break;
       case 'file': objects.push({...base, part: 'file', radius: w / 2, length: h, loc: at(w * 0.3), rot: [0, 90, 0]}); break; // lies on the table
       case 'perfume': case 'beaker': objects.push({...base, part: p.kind, material: 'glass', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
@@ -1100,7 +1105,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (edgeOn) w = r(w * 0.11 * 2.5); // the whole rim height: framed on its middle half from 4 cm the depth of field blurred it all
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     // a tool line = the tool head striking the target, filling the frame (the whole tool x 1.5 gave the sack under its far end half the frame: s3-coins 2)
-    const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h * 0.6, P(pb.target!).w * 3) : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
+    const subj = worker ? 3 : Math.max(tool ? Math.max(P(pb.target!).w * 1.8, 0.06) /* the target >= 25 % of the frame height (s3-coins: the coin was a dot) */ : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : world === 'lab' ? Math.min(stageW[fp.set] * 0.45, Math.max(w, h, 0.12) * 3) /* a tabletop: the focus and its neighbours, not the whole 3 m counter (10 cm bottles were dots) */
         : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
@@ -1123,7 +1128,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (fit < half) { objects.splice(objects.indexOf(sl), 1); for (let j = acts.length; j--;) if (acts[j].id === sl.id) acts.splice(j, 1); } // they would cover the prop: the prop + camera shake carry it
       else { sl.radius = r(Math.min(sl.radius!, fit)); sl.thickness = r(Math.max(0.001, view * 0.003)); }
     }
-    const cz0 = worker ? 1.1 : fp.kind === 'airplane' && !skin ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
+    const cz0 = worker ? 1.1 : fp.kind === 'airplane' && !skin ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) - P(pb.target!).h * 0.2 /* the target whole in frame, the tool head just above it */ : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     // a nail driven into a sheet: aim at the part above the sheet (aimed at its middle a macro camera sat inside the sheet: black frames); a cutaway looks inside on purpose
     const inBase = fp.place?.match(/^in:(.+)$/)?.[1], cz = inBase && byId.has(inBase) && shot !== 'section' && !worker && !tool ? Math.max(cz0, top(inBase) + h * 0.15) : cz0;
     // a flat focus (sheet, panel, map, cover: h <= w / 10) is seen from above, not edge-on (old hand-made bl-window: its panels at 40-58 deg)
@@ -1153,7 +1158,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : prevFocus && openingAction(acts, beats[k].end - beats[k].start) ? 'cut' : 'glide',
       // a hit frames the hand, the tool and the target; depth of field ~ fstop x size, so small subjects stop down (a 4 cm rivet at f/2:
       // 0.5 mm in focus, every macro a blur)
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.15) : tx, ty, r(tz)], dist: r(dist), yaw: edgeOn ? COIN_EDGE_YAW : pb.flip ? -f.yaw : f.yaw, pitch: r(pitch), lens, fstop: edgeOn ? 32 : r(Math.max(tool ? 4 : 0, f.fstop * Math.min(8, Math.max(1, 0.3 / subj)))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(pb.target!).w * 0.5) : tx, ty, r(tz)], dist: r(dist), yaw: edgeOn ? COIN_EDGE_YAW : pb.flip ? -f.yaw : f.yaw, pitch: r(pitch), lens, fstop: edgeOn ? 32 : r(Math.max(tool ? 4 : 0, f.fstop * Math.min(8, Math.max(1, 0.3 / subj)))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {}),
         ...(pb.camera ? {push: {drift: 0.3}, pull: {drift: -0.3}, orbit: {orbit: 24}, rise: {rise: 10}}[pb.camera] : {})},
       ...(acts.length ? {actions: acts} : {})});
@@ -1199,7 +1204,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   out.forEach((b, k) => {
     const same = (x: SpecBeat) => b.shot.preset === x.shot.preset && x.shot.target.every((v, j) => Math.abs(v - b.shot.target[j]) < 0.05 * b.shot.dist) && Math.abs(x.shot.dist - b.shot.dist) < 0.1 * b.shot.dist;
     const n = out.slice(0, k).filter(same).length;
-    if (n && b.shot.yaw === COIN_EDGE_YAW) b.shot.yaw = COIN_EDGE_YAW + 180 * (n % 2); // the other edge-on side (mirrored it saw the face)
+    if (n && b.shot.yaw === COIN_EDGE_YAW) b.shot.dist = r(b.shot.dist * (n % 2 ? 1.5 : 0.8)); // the edge from further back (mirrored it saw the face, from behind the dark back)
     else if (n) { b.shot.yaw = r(-(b.shot.yaw ?? 0) + 20 * (n - 1)); if (b.shot.orbit) b.shot.orbit = -b.shot.orbit; }
   });
   // variety rule: a beat that repeats the previous framing swings to the other side and changes distance
@@ -1317,6 +1322,14 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const sh = b.shot, D = sh.dist * 0.8, yaw = ((sh.yaw ?? 0) - 35) * Math.PI / 180, el = 35 * Math.PI / 180, kid = `key_section${k + 1}`;
     objects.push({id: kid, part: 'light', kind: 'point', energy: r(80 * D * D), color: [1, 0.95, 0.88], hidden: true,
       loc: [r(sh.target[0] + D * Math.sin(yaw) * Math.cos(el)), r(sh.target[1] - D * Math.cos(yaw) * Math.cos(el)), r(sh.target[2] + D * Math.sin(el))]});
+    (b.actions ??= []).push({id: kid, do: 'show', at: [0, 0.01]}, {id: kid, do: 'hide', at: [0.99, 1]});
+  });
+  // a coin-edge macro gets a raking light grazing down the rim from just above the coin: each ridge throws a highlight and a shadow
+  // (front-lit, the reeding read as plain metal stripes)
+  out.forEach((b, k) => {
+    if (byId.get(b.focus_id ?? '')?.kind !== 'coin' || Math.abs((b.shot.yaw ?? 0) - COIN_EDGE_YAW) % 180 !== 0 || b.shot.preset !== 'macro') return;
+    const t = b.shot.target, kid = `key_rake${k + 1}`, a = (b.shot.yaw ?? 0) * Math.PI / 180; // on the camera's side (the far-side repeat was backlit black)
+    objects.push({id: kid, part: 'light', kind: 'point', energy: 1.5, color: [1, 0.92, 0.8], hidden: true, loc: [r(t[0] + Math.sin(a) * 0.03), r(t[1] - Math.cos(a) * 0.03), r(t[2] + PROPS.coin.w * 0.9)]});
     (b.actions ??= []).push({id: kid, do: 'show', at: [0, 0.01]}, {id: kid, do: 'hide', at: [0.99, 1]});
   });
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));

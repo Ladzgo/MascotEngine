@@ -491,7 +491,8 @@ test('blender: the line shows its key object - edge lines macro a reeded coin, d
   assert.ok(/clip/.test(p.beats[3].focus) && kindOf(p.beats[3].focus) === 'coin');
   assert.ok(p.props.filter(x => x.kind === 'coin').every(x => x.place === 'on:bench'), 'added coins lie on the table');
   const s = compilePlan(p, [0, 1, 2, 3].map(k => ({start: k * 3, end: k * 3 + 3, text: lines[k].text})), MATERIALS);
-  assert.ok(s.objects.some(o => o.part === 'coin' && o.clip) && s.objects.some(o => o.part === 'coin' && !o.clip && o.count === 90));
+  assert.ok(s.objects.some(o => o.part === 'coin' && o.clip) && s.objects.some(o => o.part === 'coin' && !o.clip && o.count === 48));
+  assert.ok(s.objects.filter(o => ['coin', 'coins'].includes(o.part)).every(o => o.material === 'aluminium'), 'one coin metal for the stack and the single coins');
   assert.ok(s.beats.every(b => (b.actions ?? []).every(a => a.do !== 'glow' || (a.to as number) <= 4)));
   assert.ok(!s.objects.some(o => o.part === 'crack'), 'no crack bar floating over a standing coin');
 });
