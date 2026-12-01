@@ -44,6 +44,7 @@
     "voice-test": "tsx scripts/tts/voiceTest.ts",
     "setup:voice": "bash scripts/tts/setup.sh",
     "qa:restoryboard": "tsx scripts/qa/restoryboard.ts",
+    "e2e:runs": "tsx scripts/qa/e2e-runs.ts",
     "assets:fetch": "tsx scripts/assets/fetch.ts",
     "blender": "tsx src/blender/cli.ts",
     "blender:assets": "tsx src/blender/assets.ts",

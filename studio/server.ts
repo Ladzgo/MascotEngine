@@ -272,7 +272,7 @@ async function runJob(job: Job, engine: string) {
 function runChild(job: Job, stage: Stage, args: string[], env: Record<string, string> = {}): Promise<number | null> {
   return new Promise(ok => {
       const child = process.env.STUDIO_TEST_FAKE_JOBS // tests: a sleeping stand-in, never a real tts/render
-        ? spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'])
+        ? spawn(process.execPath, ['-e', `setTimeout(()=>{},${Number(process.env.STUDIO_FAKE_STAGE_MS) || 60000})`]) // e2e-runs --dry: short stages
         : spawn(path.join(ROOT, 'node_modules/.bin/tsx'), args[0].endsWith('.ts') ? [`${ROOT}${args[0]}`, ...args.slice(1)] : [`${ROOT}src/pipeline/cli.ts`, ...args], {cwd: ROOT, env: {...process.env, ...env}});
       job.child = child;
       // a PC render is one blocking ssh call with no output: progress = the PC's frame count (render box poll) / the clip's frames
