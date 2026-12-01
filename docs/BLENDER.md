@@ -262,6 +262,10 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - A hero `near` a crowd without `how` stands in front of it (the close shot now shows him clear with the cheering people behind, before a
   crowd member cut into him). Tried and dropped (not visibly better): splash as glass (read as chrome) or half-transmissive spray (noisy,
   same white tubes): the crown geometry (18 thick jets) is the problem, not the material.
+- Quality pass 2026-12-01 (c8/g0-comedy-grid.png -> g2-comedy-grid.png): the launch line's beat middle was an empty street (he shot up at
+  0.4 and was gone for the second half). Now crouch 0.42-0.6, stretch, shoot up 0.66-0.86: he leaves the frame just before the cut. A launch
+  beat carries no `focus_id` (leaving the frame is the gag); a hero-focus beat's box rides with `hero` (mid-beat check). Still weak: the
+  overhead bus line (line 6) shows the bus small from 44 m.
 
 ## Animation with weight (A4 #18, 2026-11-30)
 - Action `ease: "weight"` (move / rotate / scale / squash / appear / grow / open): baked per frame from `motion.weighted`: anticipation

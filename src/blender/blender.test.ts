@@ -303,6 +303,10 @@ test('blender: comedy prompt - every example is one world on one stage, the come
   const bus = s.objects.find(o => o.id === 'bus')!, crowd = s.objects.find(o => o.id === 'fans')!, by = s.beats[5].actions!.find(a => a.id === 'bus' && a.do === 'move')!.by as number[];
   const half = PROPS.car.w / 2, cw = crowd.size![0] / 2;
   assert.ok(crowd.loc![0] + cw < bus.loc![0] - half || crowd.loc![0] - cw > bus.loc![0] + by[0] + half, `bus ${bus.loc} +${by} vs crowd ${crowd.loc}`);
+  // the launch (line 5) leaves the frame late: at the beat middle he still crouches on screen (shot at 0.4 the second half was an empty street)
+  const up = s.beats[4].actions!.find(a => a.id === 'hero' && a.do === 'move')!;
+  assert.ok(up.at![0] > 0.5 && !s.beats[4].focus_id, JSON.stringify(up));
+  assert.deepEqual(focusErrors(s.beats[4]).filter(e => /middle/.test(e)), []);
 });
 
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {

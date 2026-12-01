@@ -827,7 +827,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       switch (hb.gag) {
         case 'squash': acts.push({id: 'hero', do: 'squash', amount: 0.65, at: [0.2, 0.5], ease: 'weight'}, {id: 'hero', do: 'scale', to: 1, at: [0.85, 0.97], ease: 'weight', antic: 0}); break; // pancake (stretches up first), pops back with a wobble
         case 'spin': acts.push({id: 'hero', do: 'spin', turns: 4, at: [0.1, 0.85]}); break;
-        case 'launch': acts.push({id: 'hero', do: 'squash', amount: 0.3, at: [0.25, 0.4], ease: 'weight', antic: 0, over: 0}, {id: 'hero', do: 'scale', to: [0.8, 0.8, 1.4], at: [0.4, 0.5]}, {id: 'hero', do: 'move', by: [0, 0, 14], at: [0.4, 0.75]}, {id: 'hero', do: 'scale', to: 1, at: [0.9, 0.92]}); // crouch (anticipation), stretch as he shoots up
+        // crouch (anticipation), stretch as he shoots up; he leaves the frame late (shot at 0.4 the line held an empty street for its second half)
+        case 'launch': acts.push({id: 'hero', do: 'squash', amount: 0.3, at: [0.42, 0.6], ease: 'weight', antic: 0, over: 0}, {id: 'hero', do: 'scale', to: [0.8, 0.8, 1.4], at: [0.6, 0.66]}, {id: 'hero', do: 'move', by: [0, 0, 14], at: [0.66, 0.86]}, {id: 'hero', do: 'scale', to: 1, at: [0.95, 0.97]});
           end[2] = r(end[2] + 14); break; // shot out of the top of the frame
         case 'shiver':
           acts.push({id: 'hero', do: 'shake', amount: 0.05, axis: 'x', at: [0.08, 0.92]});
@@ -930,7 +931,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const focusBox: [V3, V3] = worker ? [[r(worker.loc![0] - 0.4), r(worker.loc![1] - 0.4), 0], [r(worker.loc![0] + 0.4), r(worker.loc![1] + 0.4), 1.8]]
       : tp ? [[r(tp[0] - P(focus).h * 0.5), r(tp[1] - P(pb.target!).w), tp[2]], [r(tp[0] + P(pb.target!).w), r(tp[1] + P(pb.target!).w), r(top(pb.target!) + P(focus).h * 0.2)]]
         : [[r(fx - w / 2 + off3[0]), r(fy - dy + off3[1]), r(inBase && byId.has(inBase) && shot !== 'section' ? Math.min(Math.max(fz, top(inBase)), fz + h * 0.9) : fz + off3[2])], [r(fx + w / 2 + off3[0]), r(fy + dy + off3[1]), r(fz + h + off3[2])]];
-    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, focus: focusBox, ...(worker || tp ? {} : {focus_id: focus}),
+    out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, focus: focusBox, ...(worker || tp || (heroFocus && pb.hero!.gag === 'launch') ? {} : {focus_id: heroFocus ? 'hero' : focus}), // a launch leaves the frame on purpose
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
       // camera grammar (A4.17): a line that opens on a prop action cuts on it, even in a one-glide video (a glide hid the action's start)
