@@ -27,7 +27,8 @@ export type SceneDecision = {
   overlay?: Overlay;
 };
 /** stat: count-up card (text '$4.8M' / '35,000', unit 'FEET'); word: kinetic word pop; arrow: drawn-on circle + arrow (text = optional label). */
-export type Overlay = {kind: 'stat' | 'word' | 'arrow'; text?: string; unit?: string; at: number};
+/** x/y (arrow on 3d beats): the focus prop's frame position 0-1 (x right, y down); absent = frame centre */
+export type Overlay = {kind: 'stat' | 'word' | 'arrow'; text?: string; unit?: string; at: number; x?: number; y?: number};
 
 export type EpisodeDecisions = {
   episodeId: string;

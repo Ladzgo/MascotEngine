@@ -1,6 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pickOverlay, statOf} from './overlay';
+import {arrowTarget, pickOverlay, statOf} from './overlay';
+
+test('arrowTarget: the focus prop projected through the beat shot; centred target -> centre, offset -> that side; unknown -> undefined', () => {
+  const shot = {target: [0, 0, 0] as [number, number, number], dist: 10, yaw: 0, pitch: 0, lens: 35, orbit: 0, drift: 0};
+  const spec = {objects: [{id: 'door', part: 'door', loc: [0, 0, 0]}, {id: 'base', part: 'box', loc: [2, 0, 0]}, {id: 'knob', part: 'box', loc: [0, 0, 0], parent: 'base'}],
+    beats: [{start: 0, end: 3, shot}]} as unknown as Parameters<typeof arrowTarget>[0];
+  assert.deepEqual(arrowTarget(spec, 'door', 0, 1), {x: 0.5, y: 0.5});
+  const k = arrowTarget(spec, 'knob', 0, 1)!; // parent loc counts: 2 units right of the target
+  assert.ok(k.x > 0.6 && k.y === 0.5, JSON.stringify(k));
+  assert.equal(arrowTarget(spec, 'airplane', 0, 1), undefined);
+  assert.equal(arrowTarget(spec, 'door', 5, 1), undefined);
+});
 
 const words = (s: string, step = 0.3) => s.split(/\s+/).map((w, i) => ({w, start: 0.2 + i * step}));
 const base = (narration: string, extra: Partial<Parameters<typeof pickOverlay>[0]> = {}) => ({narration, emphasis: [], words: words(narration), lead: 0.2, ...extra});

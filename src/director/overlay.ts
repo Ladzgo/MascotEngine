@@ -3,6 +3,7 @@ import {isFunctionWord} from '../fx/captions.js';
 import {pickKeyword} from '../scenes/keyword.js';
 import {isBareVerb, screenNumber} from '../fx/punch.js';
 import type {Overlay} from './types.js';
+import {project, type Spec} from '../blender/spec.js';
 
 type Word = {w: string; start: number};
 export type OverlayIn = {
@@ -65,4 +66,22 @@ export function pickOverlay(o: OverlayIn): Overlay | undefined {
   if (deictic && o.autoArrow !== false) return {kind: 'arrow', at: at(wordAt(o.words, deictic))};
   const emph = o.autoWord && o.emphasis.length ? pickKeyword(o.narration, o.emphasis) : '';
   return emph && o.emphasis.includes(emph) ? word(emph) : undefined;
+}
+
+/**
+ * 3d beats: where the arrow should point = the beat's focus prop (plan.json beats[i].focus = a spec object id) projected through the beat's
+ * shot at the overlay's moment, as 0-1 frame coords (x right, y down), clamped so the circle stays on screen above the captions.
+ * undefined (= frame centre) when the focus is not a spec object or sits behind the camera.
+ * shortcut: uses the object's spawn loc (+ parent locs, no parent rotation) and ignores move actions / the intro shot; upgrade if arrows miss on animated props.
+ */
+export function arrowTarget(spec: Pick<Spec, 'objects' | 'beats'>, focus: string | undefined, beat: number, at: number): {x: number; y: number} | undefined {
+  const b = spec.beats[beat], byId = new Map(spec.objects.map(o => [o.id, o]));
+  let o = focus ? byId.get(focus) : undefined;
+  if (!b || !o?.loc) return undefined;
+  const p = [...o.loc] as [number, number, number];
+  for (let n = 0; o.parent && n < 8; n++) { o = byId.get(o.parent); if (!o) break; o.loc?.forEach((c, j) => p[j] += c); }
+  const q = project(b.shot, p, Math.min(1, Math.max(0, at / (b.end - b.start))));
+  if (!q) return undefined;
+  const r = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)) * 1000) / 1000;
+  return {x: r((q[0] + 1) / 2, 0.2, 0.8), y: r((1 - q[1]) / 2, 0.18, 0.6)};
 }

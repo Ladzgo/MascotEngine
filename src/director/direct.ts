@@ -4,7 +4,7 @@ import {episodeDir, loadEpisode, type Scene} from '../schema.js';
 import type {Timings} from '../pipeline/tts.js';
 import {sfxForShot} from './sfxMap.js';
 import {fillInterrupts} from './interrupts.js';
-import {pickOverlay} from './overlay.js';
+import {arrowTarget, pickOverlay} from './overlay.js';
 import {fbCuts} from '../fullbleed/cuts.js';
 import type {EpisodeDecisions, History, HistoryEntry, SceneDecision, SfxCue} from './types.js';
 
@@ -211,7 +211,9 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
   const dir = episodeDir(ep.id);
   const timings: Timings = JSON.parse(fs.readFileSync(`${dir}build/timings.json`, 'utf8'));
   // 3D Short: the camera move into each beat from the kept Blender spec (docs/BLENDER.md); none yet = all glide (silent)
-  const moves3d: (string | undefined)[] = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/spec.json`, 'utf8')).beats.map((b: {move?: string}) => b.move); } catch { return []; } })();
+  const spec3d = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/spec.json`, 'utf8')); } catch { return undefined; } })();
+  const moves3d: (string | undefined)[] = spec3d?.beats?.map((b: {move?: string}) => b.move) ?? [];
+  const focus3d: (string | undefined)[] = (() => { try { return JSON.parse(fs.readFileSync(`${dir}blender/plan.json`, 'utf8')).beats.map((b: {focus?: string}) => b.focus); } catch { return []; } })();
   const history = loadHistory();
   const recent = recentForChannel(history, ep.channel, ep.id);
   const rand = rng(hash(`${ep.id}:${ep.seed}`));
@@ -431,6 +433,8 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
       hookShown: i === 0 && ep.format === 'short' && !!ep.hookOverlay, autoWord: ep.style?.captions !== 'pop' && i - lastWordOverlay >= 3, autoArrow: i - lastArrowOverlay >= 2}) : undefined;
     if (overlay?.kind === 'word') lastWordOverlay = i;
     if (overlay?.kind === 'arrow') lastArrowOverlay = i;
+    // 3d: aim the arrow at the focus prop on screen; commentary/stock keep the frame centre
+    if (overlay?.kind === 'arrow' && ep.style?.format === '3d' && spec3d?.objects) Object.assign(overlay, arrowTarget(spec3d, focus3d[i], i, overlay.at));
 
     decided.push({
       index: i, type: s.type, layout: combo.l, charSide, pose, camera: combo.c, transition,

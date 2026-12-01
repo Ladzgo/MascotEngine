@@ -174,7 +174,7 @@ export const SceneDecisionSchema = z.object({
   punchIns: z.array(z.object({t: sec, scale: sec.positive(), dur: sec.positive()})),
   sfx: z.array(z.object({t: sec, kind: z.enum(['pop', 'whoosh', 'tick', 'ding', 'chime', 'coin', 'click', 'thud']), variant: z.number().int().min(0)})),
   hook: Hook.optional(), elements: z.array(sec),
-  overlay: z.object({kind: z.enum(['stat', 'word', 'arrow']), text: z.string().optional(), unit: z.string().optional(), at: sec}).optional(),
+  overlay: z.object({kind: z.enum(['stat', 'word', 'arrow']), text: z.string().optional(), unit: z.string().optional(), at: sec, x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional()}).optional(),
 });
 export const DecisionsSchema = z.object({
   episodeId: z.string(), seed: z.number(), accent: z.string(),

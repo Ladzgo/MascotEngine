@@ -28,17 +28,17 @@ export const ClipOverlay: React.FC<{ov: Overlay; t: number; dur: number; w: numb
     const {fs, lines} = fitText((ov.text ?? '').toUpperCase(), w * 0.84, tall ? h * 0.2 : h * 0.24, Math.min(w * 0.16, 200), 1);
     return <div style={{position: 'absolute', left: w * 0.08, width: w * 0.84, top, textAlign: 'center', fontFamily: DISPLAY, fontSize: fs, lineHeight: 1, color: '#fff', textShadow: `0 8px 0 ${accent}, 0 18px 40px rgba(0,0,0,0.55)`, WebkitTextStroke: '4px rgba(0,0,0,0.3)', opacity: e * fade, transform: `scale(${0.7 + 0.3 * e + settle * 0.5}) rotate(${-2 * e}deg)`}}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
   }
-  // arrow: a hand-drawn circle around the subject (frame centre, above the captions) draws on, then an arrow strokes in from the top right
-  const cx = w / 2, cy = tall ? h * 0.33 : h * 0.45, r = tall ? w * 0.22 : h * 0.22, sw = Math.max(6, w * 0.011);
+  // arrow: a hand-drawn circle around the subject (3d: the focus prop's ov.x/y; else frame centre, above the captions) draws on, then an arrow strokes in from the side with more room
+  const r = tall ? w * 0.22 : h * 0.22, cx = w * (ov.x ?? 0.5), cy = ov.y !== undefined ? h * ov.y : tall ? h * 0.33 : h * 0.45, sw = Math.max(6, w * 0.011), side = cx > w * 0.55 ? -1 : 1;
   const dc = clamp((t - t0) / 0.4), da = clamp((t - t0 - 0.3) / 0.3), circ = 2 * Math.PI * r;
-  const ax0 = cx + r * 1.9, ay0 = cy - r * 1.5, ax1 = cx + r * 0.78, ay1 = cy - r * 0.72, len = Math.hypot(ax0 - ax1, ay0 - ay1), ang = Math.atan2(ay1 - ay0, ax1 - ax0), hd = sw * 3.2;
+  const ax0 = cx + side * r * 1.9, ay0 = Math.max(sw * 8, cy - r * 1.5), ax1 = cx + side * r * 0.78, ay1 = cy - r * 0.72, len = Math.hypot(ax0 - ax1, ay0 - ay1), ang = Math.atan2(ay1 - ay0, ax1 - ax0), hd = sw * 3.2;
   const head = `M ${ax1 - hd * Math.cos(ang - 0.5)} ${ay1 - hd * Math.sin(ang - 0.5)} L ${ax1} ${ay1} L ${ax1 - hd * Math.cos(ang + 0.5)} ${ay1 - hd * Math.sin(ang + 0.5)}`;
   return (
     <svg width={w} height={h} style={{position: 'absolute', inset: 0, opacity: fade, filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.6))', pointerEvents: 'none'}}>
       <ellipse cx={cx} cy={cy} rx={r * 1.05} ry={r * 0.9} fill="none" stroke={accent} strokeWidth={sw} strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={circ * (1 - dc)} transform={`rotate(-8 ${cx} ${cy})`} />
       <path d={`M ${ax0} ${ay0} L ${ax1} ${ay1}`} stroke={accent} strokeWidth={sw} strokeLinecap="round" fill="none" strokeDasharray={len} strokeDashoffset={len * (1 - da)} />
       {da >= 1 && <path d={head} stroke={accent} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" fill="none" />}
-      {ov.text && <text x={Math.min(ax0, w - sw * 2)} y={ay0 - sw * 2} textAnchor="end" fontFamily={DISPLAY} fontSize={w * 0.06} fill="#fff" opacity={da}>{ov.text.toUpperCase()}</text>}
+      {ov.text && <text x={side > 0 ? Math.min(ax0, w - sw * 2) : Math.max(ax0, sw * 2)} y={ay0 - sw * 2} textAnchor={side > 0 ? 'end' : 'start'} fontFamily={DISPLAY} fontSize={w * 0.06} fill="#fff" opacity={da}>{ov.text.toUpperCase()}</text>}
     </svg>
   );
 };
