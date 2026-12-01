@@ -75,6 +75,17 @@ const readRaw = (req: http.IncomingMessage, max: number) => new Promise<Buffer>(
   req.on('data', (c: Buffer) => { if (over) return; n += c.length; if (n > max) { over = true; bad(new HttpError(413, `File too large (max ${max / 1024 / 1024} MB).`)); req.resume(); return; } parts.push(c); });
   req.on('end', () => { if (!over) ok(Buffer.concat(parts)); }); req.on('error', bad);
 });
+// long ffmpeg/whisper work runs off the event loop so the Studio keeps answering meanwhile
+const runAsync = (cmd: string, args: string[]) => new Promise<{code: number | null; out: string; err: string}>(ok => {
+  const c = spawn(cmd, args, {cwd: ROOT}); let out = '', err = '';
+  c.stdout.on('data', d => { out += d; }); c.stderr.on('data', d => { err += d; });
+  c.on('error', e => ok({code: -1, out, err: e.message})); c.on('close', code => ok({code, out, err}));
+});
+const measureAsync = async (file: string): Promise<ReturnType<typeof measureReference>> => { // measureReference (sync ffmpeg + whisper) in a child tsx process
+  const r = await runAsync(`${ROOT}node_modules/.bin/tsx`, ['-e', "import {measureReference} from './src/reference/measure.ts'; process.stdout.write(JSON.stringify(measureReference(process.argv[1])))", '--', file]);
+  if (r.code !== 0) throw new Error(/Error: (.*)/.exec(r.err)?.[1] ?? `exit ${r.code}`);
+  return JSON.parse(r.out);
+};
 const sceneCount = (d: string) => readJson<{scenes?: unknown[]}>(`${d}episode.json`)?.scenes?.length ?? 0;
 const sceneAudio = (d: string, n: number) => {
   for (const ext of Object.keys(AUDIO_EXT)) { const f = `${d}audio/scene-${n}.${ext}`; try { const st = fs.statSync(f); if (st.isFile()) return {file: `scene-${n}.${ext}`, size: st.size, source: fs.existsSync(`${f}.json`) ? 'generated' as const : 'recording' as const}; } catch { /* none */ } }
@@ -767,7 +778,7 @@ async function channelApi(req: http.IncomingMessage, res: http.ServerResponse, _
       const buf = await readRaw(req, 200 * 1024 * 1024), tmp = `${dir}reference-upload.mp4`;
       fs.writeFileSync(tmp, buf);
       try {
-        const measure = measureReference(tmp), r = {at: new Date().toISOString(), name: String(req.headers['x-file-name'] ?? 'reference').slice(0, 120), measure, style: toStyle(measure)};
+        const measure = await measureAsync(tmp), r = {at: new Date().toISOString(), name: String(req.headers['x-file-name'] ?? 'reference').slice(0, 120), measure, style: toStyle(measure)};
         fs.writeFileSync(`${dir}reference.json`, JSON.stringify(r, null, 2)); return json(res, 200, r);
       } catch (e) { throw new HttpError(422, `Could not measure that video: ${(e as Error).message.slice(0, 200)}`); } finally { fs.rmSync(tmp, {force: true}); }
     }
@@ -1018,7 +1029,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
           const f = `${fd}f-${String(i + 1).padStart(2, '0')}.jpg`;
           const clean = `${d}blender/beat-${String(i + 1).padStart(2, '0')}.mp4`, useClean = fs.existsSync(clean); // 3d: the Blender beat clip has no captions burned in
           const src = useClean ? clean : fin, at = useClean ? (dec[i]?.durSec ?? 2) * 0.55 : t;
-          if (!fs.existsSync(f) || fs.statSync(f).mtimeMs < Math.max(mt, fs.statSync(src).mtimeMs)) spawnSync('ffmpeg', ['-y', '-v', 'error', '-ss', at.toFixed(2), '-i', src, '-frames:v', '1', '-q:v', '3', f]);
+          if (!fs.existsSync(f) || fs.statSync(f).mtimeMs < Math.max(mt, fs.statSync(src).mtimeMs)) await runAsync('ffmpeg',['-y', '-v', 'error', '-ss', at.toFixed(2), '-i', src, '-frames:v', '1', '-q:v', '3', f]);
           if (fs.existsSync(f)) out.push({file: path.basename(f), t: +t.toFixed(2), detail: fs.statSync(f).size}); // shortcut: jpeg size as a detail/sharpness proxy; a blur metric if picks look soft
         }
         const top = Math.max(1, ...out.map(o => o.detail));

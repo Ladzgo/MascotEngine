@@ -283,3 +283,22 @@ test('designed voices: list for the picker, each reference take served, unknown 
 test('assetfile: malformed percent-encoding is a 400, not a 500', async () => {
   assert.equal((await fetch(`${BASE}/api/assetfile/%E0%A4%A`)).status, 400);
 });
+
+// Regression: reference measure and thumbnail /frames ran ffmpeg with spawnSync and froze every other request for up to a minute.
+test('slow ffmpeg (reference measure, thumbnail frames) does not block other requests', {timeout: 120000}, async () => {
+  const port = 4188, base = `http://localhost:${port}`, bin = `${os.tmpdir()}/studio-slow-ffmpeg-${process.pid}/`, ep = `${ROOT}episodes/zz-slow-${process.pid}/`, file = `${os.tmpdir()}/studio-test-jobs-slow-${process.pid}.json`;
+  fs.mkdirSync(bin, {recursive: true}); fs.mkdirSync(`${ep}build`, {recursive: true}); fs.writeFileSync(`${ep}build/final.mp4`, 'x');
+  for (const b of ['ffmpeg', 'ffprobe']) { // slow + failing on real work (-i), the real binary for version checks
+    const real = await new Promise<string>(ok => { const p = spawn('sh', ['-c', `command -v ${b}`]); let s = ''; p.stdout.on('data', d => { s += d; }); p.on('close', () => ok(s.trim())); });
+    fs.writeFileSync(`${bin}${b}`, `#!/bin/sh\ncase " $* " in *" -i "*|*" -show_entries format=duration "*) sleep 1.5; exit 1;; esac\nexec ${real || 'false'} "$@"\n`); fs.chmodSync(`${bin}${b}`, 0o755);
+  }
+  const c = spawn(`${ROOT}node_modules/.bin/tsx`, [`${ROOT}studio/server.ts`], {cwd: ROOT, env: {...process.env, PATH: `${bin}:${process.env.PATH}`, STUDIO_PORT: String(port), STUDIO_TEST: '1', STUDIO_TEST_FAKE_JOBS: '1', STUDIO_JOBS_FILE: file, STUDIO_DRAFTS_FILE: file + '.drafts', STUDIO_PID_FILE: file + '.pids'}, stdio: ['ignore', 'pipe', 'pipe']});
+  try {
+    await new Promise<void>((ok, bad) => { c.stdout!.on('data', d => { if (/Mascot Engine Studio:/.test(String(d))) ok(); }); c.on('exit', code => bad(new Error(`server exited (${code})`))); });
+    const fast = async () => { await new Promise(r => setTimeout(r, 400)); const t0 = Date.now(); assert.equal((await fetch(`${base}/api/queue`)).status, 200); return Date.now() - t0; };
+    const frames = fetch(`${base}/api/episodes/zz-slow-${process.pid}/frames`), t1 = await fast();
+    assert.equal((await frames).status, 200); assert.ok(t1 < 1000, `queue took ${t1} ms during /frames`);
+    const ref = fetch(`${base}/api/channels/default/reference`, {method: 'POST', headers: {'Content-Type': 'video/mp4'}, body: 'not a video'}), t2 = await fast();
+    assert.equal((await ref).status, 422); assert.ok(t2 < 1000, `queue took ${t2} ms during the reference measure`);
+  } finally { c.kill(); for (const f of [bin, ep, file, file + '.drafts', file + '.pids']) fs.rmSync(f, {recursive: true, force: true}); }
+});
