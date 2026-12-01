@@ -1,14 +1,17 @@
 {
+  "world": "bunker",
   "sets": [
-    {"id": "peak", "stage": "mountain"},
+    {"id": "peak", "stage": "cave"},
     {"id": "portal", "stage": "cave"},
     {"id": "cave", "stage": "cave"},
     {"id": "row", "stage": "cave"},
     {"id": "base", "stage": "cave"}
   ],
   "props": [
-    {"id": "mountain", "kind": "mountain", "set": "peak", "material": "rock"},
-    {"id": "smoke", "kind": "smoke", "set": "peak"},
+    {"id": "cliff", "kind": "cliff", "set": "peak", "material": "rock"},
+    {"id": "rocks", "kind": "rocks", "set": "peak"},
+    {"id": "chamber", "kind": "building", "set": "peak"},
+    {"id": "height_bar", "kind": "arrow", "set": "peak"},
     {"id": "door", "kind": "door", "set": "portal"},
     {"id": "building_bolted", "kind": "building", "set": "cave"},
     {"id": "crate", "kind": "box", "set": "cave", "place": "on:building_bolted"},
@@ -22,10 +25,10 @@
     {"id": "springs", "kind": "spring", "set": "base", "place": "under:block4"}
   ],
   "beats": [
-    {"i": 1, "focus": "mountain", "shot": "wide", "action": "none", "also": [{"id": "smoke", "action": "swell"}]},
-    {"i": 2, "focus": "door", "shot": "wide", "action": "none"},
-    {"i": 3, "focus": "mountain", "shot": "section", "action": "none"},
-    {"i": 4, "focus": "mountain", "shot": "dutch", "action": "shake"},
+    {"i": 1, "focus": "cliff", "shot": "wide", "action": "none", "also": [{"id": "rocks", "action": "shake"}]},
+    {"i": 2, "focus": "door", "shot": "low", "action": "none", "also": [{"id": "cliff", "action": "none"}]},
+    {"i": 3, "focus": "chamber", "shot": "section", "action": "none", "also": [{"id": "height_bar", "action": "grow"}]},
+    {"i": 4, "focus": "cliff", "shot": "dutch", "action": "shake", "also": [{"id": "chamber", "action": "shake"}]},
     {"i": 5, "focus": "building_bolted", "shot": "low", "action": "shake", "also": [{"id": "crate", "action": "fall"}]},
     {"i": 6, "focus": "building_spring", "shot": "medium", "action": "lift", "also": [{"id": "spring", "action": "appear"}]},
     {"i": 7, "focus": "block2", "shot": "wide", "action": "none"},
@@ -33,6 +36,6 @@
     {"i": 9, "focus": "springs", "shot": "macro", "action": "pulse", "also": [{"id": "block4", "action": "pulse"}]},
     {"i": 10, "focus": "pipe", "shot": "close", "action": "tilt", "also": [{"id": "building_spring", "action": "shake"}]},
     {"i": 11, "focus": "door", "shot": "low", "action": "open"},
-    {"i": 12, "focus": "mountain", "shot": "overhead", "action": "none"}
+    {"i": 12, "focus": "cliff", "shot": "overhead", "action": "none"}
   ]
 }
