@@ -112,6 +112,14 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 - **Reflections**: `world.reflect: "aircraft_workshop"` (any catalog HDRI or path; `reflect_rotation`, `reflect_strength`) lights and reflects in
   materials while camera rays still see the gradient sky / cloud deck (Light Path "Is Camera Ray"). Chrome, steel and aluminium stop looking like
   grey plastic. Use it in every metal-parts video.
+- **Light preset per world** (A4.16, `LOOK` in plan.ts; AgX view transform always on): bunker = `foundry` HDRI + AgX High Contrast + exposure
+  -0.5 (dark, hard cave), studio = `studio_small` softbox HDRI + Base Contrast + exposure 0.3, workshop = `workshop_warm` HDRI; the street's golden
+  hour (`venice_sunset`) and the firelit kitchen stay in compilePlan. Hangar / mountain / kitchen presets looked the same as the default on preview
+  stills and were dropped. New HDRIs: `npx tsx src/blender/assets.ts studio_small workshop_warm foundry interior_warm` (CC0 Poly Haven, 1k).
+- **Framing gates** (compilePlan): a line that names the hero frames him with the focus prop (`project()` in spec.ts mirrors build.py's camera;
+  feet + head at the beat's start and end inside the frame, else the distance grows, else a compile error the LLM retries on; a phone focus is an
+  insert and exempt); a wide aims at the set centre with the focus on a vertical third; prop `shake` lines are 0.3 % of the view thick, shrunk to
+  fit, dropped on a close-up.
 - **Readable in single frames** (the mute test samples 3 stills per beat at 15/50/85 %): vibration = `shakelines` marks + a big `shake` on the
   parts + camera `shake`; state changes must already be visible at 15 % and finished by 85 % (crack grows in 0.12-0.45); the subject must be
   >= 15 % of the frame width (432 px wide stills).

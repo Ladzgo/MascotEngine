@@ -609,7 +609,8 @@ STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that ge
 STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
 STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
                'hangar': (18, 30, 5, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
-               'street': (5, 20, 10, (1, 0.8, 0.6), (0.55, 0.68, 1)),  # weak key: the low sun casts the shadows, a cool sky fill lifts them 'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
+               'street': (5, 20, 10, (1, 0.8, 0.6), (0.55, 0.68, 1)),  # weak key: the low sun casts the shadows, a cool sky fill lifts them
+               'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
                'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1)), 'room': (45, 40, 14, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'water': (6, 0, 0, (1, 0.92, 0.8), (0.7, 0.8, 1)),  # no rim on water: its mirror image read as a white card
                'kitchen': (30, 16, 6, (1, 0.72, 0.48), (0.55, 0.68, 1))}  # dim warm key + cool window rim; the hearth fire is the main light

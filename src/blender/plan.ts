@@ -62,6 +62,14 @@ const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_stre
   street: {sun_elevation: 11, sun_rotation: 195, sun_strength: 16, sun_color: [1, 0.58, 0.3]} /* golden hour from the left, a little in front: long shadows across the road (from behind the camera it lit everything flat) */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
 };
+/** light preset per world (A4.16): the CC0 HDRI that lights + reflects in materials (camera rays keep the art-directed sky), AgX look, exposure.
+ *  The street's golden hour lives in compilePlan's sceneWorld, the firelit kitchen in its own branch; hangar (aircraft_workshop), mountain
+ *  (forest_day) and kitchen (interior_warm) presets were tried 2026-12-01 and looked the same as the default, so they are not here. */
+export const LOOK: Partial<Record<World, {look?: string; reflect?: string; reflect_strength?: number; exposure?: number}>> = {
+  bunker: {look: 'AgX - High Contrast', reflect: 'foundry', reflect_strength: 0.5, exposure: -0.5}, // cave: darker, harder, industrial reflections
+  studio: {look: 'AgX - Base Contrast', reflect: 'studio_small', reflect_strength: 1, exposure: 0.3}, // clean product shot: softbox reflections, bright
+  workshop: {reflect: 'workshop_warm', reflect_strength: 0.6}, // warm workshop light in the metal
+};
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
 const NOUNS: Partial<Record<string, RegExp>> = {
   meat: /\bmeat\b|\bcuts?\b|\bsteak|\bbeef\b|\bpork\b/, ham: /\bham\b|\bhams\b/, bread: /\bbread\b|\bloaf|\bloaves/, coins: /\bcoins?\b|\bmoney\b|\bgold\b|\bsilver\b/,
@@ -821,6 +829,6 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
     // outdoors: a low warm late-afternoon sun with long shadows (ref A's golden look), not a flat noon
     world: {look: 'AgX - Medium High Contrast', sun_elevation: outdoor ? 24 : 35, sun_rotation: 140, sun_strength: outdoor ? 5 : 2.5, sun_angle: 3,
-      ...(outdoor ? {sun_color: [1, 0.86, 0.68] as V3} : {}), ...(mood ?? {}), reflect: 'aircraft_workshop', ...sceneWorld},
+      ...(outdoor ? {sun_color: [1, 0.86, 0.68] as V3} : {}), ...(mood ?? {}), reflect: 'aircraft_workshop', ...sceneWorld, ...(world ? LOOK[world] : {})},
     ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
 }

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, framingRepeats, project} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction, WORLD_MATS} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
@@ -277,6 +277,15 @@ test('blender: prop shake lines scale with the frame - thin arcs that fit a wide
   assert.ok(wide && wide.radius! * 2.88 <= view * 0.95 + 1e-3 && Math.abs(wide.thickness! - view * 0.003) < 2e-3, JSON.stringify({wide, view}));
   assert.ok(!s.objects.some(o => o.id === 'drum_fx2') && !s.beats[1].actions!.some(a => a.id === 'drum_fx2'));
   assert.ok(s.beats[1].actions!.some(a => a.id === 'drum' && a.do === 'shake') && s.beats[1].shot.shake);
+});
+
+test('blender: light preset per world - catalog HDRI reflections, AgX look and exposure reach the spec; the street keeps its golden hour', () => {
+  const hdri = new Set(catalog().filter(a => a.kind === 'hdri').map(a => a.name));
+  for (const [w, l] of Object.entries(LOOK)) assert.ok(!l.reflect || hdri.has(l.reflect), `${w}: ${l.reflect} is not a catalog HDRI`);
+  const one = (world: string, kind: string) => compilePlan(Plan.parse({world, sets: [{id: 'a', stage: 'studio'}], props: [{id: 'p', kind, set: 'a'}], beats: [{i: 1, focus: 'p', shot: 'medium', action: 'none'}]}), [{start: 0, end: 2, text: 'x'}], MATERIALS).world!;
+  assert.deepEqual([one('bunker', 'crate').reflect, one('bunker', 'crate').exposure, one('bunker', 'crate').look], ['foundry', -0.5, 'AgX - High Contrast']);
+  assert.equal(one('studio', 'nut').reflect, 'studio_small');
+  assert.equal(one('street', 'hydrant').reflect, 'venice_sunset');
 });
 
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {
