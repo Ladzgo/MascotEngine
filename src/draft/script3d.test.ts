@@ -102,10 +102,11 @@ test('sourceSentence picks the verbatim article sentence behind a paraphrase, de
   assert.equal(sourceSentence('The wheel weighs 1.5 tonnes.', WIKI), 'It weighs 1.5 tonnes.');
 });
 
-test('fillerHits flags textbook register; localErrors caps the hook at 12 words', () => {
+test('fillerHits flags textbook register; localErrors caps the hook at hookMaxWords (9, the script gate)', () => {
   assert.deepEqual(fillerHits('This ensures the wheels simultaneously reduce wear.'), ['ensures', 'simultaneously', 'reduce wear']);
   assert.deepEqual(fillerHits('The outer wheel has to slip.'), []);
   assert.match(localErrors([say('Why on earth do all of these big heavy train wheels look like cones?'), ...ok.slice(1)], facts).join(), /hook\) has 14 words/);
+  assert.match(localErrors([say('Why do all the big train wheels look like cones?'), ...ok.slice(1)], facts).join(), /hook\) has 10 words; max 9/);
 });
 
 test('parseAdversary needs wrong:true and a concrete reason', () => {

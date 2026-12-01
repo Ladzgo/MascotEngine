@@ -13,6 +13,10 @@ import {slopHits} from './critic.js';
 import {spokenNumbers} from './lint.js';
 import {claimWords} from '../commentary/lineChecks.js';
 import {oneSentence, type SentenceVerdict} from './meaning.js';
+import {FORMATS} from '../engine/formats.js';
+
+/** the engine script gate's hook cap (formats/3d.json hookMaxWords): a drafter allowing more wrote hooks the gate always refused */
+const HOOK_MAX = FORMATS['3d'].hookMaxWords;
 
 /** `quote`: words copied verbatim from the fetched Wikipedia text that back the line's claim ("-" for a pure staging line). */
 export type Line3d = {say: string; see: string; fact: string; quote: string};
@@ -42,7 +46,7 @@ const SEE_RULES = `"see" = what VISIBLY HAPPENS in one continuous 3D world (Blen
 
 /** (a) The question the viewer stays for and its one-sentence answer, decided before any line is written. */
 export async function pickPlan(client: Client, model: string, topic: string): Promise<Plan> {
-  const j = extractJson(await ask(client, model, `You plan a 30-45 second vertical 3D explainer Short about a physical object or mechanism. Output ONLY JSON: {"question": "the hook: one plain question, max 10 words, that a curious viewer asks", "answer": "the true answer as ONE sentence, max 25 words, a cause a 3D animation can show", "title": "4-8 words"}`, [{role: 'user', content: `Topic: ${topic}`}], 1500)) as any;
+  const j = extractJson(await ask(client, model, `You plan a 30-45 second vertical 3D explainer Short about a physical object or mechanism. Output ONLY JSON: {"question": "the hook: one plain question, max ${HOOK_MAX} words, that a curious viewer asks", "answer": "the true answer as ONE sentence, max 25 words, a cause a 3D animation can show", "title": "4-8 words"}`, [{role: 'user', content: `Topic: ${topic}`}], 1500)) as any;
   const p = {question: str(j?.question), answer: str(j?.answer), title: str(j?.title)};
   if (!p.question || !p.answer) throw new Error('script3d: no question/answer');
   return p;
@@ -150,11 +154,11 @@ export async function findPunch(client: Client, model: string, plan: Plan, pages
   const cand = pages.flatMap(p => sentencesOf(p.text)).filter(s => /\b(1[5-9]\d\d|20[0-2]\d)\b|disaster|crash|collaps|fail|accident|killed|died|record|first|famous|explo|derail|broke|sank|fire|tested|largest|heaviest|fastest/i.test(s));
   const ranked = [...cand.filter(s => stems(s).some(w => kw.includes(w))), ...cand.filter(s => !stems(s).some(w => kw.includes(w)))].join('\n').slice(0, 4500);
   const out = extractJson(await ask(client, model, `You find the PUNCH of a 30-45 second 3D explainer Short: ONE concrete real event, record, number or name from the source sentences that makes the question dramatic AND is caused by (or proves) the mechanism in the answer, like "In 1954 a Comet jetliner broke apart" for rounded airplane windows. A famous failure or disaster beats a record, a record beats a dry number. Copy "quote" WORD FOR WORD from one sentence (8-30 words). Leave event and quote "" when no sentence is a real event tied to this mechanism; never stretch.
-Then write 3 hooks for the first 3 seconds, each from a different formula: "curiosity gap" (the reason is not what you think), "visual-first" (the dramatic action is on screen before a word; the line names it), "callout" (talks to the viewer: "you sit next to one every flight"). Every hook: ONE spoken line, max 12 words, specific (the event, a name, a year, a number) not vague, ends with a question mark (a short claim + "Why?" is fine), opens exactly the question the answer closes, no greetings or "in this video". "see" = the first frame, already in motion, works with the sound off. Pick the strongest.
+Then write 3 hooks for the first 3 seconds, each from a different formula: "curiosity gap" (the reason is not what you think), "visual-first" (the dramatic action is on screen before a word; the line names it), "callout" (talks to the viewer: "you sit next to one every flight"). Every hook: ONE spoken line, max ${HOOK_MAX} words, specific (the event, a name, a year, a number) not vague, ends with a question mark (a short claim + "Why?" is fine), opens exactly the question the answer closes, no greetings or "in this video". "see" = the first frame, already in motion, works with the sound off. Pick the strongest.
 Output ONLY JSON: {"event": "...", "quote": "...", "hooks": [{"formula": "...", "line": "...", "see": "..."}], "best": 0}`,
   [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}\nSource sentences:\n${ranked || '(none)'}`}], 3000)) as any;
   const hooks = (Array.isArray(out?.hooks) ? out.hooks : []).map((h: any) => ({formula: str(h?.formula), line: str(h?.line), see: str(h?.see)}))
-    .filter((h: {line: string}) => /\?$/.test(h.line) && wc(h.line) <= 12 && !claimErrors([{say: h.line, see: '', fact: '-', quote: '-'}], pages).length);
+    .filter((h: {line: string}) => /\?$/.test(h.line) && wc(h.line) <= HOOK_MAX && !claimErrors([{say: h.line, see: '', fact: '-', quote: '-'}], pages).length);
   const h = hooks[Number(out?.best)] ?? hooks[0];
   let event = str(out?.event), quote = str(out?.quote).replace(/^["“]|["”]$/g, '');
   if (quote && !pages.some(p => qnorm(p.text).includes(qnorm(quote)))) event = quote = ''; // a model-invented event is worse than none
@@ -206,7 +210,7 @@ export function localErrors(lines: Line3d[], facts: Fact[]): string[] {
   const e: string[] = [];
   if (lines.length < 9 || lines.length > 15) e.push(`${lines.length} lines; write 11 to 13 (split the problem and the fix into more steps, each its own picture).`);
   if (lines[0] && !/\?\s*$/.test(lines[0].say)) e.push('line 1 must be the question.');
-  if (lines[0] && wc(lines[0].say) > 12) e.push(`line 1 (the hook) has ${wc(lines[0].say)} words; max 12 to fit the first 3 seconds.`);
+  if (lines[0] && wc(lines[0].say) > HOOK_MAX) e.push(`line 1 (the hook) has ${wc(lines[0].say)} words; max ${HOOK_MAX} to fit the first 3 seconds.`);
   const words = totalWords(lines);
   if (words < MIN_WORDS || words > MAX_WORDS) e.push(`${words} words in total; the Short needs ${MIN_WORDS} to 130 (30-45 s): ${words < MIN_WORDS ? 'show the problem in more steps' : 'cut tangents'}.`);
   lines.forEach((l, i) => e.push(...lineErrors(l, i + 1, facts)));
@@ -342,10 +346,10 @@ export async function write3d(client: Client, topic: string, o: {model?: string;
   log(`punch: ${punch?.event || '(no real event)'} | hook [${punch?.formula || '-'}]: ${punch?.hook || '-'}`);
   // the punch sentence is a fact like the others, so the writer can cite and quote it
   if (punch?.quote && !facts.some(f => f.quote && qnorm(f.quote).includes(qnorm(punch!.quote)))) facts.push({text: punch.quote, quote: punch.quote, numbers: spokenNumbers(punch.quote), source: pages.find(p => qnorm(p.text).includes(qnorm(punch!.quote)))?.url ?? '', title: 'punch'});
-  const punchNote = punch ? `${punch.event ? `\nReal event (the punch; use it as proof where the problem shows, like the Comet in the reference, and tie the last line back to it): ${punch.event}` : ''}${punch.hook ? `\nHook for line 1 (keep it, or make it tighter; max 12 words, a question): ${punch.hook}\nHook see: ${punch.hookSee}` : ''}` : '';
+  const punchNote = punch ? `${punch.event ? `\nReal event (the punch; use it as proof where the problem shows, like the Comet in the reference, and tie the last line back to it): ${punch.event}` : ''}${punch.hook ? `\nHook for line 1 (keep it, or make it tighter; max ${HOOK_MAX} words, a question): ${punch.hook}\nHook see: ${punch.hookSee}` : ''}` : '';
   const steps = await outline(client, model, plan, facts, punchNote);
   log(`outline:\n  ${steps.join('\n  ')}`);
-  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max 12 words, specific (the real event, a name, a number) when there is one, but a name (a building, vehicle, person, event) only together with what a fact says about THAT name (never give one example another one's device or shape), otherwise keep it generic. The last line answers it in the viewer's terms ("That's why..."). One of the last 3 lines is the twist a viewer would retell: the surprising consequence, the "but here's the catch", or the real event, from a fact, never a summary of earlier lines. Talk, don't recite: contractions (it's, that's, you'd), "watch", "now", "here's", and never a sentence a textbook would print. Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (only the 4-20 words that say what the line claims, not the whole sentence); the quote is the evidence, the line itself stays short spoken words, never the article's wording; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
+  const system = `You write the narration of a 30-45 second vertical 3D explainer Short, one line per shot, from the outline: 11 to 13 lines (one or two per outline step, the problem shown step by step), 90 to 130 words in total. Every line is ONE spoken sentence of 4 to 14 words, plain spoken English the way you would tell a friend (short, punchy, "you" and "now try..."; no textbook or filler words: "simultaneously", "effective radius", "lateral", "ensures", "in order to", "significantly", "reduces wear"), and follows from the line before as in the outline. Every line must earn its place: a new step, a visible event, or the payoff; no generic benefit lines. Line 1 is the hook: a question of max ${HOOK_MAX} words, specific (the real event, a name, a number) when there is one, but a name (a building, vehicle, person, event) only together with what a fact says about THAT name (never give one example another one's device or shape), otherwise keep it generic. The last line answers it in the viewer's terms ("That's why..."). One of the last 3 lines is the twist a viewer would retell: the surprising consequence, the "but here's the catch", or the real event, from a fact, never a summary of earlier lines. Talk, don't recite: contractions (it's, that's, you'd), "watch", "now", "here's", and never a sentence a textbook would print. Use only the facts and only their numbers: each line between the first and the last cites the F-id its claim comes from and a "quote" COPIED WORD FOR WORD from that fact (only the 4-20 words that say what the line claims, not the whole sentence); the quote is the evidence, the line itself stays short spoken words, never the article's wording; the line may only claim what its quote says, never more: a direction, side or size word (bigger, wider, outer, inward, toward, longer...) needs a quote that states it, otherwise leave the direction out. Max ${MAX_UNQUOTED} staging lines with fact "-" and quote "-" (e.g. "Now cut a square hole in it.").
 ${SEE_RULES}
 Reference (another topic; copy rhythm, chain logic and see style, never its facts):
 ${EXAMPLE}
@@ -388,8 +392,8 @@ Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "qu
 /** Draft -> the hand-written file format (episode.json + lines.json); sentence.json via the meaning.ts verdict. */
 /** Generated 3D Shorts belong to the 3D channel (channels/how-it-works), not 'default'. */
 export const CHANNEL_3D = 'how-it-works';
-/** Pure: hook alternatives for lines.json `hooks` (Studio offers them for line 1): the script's own line 1 first, questions of max 12 words, unique. */
-export const hookChoices = (line1: string, alts: string[] = []): string[] => [...new Set([line1, ...alts].map(str))].filter(h => h && /\?$/.test(h) && wc(h) <= 12).slice(0, 4);
+/** Pure: hook alternatives for lines.json `hooks` (Studio offers them for line 1): the script's own line 1 first, questions of max HOOK_MAX words, unique. */
+export const hookChoices = (line1: string, alts: string[] = []): string[] => [...new Set([line1, ...alts].map(str))].filter(h => h && /\?$/.test(h) && wc(h) <= HOOK_MAX).slice(0, 4);
 export function toFiles(id: string, d: Draft3d, model: string, channel = CHANNEL_3D) {
   const fact = (l: Line3d) => d.facts[+(/^F(\d+)$/.exec(l.fact)?.[1] ?? 0) - 1];
   const ep = Episode.parse({id, title: d.plan.title || d.plan.question, channel, series: 'how-things-work', seed: 0,

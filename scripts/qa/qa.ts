@@ -9,14 +9,14 @@ import {spoken} from '../../src/pipeline/speech.js';
 import {median, medianShot, visualChanges, zoomRows} from './zoom.js';
 import {isFootageLed} from '../../src/fullbleed/episodePlan.js';
 import {frameZoomRows} from './zoomFrames.js';
-import {formatFor} from '../../src/engine/formats.js';
+import {formatFor, paceWpm} from '../../src/engine/formats.js';
 
 /** Thresholds (documented in docs/QA.md). */
 export const LIMITS = {
   lufs: [-15.5, -12.5], truePeak: -1.0, lra: 14, // -14 LUFS integrated +-1.5 LU (ffmpeg ebur128), true peak <= -1 dBTP
   maxPause: 1.5, pauseShare: 0.25, // voice track: longest silence, silence / total
   blankStd: 4, marginEdge: 0.12, captionEdge: 0.02, captionCover: 0.9,
-  minSec: 45, maxSec: 20 * 60, shortSec: [15, 62], shortWpm: [175, 225], shortChange: 3, wideChange: 6, // Shorts: duration, speaking pace, seconds per visual change
+  minSec: 45, maxSec: 20 * 60, shortSec: [15, 62], shortChange: 3, wideChange: 6, // Shorts: duration, speaking pace, seconds per visual change
   preRoll: [0.15, 1.0], outro: 0.5, sceneSpreadDb: 4, // voice: first word start (s), silence after the last word (s), max level gap between scenes (dB)
   loopDiff: 40, // Shorts loop ending: mean gray difference (0-255) of the last vs the first frame, 54x96 (warning only)
   footageShot: 2.5, // footage-led Short: median shot length (s); footage-commentary refs cut every 1.3-2.5 s (docs/VISUAL-BAR.md)
@@ -152,7 +152,7 @@ export function qa(id: string, fileArg?: string) {
   // spoken words: "$1,825" is one caption token but six words of speech
   const nWords = dec.scenes.reduce((a: number, _: any, i: number) => a + tim.scenes[i].words.reduce((n: number, w: any) => n + spoken(w.w).split(/\s+/).filter(Boolean).length, 0), 0);
   const wpm = nWords / Math.max(1, vdur * (1 - P.share)) * 60;
-  const [wLo, wHi] = short ? LIMITS.shortWpm : [140, 180];
+  const [wLo, wHi] = paceWpm(ep.style, short);
   add('speaking pace', wpm >= wLo && wpm <= wHi, `${wpm.toFixed(0)} wpm`, `${wLo}..${wHi} wpm`);
   // a visual change = every shot the renderer plans inside a scene (src/fullbleed/shots.ts), or one per scene for the paper look
   // commentary: the cuts are inside the real footage, so they are measured on the render the way the refs were (ffmpeg scene > 0.3)

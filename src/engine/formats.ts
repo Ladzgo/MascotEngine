@@ -42,3 +42,8 @@ export const COMEDY = load('comedy', FormatSettings.partial().strict());
 /** The settings an episode runs with: its style.format (default footage), with comedy's overrides for a backfire chain. */
 export const formatFor = (style?: {format?: string; shape?: string}): FormatSettings =>
   ({...FORMATS[(style?.format ?? 'footage') as FormatName] ?? FORMATS.footage, ...(style?.shape === 'backfire_chain' ? COMEDY : {})});
+
+/** qa speaking pace range (wpm of speech, pauses left out): Shorts 175-225, wide 140-180. A format planned faster widens the top to its
+ *  wps max (comedy 4.4 w/s = 264 wpm): with a fixed 225 a 250 wpm backfire chain could never pass qa. Read by qa.ts and the ledger. */
+export const paceWpm = (style: {format?: string; shape?: string} | undefined, short: boolean): [number, number] =>
+  short ? [175, Math.max(225, Math.round(formatFor(style).wps[1] * 60))] : [140, 180];

@@ -190,7 +190,7 @@ test('shotErrors: missing, unusable, reused shots and too little footage', () =>
 });
 
 import {parseHooks} from '../draft/commentary.js';
-test('parseHooks: line 1 first, questions of max 12 words, no duplicates', () => {
+test('parseHooks: line 1 first, questions of max hookMaxWords (9) words, no duplicates', () => {
   assert.deepEqual(parseHooks({hooks: ['Why fish?', 'Why fish?', 'Watch this.', 'one two three four five six seven eight nine ten eleven twelve thirteen?']}, 'How does it climb?'), ['How does it climb?', 'Why fish?']);
 });
 

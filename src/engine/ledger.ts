@@ -7,6 +7,7 @@ import path from 'node:path';
 import {Plan, lintPlan} from '../blender/plan.js';
 import {hookHeuristic} from '../draft/story.js';
 import {finalFile, type Check} from './checks.js';
+import {paceWpm} from './formats.js';
 import {trackOf, type TrackName} from './tracks.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -27,9 +28,9 @@ const wc = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
 /** First line: <= 9 words (half), a question or a claim (a number or a stake: hookHeuristic >= 7, a plain short line is 5) (half). */
 export const hookScore = (line: string) => clamp((wc(line) <= 9 ? 5 : 5 - (wc(line) - 9)) + (/\?\s*$/.test(line.trim()) || hookHeuristic(line) >= 7 ? 5 : 0));
-/** Speaking pace (words/min) vs the qa pace range (Shorts 175-225, wide 140-180); 60 wpm (1 word/s) outside = 0. */
-export const paceScore = (wpm: number, short: boolean) => {
-  const [lo, hi] = short ? [175, 225] : [140, 180];
+/** Speaking pace (words/min) vs the qa pace range (paceWpm: Shorts 175-225, comedy up to 264, wide 140-180); 60 wpm (1 word/s) outside = 0. */
+export const paceScore = (wpm: number, short: boolean, style?: {format?: string; shape?: string}) => {
+  const [lo, hi] = paceWpm(style, short);
   return clamp(10 - Math.max(0, lo - wpm, wpm - hi) / 6);
 };
 /** Average shot length vs the qa cap (Shorts 3 s, wide 6 s). */
@@ -44,7 +45,7 @@ export const varietyScore = (keys: string[]) => {
 export const loudnessScore = (lufs: number, tp: number) => clamp(10 - 4 * Math.max(0, Math.abs(lufs + 14) - 1) - (tp > -1 ? 3 : 0));
 
 type QaJson = {at?: string; checks: {name: string; ok: boolean; value: string; skipped?: boolean}[]; loudness?: {lufs: number; tp: number}};
-type Ep = {channel?: string; format?: string; style?: {format?: string}; scenes?: {narration?: string}[]};
+type Ep = {channel?: string; format?: string; style?: {format?: string; shape?: string}; scenes?: {narration?: string}[]};
 
 /** The score card of an episode's final, or null when there is no qa.json measured after the final render. */
 export function scoreCard(epDir: string): Card | null {
@@ -66,7 +67,7 @@ export function scoreCard(epDir: string): Card | null {
   const keys = plan?.success ? plan.data.beats.map(x => x.shot ?? '') : dec.map(s => `${s.camera}|${s.transition}|${s.layout}`);
   const scores: Scores = {
     hook: hookScore(ep.scenes[0].narration ?? ''),
-    pace: wpm ? paceScore(wpm, short) : null,
+    pace: wpm ? paceScore(wpm, short, ep.style) : null,
     cutRate: dec.length ? cutScore(shot, short) : null,
     variety: varietyScore(keys),
     mute: muteN === null ? null : clamp(muteN),

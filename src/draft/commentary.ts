@@ -4,6 +4,7 @@
 // not reused, enough footage), one-sentence takeaway, and the mute test at script time: the shot descriptions alone vs the script (>= 7).
 import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 import {Episode} from '../schema.js';
+import {FORMATS} from '../engine/formats.js';
 import {researchFacts, type Fact, type Page} from './facts.js';
 import {claimErrors, hookChoices, localErrors, moreFacts, quoteErrors, totalWords, MIN_WORDS, type Line3d} from './script3d.js';
 import {isQuota, muteJudge, oneSentence, type MuteVerdict, type SentenceVerdict} from './meaning.js';
@@ -11,7 +12,7 @@ import type {Shot} from '../commentary/shots.js';
 
 export type LineCm = {say: string; shots: number[]; fact: string; quote: string};
 export type DraftCm = {lines: LineCm[]; facts: Fact[]; sentence: SentenceVerdict; mute: MuteVerdict; issues: string[]; rounds: number; title: string; hooks: string[]};
-/** Pure: the writer's alternative hooks (questions, max 12 words), line 1 first, no duplicates: the user picks one in lines.json / Studio. */
+/** Pure: the writer's alternative hooks (questions, max hookMaxWords words), line 1 first, no duplicates: the user picks one in lines.json / Studio. */
 export const parseHooks = (j: any, line1: string): string[] => hookChoices(line1, (Array.isArray(j?.hooks) ? j.hooks : []).map(str));
 const str = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
 const wc = (t: string) => t.split(/\s+/).filter(Boolean).length;
@@ -65,12 +66,12 @@ Story first: hook (the most striking moment, line 1) -> setup (where we are, wha
 Voice: a friend pointing at the screen, not a textbook. Present tense, short words, "this", "watch", "here's the trick", "and that's the genius part". Never a definition line ("A lock is a device that..."), never "In this video", never filler (ensures, utilizes, various, process of).
 Rules:
 - 9 to 13 lines, ${MIN_WORDS} to 130 words in total. Each line ONE spoken sentence of 4 to 14 words.
-- Line 1 is the hook: a question of max 12 words about what the viewer sees, anchored to the single most STRIKING shot (biggest action or the end result; a high "motion" number means something is moving), even if it comes late in the footage: the first second decides if people stay.
+- Line 1 is the hook: a question of max ${FORMATS.commentary.hookMaxWords} words about what the viewer sees, anchored to the single most STRIKING shot (biggest action or the end result; a high "motion" number means something is moving), even if it comes late in the footage: the first second decides if people stay.
 - After line 1 the shots follow the footage in source order (S-numbers rising), so a muted viewer still follows the story.
 - One line near the end is the twist or payoff: the surprising "why it works" or "but here's the catch" (from a fact), not a summary. The last line answers line 1 in plain words.
 - Every line is anchored to 1-3 shots ("shots": [S-numbers], 2 when you can: the edit cuts every ~1.2 s) that SHOW what the line says; every shot at most once in the whole video; the shots of a line must last at least as long as the line takes to say (~${WPS} words per second). A line that names an action ("the water rushes in", "the gates swing open") needs a shot whose description shows exactly that.
 - Facts only from the list: each line between the first and the last that claims a fact cites its F-id and a "quote" COPIED WORD FOR WORD from that fact (4-20 words, only what the line claims); the line itself says it in your own short spoken words. Lines that only describe the footage use fact "-" and quote "-" (max ${MAX_BARE}). Never claim a direction, size or number the quote does not state. Never name a place, person or brand the footage and facts do not. Never invent how it works: if no fact says it, describe what the shot shows instead.
-- "hooks": 3 alternative line-1 hooks for the same shot, max 12 words each, each a question: (a) curiosity gap like ref D ("Why do people in Norway grow grass on their roofs?"), (b) a callout on the people like ref B ("Why did this guy fill his trench with fish?"), (c) visual-first, naming the action on screen ("How is this boat climbing a hill of water?"). Line 1 is the strongest of them.
+- "hooks": 3 alternative line-1 hooks for the same shot, max ${FORMATS.commentary.hookMaxWords} words each, each a question: (a) curiosity gap like ref D ("Why do people in Norway grow grass on their roofs?"), (b) a callout on the people like ref B ("Why did this guy fill his trench with fish?"), (c) visual-first, naming the action on screen ("How is this boat climbing a hill of water?"). Line 1 is the strongest of them.
 Output ONLY JSON: {"title": "4-8 words", "hooks": ["...", "...", "..."], "lines": [{"say": "...", "shots": [3, 4], "fact": "F1 or -", "quote": "exact words or -"}]}`;
 
 /** All gates on one script (the writer's rounds, and `npm run commentary -- --check <id>` on a hand-edited one). */

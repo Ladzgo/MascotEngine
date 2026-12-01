@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 import {Episode} from '../schema.js';
+import {formatFor} from '../engine/formats.js';
 
 /** One spoken line: what is said, what lane C stages (`see`), the key noun shown yellow, an optional onomatopoeia sticker. */
 export type BLine = {say: string; see: string; key?: string; sticker?: string; role: string};
@@ -35,8 +36,11 @@ export function backfireErrors(b: Backfire): string[] {
   const hook = L.filter(l => l.role === 'hook').map(l => l.say).join(' ');
   if (hook && !DEADLINE.test(hook)) e.push('the hook needs a hard deadline ("in six hours you have a job interview").');
   if (hook && wc(hook) > 22) e.push(`the hook has ${wc(hook)} words; max 22 (the first 3-5 seconds).`);
+  // the engine script gate checks line 1 alone (formats hookMaxWords) and caps the voice at 60 s: 250 words at 250 wpm
+  const H = formatFor({format: '3d', shape: 'backfire_chain'}).hookMaxWords;
+  if (L[0] && wc(L[0].say) > H) e.push(`line 1 has ${wc(L[0].say)} words; the first line of the hook is at most ${H}.`);
   const words = L.reduce((s, l) => s + wc(l.say), 0);
-  if (words < 170 || words > 280) e.push(`${words} words; write 170 to 280 (45-65 s at ~250 wpm).`);
+  if (words < 170 || words > 250) e.push(`${words} words; write 170 to 250 (40-60 s at ~250 wpm).`);
   L.forEach((l, i) => {
     if (wc(l.say) < 2 || wc(l.say) > 16) e.push(`line ${i + 1} has ${wc(l.say)} words; 2 to 14.`);
     if (DIRTY.test(l.say)) e.push(`line ${i + 1}: "${l.say.match(DIRTY)![0]}" - keep it clean, the escalation is the joke.`);
@@ -49,7 +53,7 @@ export function backfireErrors(b: Backfire): string[] {
 
 const SYSTEM = `You write an absurd escalation comedy Short (60 s, a stylised 3D cartoon, one bald mannequin hero in a blue t-shirt), like the viral "You're drunk, and in six hours you have a job interview" reel.
 Shape:
-1. hook (1-2 lines): a relatable problem + a hard deadline.
+1. hook (1-2 lines): a relatable problem + a hard deadline; the first line at most ${formatFor({format: '3d', shape: 'backfire_chain'}).hookMaxWords} words.
 2. pairs (6 to 8): attempt -> side effect. Each attempt is the obvious "fix" for the side effect RIGHT BEFORE it (cause -> effect), and every side effect is worse, bigger or farther away than the last: home -> town -> another country -> a volcano/sea/sky. "Easy, you drink ten glasses of water." / "Now you pee every five minutes, and you're still drunk."
 3. fakeWin (1 line): it finally works.
 4. reversal (1-2 lines): an immediate, huge reversal that throws you back to the start state, far from the goal.

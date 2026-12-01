@@ -6,7 +6,8 @@ export type TrackName = '3d' | 'commentary' | 'stock';
 /** style.format -> track: 3d = Blender, commentary = cut CC BY source clips, anything else = licensed stock / procedural full-bleed. */
 export const trackOf = (format?: string): TrackName => (format === '3d' ? '3d' : format === 'commentary' ? 'commentary' : 'stock');
 
-export type Visuals = {inputs: string[]; outputs: string[]; cmds: string[][]};
+/** fresh: overrides the file-time rule (a check-only step has no output of its own) */
+export type Visuals = {inputs: string[]; outputs: string[]; cmds: string[][]; fresh?: () => boolean};
 export type Track = {
   /** the drafter command when episode.json does not exist yet and a topic was given */
   draft: (topic: string, id: string) => string[];
@@ -41,9 +42,10 @@ export const TRACKS: Record<TrackName, Track> = {
   },
   stock: {
     draft: (topic, id) => ['tsx', 'src/draft/cli.ts', topic, '--id', id],
-    // the clips are chosen in the storyboard stage; no stock.json when no beat asks for stock: the step then always runs, and is a no-op
-    visuals: (id, d) => ({inputs: [path.join(d, 'episode.json')], outputs: [path.join(d, 'stock.json')], cmds: []}),
-    storyboard: (id, d) => ({inputs: [path.join(d, 'episode.json')], outputs: [board(d), path.join(d, 'stock.json')], cmds: [['tsx', 'src/pipeline/cli.ts', 'stock', id], stills(id)]}),
+    // the clips are chosen in the storyboard stage, so visuals is a check only (its gate goes stale when stock.json changes).
+    // stock.json is no output: it is never written when no beat asks for stock (or the fetch fails), which re-ran storyboard -> qa (a full render) on every make
+    visuals: (id, d) => ({inputs: [path.join(d, 'episode.json'), path.join(d, 'stock.json')], outputs: [], cmds: [], fresh: () => true}),
+    storyboard: (id, d) => ({inputs: [path.join(d, 'episode.json'), path.join(d, 'stock.json')], outputs: [board(d)], cmds: [['tsx', 'src/pipeline/cli.ts', 'stock', id], stills(id)]}),
   },
 };
 

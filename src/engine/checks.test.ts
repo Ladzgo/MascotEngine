@@ -138,8 +138,16 @@ test('scriptCheck A2: hook, visual intent per track, payoff warning, facts numbe
   assert.deepEqual(scriptCheck(ok).problems.filter(x => x.startsWith('pace')), []);
 });
 
+test('voiceCheck: wide videos get the qa duration range (45 s - 20 min), not the Shorts 20-60 s', () => {
+  const d = epDir('vw', ['a b', 'c d'], {format: 'wide'});
+  fs.writeFileSync(path.join(d, 'build/decisions.json'), JSON.stringify({scenes: [{}, {}]}));
+  const at = (total: number) => { fs.writeFileSync(path.join(d, 'build/timings.json'), JSON.stringify({total, scenes: [{words: [{w: 'a'}]}, {words: [{w: 'c'}]}]})); return voiceCheck(d).problems; };
+  assert.deepEqual(at(472), []);
+  assert.deepEqual(at(30), ['voice is 30.0 s, must be 45-1200 s']);
+});
+
 test('voiceCheck: timings + decisions per scene, 20-60 s', () => {
-  const d = epDir('v1', ['a b', 'c d']);
+  const d = epDir('v1', ['a b', 'c d'], {format: 'short'});
   assert.equal(voiceCheck(d).problems.length, 2);
   fs.writeFileSync(path.join(d, 'build/timings.json'), JSON.stringify({total: 12, scenes: [{words: [{w: 'a'}]}, {words: []}]}));
   fs.writeFileSync(path.join(d, 'build/decisions.json'), JSON.stringify({scenes: [{}, {}]}));
@@ -166,7 +174,7 @@ test('takeStats on real takes: a 1.5 s gap inside, a clipped tone', () => {
 });
 
 test('voiceCheck: voiced engine needs every take, not clipped or too quiet; long pauses and uneven levels warn', () => {
-  const d = epDir('v2', ['a b', 'c d', 'e f', 'g h']), take = (k: number) => path.join(d, 'audio', `scene-${k}.mp3`);
+  const d = epDir('v2', ['a b', 'c d', 'e f', 'g h'], {format: 'short'}), take = (k: number) => path.join(d, 'audio', `scene-${k}.mp3`);
   fs.mkdirSync(path.join(d, 'audio'), {recursive: true});
   [1, 2, 3].forEach(k => fs.writeFileSync(take(k), ''));
   fs.writeFileSync(path.join(d, 'build/decisions.json'), JSON.stringify({scenes: [{}, {}, {}, {}]}));

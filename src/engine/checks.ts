@@ -223,9 +223,10 @@ export const takeStats = (file: string): TakeStats => parseTake(String(spawnSync
  *  for a voiced engine (not silent) every scene's take exists and is neither clipped nor too quiet (VOICE_LIMITS; long pauses, uneven levels warn). */
 export function voiceCheck(epDir: string, o: {minSec?: number; maxSec?: number; stats?: (f: string) => TakeStats} = {}): Check {
   const tFile = path.join(epDir, 'build', 'timings.json'), dFile = path.join(epDir, 'build', 'decisions.json');
-  const inputs = [path.join(epDir, 'episode.json'), tFile, dFile], n = narration(epDir)?.lines.length ?? 0, problems: string[] = [], warnings: string[] = [];
+  const inputs = [path.join(epDir, 'episode.json'), tFile, dFile], nar = narration(epDir), n = nar?.lines.length ?? 0, problems: string[] = [], warnings: string[] = [];
   const t = readJson<{engine?: string; total: number; scenes: {words?: unknown[]; audioFile?: string}[]}>(tFile), d = readJson<{scenes: unknown[]}>(dFile);
-  const [lo, hi] = [o.minSec ?? 20, o.maxSec ?? 60];
+  // Shorts 20-60 s; a wide video gets qa's duration range (45 s - 20 min), 20-60 s made every long video fail forever
+  const [lo, hi] = [o.minSec ?? (nar?.ep.format === 'wide' ? 45 : 20), o.maxSec ?? (nar?.ep.format === 'wide' ? 1200 : 60)];
   if (!n) problems.push('episode.json missing or without scenes');
   if (!t) problems.push('build/timings.json missing: run tts');
   else {

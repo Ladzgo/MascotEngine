@@ -5,7 +5,7 @@ import {stickerAt, stickerSfx} from '../fx/sticker.js';
 
 const L = (say: string) => ({say, see: 'hero in the kitchen, spiral eyes', key: '', sticker: ''});
 const pair = (i: number) => ({attempt: [L(`So you try fix number ${i} right now.`)], effect: [L(`Now it backfires again, and it is worse than before, ${'much '.repeat(i % 3)}worse.`)]});
-const draft = (n: number, hook = "You're drunk, and in six hours you have a job interview.") => ({title: 'Sober by eight', hook: [L(hook)], pairs: Array.from({length: n}, (_, i) => pair(i + 1)),
+const draft = (n: number, hook = "You're drunk. Your job interview is in six hours.") => ({title: 'Sober by eight', hook: [L(hook)], pairs: Array.from({length: n}, (_, i) => pair(i + 1)),
   fakeWin: [L('It works, you are finally sober and ready.')], reversal: [L('Then the volcano erupts under your sun lounger.'), L('You are drunk again on an island.')],
   twist: [L('Your boss sees the party on the video call.'), L('He wants to come, and you get the job.')], callback: [L('Six hours later, you are still drunk, but hired.')]});
 
@@ -29,7 +29,9 @@ test('backfireErrors: pair count, deadline, words, clean language, see, attempts
   assert.match(e, /"shit" - keep it clean/);
   assert.match(e, /line 4: "see" is missing/);
   assert.match(e, /line 2: an attempt is something YOU do/);
-  assert.match(e, /words; write 170 to 280/);
+  assert.match(e, /words; write 170 to 250/);
+  // the engine gates: line 1 <= hookMaxWords (9), <= 250 words (60 s at 250 wpm)
+  assert.match(backfireErrors(assemble(draft(8, "You're drunk, and in six hours you have a job interview."))).join(), /line 1 has 11 words; the first line of the hook is at most 9/);
 });
 
 test('backfire toFiles: 3d, pop captions, 250 wpm, key noun as emphasis, sticker; fromFiles round-trips', () => {

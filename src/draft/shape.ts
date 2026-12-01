@@ -6,6 +6,7 @@ import {extractJson, type Client} from '../llm/llm.js';
 import {MODEL, langNote, validate} from './draft.js';
 import {allowedNumbers, unsupportedNumbers} from './outline.js';
 import {fullName, type Device} from './story.js';
+import {formatFor} from '../engine/formats.js';
 
 const wc = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 const text = (r: {content: Array<{type: string; text?: string}>}) => r.content.filter(c => c.type === 'text').map(c => c.text ?? '').join('');
@@ -34,7 +35,8 @@ export const SLOTS: Record<string, Slots> = {
 export function shapeErrors(lines: string[], allowed: number[]): string[] {
   const errs: string[] = [];
   if (lines.length < 12 || lines.length > 24) errs.push(`the slots give ${lines.length} lines; fill them to give 12 to 24.`);
-  if (lines[0] && wc(lines[0]) > 12) errs.push(`the first line "${lines[0]}" has ${wc(lines[0])} words; the hook is at most 12.`); // validate() rejects a hook over ~4.3 s
+  const H = formatFor().hookMaxWords; // the engine script gate's cap (formats/footage.json)
+  if (lines[0] && wc(lines[0]) > H) errs.push(`the first line "${lines[0]}" has ${wc(lines[0])} words; the hook is at most ${H}.`);
   lines.forEach(l => {
     if (wc(l) > 16) errs.push(`"${l}" has ${wc(l)} words; 4 to 14 per line.`);
     const bad = unsupportedNumbers(l, allowed);
