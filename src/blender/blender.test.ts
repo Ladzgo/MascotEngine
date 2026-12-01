@@ -385,7 +385,11 @@ test('blender: hero-object framing - an airliner fills >= 35 % of the frame heig
   const plan = Plan.parse({world: 'hangar', sets: [{id: 'h', stage: 'hangar'}], props: [{id: 'jet', kind: 'airplane', set: 'h'}, {id: 'window', kind: 'sheet', set: 'h'}],
     beats: [{i: 1, focus: 'jet', shot: 'wide', action: 'none'}, {i: 2, focus: 'jet', shot: 'medium', action: 'none'}, {i: 3, focus: 'window', shot: 'section', action: 'flow'}]});
   const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
-  for (const [k, min] of [[0, HERO_FILL.wide!], [1, HERO_FILL.medium!]] as const) {
+  { // the wide shows the whole 38 m airliner (pushed in to HERO_FILL.wide it lost its tail): every focus box corner inside the frame width
+    const [lo, hi] = s.beats[0].focus!;
+    for (let n = 0; n < 8; n++) assert.ok(Math.abs(project(s.beats[0].shot, [n & 1 ? hi[0] : lo[0], n & 2 ? hi[1] : lo[1], n & 4 ? hi[2] : lo[2]])![0]) <= 1.001, 'the wide keeps the tail');
+  }
+  for (const [k, min] of [[1, HERO_FILL.medium!]] as const) {
     const b = s.beats[k], [lo, hi] = b.focus!, m = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
     const tall = Math.abs(project(b.shot, [m[0], m[1], lo[2]])![1] - project(b.shot, [m[0], m[1], hi[2]])![1]) / 2;
     assert.ok(tall >= min - 0.01, `beat ${k + 1}: the jet is ${(tall * 100).toFixed(0)} % of the frame height`);

@@ -550,7 +550,7 @@ const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number
  *  above the props is short (workshop pegboard, hangar trusses: at 1/3 the top filled with sky / roof beams), 0 on the horizonless studio. */
 export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0, lab: 0.2};
 /** hero-object framing (user, 2026-12-01): the focus fills at least this share of the frame HEIGHT on these shots */
-export const HERO_FILL: Partial<Record<Shot, number>> = {medium: 0.35, dutch: 0.35, wide: 0.2}; // dutch = a tilted medium
+export const HERO_FILL: Partial<Record<Shot, number>> = {medium: 0.35, dutch: 0.35, wide: 0.2, overhead: 0.3}; // dutch = a tilted medium; overhead: the comedy bus was a dot
 /** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
 const REVEAL: string[] = ['appear', 'grow', 'drop', 'swap'];
 /** a line that repeats the previous line's shot gets this one instead (section stays: the cutaway is the point; its yaw swings below) */
@@ -1060,6 +1060,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const owner = out.map((_, k) => (cur = sib.find(q => refs[k].has(q.id))?.id ?? cur));
     for (const q of sib) visibleIn(q.id, owner.map(o => o === q.id));
   }
+  // a shot that copies an earlier one (same preset, aim and distance: bl-window's wide beats 8 and 12) comes from the other side
+  out.forEach((b, k) => {
+    const same = (x: SpecBeat) => b.shot.preset === x.shot.preset && x.shot.target.every((v, j) => Math.abs(v - b.shot.target[j]) < 0.05 * b.shot.dist) && Math.abs(x.shot.dist - b.shot.dist) < 0.1 * b.shot.dist;
+    const n = out.slice(0, k).filter(same).length;
+    if (n) { b.shot.yaw = r(-(b.shot.yaw ?? 0) + 20 * (n - 1)); if (b.shot.orbit) b.shot.orbit = -b.shot.orbit; }
+  });
   // variety rule: a beat that repeats the previous framing swings to the other side and changes distance
   for (let pass = 0; pass < 3; pass++) for (const n of framingRepeats({beats: out})) {
     const sh = out[n - 1].shot; sh.yaw = -(sh.yaw ?? 0) + (pass + 1) * 25; sh.dist = r(sh.dist * (pass % 2 ? 0.6 : 1.6)); delete sh.preset;
@@ -1091,10 +1097,16 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const fc = [0, 1, 2].map(j => (b.focus![0][j] + b.focus![1][j]) / 2), [lo, hi] = b.focus!, flat = hi[2] - lo[2] <= 0.1 * Math.max(hi[0] - lo[0], hi[1] - lo[1]);
     // its height on screen = the vertical through its centre (the box's 38 m depth made a 12 m tall airliner count as 21 % at 9 %); a flat thing: its whole box
     const tall = (u: number) => { const [a, c] = focusAt(b, u), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], p = project(sh, [m[0], m[1], a[2]], u), q = project(sh, [m[0], m[1], c[2]], u), cl = (v: number) => Math.max(-1, Math.min(1, v)); return p && q ? Math.abs(cl(p[1]) - cl(q[1])) / 2 : 0; };
-    const hAt = () => Math.min(...[0, 0.5, 1].map(u => flat ? screenCover(sh, focusAt(b, u), u).h : tall(u)));
-    for (let t = 0, h = hAt(); t < 5 && h < min; t++, h = hAt()) {
-      const q = Math.max(0.3, h / min * 0.97);
+    const hAt = () => Math.min(...[0, 0.5, 1].map(u => flat || sh.preset === 'overhead' ? screenCover(sh, focusAt(b, u), u).h : tall(u)));
+    // ... but never so close that a long thing leaves the frame sideways (bl-window: the wide on the 38 m airliner cut its tail off)
+    const sides = () => [0, 0.5, 1].every(u => { const [a, c] = focusAt(b, u); return [0, 1, 2, 3, 4, 5, 6, 7].every(n => { const p = project(sh, [n & 1 ? c[0] : a[0], n & 2 ? c[1] : a[1], n & 4 ? c[2] : a[2]], u); return !p || Math.abs(p[0]) <= 1; }); });
+    const fitAtStart = sh.preset === 'wide' && sides(); // a medium may crop a long thing (the airliner's nose section), a wide shows all of it
+    for (let t = 0, h = hAt(), q = 0; t < 8 && h < min; t++, h = hAt()) {
+      q = q && q < 1 ? (1 + q) / 2 : Math.max(0.3, h / min * 0.97); // after a step that cut the sides: half that step
+      const was = {dist: sh.dist, target: sh.target};
       sh.dist = r(Math.min(caps[k], sh.dist * q)); sh.target = sh.target.map((v, j) => r(fc[j] + (v - fc[j]) * q)) as V3;
+      if (fitAtStart && !sides()) Object.assign(sh, was); else q = 0;
+      if (q > 0.97) break;
     }
   });
   for (const t of objects.filter(x => x.part === 'cylinder' && x.parent && x.id === `${x.parent}_tail`)) { // a rivet tail shows / hides with its rivet
