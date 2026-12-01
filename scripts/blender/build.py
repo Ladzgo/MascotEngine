@@ -1840,4 +1840,6 @@ if done and '--no-encode' not in argv:
                     *(['-vf', 'vignette=angle=PI/5,noise=alls=4:allf=t'] if spec.get('film', True) else []),  # film look: soft vignette + fine moving grain
                     '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT], check=True)
     print('WROTE', OUT)
+    # the JPEG frames are only a resume cache: once the mp4 exists they are dead weight (850 MB across episodes filled the disk 12-01)
+    if os.environ.get('BLENDER_KEEP_FRAMES') != '1': import shutil; shutil.rmtree(frames_dir, ignore_errors=True)
 elif not done: print('PARTIAL: run again to continue')
