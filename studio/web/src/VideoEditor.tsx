@@ -5,11 +5,14 @@ import {t} from './i18n';
 // B1b video editor: a beat timeline with the pop-up layers; edits go into episode.json (autosaved by the workspace).
 // The render cache keys every beat chunk by its own scene data, so a re-render only redraws the touched beats (+ neighbours for transitions).
 type Ov = {kind?: 'stat' | 'word' | 'arrow'; text?: string; off?: boolean};
-type Ed = Scene & {pop?: {text?: string; off?: boolean}; sticker?: {text: string; at?: string}; overlay?: Ov};
+/** baseline per episode, outside the component: leaving the Render step unmounts the editor, which reset the baseline and lost every changed beat */
+const bases = new Map<string, string[]>();
+type Ed = Scene &{pop?: {text?: string; off?: boolean}; sticker?: {text: string; at?: string}; overlay?: Ov};
 
 export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, onRerender}: {id: string; scenes: Scene[]; decisions: Decisions | null; sel: number; onSel: (i: number) => void; onScene: (i: number, s: Scene) => void; busy: boolean; onRerender: (voice: boolean) => void}) {
-  const base = useRef<string[]>(scenes.map(s => JSON.stringify(s)));
-  useEffect(() => { if (!busy) return; base.current = scenes.map(s => JSON.stringify(s)); }, [busy]); // a run started: what it renders is the new baseline
+  const base = useRef<string[]>(bases.get(id) ?? scenes.map(s => JSON.stringify(s)));
+  useEffect(() => { bases.set(id, base.current); }, [id]);
+  useEffect(() => { if (!busy) return; base.current = scenes.map(s => JSON.stringify(s)); bases.set(id, base.current); }, [busy]); // a run started: what it renders is the new baseline
   const [auto, setAuto] = useState<string[]>([]);
   const lineKey = JSON.stringify(scenes.map(x => [x.narration, x.emphasis]));
   useEffect(() => { // shortcut: paper-look keyword picker; the fullbleed look may prefer a storyboard number label
