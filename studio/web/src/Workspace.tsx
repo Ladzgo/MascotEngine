@@ -90,18 +90,27 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
     api.settings().then(s => { setCfg(s); setEngine(s.engine); }).catch(() => {});
   }, [id, load, refreshCost, refreshVersions]);
 
-  const running = job?.status === 'running';
+  const running = job?.status === 'running' || job?.status === 'queued'; // a queued run of this episode counts: Working..., no second Generate
 
   const attach = useCallback((jobId: string) => {
     es.current?.close();
     const src = new EventSource(`/api/jobs/${jobId}/events`); es.current = src;
     src.onmessage = m => {
       const j: JobState = JSON.parse(m.data); setJob(j);
-      if (j.status !== 'running') { src.close(); if (j.status === 'done') { setV(x => x + 1); void load(j.episode); refreshCost(j.episode); } else api.episode(j.episode).then(d => setData(d)).catch(() => {}); }
+      if (j.status !== 'running' && j.status !== 'queued') { src.close(); if (j.status === 'done') { setV(x => x + 1); void load(j.episode); refreshCost(j.episode); } else api.episode(j.episode).then(d => setData(d)).catch(() => {}); }
     };
     src.onerror = () => src.close();
   }, [load, refreshCost]);
-  useEffect(() => { api.running().then(x => { if (x.running) attach(x.running); }).catch(() => {}); return () => es.current?.close(); }, [attach]);
+  // a run of THIS episode started elsewhere (queue, another tab, after a restart) or still queued: look every 3 s and on focus until attached
+  const attached = running && job?.episode === id;
+  useEffect(() => {
+    if (attached) return;
+    let on = true;
+    const check = () => { api.running(id).then(x => { if (on && x.running) attach(x.running); }).catch(() => {}); };
+    check(); const t = window.setInterval(check, 3000); window.addEventListener('focus', check);
+    return () => { on = false; clearInterval(t); window.removeEventListener('focus', check); };
+  }, [id, attached, attach]);
+  useEffect(() => () => es.current?.close(), []);
 
   // ---- saving, with undo/redo history ----
   const flush = useCallback(async (d: EpisodeDoc) => {
@@ -183,7 +192,7 @@ export default function Workspace({id, step, scene, onRoute}: WorkspaceProps) {
   const accent = ACCENT_HEX[data.decisions?.accent ?? ''] ?? '#7b4bb7';
   const onAccent = contrast(accent, '#ffffff') >= contrast(accent, '#1b1b1f') ? '#ffffff' : '#1b1b1f';
   const st = data.summary.stages, stale = data.summary.stale;
-  const blocked = job?.status === 'running';
+  const blocked = running;
   const failedAt = job?.status === 'error' ? job.current : null;
   const live = (...s: Stage[]) => !!job && job.episode === id && running && !!job.current && s.includes(job.current);
   const failed = (...s: Stage[]) => !!failedAt && s.includes(failedAt);

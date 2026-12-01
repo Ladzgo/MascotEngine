@@ -231,7 +231,11 @@ test('make 3d: s3- id, script only (no queued run, the line editor comes first);
     assert.equal(st.state, 'done'); assert.equal(st.jobId, undefined);
     const g = await fetch(`${BASE}/api/episodes/${id}/generate`, {method: 'POST', headers: J, body: JSON.stringify({stages: ['check']})});
     assert.equal(g.status, 202);
-    await fetch(`${BASE}/api/jobs/${(await g.json() as {jobId: string}).jobId}`, {method: 'DELETE'}).catch(() => {});
+    const jobId = (await g.json() as {jobId: string}).jobId;
+    // the episode page finds its own running/queued run (Workspace polls this), not another episode's
+    assert.equal(((await (await fetch(`${BASE}/api/jobs?episode=${id}`)).json()) as {running: string | null}).running, jobId);
+    assert.equal(((await (await fetch(`${BASE}/api/jobs?episode=no-such-ep`)).json()) as {running: string | null}).running, null);
+    await fetch(`${BASE}/api/jobs/${jobId}/cancel`, {method: 'POST', headers: J, body: '{}'}).catch(() => {});
   } finally { await new Promise(r => setTimeout(r, 500)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-s3')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
 });
 

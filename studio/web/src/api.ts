@@ -21,7 +21,7 @@ export type LinesData = {format: string | null; lines: LineMeta[]; hooks?: strin
 export type SceneAudio = {file: string; size: number; source: 'generated' | 'recording'} | null;
 export type DraftStatus = {id: string; state: 'running' | 'done' | 'error'; progress: {done: number; total: number; label: string}; error?: string; warning?: string; jobId?: string; startedAt: number; topic: string};
 export type Stage = 'voice' | 'direct' | 'preview' | 'final' | 'shorts' | 'check' | 'make';
-export type JobState = {id: string; episode: string; status: 'running' | 'done' | 'error' | 'cancelled'; current: Stage | null; done: Stage[]; stages: Stage[]; progress: number; error?: string; log: string[]};
+export type JobState = {id: string; episode: string; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; current: Stage | null; done: Stage[]; stages: Stage[]; progress: number; error?: string; log: string[]};
 export type LlmStatus = {phase: 'idle' | 'starting' | 'pulling' | 'ready' | 'error'; model?: string; pct?: number; message?: string; reachable: boolean; models: string[]; chosen: string | null};
 export type Settings = {elevenKeySet: boolean; voiceId: string; model: string; engine: string; ffmpeg: boolean; draftInstalled: boolean; ideasInstalled: boolean; publishInstalled: boolean};
 export type Readiness = {ok: boolean; items: {id: string; label: string; ok: boolean; required?: boolean; detail: string; fix: string}[]};
@@ -102,7 +102,8 @@ export const api = {
   makePack: (id: string) => call<{pack: PublishPack}>(`/api/episodes/${id}/publish`, {method: 'POST'}),
   cancelPack: (id: string) => call<{ok: boolean}>(`/api/episodes/${id}/publish`, {method: 'DELETE'}),
   cancel: (jobId: string) => call<{ok: boolean}>(`/api/jobs/${jobId}/cancel`, {method: 'POST'}),
-  running: () => call<{running: string | null; drafting?: {id: string; topic: string; done: number; total: number}[]}>('/api/jobs'),
+  /** episode: that episode's running or queued job instead of the global running one */
+  running: (episode?: string) => call<{running: string | null; drafting?: {id: string; topic: string; done: number; total: number}[]}>(`/api/jobs${episode ? `?episode=${encodeURIComponent(episode)}` : ''}`),
   stockStatus: () => call<{pixabay: boolean}>('/api/stock/status'),
   stockKey: (key: string) => call<{ok: boolean}>('/api/stock/key', {method: 'PUT', body: JSON.stringify({key})}),
   stockTest: () => call<{ok: boolean; message: string}>('/api/stock/test', {method: 'POST', body: '{}'}),
