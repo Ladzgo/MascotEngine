@@ -57,8 +57,9 @@ function JobsChip({jobs}: {jobs: Jobs}) {
   const {running, queue, hasQueue, finished, drafting} = jobs;
   const close = useCallback(() => setOpen(false), []);
   useModalLite(pop, open, close, ref);
-  const pct = running ? Math.round(running.progress * 100) : 0;
-  const label = running ? `Running ${pct}%` : drafting ? `Writing script${drafting.total ? ` ${Math.min(drafting.done + 1, drafting.total)}/${drafting.total}` : ''}` : queue.length ? `${queue.length} queued` : finished ? (finished.status === 'done' ? 'Finished' : 'Failed') : 'Idle';
+  const pct = running ? Math.round((running.overall ?? running.progress) * 100) : 0; // whole job, not the current stage (no 80 % -> 0 % jump)
+  const step = running?.current ? `${running.current} ${running.done.length + 1}/${running.stages.length}` : '';
+  const label = running ? `${step || 'Running'} · ${pct}%` : drafting ? `Writing script${drafting.total ? ` ${Math.min(drafting.done + 1, drafting.total)}/${drafting.total}` : ''}` : queue.length ? `${queue.length} queued` : finished ? (finished.status === 'done' ? 'Finished' : 'Failed') : 'Idle';
   return (
     <div className="jobs" ref={ref}>
       <button type="button" className={`chip jobs-chip ${running || drafting ? 'busy' : finished?.status === 'error' ? 'bad' : ''}`} aria-expanded={open} aria-haspopup="true" onClick={() => { setOpen(o => !o); jobs.clear(); }}>
@@ -68,7 +69,7 @@ function JobsChip({jobs}: {jobs: Jobs}) {
         <div className="jobs-pop" ref={pop} role="group" aria-label="Jobs">
           {running ? (
             <div className="job"><b>{running.episode ? <a className="link" href={hashFor({page: 'ep', ep: running.episode})}>{running.episode}</a> : 'Run in progress'}</b>
-              <span className="small muted">{running.current ? `Stage: ${running.current}` : 'Starting…'} · {pct}%</span>
+              <span className="small muted">{running.current ? `Stage ${step}: ${Math.round(running.progress * 100)}%` : 'Starting…'} · {pct}% overall</span>
               <progress max={100} value={pct} aria-label="Progress" />
               <button className="btn sm" onClick={() => api.cancel(running.id)}>Cancel run</button></div>
           ) : drafting ? <div className="job"><b><a className="link" href={hashFor({page: 'new', ep: drafting.id})}>{drafting.topic}</a></b><span className="small muted">Writing the script{drafting.total ? ` · part ${Math.min(drafting.done + 1, drafting.total)} of ${drafting.total}` : ''}</span></div>

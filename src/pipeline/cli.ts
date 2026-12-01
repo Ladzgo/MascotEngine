@@ -1,7 +1,7 @@
 try { process.loadEnvFile(); } catch { /* .env optional */ }
 import fs from 'node:fs';
 import {episodeDir, loadEpisode} from '../schema.js';
-import {episodeLang, engineFor, episodeVoice, getEngine, writeTimings} from './tts.js';
+import {episodeLang, engineFor, episodeVoice, getEngine, synthesizeWithFallback, writeTimings} from './tts.js';
 
 const [cmd, id, ...rest] = process.argv.slice(2);
 const flag = (n: string) => {
@@ -62,8 +62,8 @@ async function main() {
     }
     case 'tts': {
       const ep0 = loadEpisode(id), voice = episodeVoice(ep0), ep = voice ? {...ep0, style: {...ep0.style, voice}} : ep0;
-      const engine = getEngine(engineFor(flag('engine') === undefined ? undefined : String(flag('engine')), voice), episodeLang(ep));
-      const timings = await engine.synthesize(ep, episodeDir(ep.id));
+      const lang = episodeLang(ep);
+      const {engine, timings} = await synthesizeWithFallback(getEngine(engineFor(flag('engine') === undefined ? undefined : String(flag('engine')), voice), lang), ep, episodeDir(ep.id), () => getEngine('auto', lang));
       writeTimings(episodeDir(ep.id), timings);
       console.log(`${ep.id}: ${timings.scenes.length} scenes, ${timings.total.toFixed(1)}s (${engine.name})`);
       break;

@@ -3,13 +3,15 @@ import React, {useEffect, useRef, useState} from 'react';
 import type {JobState, Stage, Summary} from './api';
 import {Alert, Check, Film, Mic, Phone, Reel, Wand, X} from './icons';
 
-const STAGES: {id: Stage; label: string; Icon: (p: {size?: number}) => React.ReactElement}[] = [
-  {id: 'voice', label: 'Voice', Icon: Mic},
-  {id: 'direct', label: 'Direct', Icon: Wand},
-  {id: 'preview', label: 'Preview', Icon: Reel},
-  {id: 'final', label: 'Final', Icon: Film},
-  {id: 'shorts', label: 'Shorts', Icon: Phone},
-];
+type Meta = {id: Stage; label: string; Icon: (p: {size?: number}) => React.ReactElement};
+const META: Record<Stage, Meta> = {
+  voice: {id: 'voice', label: 'Voice', Icon: Mic}, direct: {id: 'direct', label: 'Direct', Icon: Wand},
+  blender: {id: 'blender', label: '3D', Icon: Reel}, clips: {id: 'clips', label: 'Clips', Icon: Reel},
+  preview: {id: 'preview', label: 'Preview', Icon: Reel}, final: {id: 'final', label: 'Final', Icon: Film},
+  qa: {id: 'qa', label: 'QA', Icon: Check}, shorts: {id: 'shorts', label: 'Shorts', Icon: Phone},
+  check: {id: 'check', label: 'Check', Icon: Check}, make: {id: 'make', label: 'Make', Icon: Wand},
+};
+const DEFAULT: Stage[] = ['voice', 'direct', 'preview', 'final', 'shorts'];
 
 export function StageTrack({summary, job, onCancel, onRetry}: {summary: Summary; job: JobState | null; onCancel: () => void; onRetry: (from: Stage) => void}) {
   const [open, setOpen] = useState(false), [now, setNow] = useState(Date.now()), t0 = useRef({key: '', at: Date.now()});
@@ -21,7 +23,9 @@ export function StageTrack({summary, job, onCancel, onRetry}: {summary: Summary;
   const eta = p0 > 0.05 && p0 < 1 ? ` · ${t('about')} ${fmt(el * (1 - p0) / p0)} ${t('left')}` : '';
   const running = job?.status === 'running';
   const failed = job?.status === 'error';
-  const doneNow = (s: Stage) => (job && job.episode === summary.id && job.done.includes(s)) || (!running && s !== 'check' && s !== 'make' && !!summary.stages[s]);
+  const STAGES = (job?.stages.length ? job.stages : DEFAULT).map(s => META[s]).filter(Boolean); // the job's own stages: a 3D run shows its 3D step
+  const overall = `${Math.round((job?.overall ?? 0) * 100)}%`, step = job?.current ? ` (${t('step')} ${job.done.length + 1}/${job.stages.length})` : '';
+  const doneNow = (s: Stage) => (job && job.episode === summary.id && job.done.includes(s)) || (!running && s in summary.stages && !!summary.stages[s as keyof Summary['stages']]);
   const planned = (s: Stage) => !job || job.stages.includes(s);
   return (
     <footer className="track" aria-label="Pipeline status">
@@ -42,7 +46,7 @@ export function StageTrack({summary, job, onCancel, onRetry}: {summary: Summary;
         })}
       </ol>
       <div className="msg" role="status" aria-live="polite">
-        {failed ? <span className="err-text">{job?.error}</span> : running ? <span>{t('Working on')} {job?.current}… {fmt(el)} {t('so far')}{eta}. {job?.log.filter(l => !l.startsWith('render ')).slice(-1)[0] ?? ''}</span> : job?.status === 'done' ? <span>{t('Finished. Everything is up to date.')}</span> : job?.status === 'cancelled' ? <span>{t('Cancelled.')}</span> : <span className="muted">{t('Idle.')}</span>}
+        {failed ? <span className="err-text">{job?.error}</span> : running ? <span><b className="num">{overall} {t('overall')}</b> · {t('Working on')} {job?.current}{step}… {fmt(el)} {t('so far')}{eta}. {job?.log.filter(l => !l.startsWith('render ')).slice(-1)[0] ?? ''}</span> : job?.status === 'queued' ? <span>{t('Waiting in the queue.')}</span> : job?.status === 'done' ? <span>{t('Finished. Everything is up to date.')}{job.warnings?.map(w => <span key={w} className="muted"> ⚠ {w}</span>)}</span> : job?.status === 'cancelled' ? <span>{t('Cancelled.')}</span> : <span className="muted">{t('Idle.')}</span>}
       </div>
       <div className="track-actions">
         {failed && job?.current && <button className="btn sm" onClick={() => onRetry(job.current!)}>{t('Try again')}: {job.current}</button>}

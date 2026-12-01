@@ -21,8 +21,9 @@ import {z} from 'zod';
 import {Episode, StyleProfile} from '../src/schema.js';
 import {voiceEngines, previewVoice} from '../src/pipeline/voicePreview.js';
 import {withFormatStages} from '../src/pipeline/make3d.js';
-import {acquire, etaMs, laneOf, release} from './lanes.js';
+import {acquire, etaMs, laneOf, overallProgress, release} from './lanes.js';
 import {engineState} from '../src/engine/make.js';
+import {failReason, healFor, makeMessage, SOFT_STAGES} from '../src/engine/heal.js';
 import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
 import {hookVariants, workedFormulas} from '../src/hooks/hookLab.js';
@@ -122,7 +123,7 @@ function episodeSummary(id: string) {
 
 // ---------- jobs (one pipeline run at a time) ----------
 type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check' | 'make';
-type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>; stageMs?: Record<string, number>; waiting?: string; stageAt?: number};
+type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>; stageMs?: Record<string, number>; waiting?: string; stageAt?: number; warnings?: string[]};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
 const JOBS_FILE = process.env.STUDIO_JOBS_FILE ?? `${ROOT}data/jobs.json`;
@@ -151,7 +152,7 @@ const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean})
 };
 
 function emit(job: Job) {
-  const payload = `data: ${JSON.stringify({id: job.id, episode: job.episode, status: job.status, current: job.current, done: job.done, stages: job.stages, progress: job.progress, error: job.error, log: job.log.slice(-60)})}\n\n`;
+  const payload = `data: ${JSON.stringify({id: job.id, episode: job.episode, status: job.status, current: job.current, done: job.done, stages: job.stages, progress: job.progress, overall: overallOf(job), error: job.error, warnings: job.warnings, log: job.log.slice(-60)})}\n\n`;
   for (const c of job.clients) c.write(payload);
   persistJobs(); broadcastQueue();
 }
@@ -175,8 +176,11 @@ function listClips() {
 
 // ---------- queue (one job runs, the rest wait) ----------
 const queueClients = new Set<http.ServerResponse>();
-const jobBrief = (j: Job) => ({jobId: j.id, episode: j.episode, stages: j.stages, status: j.status, current: j.current, done: j.done, progress: j.progress, error: j.error, engine: j.engine, createdAt: j.createdAt, log: j.status === 'error' ? j.log.slice(-40) : undefined, step: j.current ? `${j.done.length + 1}/${j.stages.length}` : undefined,
-  waiting: j.waiting, lane: j.current ? laneOf(j.current) : undefined, etaMs: j.status === 'running' || j.status === 'queued' ? Math.round(etaMs(j.stages, j.done, j.current, j.progress, [...jobs.values()].flatMap(x => x.stageMs ? [x.stageMs] : []))) : undefined});
+const jobBrief = (j: Job) => ({jobId: j.id, episode: j.episode, stages: j.stages, status: j.status, current: j.current, done: j.done, progress: j.progress, error: j.error, warnings: j.warnings, engine: j.engine, createdAt: j.createdAt, log: j.status === 'error' ? j.log.slice(-40) : undefined, step: j.current ? `${j.done.length + 1}/${j.stages.length}` : undefined,
+  waiting: j.waiting, lane: j.current ? laneOf(j.current) : undefined, etaMs: j.status === 'running' || j.status === 'queued' ? Math.round(etaMs(j.stages, j.done, j.current, j.progress, stageHist())) : undefined, overall: overallOf(j)});
+const stageHist = () => [...jobs.values()].flatMap(x => x.stageMs ? [x.stageMs] : []);
+/** whole-job progress (stage-time weighted) for the JOBS chip and the stage bar */
+const overallOf = (j: Job) => j.status === 'done' ? 1 : overallProgress(j.stages, j.done, j.current, j.progress, stageHist());
 // Mac + PC run side by side: with a remote Blender box two jobs may run (each stage still holds its machine lane, studio/lanes.ts)
 const maxRunning = () => process.env.BLENDER_REMOTE ? 2 : 1;
 function queueState() {
@@ -237,10 +241,38 @@ async function runJob(job: Job, engine: string) {
     if (!await acquire(lane, () => job.status === 'cancelled', why => { if (job.waiting !== why) { job.waiting = why; emit(job); } })) return;
     job.waiting = undefined; job.stageAt = Date.now(); emit(job);
     const args = STAGE_CMD[stage](job.episode, {engine, final: job.stages.includes('final')});
-    await new Promise<void>(ok => {
+    const cancelled = () => job.status === 'cancelled'; // a function: TS narrowed status above, a cancel can land during any await
+    let from = job.log.length, code = await runChild(job, stage, args);
+    // self-heal (src/engine/heal.ts): one fix per stage - replan, render locally, re-render the 3D clips, render without the chunk cache
+    const heal = code !== 0 && !cancelled() &&!process.env.STUDIO_TEST_FAKE_JOBS ? healFor(stage, job.log.slice(from).join('\n'), job.episode, readJson<{style?: {format?: string}}>(`${EPISODES}${job.episode}/episode.json`)?.style?.format === '3d') : null;
+    if (heal) {
+      job.log.push(`self-heal: ${heal.why}`); job.progress = 0; emit(job);
+      if (heal.pre) { from = job.log.length; code = await runChild(job, stage, heal.pre, heal.env); }
+      if ((!heal.pre || code === 0) && !cancelled()) { from = job.log.length; job.progress = 0; code = await runChild(job, stage, [...args, ...heal.args ?? []], heal.env); }
+    }
+    release(lane);
+    if (cancelled()) return;
+    if (code !== 0 && SOFT_STAGES.has(stage)) { // qa / shorts: the video is finished, their failure is a warning
+      (job.warnings ??= []).push(`${stage}: ${failReason(job.log.slice(from), code)}`); job.done.push(stage);
+    } else if (code !== 0 && stage !== 'check') { // check: exit 1 = issues found, a result (the verdicts are in the files), not a crash
+      job.status = 'error';
+      const lines = job.log.slice(from), last = failReason(lines, code), tail = lines.slice(-12).join('\n'), friendly = friendlyError(tail);
+      job.error = (stage === 'make' && makeMessage(lines.join('\n'))) || `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendly !== tail ? friendly : last}${heal ? ` (self-heal tried: ${heal.why})` : ''}`;
+      logLine(ROOT, 'job-failed', `${job.episode} ${stage}: ${job.error}`);
+    } else job.done.push(stage);
+    if (job.done.includes(stage)) (job.stageMs ??= {})[stage] = Date.now() - job.stageAt!; // feeds the ETA of later runs
+    if (job.status === 'error') { emit(job); return; }
+  }
+  if (job.status !== 'running') { job.current = null; job.child = undefined; emit(job); return; }
+  job.status = 'done'; job.current = null; job.progress = 1; emit(job);
+}
+
+/** Run one command of a stage (pipeline/cli.ts args, or a .ts script), stream its lines into the job log and progress. Resolves the exit code. */
+function runChild(job: Job, stage: Stage, args: string[], env: Record<string, string> = {}): Promise<number | null> {
+  return new Promise(ok => {
       const child = process.env.STUDIO_TEST_FAKE_JOBS // tests: a sleeping stand-in, never a real tts/render
         ? spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'])
-        : spawn(path.join(ROOT, 'node_modules/.bin/tsx'), args[0].endsWith('.ts') ? [`${ROOT}${args[0]}`, ...args.slice(1)] : [`${ROOT}src/pipeline/cli.ts`, ...args], {cwd: ROOT, env: process.env});
+        : spawn(path.join(ROOT, 'node_modules/.bin/tsx'), args[0].endsWith('.ts') ? [`${ROOT}${args[0]}`, ...args.slice(1)] : [`${ROOT}src/pipeline/cli.ts`, ...args], {cwd: ROOT, env: {...process.env, ...env}});
       job.child = child;
       // a PC render is one blocking ssh call with no output: progress = the PC's frame count (render box poll) / the clip's frames
       let remoteJob = '', totalFrames = 0;
@@ -257,22 +289,9 @@ async function runJob(job: Job, engine: string) {
         emit(job);
       };
       child.stdout.on('data', onData); child.stderr.on('data', onData);
-      child.on('close', code => {
-        clearInterval(poll);
-        if (job.status === 'cancelled') return ok();
-        if (code !== 0 && stage !== 'check') { job.status = 'error'; // check: exit 1 = issues found, a result (the verdicts are in the files), not a crash
- const lines = job.log.filter(l => !/^render \d+%/.test(l)); // drop progress lines only: "render --final refused: ..." is the reason // a thrown Error ends in a stack + "Node.js vX": show the Error line, not the version
- const last = lines.filter(l => /^\w*Error: /.test(l)).slice(-1)[0]?.replace(/^\w*Error: /, '') ?? lines.filter(l => !/^Node\.js v|^\s+at |^\s*\^\s*$/.test(l)).slice(-1)[0] ?? `exit ${code}`; job.error = `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendlyError(job.log.slice(-12).join('\n')) !== job.log.slice(-12).join('\n') ? friendlyError(job.log.slice(-12).join('\n')) : last}`; }
-        else job.done.push(stage);
-        if (job.status === 'error') logLine(ROOT, 'job-failed', `${job.episode} ${stage}: ${job.error}`);
-        ok();
-      });
-    }).finally(() => release(lane));
-    if (job.done.includes(stage)) (job.stageMs ??= {})[stage] = Date.now() - job.stageAt!; // feeds the ETA of later runs
-    if (job.status === 'error') { emit(job); return; }
-  }
-  if (job.status !== 'running') { job.current = null; job.child = undefined; emit(job); return; }
-  job.status = 'done'; job.current = null; job.progress = 1; emit(job);
+      child.on('close', code => { clearInterval(poll); ok(code); });
+      child.on('error', e => { clearInterval(poll); job.log.push(`Error: ${e.message}`); ok(1); });
+  });
 }
 
 // ---------- settings (.env) ----------
@@ -393,8 +412,15 @@ function startDraft(o: DraftOpts) {
   drafts.set(id, job); persistDrafts();
   void (async () => {
     try {
-      let {code, out} = o.commentary ? await runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : o.script3d ? await runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
+      const attempt = () => o.commentary ? runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : o.script3d ? runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
+      let {code, out} = await attempt();
       if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
+      // self-heal: an LLM draft that broke (outline too short, invalid JSON, no usable draft) is written once more; a spent quota or a missing CC BY source is not retried
+      if (code !== 0 && !readJson(`${EPISODES}${id}/episode.json`) && !out.some(l => /quota|no CC BY source|EEXIST|not installed|needs a cloud LLM/i.test(l))) {
+        job.progress = {done: 0, total: 0, label: 'The first draft failed: writing it again'};
+        ({code, out} = await attempt());
+        if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
+      }
       // history / people topics often have no moving CC BY footage: make it as a stock Short instead of a dead end
       if (o.commentary && code !== 0 && out.some(l => /no CC BY source/.test(l))) {
         job.warning = `No usable CC BY footage for this topic: made as a stock-footage Short instead.${job.warning ? ` ${job.warning}` : ''}`;
@@ -405,7 +431,7 @@ function startDraft(o: DraftOpts) {
       // EEXIST = another (leftover) draft already wrote a complete script for this id: keep it instead of failing
       // script3d exits 1 on a failed one-sentence check but writes the script: the line editor shows the verdict, render --final refuses it
       const ok = finished && ((code === 0 || o.script3d) && out.some(l => l.startsWith('DRAFT_OK')) || out.some(l => /EEXIST/.test(l)));
-      if (o.script3d && code !== 0) job.warning = 'The one-sentence check failed: fix the script in the line editor before the final render.';
+      if (o.script3d && code !== 0) job.warning = 'The one-sentence check failed: a full run rewrites the script automatically first (or fix it in the line editor).';
       if (!ok) throw new Error(cliMessage(out, code));
       if (o.ideaId) { const f = readIdeas(o.channel), idea = f.ideas.find(i => i.id === o.ideaId); if (idea) { idea.status = 'drafted'; idea.episodeId = id; writeIdeas(o.channel, f); } }
       if (o.make) job.jobId = enqueue(id, {stages: o.make.stages, engine: o.make.engine}).jobId;

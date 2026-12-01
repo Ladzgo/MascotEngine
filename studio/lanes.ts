@@ -33,8 +33,17 @@ export function release(lane: Lane) {
   if (next) next(); else busy[lane] = false; // the lane passes straight to the next waiter
 }
 
-/** Remaining ms: average of past runs per stage (stages never timed count 60 s), the current one scaled by progress. */
+/** Rough stage times for stages never timed on this machine (a 3D Short: Blender dominates). */
+const TYPICAL: Record<string, number> = {voice: 120_000, direct: 30_000, blender: 900_000, clips: 120_000, preview: 180_000, final: 300_000, make: 1_500_000};
+const avgMs = (s: string, history: Record<string, number>[]) => { const xs = history.map(h => h[s]).filter((x): x is number => typeof x === 'number'); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : TYPICAL[s] ?? 60_000; };
+
+/** Remaining ms: average of past runs per stage (else TYPICAL, else 60 s), the current one scaled by progress. */
 export function etaMs(stages: string[], done: string[], current: string | null, progress: number, history: Record<string, number>[]): number {
-  const avg = (s: string) => { const xs = history.map(h => h[s]).filter((x): x is number => typeof x === 'number'); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 60_000; };
-  return stages.filter(s => !done.includes(s)).reduce((t, s) => t + (s === current ? avg(s) * (1 - progress) : avg(s)), 0);
+  return stages.filter(s => !done.includes(s)).reduce((t, s) => t + (s === current ? avgMs(s, history) * (1 - progress) : avgMs(s, history)), 0);
+}
+
+/** 0-1 across the whole job, each stage weighted by its typical time: no 80 % -> 0 % jump when the next stage starts. */
+export function overallProgress(stages: string[], done: string[], current: string | null, progress: number, history: Record<string, number>[]): number {
+  const total = stages.reduce((t, s) => t + avgMs(s, history), 0);
+  return total ? Math.round(Math.min(1, Math.max(0, 1 - etaMs(stages, done, current, progress, history) / total)) * 1000) / 1000 : 0;
 }

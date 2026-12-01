@@ -321,6 +321,17 @@ export function getEngine(name: string, lang = 'en'): TTSAdapter {
   }
 }
 
+/** Self-heal: when the chosen engine fails (qwen/chatterbox venv broken, ElevenLabs quota, say missing) speak the episode with the auto
+ *  engine instead of ending the run. Own recordings (local) never fall back: a stranger's voice is not a fix. */
+export async function synthesizeWithFallback(engine: TTSAdapter, ep: Episode, dir: string, fallback: () => TTSAdapter, warn = console.warn): Promise<{engine: TTSAdapter; timings: Timings}> {
+  try { return {engine, timings: await engine.synthesize(ep, dir)}; } catch (e) {
+    const alt = engine.name === 'local' ? null : fallback();
+    if (!alt || alt.name === engine.name || alt.name === 'silent') throw e; // a mute video is no fix either
+    warn(`voice: ${engine.name} failed (${(e as Error).message.split('\n')[0].slice(0, 200)}): speaking it with ${alt.name} instead`);
+    return {engine: alt, timings: await alt.synthesize(ep, dir)};
+  }
+}
+
 export function writeTimings(dir: string, t: Timings) {
   fs.mkdirSync(`${dir}build`, {recursive: true});
   fs.writeFileSync(`${dir}build/timings.json`, JSON.stringify(t, null, 2));

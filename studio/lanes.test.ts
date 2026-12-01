@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acquire, etaMs, laneOf, parseVmStat, release} from './lanes.js';
+import {acquire, etaMs, laneOf, overallProgress, parseVmStat, release} from './lanes.js';
 
 test('laneOf: blender goes to the PC only when remote', () => {
   assert.equal(laneOf('blender', 'pc'), 'pc');
@@ -31,4 +31,13 @@ test('acquire: FIFO per lane, other lane free, cancel while waiting', async () =
 test('etaMs: averages past stage times, scales the current one', () => {
   const h: Record<string, number>[] = [{voice: 10_000, final: 100_000}, {voice: 30_000}];
   assert.equal(etaMs(['voice', 'final', 'qa'], ['voice'], 'final', 0.5, h), 50_000 + 60_000);
+});
+
+test('overallProgress: weighted by stage time, never drops when the next stage starts', () => {
+  const h = [{voice: 10_000, blender: 80_000, final: 10_000}], st = ['voice', 'blender', 'final'];
+  assert.equal(overallProgress(st, [], 'voice', 0, h), 0);
+  const endVoice = overallProgress(st, [], 'voice', 1, h), startBlender = overallProgress(st, ['voice'], 'blender', 0, h);
+  assert.equal(endVoice, 0.1); assert.equal(startBlender, 0.1);
+  assert.equal(overallProgress(st, ['voice'], 'blender', 0.5, h), 0.5);
+  assert.equal(overallProgress(st, st, null, 0, h), 1);
 });

@@ -94,3 +94,15 @@ test('sayRate: language default (hu slower, en system default), SAY_RATE wins', 
   assert.equal(sayRate(ep, {}), undefined); // unknown channel -> en
   assert.equal(sayRate(ep, {SAY_RATE: '150'}), 150);
 });
+
+test('synthesizeWithFallback: a failing engine falls back to auto; local / silent / same engine rethrow', async () => {
+  const {synthesizeWithFallback} = await import('./tts.js');
+  const t: any = {engine: 'kokoro', fps: 30, total: 1, scenes: []}, ep: any = {};
+  const bad = (name: string) => ({name, synthesize: async () => { throw new Error('venv broken'); }}), good = {name: 'kokoro', synthesize: async () => t};
+  const warns: string[] = [];
+  const r = await synthesizeWithFallback(bad('qwen'), ep, '/x', () => good, w => warns.push(w));
+  assert.equal(r.engine.name, 'kokoro'); assert.equal(r.timings, t); assert.match(warns[0], /qwen failed \(venv broken\): speaking it with kokoro/);
+  await assert.rejects(synthesizeWithFallback(bad('local'), ep, '/x', () => good), /venv broken/);
+  await assert.rejects(synthesizeWithFallback(bad('kokoro'), ep, '/x', () => good), /venv broken/);
+  await assert.rejects(synthesizeWithFallback(bad('qwen'), ep, '/x', () => ({name: 'silent', synthesize: async () => t})), /venv broken/);
+});
