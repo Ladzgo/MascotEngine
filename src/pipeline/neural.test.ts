@@ -3,12 +3,25 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {qwenVoice, sceneGroups, styleVoice} from './neural.js';
+import {freshGroups, qwenVoice, sceneGroups, styleVoice, wholeTake} from './neural.js';
 import {engineFor, episodeVoice} from './tts.js';
 
 test('sceneGroups packs consecutive scenes under the char budget, a long scene alone', () => {
   assert.deepEqual(sceneGroups([100, 100, 100, 50, 400, 20], 300), [[0, 1, 2], [3], [4], [5]]);
   assert.deepEqual(sceneGroups([]), []);
+});
+
+test('whole take: a fresh run takes every group, an edited line re-records alone (its cached neighbours keep their take)', () => {
+  const lens = [100, 100, 100, 50, 400, 20];
+  assert.deepEqual(freshGroups(lens, () => false), sceneGroups(lens));
+  assert.deepEqual(freshGroups(lens, i => i !== 1 && i !== 5), [[5]], 'scene 2 edited inside group 1-3: per-scene path; scene 6 alone: its own take');
+  assert.deepEqual(freshGroups(lens, () => true), []);
+});
+
+test('wholeTake: chatterbox/qwen by default, other engines opt in with TTS_WHOLE=1, TTS_WHOLE=0 turns it off', () => {
+  assert.deepEqual(['chatterbox', 'qwen', 'kokoro', 'say'].map(e => wholeTake(e, {})), [true, true, false, false]);
+  assert.deepEqual(['kokoro', 'say', 'edge'].map(e => wholeTake(e, {TTS_WHOLE: '1'})), [true, true, true]);
+  assert.equal(wholeTake('chatterbox', {TTS_WHOLE: '0'}), false);
 });
 
 test('qwenVoice reads data/voices/<name>.json; non-qwen ids give undefined; a missing transcript is an error', () => {

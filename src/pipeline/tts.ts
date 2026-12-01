@@ -6,7 +6,7 @@ import {langCode, langInfo} from '../channel/lang.js';
 import {whisperModel} from './align.js';
 import {whisperLang} from '../clipper/lang.js';
 import type {Episode} from '../schema.js';
-import {NeuralTTS, bestNeural, neuralReady} from './neural.js';
+import {NeuralTTS, bestNeural, neuralReady, voiceTogether, wholeTake} from './neural.js';
 import {detectAligner, mapToNarration, probeDuration, proportionalWords, runAligner, type AlignerName, type RelWord} from './align.js';
 
 export type WordTiming = {w: string; start: number; end: number};
@@ -201,15 +201,25 @@ export class SayTTS implements TTSAdapter {
     const aligner = detectAligner();
     const lang = aligner === 'whisper-cli' ? alignLang(ep) : episodeLang(ep);
     let t = LEAD_IN;
-    const scenes: SceneTiming[] = [];
+    const scenes: SceneTiming[] = [], rate = sayRate(ep), whole = wholeTake('say');
+    const say = (text: string, aiff: string, what: string) => {
+      const r = spawnSync('say', ['-v', voice, ...(rate ? ['-r', String(rate)] : []), '-o', aiff, '--', text], {encoding: 'utf8'});
+      if (r.error || r.status !== 0) throw new Error(`say failed on ${what} (voice "${voice}"): ${(r.stderr || r.error?.message || '').slice(0, 200)}. List voices with: say -v '?'`);
+    };
+    const keyOf = (i: number) => audioKey('say', `${voice}@${rate ?? ''}`, whole ? 'prosody2w' : 'prosody2', lang ?? '', aligner ?? '', TRIM_AF, ep.scenes[i].narration);
+    if (whole && aligner && lang) voiceTogether('say', ep, outDir, episodeLang(ep), lang, aligner, keyOf, (text, wav, g) => {
+      say(prosody(text, g.flatMap(i => { const s = ep.scenes[i]; return 'emphasis' in s ? s.emphasis : []; })), `${wav}.aiff`, `scenes ${g[0] + 1}-${g.at(-1)! + 1}`);
+      const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', `${wav}.aiff`, wav], {encoding: 'utf8'});
+      fs.rmSync(`${wav}.aiff`, {force: true});
+      if (c.status !== 0) throw new Error((c.stderr || '').slice(0, 200));
+    }, TRIM_AF);
     for (const [index, s] of ep.scenes.entries()) {
       const file = `${outDir}audio/scene-${index + 1}.mp3`;
       const aiff = `${outDir}audio/scene-${index + 1}.aiff`;
-      const rate = sayRate(ep), key = audioKey('say', `${voice}@${rate ?? ''}`, 'prosody2', lang ?? '', aligner ?? '', TRIM_AF, s.narration), cached = cacheGet(file, key);
+      const key = keyOf(index), cached = cacheGet(file, key);
       let dur: number, rel: RelWord[];
       if (cached) { dur = cached.dur; rel = cached.rel; console.log(`scene ${index + 1}: audio cached`); } else {
-        const r = spawnSync('say', ['-v', voice, ...(rate ? ['-r', String(rate)] : []), '-o', aiff, '--', prosody(s.narration, 'emphasis' in s ? s.emphasis : [])], {encoding: 'utf8'});
-        if (r.error || r.status !== 0) throw new Error(`say failed on scene ${index + 1} (voice "${voice}"): ${(r.stderr || r.error?.message || '').slice(0, 200)}. List voices with: say -v '?'`);
+        say(prosody(s.narration, 'emphasis' in s ? s.emphasis : []), aiff, `scene ${index + 1}`);
         const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', aiff, '-af', TRIM_AF, '-ar', '44100', '-codec:a', 'libmp3lame', '-q:a', '4', file], {encoding: 'utf8'});
         fs.rmSync(aiff, {force: true});
         if (c.error || c.status !== 0) throw new Error(`ffmpeg failed on scene ${index + 1}: ${(c.stderr || c.error?.message || '').slice(0, 200)}`);

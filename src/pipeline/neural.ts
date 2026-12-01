@@ -47,8 +47,9 @@ export function qwenVoice(voice: string, dir = path.join(ROOT, 'data/voices')): 
   if (typeof c.ref !== 'string' || typeof c.ref_text !== 'string' || !c.ref_text.trim()) throw new Error(`data/voices/${m[1]}.json needs "ref" and "ref_text"`);
   return {ref: path.join(dir, c.ref), ref_text: c.ref_text.trim()};
 }
-/** Engines that restart their melody on every call, so a scene group is voiced in one take (see voiceTogether). */
-const WHOLE_TAKE: NeuralName[] = ['chatterbox', 'qwen'];
+/** Engines voiced a scene group at once (see voiceTogether): chatterbox and qwen always (they restart their melody on every call);
+ *  kokoro, piper, edge and say with TTS_WHOLE=1 (their clause pipeline was tuned by ear, docs/TTS.md: switch by A/B); TTS_WHOLE=0 turns it off. */
+export const wholeTake = (e: string, env: NodeJS.ProcessEnv = process.env) => env.TTS_WHOLE !== '0' && (e === 'chatterbox' || e === 'qwen' || env.TTS_WHOLE === '1');
 const cloneOf = (e: NeuralName, v: string) => e === 'chatterbox' ? chatterboxVoice(v) : e === 'qwen' ? qwenVoice(v) : undefined;
 /** An episode's style voice, only when it is a voice id of this engine (a kokoro "am_fenrir" must not reach piper after a fallback). */
 export const styleVoice = (e: NeuralName, v?: string) => v && ({kokoro: /^[a-z][fm]_[a-z]+$/, piper: /^[a-z]{2}_[A-Z]{2}-[a-z_]+-[a-z]+$/, edge: /^[a-z]{2}-[A-Z]{2}-\w+Neural$/, chatterbox: /^chatterbox(:[a-z0-9-]+)?$/, qwen: /^qwen:[a-z0-9-]+$/}[e]).test(v) ? v : undefined;
@@ -130,17 +131,20 @@ export const sceneGroups = (lens: number[], max = 300): number[][] => lens.reduc
   return gs;
 }, []);
 
+/** Groups voiced in one take: only those with no scene cached, so an edited line re-records alone on the per-scene path, never its neighbours. */
+export const freshGroups = (lens: number[], cached: (i: number) => boolean): number[][] => sceneGroups(lens).filter(g => !g.some(cached));
+
 /** Chatterbox and Qwen restart their melody on every call (user A/B 2026-11-30: per-sentence takes sounded AI, the paragraph take M1 did not), so
  *  consecutive scenes are voiced in one take (~300 chars, under its ~40 s limit) and cut apart midway between the aligner's words.
+ *  `speak` writes the raw take (text joined with spaces) to a wav; `post` is the engine's clean-up filter.
  *  Fills each scene's audio cache; a group that fails falls back to the per-scene path in synthesize. */
-function voiceTogether(engine: NeuralName, ep: Episode, outDir: string, L: string, lang: string, aligner: NonNullable<ReturnType<typeof detectAligner>>, voice: string, pace: number, keyOf: (i: number) => string): void {
-  for (const g of sceneGroups(ep.scenes.map(s => s.narration.length))) {
+export function voiceTogether(label: string, ep: Episode, outDir: string, L: string, lang: string, aligner: NonNullable<ReturnType<typeof detectAligner>>, keyOf: (i: number) => string, speak: (text: string, wav: string, scenes: number[]) => void, post = neuralPost()): void {
+  for (const g of freshGroups(ep.scenes.map(s => s.narration.length), i => !!cacheGet(`${outDir}audio/scene-${i + 1}.mp3`, keyOf(i)))) {
     const files = g.map(i => `${outDir}audio/scene-${i + 1}.mp3`);
-    if (g.every((i, k) => cacheGet(files[k], keyOf(i)))) continue;
     const base = `${outDir}audio/group-${g[0] + 1}`, narr = g.map(i => ep.scenes[i].narration);
     try {
-      renderSpeech(engine, narr.join(' '), L, `${base}.wav`, {pace, voice, whole: true});
-      const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', `${base}.wav`, '-af', neuralPost(), '-ar', '44100', `${base}.post.wav`], {encoding: 'utf8'});
+      speak(narr.join(' '), `${base}.wav`, g);
+      const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', `${base}.wav`, '-af', post, '-ar', '44100', `${base}.post.wav`], {encoding: 'utf8'});
       if (c.status !== 0) throw new Error((c.stderr || '').slice(0, 200));
       const rel = mapSpoken(narr.join(' '), L, runAligner(aligner, `${base}.post.wav`, lang)), total = probeDuration(`${base}.post.wav`);
       const counts = narr.map(n => n.split(/\s+/).filter(Boolean).length);
@@ -152,8 +156,8 @@ function voiceTogether(engine: NeuralName, ep: Episode, outDir: string, L: strin
         if (e.status !== 0) throw new Error((e.stderr || '').slice(0, 200));
         cachePut(files[k], {key: keyOf(i), dur: probeDuration(files[k]), rel: parts[k].map(w => ({w: w.w, start: w.start - cuts[k], end: w.end - cuts[k]}))});
       });
-      console.log(`scenes ${g[0] + 1}-${g.at(-1)! + 1}: voiced in one ${engine} take`);
-    } catch (e) { console.warn(`${engine} group ${g[0] + 1}: ${(e as Error).message.slice(0, 160)}; voicing these scenes one by one`); }
+      console.log(`scenes ${g[0] + 1}-${g.at(-1)! + 1}: voiced in one ${label} take`);
+    } catch (e) { console.warn(`${label} group ${g[0] + 1}: ${(e as Error).message.slice(0, 160)}; voicing these scenes one by one`); }
     for (const f of ['wav', 'post.wav']) fs.rmSync(`${base}.${f}`, {force: true});
   }
 }
@@ -171,10 +175,10 @@ export class NeuralTTS implements TTSAdapter {
     const keyOf = (index: number) => {
       const s = ep.scenes[index];
       const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${rateOf(voice)}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
-      const whole = WHOLE_TAKE.includes(this.name);
+      const whole = wholeTake(this.name);
       return audioKey(this.name, voice + JSON.stringify(whole ? cloneOf(this.name, voice) ?? '' : ''), whole ? 'neural5w' : 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs);
     };
-    if (WHOLE_TAKE.includes(this.name) && aligner && lang) voiceTogether(this.name, ep, outDir, L, lang, aligner, voice, pace, keyOf);
+    if (wholeTake(this.name) && aligner && lang) voiceTogether(this.name, ep, outDir, L, lang, aligner, keyOf, (text, wav) => renderSpeech(this.name, text, L, wav, {pace, voice, whole: true}));
     for (const [index, s] of ep.scenes.entries()) {
       const file = `${outDir}audio/scene-${index + 1}.mp3`, wav = `${outDir}audio/scene-${index + 1}.wav`;
       const key = keyOf(index), cached = cacheGet(file, key);
