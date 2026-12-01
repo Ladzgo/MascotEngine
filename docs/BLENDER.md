@@ -121,7 +121,10 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   stills and were dropped. New HDRIs: `npx tsx src/blender/assets.ts studio_small workshop_warm foundry interior_warm` (CC0 Poly Haven, 1k).
 - **Framing gates** (compilePlan): a line that names the hero frames him with the focus prop (`project()` in spec.ts mirrors build.py's camera;
   feet + head at the beat's start and end inside the frame, else the distance grows, else a compile error the LLM retries on; a phone focus is an
-  insert and exempt); a wide aims at the set centre with the focus on a vertical third; prop `shake` lines are 0.3 % of the view thick, shrunk to
+  insert and exempt); a wide aims at the set centre with the focus on a vertical third and, since 2026-12-01, below the centre: pitch 12
+  (horizon near the upper third) and the aim lifted by `WIDE_LIFT[world]` of the half view height (1/3 = lower third line; workshop / hangar
+  0.2, bunker 0.15, studio 0; kitchen / cave camera clamped under the ceiling) - aimed at the prop from 18 deg the lower half of every wide
+  was empty floor / road (stills c4/wide-before.png vs wide-after.png); prop `shake` lines are 0.3 % of the view thick, shrunk to
   fit, dropped on a close-up.
 - **Readable in single frames** (the mute test samples 3 stills per beat at 15/50/85 %): vibration = `shakelines` marks + a big `shake` on the
   parts + camera `shake`; state changes must already be visible at 15 % and finished by 85 % (crack grows in 0.12-0.45); the subject must be

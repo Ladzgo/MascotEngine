@@ -384,10 +384,13 @@ const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
 const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number; fstop: number}> = { // fstop: shallow focus on close/macro, deep on wide
-  wide: {lens: 28, frac: 0.35, yaw: -38, pitch: 18, fstop: 8}, medium: {lens: 50, frac: 0.6, yaw: -28, pitch: 12, fstop: 4}, close: {lens: 85, frac: 0.85, yaw: -18, pitch: 10, fstop: 1.8},
+  wide: {lens: 28, frac: 0.35, yaw: -38, pitch: 12, fstop: 8}, medium: {lens: 50, frac: 0.6, yaw: -28, pitch: 12, fstop: 4}, close: {lens: 85, frac: 0.85, yaw: -18, pitch: 10, fstop: 1.8},
   macro: {lens: 100, frac: 1.4, yaw: -10, pitch: 6, fstop: 2}, overhead: {lens: 35, frac: 0.6, yaw: -10, pitch: 70, fstop: 8}, low: {lens: 35, frac: 0.5, yaw: -30, pitch: -10, fstop: 5.6},
   section: {lens: 85, frac: 0.75, yaw: 0, pitch: 2, fstop: 5.6}, dutch: {lens: 40, frac: 0.55, yaw: 25, pitch: 10, fstop: 4},
 };
+/** wide shot: how far the focus sits below the frame centre (fraction of the half height; 1/3 = the lower third line). Lower where the set
+ *  above the props is short (workshop pegboard, hangar trusses: at 1/3 the top filled with sky / roof beams), 0 on the horizonless studio. */
+export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0};
 /** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
 const REVEAL: string[] = ['appear', 'grow', 'drop', 'swap'];
 /** a line that repeats the previous line's shot gets this one instead (section stays: the cutaway is the point; its yaw swings below) */
@@ -774,17 +777,21 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const cz = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     // wide = the place: aim at the set centre, slid sideways so the focus sits on a vertical third (aimed at the prop it read as a medium)
-    let [tx, ty] = [fx, fy];
+    let [tx, ty, tz] = [fx, fy, cz];
     if (shot === 'wide' && !heroFocus && !tool) {
       const ry = f.yaw * Math.PI / 180, rt = [Math.cos(ry), Math.sin(ry)], o = fx * rt[0] + (fy - setY[fp.set]) * rt[1], s = o >= 0 ? 1 : -1, third = dist * 10.125 / f.lens / 3;
       [tx, ty] = [r(rt[0] * (o - s * third)), r(setY[fp.set] + rt[1] * (o - s * third))];
+      // ... and the focus on the lower third (aim lifted by a third of the half view height; pitch 12 puts the horizon near the upper third):
+      // aimed at the prop from 18 deg the lower half of every wide was empty floor / road. Closed sets keep the camera under the ceiling.
+      const pr = pitch * Math.PI / 180, roof = world === 'medieval_kitchen' ? 2.7 : caps[k] < Infinity ? stageW[fp.set] * 0.5 : Infinity;
+      tz = cz + Math.max(0, Math.min(dist * 18 / f.lens * (WIDE_LIFT[world!] ?? 1 / 3) / Math.cos(pr), roof - cz - dist * Math.sin(pr)));
     }
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
       move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : 'glide',
       // a hit frames the hand, the tool and the target
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(cz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: f.fstop, ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: f.fstop, ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {})},
       ...(acts.length ? {actions: acts} : {})});
     prevFocus = focus; prevShot = shot;

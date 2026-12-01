@@ -279,7 +279,19 @@ test('blender: prop shake lines scale with the frame - thin arcs that fit a wide
   assert.ok(s.beats[1].actions!.some(a => a.id === 'drum' && a.do === 'shake') && s.beats[1].shot.shake);
 });
 
-test('blender: light preset per world - catalog HDRI reflections, AgX look and exposure reach the spec; the street keeps its golden hour', () => {
+test('blender: wide shots per world - the focus sits below the frame centre (no empty lower half of floor), horizon pitch 12, the kitchen camera under its ceiling', () => {
+  const kits: Record<string, string[]> = {medieval_kitchen: ['meat', 'bread'], workshop: ['nut', 'screw'], hangar: ['panel', 'sheet'], street: ['building', 'car'], mountain: ['cabin', 'tree'], bunker: ['door', 'crate']};
+  for (const [world, kinds] of Object.entries(kits)) {
+    const s = compilePlan(Plan.parse({world, sets: [{id: 'a', stage: 'studio'}], props: kinds.map((kind, j) => ({id: `p${j}`, kind, set: 'a'})),
+      beats: [{i: 1, focus: 'p0', shot: 'wide', action: 'still'}]}), [{start: 0, end: 3, text: 'x'}], MATERIALS);
+    const sh = s.beats[0].shot, o = s.objects.find(x => x.id === 'p0')!, q = project(sh, [o.loc![0], o.loc![1], o.loc![2]])!;
+    assert.equal(sh.pitch, 12, world);
+    assert.ok(q[1] < -0.1 && q[1] > -0.8, `${world}: focus base at y ${q[1]} (want the lower part of the frame, not the centre)`);
+    if (world === 'medieval_kitchen') assert.ok(sh.target[2] + sh.dist * Math.sin(12 * Math.PI / 180) <= 2.75, 'kitchen camera under the ceiling');
+  }
+});
+
+test('blender: light preset per world -catalog HDRI reflections, AgX look and exposure reach the spec; the street keeps its golden hour', () => {
   const hdri = new Set(catalog().filter(a => a.kind === 'hdri').map(a => a.name));
   for (const [w, l] of Object.entries(LOOK)) assert.ok(!l.reflect || hdri.has(l.reflect), `${w}: ${l.reflect} is not a catalog HDRI`);
   const one = (world: string, kind: string) => compilePlan(Plan.parse({world, sets: [{id: 'a', stage: 'studio'}], props: [{id: 'p', kind, set: 'a'}], beats: [{i: 1, focus: 'p', shot: 'medium', action: 'none'}]}), [{start: 0, end: 2, text: 'x'}], MATERIALS).world!;
