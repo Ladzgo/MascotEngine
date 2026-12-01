@@ -360,7 +360,7 @@ function runNpm(args: string[], onLine?: (l: string) => void, env: Record<string
 }
 /** Section progress of the running draft (DRAFT_PROGRESS lines from the CLI), polled by the Studio. */
 let draftProgress: {done: number; total: number; label: string} | null = null;
-const runDraft = (topic: string, id: string, angle: string, channel: string, short = false, model = '', device = '', onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void) => {
+const runDraft = (topic: string, id: string, angle: string, channel: string, short = false, model = '', device = '', onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void, env: Record<string, string> = {}) => {
   draftProgress = {done: 0, total: 0, label: 'Planning the outline'};
   if (process.env.STUDIO_TEST_FAKE_JOBS) return (async () => { // tests: no LLM, instant episode (topic "fail" errors)
     for (let k = 1; k <= 2; k++) { onProgress?.({done: k, total: 2, label: `part ${k}`}); await new Promise(r => setTimeout(r, 150)); }
@@ -372,25 +372,25 @@ const runDraft = (topic: string, id: string, angle: string, channel: string, sho
   return runNpm(['draft', '--', topic, '--id', id, '--channel', channel, ...(angle ? ['--angle', angle] : []), ...(short ? ['--short'] : []), ...(device && /^[a-z_]+$/.test(device) ? ['--device', device] : [])], l => {
     const m = /^DRAFT_PROGRESS (\d+)\/(\d+) (.*)$/.exec(l);
     if (m) { draftProgress = {done: +m[1], total: +m[2], label: m[3]}; onProgress?.(draftProgress); }
-  }, model ? {OLLAMA_MODEL: model, DRAFT_MODEL: model} : {}, onPid).finally(() => { draftProgress = null; });
+  }, {...env, ...(model ? {OLLAMA_MODEL: model, DRAFT_MODEL: model} : {})}, onPid).finally(() => { draftProgress = null; });
 };
 /** Commentary "draft": CC BY source search -> download -> vision shot list -> script anchored to shots (npm run commentary --script-only). */
-const runCommentary = (topic: string, id: string, onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void) => {
+const runCommentary = (topic: string, id: string, onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void, env: Record<string, string> = {}) => {
   if (process.env.STUDIO_TEST_FAKE_JOBS) return runDraft(topic, id, '', '', true, '', '', onProgress, onPid);
   draftProgress = {done: 0, total: 3, label: 'Finding a CC BY source video'};
   return runNpm(['commentary', '--', topic, '--id', id, '--script-only'], l => {
     const m = /^DRAFT_PROGRESS (\d+)\/(\d+) (.*)$/.exec(l);
     if (m) { draftProgress = {done: +m[1], total: +m[2], label: m[3]}; onProgress?.(draftProgress); }
-  }, {}, onPid).finally(() => { draftProgress = null; });
+  }, env, onPid).finally(() => { draftProgress = null; });
 };
 /** 3D Short "draft": question -> Wikipedia facts -> problem/fix lines with `see` + quotes (npm run script3d). Exit 1 = one-sentence FAIL, files still written. */
-const runScript3d = (topic: string, id: string, channel: string, onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void) => {
+const runScript3d = (topic: string, id: string, channel: string, onProgress?: (p: {done: number; total: number; label: string}) => void, onPid?: (pid: number) => void, env: Record<string, string> = {}) => {
   if (process.env.STUDIO_TEST_FAKE_JOBS) return runDraft(topic, id, '', '', true, '', '', onProgress, onPid);
   draftProgress = {done: 0, total: 1, label: 'Researching facts and writing the 3D script'};
   return runNpm(['script3d', '--', topic, '--id', id, ...(channel && channel !== 'default' ? ['--channel', channel] : [])], l => {
     const m = /^DRAFT_PROGRESS (\d+)\/(\d+) (.*)$/.exec(l);
     if (m) { draftProgress = {done: +m[1], total: +m[2], label: m[3]}; onProgress?.(draftProgress); }
-  }, {}, onPid).finally(() => { draftProgress = null; });
+  }, env, onPid).finally(() => { draftProgress = null; });
 };
 /** Background drafts: the HTTP call returns at once, the browser polls GET /api/drafts/:id (progress, errors, and the render run that follows a "make"). */
 type DraftJob = {id: string; state: 'running' | 'done' | 'error'; progress: {done: number; total: number; label: string}; error?: string; warning?: string; jobId?: string; startedAt: number; topic: string; retry?: DraftOpts};
@@ -430,9 +430,11 @@ function startDraft(o: DraftOpts) {
   drafts.set(id, job); persistDrafts();
   void (async () => {
     try {
-      const attempt = () => o.commentary ? runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid))
+      // Advanced > Tone for every writer; the angle for the writers without an --angle flag (src/draft/tone.ts)
+      const tone: Record<string, string> = o.advanced?.tone ? {DRAFT_TONE: o.advanced.tone} : {}, toneAngle = {...tone, ...(o.angle ? {DRAFT_ANGLE: o.angle} : {})};
+      const attempt = () => o.commentary ? runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid), toneAngle)
         : o.comedy && !process.env.STUDIO_TEST_FAKE_JOBS ? runNpm(['backfire', '--', o.topic, '--id', id], undefined, {}, pid => draftPid.set(id, pid)) // comedy = the backfire-chain drafter (3d)
-        : o.script3d ? runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
+        : o.script3d ? runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid), toneAngle) : runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid), tone);
       let {code, out} = await attempt();
       if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
       // self-heal: an LLM draft that broke (outline too short, invalid JSON, no usable draft) is written once more; a spent quota or a missing CC BY source is not retried
@@ -444,7 +446,7 @@ function startDraft(o: DraftOpts) {
       // history / people topics often have no moving CC BY footage: make it as a stock Short instead of a dead end
       if (o.commentary && code !== 0 && out.some(l => /no CC BY source/.test(l))) {
         job.warning = `No usable CC BY footage for this topic: made as a stock-footage Short instead.${job.warning ? ` ${job.warning}` : ''}`;
-        ({code, out} = await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid)));
+        ({code, out} = await runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid), tone));
         if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
       }
       const finished = !!readJson(`${EPISODES}${id}/episode.json`);

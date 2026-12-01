@@ -7,6 +7,7 @@ import {MODEL, langNote, validate} from './draft.js';
 import {allowedNumbers, unsupportedNumbers} from './outline.js';
 import {fullName, type Device} from './story.js';
 import {formatFor} from '../engine/formats.js';
+import {toneNote} from './tone.js';
 
 const wc = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 const text = (r: {content: Array<{type: string; text?: string}>}) => r.content.filter(c => c.type === 'text').map(c => c.text ?? '').join('');
@@ -55,7 +56,7 @@ export async function draftShape(o: {client: Client; device: Device; topic: stri
 SCRIPT SHAPE (${d.name}): ${d.plan}
 Reference script in this shape (rhythm and line length only, never copy its facts; "|" separates lines): ${d.example}
 Every line is ONE spoken sentence of 4 to 14 words, plain spoken English, numbers spelled naturally. Every claim comes from the Material or is certain common knowledge; when unsure, leave it out. Use only numbers from the Material. Never repeat a line.${langNote(o.lang)}
-Output ONLY this JSON: ${slots.json}`;
+Output ONLY this JSON: ${slots.json}${toneNote()}`;
   const messages: {role: 'user' | 'assistant'; content: string}[] = [{role: 'user', content: `Topic: ${o.topic}\n${o.angle ? `Material:\n${o.angle}` : 'No sourced facts: say only well-known, certain things and no numbers.'}`}];
   let best: {lines: string[]; title: string; n: number} | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {

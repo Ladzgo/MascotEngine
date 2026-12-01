@@ -14,6 +14,7 @@ import {spokenNumbers} from './lint.js';
 import {claimWords} from '../commentary/lineChecks.js';
 import {oneSentence, type SentenceVerdict} from './meaning.js';
 import {FORMATS} from '../engine/formats.js';
+import {toneNote} from './tone.js';
 
 /** the engine script gate's hook cap (formats/3d.json hookMaxWords): a drafter allowing more wrote hooks the gate always refused */
 const HOOK_MAX = FORMATS['3d'].hookMaxWords;
@@ -357,7 +358,7 @@ export async function write3d(client: Client, topic: string, o: {model?: string;
 ${SEE_RULES}
 Reference (another topic; copy rhythm, chain logic and see style, never its facts):
 ${EXAMPLE}
-Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "quote": "exact words from F1 or -"}]}`;
+Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "fact": "F1 or -", "quote": "exact words from F1 or -"}]}${toneNote()}`;
   const messages: Msg[] = [{role: 'user', content: `Question: ${plan.question}\nAnswer: ${plan.answer}${punchNote}\nFacts:\n${factList(facts) || '(none)'}\nOutline:\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`}];
   let best: Omit<Draft3d, 'plan' | 'facts' | 'steps' | 'punch'> | undefined;
   const rounds = o.rounds ?? 3;

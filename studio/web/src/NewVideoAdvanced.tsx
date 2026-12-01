@@ -3,7 +3,7 @@
 import React from 'react';
 
 export type Adv = {final?: boolean; voice?: string; wpm?: number; captions?: string; cutSec?: number; shape?: string; musicMood?: string; hookMaxWords?: number;
-  shorts?: number; thumbnails?: number; renderOn?: string; graphics?: string; transitions?: string; sfx?: boolean};
+  shorts?: number; thumbnails?: number; renderOn?: string; graphics?: string; transitions?: string; sfx?: boolean; tone?: string};
 
 const SHAPES: [string, string][] = [['', 'Auto (picked from the topic)'], ['fix_chain', 'Fix chain: problem -> fix'], ['question_bust', 'Question myth-bust'], ['story_you_see', 'Story + "You see"'],
   ['myth_reality', 'Myth vs reality'], ['countdown', 'Countdown / ranking'], ['mistake_reveal', 'The mistake you make'], ['question_chain', 'Question chain'], ['backfire_chain', 'Comedy: a fix that backfires (3D)']];
@@ -25,6 +25,7 @@ export function AdvancedFields({v, set, angle, setAngle}: {v: Adv; set: (v: Adv)
         <label className="field"><span>Angle</span><input value={angle} placeholder="e.g. the hidden cost nobody mentions" onChange={e => setAngle(e.target.value)} /><small className="hint">The take the script argues (set by an idea, editable here).</small></label>
         <label className="field"><span>Run</span>
           <select value={v.final === false ? 'stop' : ''} onChange={e => up('final', e.target.value === 'stop' ? false : undefined)}><option value="">Straight to the final video</option><option value="stop">Stop at the preview (3D: at the script)</option></select></label>
+        {sel('tone', 'Tone', [['', 'Auto (the channel voice)'], ['funny', 'Funny: dry jokes, facts stay exact'], ['dramatic', 'Dramatic: stakes, tension, a reveal'], ['calm', 'Calm: warm, unhurried explainer']], 'How the script is written.')}
         {sel('shape', 'Story shape', SHAPES)}
         <label className="field"><span>Exact voice</span><input value={v.voice ?? ''} placeholder="auto (e.g. am_fenrir, qwen:storyteller)" onChange={e => up('voice', e.target.value.trim())} /><small className="hint">A voice id of the chosen engine.</small></label>
         {num('wpm', 'Speaking pace (words/min)', 140, 260, 5, 'Shorts usually 180-220.')}

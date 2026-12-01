@@ -3,6 +3,7 @@ import path from 'node:path';
 import {Episode, VISUAL_KINDS} from '../schema.js';
 import {HU_SHAPE_EXAMPLE, LANG_RULES, isHu} from './lang.js';
 import {styleGaps} from './critic.js';
+import {toneNote} from './tone.js';
 import {autoFixEpisode, lintEpisode, repeatedPhrases, spokenNumbers} from './lint.js';
 import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 
@@ -67,7 +68,7 @@ LENGTH: 16 to 22 scenes, 550 to 800 words in total (a 4 minute video). Each scen
 STRUCTURE: 1) hook (surprising claim, 15 words max) 2) stakes: what this costs or gains the viewer 3) three to five concrete beats, each with a real number, a worked example with named amounts, or a plain analogy 4) a twist or myth-bust ("but here is the catch") 5) recap in one line 6) a one-line call to action to follow the channel.
 VARIETY: no more than half of the scenes may be talk. Use at least one each of: big_number, compare or before_after, list or checklist, and (when the facts exist) table, stats, timeline or chart. Never two scenes of the same type in a row. Vary sentence length: mix a three-word sentence with a longer one. Be specific: "a 25,000 dollar loan at 7 percent over 72 months" beats "a loan". No filler openers ("so", "well", "basically"), no rhetorical "Have you ever wondered".
 VISUAL: on talk, list and checklist scenes you may add "visual":{"kind":K} where K is one of ${VISUAL_KINDS.join(', ')}, picking the illustration that best shows that beat; use a different kind on neighbouring scenes.
-Every scene, including list, needs real spoken narration (never "..."); the last scene is the call to action.`;
+Every scene, including list, needs real spoken narration (never "..."); the last scene is the call to action.${toneNote()}`;
 }
 
 const EMO_ALIAS: Record<string, string> = {surprised: 'shocked', anxious: 'worried', nervous: 'worried', concerned: 'worried', curious: 'thinking', serious: 'neutral', calm: 'neutral', playful: 'smug', ironic: 'smug', sarcastic: 'smug', cynical: 'smug', mad: 'angry', frustrated: 'angry', upset: 'sad', confident: 'smug', amused: 'happy', hopeful: 'happy', skeptical: 'thinking'};

@@ -19,6 +19,7 @@ export const Advanced = z.object({
   graphics: z.enum(['low', 'normal', 'high']).optional(),
   transitions: z.enum(['cuts', 'mixed', 'dynamic']).optional(),
   sfx: z.boolean().optional(),
+  tone: z.enum(['funny', 'dramatic', 'calm']).optional(), // to the drafter (DRAFT_TONE, src/draft/tone.ts), not the episode style
 });
 export type Advanced = z.infer<typeof Advanced>;
 export type MakeOpts = {shorts?: number; thumbnails?: number; renderOn?: 'auto' | 'mac' | 'pc'};

@@ -5,6 +5,7 @@
 import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 import {Episode} from '../schema.js';
 import {FORMATS} from '../engine/formats.js';
+import {toneNote} from './tone.js';
 import {researchFacts, type Fact, type Page} from './facts.js';
 import {claimErrors, hookChoices, localErrors, moreFacts, quoteErrors, totalWords, MIN_WORDS, type Line3d} from './script3d.js';
 import {isQuota, muteJudge, oneSentence, type MuteVerdict, type SentenceVerdict} from './meaning.js';
@@ -110,7 +111,7 @@ export async function writeCommentary(client: Client, topic: string, shots: Shot
   const rank = (d: Best) => d.issues.reduce((s, x) => s + (/not in the source|no source sentence|words in total|mute test/.test(x) ? 3 : 1), 0) + (d.sentence.ok ? 0 : 5) + Math.max(0, MIN_WORDS - totalWords(d.lines.map(as3d))) / 3;
   for (let r = 1; r <= (o.rounds ?? 3); r++) {
     let out = '', lines: LineCm[] = [], title = '', hooks: string[] = [];
-    try { out = String((await client.messages.create({model, max_tokens: 6000, system: SYSTEM, messages})).content.filter(c => c.type === 'text').map(c => c.text ?? '').join('')); const j = extractJson(out) as any; lines = parseLinesCm(j); title = str(j?.title); hooks = parseHooks(j, lines[0]?.say ?? ''); } catch (e) { log(`round ${r}: call/JSON failed (${(e as Error).message.slice(0, 80)})`); }
+    try { out = String((await client.messages.create({model, max_tokens: 6000, system: SYSTEM + toneNote(), messages})).content.filter(c => c.type === 'text').map(c => c.text ?? '').join('')); const j = extractJson(out) as any; lines = parseLinesCm(j); title = str(j?.title); hooks = parseHooks(j, lines[0]?.say ?? ''); } catch (e) { log(`round ${r}: call/JSON failed (${(e as Error).message.slice(0, 80)})`); }
     if (!lines.length) { messages.push({role: 'assistant', content: out.slice(0, 3000) || '(empty)'}, {role: 'user', content: 'Output only the JSON object.'}); continue; }
     const {issues, sentence, mute} = await checkLines(client, lines, shots, facts, pages, {judge, log});
     log(`round ${r}: mute ${mute.score}/10, one-sentence ${sentence.ok ? 'PASS' : 'FAIL'}, ${issues.length} issue(s)${issues.length ? `\n  - ${issues.join('\n  - ')}` : ''}`);
