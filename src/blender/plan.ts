@@ -419,6 +419,8 @@ const TEXT_PROPS = new Set(['card', 'sign']);
 
 /** Mechanical repairs before the lint (the top planner error on bl-manhole / bl-bunker re-plans: "on:/in: must name a prop of its own set"):
  *  a prop placed on / in / under a prop of another set moves to that set (it stands where its base is), and sets left empty are dropped. */
+/** the framings closest to each shot, best first (repairPlan's fix for a repeated shot keeps the line's intent: a macro stays near) */
+const NEAR_SHOT: Record<(typeof SHOTS)[number], (typeof SHOTS)[number][]> = {macro: ['close', 'dutch', 'low'], close: ['macro', 'dutch', 'medium', 'low'], medium: ['low', 'dutch', 'close', 'wide'], wide: ['overhead', 'low', 'medium'], overhead: ['wide', 'medium'], low: ['medium', 'dutch', 'close'], dutch: ['medium', 'low', 'close'], section: []};
 export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = []): Plan {
   const props = plan.props.map(p => ({...p}));
   for (let pass = 0; pass < props.length; pass++) for (const p of props) { // passes: a chain (springs in a building in the rock) follows its root
@@ -460,6 +462,13 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
       if (extra && (b.also ?? []).length < 3) b.also = [...(b.also ?? []), {id: extra.id, action: 'none'}];
       else { const other = best(props); if (other) { b.focus = other.id; b.also = undefined; } } // no real prop on this set: look at the plan's main one
     }
+  });
+  // every line a different shot (s3-why-coins 12-01: "shot macro repeats line 6" on all 3 answers): a repeat takes the nearest other framing
+  // its neighbours do not use (a person line never goes close/macro: it would crop him out)
+  beats.forEach((b, k) => {
+    if (k === 0 || b.shot !== beats[k - 1].shot || b.shot === 'section') return;
+    const person = !!b.hero || b.actor === 'person';
+    b.shot = [...NEAR_SHOT[b.shot], ...SHOTS].find(s => s !== 'section' && s !== beats[k - 1].shot && s !== beats[k + 1]?.shot && !(person && ['close', 'macro'].includes(s))) ?? b.shot;
   });
   // every line moves (s3-parfume's vision check: "static shot ... no movement"): a line where nothing moves gets a camera move
   beats.forEach((b, k) => { if (staticBeat(b, lines[b.i - 1])) b.camera = CAMERA_MOVE[b.shot].find(m => m !== beats[k - 1]?.camera)!; });

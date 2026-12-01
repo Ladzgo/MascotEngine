@@ -124,6 +124,15 @@ test('blender: repairPlan self-heals a missing MUST SHOW prop and a primitives-o
   assert.deepEqual(lintPlan(fixed, lines).filter(e => /MUST SHOW|only primitive/.test(e)), []);
 });
 
+test('blender: repairPlan gives a repeated shot the nearest framing its neighbours do not use (s3-why-coins)', () => {
+  const raw = Plan.parse({world: 'studio', sets: [{id: 's', stage: 'studio'}], props: [{id: 'g', kind: 'device', set: 's'}],
+    beats: [{i: 1, focus: 'g', shot: 'macro', action: 'spin'}, {i: 2, focus: 'g', shot: 'macro', action: 'spin'}, {i: 3, focus: 'g', shot: 'close', action: 'spin'}, {i: 4, focus: 'g', shot: 'close', action: 'spin'}]});
+  assert.ok(lintPlan(raw).some(e => /shot macro repeats/.test(e)));
+  const fixed = repairPlan(raw);
+  assert.deepEqual(fixed.beats.map(b => b.shot), ['macro', 'dutch', 'close', 'macro']);
+  assert.deepEqual(lintPlan(fixed).filter(e => /repeats/.test(e)), []);
+});
+
 test('blender: repairPlan puts a person in frame for a line about one and drops sets no line focuses', () => {
   const lines = [{text: 'Lift the cover.', see: 'A worker lifts the square cover'}, {text: 'It falls toward the man below.', see: 'the cover falls; he looks up'}, {text: 'It drops in.', see: 'the cover drops'}];
   const raw = Plan.parse({world: 'street', sets: [{id: 's', stage: 'street'}, {id: 'far', stage: 'street'}],
