@@ -289,6 +289,17 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   cuts on it (also with cutSec 0; a hero clip switch does not count). planSpec retries on the errors; `cli.ts --recompile` prints both.
   All recompilable episode plans pass (bl-rivet / bl-window plans no longer parse); stills c5/grammar-sheet.png, grammar.mp4-010.5.png.
 
+## Plan quality run (2026-12-01, groq, temp copy c5/plan/, episodes untouched)
+- bl-manhole 3 answers: 6 / 14 / 2 lint; bl-bunker 3 answers: 3 / 1 / 6. Recurring: "on:/in: must name a prop of its own set" (6),
+  MUST SHOW "mountain" on lines that only mention it as context (6, bunker in world mountain), MUST SHOW person (3), an answer with one beat
+  for 13 lines (1), props outside the kit (device caliper, box weight tag).
+- Fixes: `repairPlan` (planSpec, before compile + lint) moves a prop placed on / in / under a prop of another set to that set and drops
+  sets left empty; in world mountain a shot wider than close counts the terrain as the mountain. Re-lint of the same answers: bl-bunker
+  3 / 1 / 6 -> 0 / 0 / 0, bl-manhole 6 -> 5 (person, a set no line focuses), 2 -> 2. Camera grammar: 0 errors / 0 warnings on all.
+- Still grids (preview, one beat-middle per beat): c5/bl-bunker-grid.png, c5/bl-manhole-grid.png. Open issues: the planner picked world
+  mountain for the bunker (the cave beats play on grass); the `mountain` prop next to a building reads as a sand heap; a section beat in a
+  mountain set went dark; manhole beats read well (round cover, hole, worker, crowd).
+
 ## PBR variation per world kit (A4 #19, 2026-11-30)
 - `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the
   fallback): bunker = rust / painted steel / galvanized, studio = clean white / matte alu / chrome, hangar = painted steel / galvanized,

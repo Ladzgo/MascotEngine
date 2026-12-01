@@ -340,6 +340,17 @@ const propAsset = (p: Plan['props'][number]): string | undefined =>
 /** props that are only words on a slab: as the focus they fill the frame with a plain coloured card (cg-flight "LIGHTS ON", "PASS PORT") */
 const TEXT_PROPS = new Set(['card', 'sign']);
 
+/** Mechanical repairs before the lint (the top planner error on bl-manhole / bl-bunker re-plans: "on:/in: must name a prop of its own set"):
+ *  a prop placed on / in / under a prop of another set moves to that set (it stands where its base is), and sets left empty are dropped. */
+export function repairPlan(plan: Plan): Plan {
+  const props = plan.props.map(p => ({...p}));
+  for (let pass = 0; pass < props.length; pass++) for (const p of props) { // passes: a chain (springs in a building in the rock) follows its root
+    const base = props.find(q => q.id === p.place?.match(/^(on|in|under):(.+)$/)?.[2] && q.id !== p.id);
+    if (base && base.set !== p.set) p.set = base.set;
+  }
+  return {...plan, props, sets: plan.sets.filter(s => props.some(p => p.set === s.id))};
+}
+
 /** Plan problems the LLM should fix (sent back on the retry); an empty list = usable. assets = catalog names (a model outside it cannot load). */
 export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = [], assets?: readonly string[]): string[] {
   const set = new Map(plan.props.map(p => [p.id, p.set])), err: string[] = [];
@@ -372,7 +383,9 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
       const ids = [b.focus, b.target, b.hero?.near, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x)); // hero.near: he is framed with the prop he is at
       // what stands on/in the shown props (or carries them) is in frame too (the shaft under its cover); a worker actor is a person on screen
       const linked = plan.props.filter(p => ids.some(i => p.place?.endsWith(`:${i}`) || plan.props.find(q => q.id === i)?.place?.endsWith(`:${p.id}`))).map(p => p.kind as string);
-      const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
+      // the mountain world's stage is mountain terrain: a shot wider than close has the mountain in frame (bl-bunker: "a tunnel portal at the mountain foot")
+      const terrain = plan.world === 'mountain' && !['close', 'macro'].includes(b.shot) ? ['mountain'] : [];
+      const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...terrain, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
       const see = (lines[b.i - 1]?.see ?? '').toLowerCase(), named = see ? kit.filter(k => !PRIMITIVES.has(k) && noun(k).test(see)) : [];
       if (named.length && !shown.some(k => named.includes(k))) err.push(`line ${b.i}: MUST SHOW names ${named.join('/')} but the line shows ${shown.join(', ') || 'nothing'}: focus that prop`);
       const stage = plan.sets.find(s => s.id === set.get(b.focus))?.stage;

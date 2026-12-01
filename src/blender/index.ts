@@ -8,7 +8,7 @@ import {reachable, remoteConfig, renderRemote} from './remote.js';
 import {chat as llmChat, STAGE_MODELS} from '../llm/llm.js';
 import {extractJson} from '../llm/json.js';
 import {MATERIALS, Spec, cameraGrammar} from './spec.js';
-import {Plan, compilePlan, lintPlan, planPrompt} from './plan.js';
+import {Plan, compilePlan, lintPlan, planPrompt, repairPlan} from './plan.js';
 import {catalog} from './assets.js';
 
 /** Episode.style (src/schema.ts StyleProfile): the 3D path runs for format "3d"; shape picks the scene style, cutSec 0 = one gliding camera. */
@@ -65,7 +65,7 @@ export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]
   for (let k = 0; k < 3 && !(best && !err); k++) {
     const txt = await ask({system, json: true, model: STAGE_MODELS.draft, ...(env ? {env} : {}), messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});
     try {
-      const plan = Plan.parse(extractJson(txt));
+      const plan = repairPlan(Plan.parse(extractJson(txt)));
       best = {plan, spec: compilePlan(plan, beats, MATERIALS, {cutSec: o.cutSec})};
       err = [...lintPlan(plan, beats, assets), ...cameraGrammar(best.spec).errors].join('; ').slice(0, 600); // an unknown model is an error, not a silent swap
     } catch (e) { err = (e as Error).message.slice(0, 300); }

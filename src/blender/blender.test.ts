@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, cameraGrammar, framingRepeats, project} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, verbAction, WORLD_MATS} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
 
@@ -89,6 +89,17 @@ test('blender: MUST SHOW lint knows the kit-depth props (A4.19) by their everyda
   assert.deepEqual(ws('workshop', 'workshop', ['hand_drill', 'vice', 'saw'], ['he cranks the old drill', 'the part sits in a clamp', 'sawdust flies']), []);
   assert.deepEqual(ws('bunker', 'cave', ['jerrycan', 'generator', 'ammo_box'], ['fuel cans line the wall', 'the diesel generator hums', 'a stack of ammo']), []);
   assert.ok(ws('street', 'street', ['barrel', 'tyre'], ['a street light flickers', 'a tire rolls'])[0]?.includes('MUST SHOW names lamp_post'));
+});
+
+test('blender: repairPlan moves a prop placed on/in a prop of another set to that set (top re-plan error); mountain terrain counts as the mountain', () => {
+  const raw = Plan.parse({world: 'mountain', sets: [{id: 'cut', stage: 'mountain'}, {id: 'cave', stage: 'mountain'}],
+    props: [{id: 'rock', kind: 'rocks', set: 'cut'}, {id: 'bldg', kind: 'building', set: 'cave', place: 'in:rock'}, {id: 'spr', kind: 'spring', set: 'cave', place: 'under:bldg'}],
+    beats: [{i: 1, focus: 'bldg', shot: 'wide', action: 'none'}, {i: 2, focus: 'spr', shot: 'close', action: 'squash'}]});
+  const see = [{see: 'a building deep in the mountain'}, {see: 'springs under the building'}];
+  assert.ok(lintPlan(raw, see).some(e => /in:rock must name a prop of its own set/.test(e)));
+  const fixed = repairPlan(raw);
+  assert.deepEqual([fixed.props.map(p => p.set), fixed.sets.map(s => s.id)], [['cut', 'cut', 'cut'], ['cut']]);
+  assert.deepEqual(lintPlan(fixed, see), []); // line 1 wide: the terrain is the mountain
 });
 
 test('blender: one world per video - lint rejects a second environment, props outside the kit, boxes for a named thing; compile keeps one mood', () => {
