@@ -1306,7 +1306,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         const d = load(p[1]), b = await body(req), format = b.format === 'wide' ? 'wide' : 'short';
         const base = `deck-${d.id.replace(/-[a-z0-9]+$/, '').slice(0, 40)}`.replace(/-+$/, '');
         let eid = base; for (let k = 2; fs.existsSync(`${EPISODES}${eid}`); k++) eid = `${base}-${k}`;
-        const ep = toEpisode(d, await narrate(d, ask, STAGE_MODELS.draft), {id: eid, format, channel: typeof b.channel === 'string' && ID_RE.test(b.channel) ? b.channel : undefined});
+        const ep = toEpisode(d, await narrate(d, ask, STAGE_MODELS.draft, format === 'short' ? 14 : 30), {id: eid, format, channel: typeof b.channel === 'string' && ID_RE.test(b.channel) ? b.channel : undefined});
         fs.mkdirSync(`${EPISODES}${eid}`, {recursive: true}); fs.writeFileSync(`${EPISODES}${eid}/episode.json`, `${JSON.stringify(ep, null, 2)}\n`);
         return json(res, 200, {episode: eid});
       }

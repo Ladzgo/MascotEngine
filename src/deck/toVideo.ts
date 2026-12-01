@@ -25,17 +25,19 @@ export function slideScene(s: Slide, narration: string): Scene {
 
 /** Pure: deck + one line per slide -> a valid episode (zod-checked). */
 export function toEpisode(deck: Deck, lines: string[], o: {id: string; format: 'short' | 'wide'; channel?: string}): Episode {
-  return Episode.parse({id: o.id, title: deck.title, channel: o.channel ?? 'default', series: 'decks', format: o.format,
+  // a Short is a full-bleed (tall) episode: the drawn 'paper' look is laid out for 16:9 and came out cut off in 9:16 (title, chart axis)
+  return Episode.parse({id: o.id, title: deck.title, channel: o.channel ?? 'default', series: 'decks', format: o.format, ...(o.format === 'short' ? {look: 'fullbleed'} : {}),
     scenes: deck.slides.map((s, i) => slideScene(s, (lines[i] || s.notes || s.title || '…').trim()))});
 }
 
 /** Spoken lines: notes when the slide has them, else the LLM (one call for all missing slides). Facts only from the slide text. */
-export async function narrate(deck: Deck, ask: Ask, model?: string): Promise<string[]> {
+/** maxWords per slide: a Short must stay under 60 s (6 slides x 30 words read 73 s), so the caller passes ~14 for short. */
+export async function narrate(deck: Deck, ask: Ask, model?: string, maxWords = 30): Promise<string[]> {
   const need = deck.slides.map((s, i) => (s.notes?.trim() ? null : i)).filter((i): i is number => i !== null);
   const lines = deck.slides.map(s => s.notes?.trim() ?? '');
   if (!need.length) return lines;
   const show = (s: Slide) => JSON.stringify({layout: s.layout, title: s.title, subtitle: s.subtitle, bullets: s.bullets, stat: s.stat, chart: s.chart?.data, left: s.left, right: s.right, steps: s.steps, quote: s.quote});
-  const out = await ask({model, json: true, system: 'You write the voice-over for an explainer video made from slides. English. Per slide ONE or TWO short spoken sentences (max 30 words), punchy, never say deck, slide, chart or "we will review" (viewers only hear a video). Use only facts and numbers that appear on that slide. The first slide opens with a hook. Answer JSON {"lines": [{"slide": n, "text": "..."}]}.',
+  const out = await ask({model, json: true, system: `You write the voice-over for an explainer video made from slides. English. Per slide ${maxWords < 20 ? 'ONE short spoken sentence' : 'ONE or TWO short spoken sentences'} (max ${maxWords} words), punchy,` + ' never say deck, slide, chart or "we will review" (viewers only hear a video). Use only facts and numbers that appear on that slide. The first slide opens with a hook. Answer JSON {"lines": [{"slide": n, "text": "..."}]}.',
     messages: [{role: 'user', content: `Deck: ${deck.title} (audience: ${deck.brief.audience}; goal: ${deck.brief.goal}; tone: ${deck.brief.tone})\n${need.map(i => `slide ${i + 1}: ${show(deck.slides[i])}`).join('\n')}`}]});
   try {
     for (const l of (JSON.parse(out).lines ?? []) as {slide: number; text: string}[]) if (need.includes(l.slide - 1) && typeof l.text === 'string') lines[l.slide - 1] = l.text.trim();

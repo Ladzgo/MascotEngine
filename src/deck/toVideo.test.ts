@@ -17,6 +17,14 @@ test('toEpisode: slide layouts map to scene types, numbers carried over exactly'
   const big = ep.scenes[1] as {value: number; prefix: string; suffix: string; decimals: number};
   assert.deepEqual([big.value, big.prefix, big.suffix, big.decimals], [112.7, '$', 'k', 1]);
   assert.equal(ep.format, 'short');
+  assert.equal(ep.look, 'fullbleed', 'a Short is tall full-bleed, the 16:9 paper layout came out cut off');
+  assert.notEqual(toEpisode(deck, ['a'], {id: 'deck-w', format: 'wide'}).look, 'fullbleed');
+});
+
+test('narrate: a Short asks for one sentence of at most 14 words per slide', async () => {
+  let sys = '';
+  await narrate(deck, async o => { sys = o.system; return '{}'; }, undefined, 14);
+  assert.match(sys, /ONE short spoken sentence \(max 14 words\)/);
 });
 
 test('narrate: notes kept, missing lines from one LLM call, junk answer falls back to titles', async () => {
