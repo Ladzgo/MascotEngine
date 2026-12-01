@@ -72,7 +72,7 @@ export const api = {
   generate: (id: string, stages: Stage[], engine: string) => call<{jobId: string}>(`/api/episodes/${id}/generate`, {method: 'POST', body: JSON.stringify({stages, engine})}),
   lines: (id: string) => call<LinesData>(`/api/episodes/${id}/lines`),
   saveLines: (id: string, lines: LineMeta[], say?: string[], dry = false) => call<LinesData>(`/api/episodes/${id}/lines${dry ? '?dry=1' : ''}`, {method: 'PUT', body: JSON.stringify({lines, say})}),
-  makeVideo: (topic: string, angle: string, channel: string, stopAtPreview = true, format: 'wide' | 'short' | 'commentary' | '3d' = 'wide', engine?: string, model?: string) => call<{id: string; draft: boolean}>('/api/make', {method: 'POST', body: JSON.stringify({topic, angle, channel, stopAtPreview, format, engine, model})}),
+  makeVideo: (topic: string, angle: string, channel: string, stopAtPreview = true, format: 'wide' | 'short' | 'commentary' | '3d' = 'wide', engine?: string, model?: string, advanced?: Record<string, unknown>) => call<{id: string; draft: boolean}>('/api/make', {method: 'POST', body: JSON.stringify({topic, angle, channel, stopAtPreview, format, engine, model, advanced})}),
   clips: () => call<ClipsData>('/api/clips'),
   startClip: (b: {path?: string; upload?: string; min: number; max: number; count: number}) => call<{name: string}>('/api/clip', {method: 'POST', body: JSON.stringify(b)}),
   uploadClipSource: (file: File) => audioCall<{name: string}>(`/api/clips/upload?name=${encodeURIComponent(file.name.replace(/[^A-Za-z0-9._-]+/g, '_'))}`, {method: 'POST', body: file}),

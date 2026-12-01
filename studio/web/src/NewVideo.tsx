@@ -5,6 +5,7 @@ import {Alert, Bulb, Check, Film, Phone, Play, Tv, Wand} from './icons';
 import {hashFor, setRoute} from './router';
 import {t} from './i18n';
 import {toast} from './toast';
+import {AdvancedFields, advBody, type Adv} from './NewVideoAdvanced';
 
 type Voice = Awaited<ReturnType<typeof api.voices>>['engines'];
 const langOf = (c?: ChannelRow) => ((c?.language ?? 'en').toLowerCase().match(/^[a-z]{2}/)?.[0] ?? 'en');
@@ -20,7 +21,7 @@ function Form({ch, chans}: {ch: string; chans: ChannelRow[]}) {
   const [ideas, setIdeas] = useState<Idea[]>([]), [thinking, setThinking] = useState(false), [pick, setPick] = useState('');
   const [voices, setVoices] = useState<Voice>([]), [engine, setEngine] = useState('auto'), [pv, setPv] = useState<{busy?: boolean; file?: string; err?: string}>({});
   const [llm, setLlm] = useState<LlmStatus | null>(null), [model, setModel] = useState('');
-  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [adv, setAdv] = useState<Adv>({});
   useEffect(() => { if (!chans.some(c => c.id === channel) && chans[0]) setChannel(chans[0].id); }, [chans, channel]);
   useEffect(() => { api.voices(lang).then(x => { setVoices(x.engines); setEngine(e => (e !== 'auto' && !x.engines.some(v => v.engine === e && v.ok) ? 'auto' : e)); }).catch(() => setVoices([])); }, [lang]); // a channel in another language never keeps a voice that cannot speak it
   useEffect(() => { api.llm().then(x => { setLlm(x); setModel(m => m || x.chosen || ''); }).catch(() => {}); api.settings().then(s => setEngine(s.engine || 'auto')).catch(() => {}); }, []);
@@ -36,7 +37,7 @@ function Form({ch, chans}: {ch: string; chans: ChannelRow[]}) {
     if (!topic.trim() || busy) return;
     setBusy(true); setErr(null);
     try {
-      const r = await api.makeVideo(topic.trim(), angle, channel, true, fmt, engine, model);
+      const r = await api.makeVideo(topic.trim(), angle, channel, true, fmt, engine, model, advBody(adv));
       toast(t('Started. Your video is being made.'));
       setRoute({page: 'new', ep: r.id, ch: channel});
     } catch (e) { setErr((e as Error).message); setBusy(false); }
@@ -80,6 +81,8 @@ function Form({ch, chans}: {ch: string; chans: ChannelRow[]}) {
             <small className="hint">{t('Bigger models write better scripts but take longer (a few minutes).')}</small></label>
         </div>
       </section>
+
+      <AdvancedFields v={adv} set={setAdv} angle={angle} setAngle={setAngle} />
 
       <section className="panel nv-step" aria-labelledby="s3">
         <h2 id="s3"><span className="nv-n">3</span>{t('Make it')}</h2>

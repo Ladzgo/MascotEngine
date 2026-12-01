@@ -24,6 +24,7 @@ import {withFormatStages} from '../src/pipeline/make3d.js';
 import {acquire, etaMs, laneOf, overallProgress, release} from './lanes.js';
 import {engineState} from '../src/engine/make.js';
 import {failReason, healFor, makeMessage, SOFT_STAGES} from '../src/engine/heal.js';
+import {makeOptsOf, parseAdvanced, stagesFor, styleOf, type Advanced, type MakeOpts} from './advanced.js';
 import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
 import {pickKeyword} from '../src/scenes/keyword.js';
 import {hookVariants, workedFormulas} from '../src/hooks/hookLab.js';
@@ -122,7 +123,9 @@ function episodeSummary(id: string) {
 }
 
 // ---------- jobs (one pipeline run at a time) ----------
-type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check' | 'make' | 'fix';
+type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check' | 'make' | 'fix' | 'thumbnail';
+/** episodes/<id>/make.json: per-run picks from New video > Advanced (studio/advanced.ts) */
+const makeOpts = (id: string): MakeOpts => readJson<MakeOpts>(`${epDir(id)}make.json`) ?? {};
 type Job = {id: string; episode: string; stages: Stage[]; current: Stage | null; done: Stage[]; log: string[]; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; engine: string; createdAt: number; error?: string; progress: number; clients: Set<http.ServerResponse>; child?: ReturnType<typeof spawn>; stageMs?: Record<string, number>; waiting?: string; stageAt?: number; warnings?: string[]};
 const jobs = new Map<string, Job>();
 // Jobs survive a Studio restart: a run that was mid-flight becomes an error with a Retry button, queued runs resume.
@@ -145,7 +148,8 @@ const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean})
   preview: id => ['render', id, '--preview'],
   final: id => ['render', id, '--final', '--sentence-warn'],
   qa: id => ['qa', id],
-  shorts: id => ['shorts', id],
+  shorts: id => ['shorts', id, ...(makeOpts(id).shorts ? ['--count', String(makeOpts(id).shorts)] : [])], // New video > Advanced: extra Shorts count
+  thumbnail: id => ['thumbnail', id, '--variants', String(makeOpts(id).thumbnails || 1)],
   fix: id => ['src/draft/script3d.ts', '--fix-sentence', id], // auto-rewrite a script whose one-sentence check failed (files change only on a pass)
   make: (id, o) => ['make', id, '--engine', o.engine], // engine v2: every stage gated; stops at the first failed gate (storyboard waits for approval)
   // LLM verdicts from the line editor (Groq quota; a spent one falls back to the local judge, marked provisional): own scripts, not pipeline/cli.ts
@@ -208,7 +212,7 @@ function pump() {
 function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
   const d = epDir(id);
   if (!fs.existsSync(`${d}episode.json`)) throw new HttpError(404, 'Episode not found.');
-  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts, check, make, fix.');
+  if (!Array.isArray(b.stages) || !b.stages.length || !b.stages.every(x => typeof x === 'string' && x in STAGE_CMD)) throw new HttpError(400, 'stages must be a non-empty list of: voice, direct, blender, clips, preview, final, qa, shorts, check, make, fix, thumbnail.');
   const stages = withFormatStages(b.stages as Stage[], readJson<{style?: {format?: string}}>(`${d}episode.json`)?.style?.format);
   // rate limit: bounded queue, and no second identical run for the same episode while one is waiting
   const active = [...jobs.values()].filter(j => j.status === 'queued' || j.status === 'running');
@@ -243,7 +247,8 @@ async function runJob(job: Job, engine: string) {
     job.waiting = undefined; job.stageAt = Date.now(); emit(job);
     const args = STAGE_CMD[stage](job.episode, {engine, final: job.stages.includes('final')});
     const cancelled = () => job.status === 'cancelled'; // a function: TS narrowed status above, a cancel can land during any await
-    let from = job.log.length, code = await runChild(job, stage, args);
+    const env0: Record<string, string> = stage === 'blender' && makeOpts(job.episode).renderOn === 'mac' ? {BLENDER_REMOTE: ''} : {}; // Advanced: render on this Mac
+    let from = job.log.length, code = await runChild(job, stage, args, env0);
     // self-heal (src/engine/heal.ts): one fix per stage - replan, render locally, re-render the 3D clips, render without the chunk cache
     const heal = code !== 0 && !cancelled() &&!process.env.STUDIO_TEST_FAKE_JOBS ? healFor(stage, job.log.slice(from).join('\n'), job.episode, readJson<{style?: {format?: string}}>(`${EPISODES}${job.episode}/episode.json`)?.style?.format === '3d') : null;
     if (heal) {
@@ -383,7 +388,7 @@ const runScript3d = (topic: string, id: string, channel: string, onProgress?: (p
 };
 /** Background drafts: the HTTP call returns at once, the browser polls GET /api/drafts/:id (progress, errors, and the render run that follows a "make"). */
 type DraftJob = {id: string; state: 'running' | 'done' | 'error'; progress: {done: number; total: number; label: string}; error?: string; warning?: string; jobId?: string; startedAt: number; topic: string; retry?: DraftOpts};
-type DraftOpts = {device?: string; topic: string; angle: string; channel: string; short: boolean; model?: string; ideaId?: string; make?: {stages: Stage[]; engine: string}; commentary?: boolean; script3d?: boolean};
+type DraftOpts = {device?: string; topic: string; angle: string; channel: string; short: boolean; model?: string; ideaId?: string; make?: {stages: Stage[]; engine: string}; commentary?: boolean; script3d?: boolean; comedy?: boolean; advanced?: Advanced};
 const drafts = new Map<string, DraftJob>();
 const swapHits = new Map<string, StockHit[]>();
 let ideasPid = 0, ideasCancelled = false;
@@ -401,9 +406,15 @@ function cancelDraft(id: string): boolean {
   const j = drafts.get(id); if (!j || j.state !== 'running') return false;
   draftCancelled.add(id); const pid = draftPid.get(id); if (pid) killGroup(pid); return true;
 }
+/** New video > Advanced after the draft: style fields merged over the drafter's (raw JSON, unknown keys kept), run picks in make.json. */
+function applyAdvanced(id: string, a: Advanced) {
+  const f = `${EPISODES}${id}/episode.json`, ep = readJson<{style?: Record<string, unknown>}>(f), st = styleOf(a), mo = makeOptsOf(a);
+  if (ep && Object.keys(st).length) fs.writeFileSync(f, `${JSON.stringify({...ep, style: {...ep.style, ...st}}, null, 2)}\n`);
+  if (Object.keys(mo).length) fs.writeFileSync(`${EPISODES}${id}/make.json`, `${JSON.stringify(mo, null, 2)}\n`);
+}
 function startDraft(o: DraftOpts) {
-  needAi(o.commentary ? 'commentary' : o.script3d ? 'script3d' : 'draft');
-  const id = o.commentary ? `cm-${slugOf(o.topic) || 'video'}` : o.script3d ? `s3-${slugOf(o.topic) || 'video'}` : nextId(o.topic);
+  needAi(o.commentary ? 'commentary' : o.comedy ? 'backfire' : o.script3d ? 'script3d' : 'draft');
+  const id = o.commentary ? `cm-${slugOf(o.topic) || 'video'}` : o.comedy ? `cg-${slugOf(o.topic) || 'video'}` : o.script3d ? `s3-${slugOf(o.topic) || 'video'}` : nextId(o.topic);
   if (!ID_RE.test(id)) throw new HttpError(400, 'Invalid episode id.');
   if (fs.existsSync(epDir(id)) || drafts.get(id)?.state === 'running') throw new HttpError(409, `Episode ${id} already exists.`);
   const release = lockAi();
@@ -413,7 +424,9 @@ function startDraft(o: DraftOpts) {
   drafts.set(id, job); persistDrafts();
   void (async () => {
     try {
-      const attempt = () => o.commentary ? runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : o.script3d ? runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
+      const attempt = () => o.commentary ? runCommentary(o.topic, id, p => { job.progress = p; }, pid => draftPid.set(id, pid))
+        : o.comedy && !process.env.STUDIO_TEST_FAKE_JOBS ? runNpm(['backfire', '--', o.topic, '--id', id], undefined, {}, pid => draftPid.set(id, pid)) // comedy = the backfire-chain drafter (3d)
+        : o.script3d ? runScript3d(o.topic, id, o.channel, p => { job.progress = p; }, pid => draftPid.set(id, pid)) : runDraft(o.topic, id, o.angle, o.channel, o.short, o.model, o.device, p => { job.progress = p; }, pid => draftPid.set(id, pid));
       let {code, out} = await attempt();
       if (draftCancelled.has(id)) throw new Error('Cancelled. Nothing was kept.');
       // self-heal: an LLM draft that broke (outline too short, invalid JSON, no usable draft) is written once more; a spent quota or a missing CC BY source is not retried
@@ -431,10 +444,11 @@ function startDraft(o: DraftOpts) {
       const finished = !!readJson(`${EPISODES}${id}/episode.json`);
       // EEXIST = another (leftover) draft already wrote a complete script for this id: keep it instead of failing
       // script3d exits 1 on a failed one-sentence check but writes the script: the line editor shows the verdict, render --final refuses it
-      const ok = finished && ((code === 0 || o.script3d) && out.some(l => l.startsWith('DRAFT_OK')) || out.some(l => /EEXIST/.test(l)));
+      const ok = finished && ((code === 0 || o.script3d) && (out.some(l => l.startsWith('DRAFT_OK')) || !!o.comedy) || out.some(l => /EEXIST/.test(l)));
       if (o.script3d && code !== 0) job.warning = 'The one-sentence check failed: a full run rewrites the script automatically first (or fix it in the line editor).';
       if (!ok) throw new Error(cliMessage(out, code));
       if (o.ideaId) { const f = readIdeas(o.channel), idea = f.ideas.find(i => i.id === o.ideaId); if (idea) { idea.status = 'drafted'; idea.episodeId = id; writeIdeas(o.channel, f); } }
+      if (o.advanced) applyAdvanced(id, o.advanced);
       if (o.make) job.jobId = enqueue(id, {stages: o.make.stages, engine: o.make.engine}).jobId;
       job.state = 'done'; persistDrafts();
     } catch (e) { job.state = 'error'; job.error = (e as Error).message || 'The draft failed.'; }
@@ -1117,8 +1131,10 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const engine = String(b.engine ?? readEnv().STUDIO_ENGINE ?? process.env.STUDIO_ENGINE ?? 'auto');
       // a topic the 3D engine cannot show (history, people, nature) goes to commentary with real footage (src/draft/formatFit.ts)
       let format = b.format, routed = '';
+      const adv = parseAdvanced(b.advanced);
       // no filmed footage can exist (prehistory, "first person to ...") -> stock straight away, not minutes of failed CC BY discovery
-      if ((format === '3d' || format === 'commentary') && !process.env.STUDIO_TEST) {
+      // (a comedy premise is absurd on purpose: never rerouted)
+      if ((format === '3d' || format === 'commentary') && !process.env.STUDIO_TEST && !(format === '3d' && adv.shape === 'backfire_chain')) {
         const f = await fit3d(topic), was = format === '3d' ? '3D' : 'Commentary';
         // 3D the catalog cannot build yet: fetch free CC0/CC-BY models for the missing objects first (max 2 min), keep 3D when all arrive
         if (format === '3d' && !f.ok && f.missing?.length && f.missing.length <= 3) {
@@ -1129,7 +1145,10 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         if (format === '3d' && f.ok) { /* keep 3D */ } else if (!f.footage) { format = 'short'; routed = `Made as a stock-footage Short instead of ${was}: ${f.why}`; } else if (format === '3d') { format = 'commentary'; routed = `Made as Commentary instead of 3D: ${f.why}`; }
       }
       // 3d stops after the script: the line editor (see / source per line) comes before minutes of Blender, then "Make 3D video" queues make3d
-      const j = startDraft({topic, angle, channel, commentary: format === 'commentary', script3d: format === '3d', short: b.format !== 'wide', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: format === '3d' ? undefined : {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
+      // New video > Advanced (studio/advanced.ts): straight to final also for 3d (skips the line editor stop), story shape -> the drafter, comedy -> backfire drafter
+      const comedy = format === '3d' && adv.shape === 'backfire_chain';
+      const j = startDraft({topic, angle, channel, commentary: format === 'commentary', script3d: format === '3d', comedy, advanced: adv, device: adv.shape && adv.shape !== 'backfire_chain' ? adv.shape : undefined, short: b.format !== 'wide', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '',
+        make: format === '3d' && !adv.final ? undefined : {stages: stagesFor(adv, b.stopAtPreview !== false) as Stage[], engine}});
       if (routed) j.warning = j.warning ? `${routed} ${j.warning}` : routed;
       return json(res, 202, {id: j.id, draft: true});
     }

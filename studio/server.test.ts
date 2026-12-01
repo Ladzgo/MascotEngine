@@ -219,6 +219,26 @@ test('make commentary: cm- id, draft then queue; lines API: local checks, dry ru
   } finally { await new Promise(r => setTimeout(r, 500)); for (const d of fs.readdirSync(`${ROOT}episodes`)) if (d.includes('zz-cm')) fs.rmSync(`${ROOT}episodes/${d}`, {recursive: true, force: true}); }
 });
 
+test('make with Advanced options: style lands in episode.json, run picks in make.json, straight to final queues final + shorts + thumbnail', async () => {
+  const topic = `zz-adv ${process.pid}`;
+  let id = '';
+  try {
+    const r = await fetch(`${BASE}/api/make`, {method: 'POST', headers: J, body: JSON.stringify({topic, format: 'short', advanced: {final: true, wpm: 205, graphics: 'high', transitions: 'dynamic', sfx: false, shorts: 2, thumbnails: 1, renderOn: 'mac', captions: 'bogus'}})});
+    assert.equal(r.status, 202);
+    id = (await r.json() as {id: string}).id;
+    let st: {state: string; jobId?: string} = {state: 'running'};
+    for (let i = 0; i < 40 && st.state === 'running'; i++) { await new Promise(r => setTimeout(r, 100)); st = await (await fetch(`${BASE}/api/drafts/${id}`)).json() as typeof st; }
+    assert.equal(st.state, 'done');
+    const ep = JSON.parse(fs.readFileSync(`${ROOT}episodes/${id}/episode.json`, 'utf8'));
+    assert.deepEqual(ep.style, {wpm: 205, graphics: 'high', transitions: 'dynamic', sfx: false}, 'invalid captions dropped');
+    assert.deepEqual(JSON.parse(fs.readFileSync(`${ROOT}episodes/${id}/make.json`, 'utf8')), {shorts: 2, thumbnails: 1, renderOn: 'mac'});
+    const j = await (await fetch(`${BASE}/api/jobs/${st.jobId}`)).json() as {id: string};
+    const q = await (await fetch(`${BASE}/api/queue`)).json() as {active: {jobId: string; stages: string[]}[]; queued: {jobId: string; stages: string[]}[]};
+    assert.deepEqual([...q.active, ...q.queued].find(x => x.jobId === j.id)?.stages, ['voice', 'direct', 'final', 'shorts', 'thumbnail']);
+    await fetch(`${BASE}/api/jobs/${j.id}/cancel`, {method: 'POST', headers: J, body: '{}'}).catch(() => {});
+  } finally { await new Promise(r => setTimeout(r, 300)); if (id) fs.rmSync(`${ROOT}episodes/${id}`, {recursive: true, force: true}); }
+});
+
 test('make 3d: s3- id, script only (no queued run, the line editor comes first); the check stage is accepted', async () => {
   const topic = `zz-s3-${process.pid}`;
   try {

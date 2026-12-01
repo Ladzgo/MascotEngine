@@ -27,7 +27,7 @@ export function healFor(stage: string, log: string, id: string, threeD = false):
 }
 
 /** Stages whose failure leaves the finished video in place: a warning, the run goes on. */
-export const SOFT_STAGES = new Set(['qa', 'shorts']);
+export const SOFT_STAGES = new Set(['qa', 'shorts', 'thumbnail']);
 
 /** The one line that says why a stage failed: a refusal (+ its first listed problems), else the thrown Error line, else the last line
  *  that is not progress, a stack frame or the "Node.js vX" footer. */
