@@ -96,6 +96,7 @@ export function SlideView({s, n, total, theme, edit}: {s: Slide; n: number; tota
 }
 
 // ---------- new deck ----------
+let madeErr: {id: string; msg: string} | null = null; // "Deck + video": the deck exists but the video failed; shown once in that deck's editor
 function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
   const [b, setB] = useState<Brief>({topic: '', audience: '', goal: '', slides: 10, tone: 'confident, clear', theme: 'vhs'});
   const [files, setFiles] = useState<{name: string; text: string; b64?: string}[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [drag, setDrag] = useState(false), [alsoVideo, setAlsoVideo] = useState(false);
@@ -109,13 +110,17 @@ function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
   };
   const go = async () => {
     setBusy(true); setErr(null);
+    let d: DeckT | null = null;
     try {
-      const d = await api.create({...b, audience: b.audience || 'general', goal: b.goal || 'inform'}, files);
+      d = await api.create({...b, audience: b.audience || 'general', goal: b.goal || 'inform'}, files);
       if (!alsoVideo) { onMade(d); return; }
       const r = await fetch(`/api/decks/${d.id}/video`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({format: 'short'})}), j = await r.json(); // docs -> video: same upload, narrated Short
-      if (!r.ok) throw new Error(`Deck made, video failed: ${j.error ?? r.status}`);
+      if (!r.ok) throw new Error(j.error ?? String(r.status));
       location.hash = `#/ep/${j.episode}/script`; return;
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) {
+      if (d) { madeErr = {id: d.id, msg: `Deck made, video failed: ${(e as Error).message}`}; onMade(d); return; } // open the deck, not the form: a retry here made a duplicate deck
+      setErr((e as Error).message);
+    }
     setBusy(false);
   };
   return (
@@ -146,7 +151,8 @@ function NewDeck({onMade}: {onMade: (d: DeckT) => void}) {
 
 // ---------- editor ----------
 function Editor({id}: {id: string}) {
-  const [d, setD] = useState<DeckT | null>(null), [cur, setCur] = useState(0), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [ask, setAsk] = useState(''), [present, setPresent] = useState(false);
+  const [d, setD] = useState<DeckT | null>(null), [cur, setCur] = useState(0), [err, setErr] = useState<string | null>(() => (madeErr?.id === id ? madeErr.msg : null)), [busy, setBusy] = useState(false), [ask, setAsk] = useState(''), [present, setPresent] = useState(false);
+  useEffect(() => { madeErr = null; }, []);
   const [brands, setBrands] = useState<Brand[]>([]);
   useEffect(() => { call<{id: string; name: string; branding?: {colors?: Brand['colors']}}[]>('/api/channels').then(cs => setBrands(cs.map(c => ({id: c.id, name: c.name, colors: c.branding?.colors})))).catch(() => {}); }, []);
   const hist = useRef<DeckT[]>([]), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
