@@ -239,10 +239,10 @@ test('make with Advanced options: style lands in episode.json, run picks in make
   } finally { await new Promise(r => setTimeout(r, 300)); if (id) fs.rmSync(`${ROOT}episodes/${id}`, {recursive: true, force: true}); }
 });
 
-test('make 3d: s3- id, script only (no queued run, the line editor comes first); the check stage is accepted', async () => {
+test('make 3d: s3- id; Advanced "Stop at the preview" = script only (no queued run, the line editor first); the check stage is accepted', async () => {
   const topic = `zz-s3-${process.pid}`;
   try {
-    const r = await fetch(`${BASE}/api/make`, {method: 'POST', headers: J, body: JSON.stringify({topic, format: '3d'})});
+    const r = await fetch(`${BASE}/api/make`, {method: 'POST', headers: J, body: JSON.stringify({topic, format: '3d', advanced: {final: false}})}); // default is straight to final (studio/advanced.ts)
     assert.equal(r.status, 202);
     const {id} = await r.json() as {id: string};
     assert.match(id, /^s3-zz-s3-/);

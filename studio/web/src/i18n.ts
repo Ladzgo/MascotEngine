@@ -57,7 +57,7 @@ export const HU: Record<string, string> = {
   Schedule: 'Ütemezés', 'Mark published': 'Megjelölés kiadottként', 'Back to draft': 'Vissza vázlatba', 'Ready to schedule': 'Ütemezhető', 'No rendered episode is waiting.': 'Nem vár renderelt epizód.', 'more still need a final render.': 'további még végső renderre vár.',
   'Repeat schedule': 'Ismétlődő ütemezés', 'Publishing weekdays': 'Kiadási napok', 'Schedule ready episodes on these days': 'Kész epizódok ütemezése ezekre a napokra', 'Conflicts:': 'Ütközések:', 'more than one episode of a channel': 'egy csatornának több epizódja van',
   // Settings / onboarding
-  'Voice engine': 'Hangmotor', 'Save settings': 'Beállítások mentése', 'This machine': 'Ez a gép', 'Missing on this machine': 'Hiányzik ezen a gépen', Copy: 'Másolás',
+  'Voice engine': 'Hangmotor', 'PC render box': 'PC render gép', 'Save settings': 'Beállítások mentése', 'This machine': 'Ez a gép', 'Missing on this machine': 'Hiányzik ezen a gépen', Copy: 'Másolás',
   'Free voice (built into your Mac)': 'Ingyenes hang (a Mac beépített hangja)', 'Silent (estimated timing, for quick previews)': 'Néma (becsült időzítés, gyors előnézethez)', 'My own recordings (local)': 'Saját felvételeim (helyi)',
   'Welcome to Mascot Engine Studio': 'Üdv a Mascot Engine Studióban', 'First-run setup': 'Első indítás', Channel: 'Csatorna', 'Channel name': 'Csatorna neve', 'Language of the videos': 'A videók nyelve', Model: 'Modell', 'Script model': 'Script modell',
   Next: 'Tovább', Back: 'Vissza', Finish: 'Kész', Skip: 'Kihagyás', 'Check this machine': 'Gép ellenőrzése', 'Everything is ready.': 'Minden kész.', English: 'Angol', Hungarian: 'Magyar',
