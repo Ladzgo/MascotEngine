@@ -68,14 +68,14 @@ function beatDurs(epDir: string, n: number): number[] | null {
 /** Visuals gate: the clips the renderer plays (stock.json) exist for every beat that needs one, cover it, are not blank or frozen;
  *  3d also needs a plan.json that passes today's lintPlan (one world, hero, variety). Track rules: 3d/commentary every beat, exact length;
  *  stock only the beats asking for stock, any length (the renderer cuts sub-shots). */
-export function visualsCheck(epDir: string, o: {track: string; assetsDir?: string; stats?: (f: string) => ClipStats}): Check {
+export function visualsCheck(epDir: string, o: {track: string; assetsDir?: string; mediaDir?: string; stats?: (f: string) => ClipStats}): Check {
   const epFile = path.join(epDir, 'episode.json'), stockFile = path.join(epDir, 'stock.json'), assets = o.assetsDir ?? path.join(ROOT, 'assets');
   const inputs = [epFile, stockFile, path.join(epDir, 'build', 'decisions.json'), path.join(epDir, 'build', 'timings.json')];
   const ep = readJson<Ep>(epFile);
   if (!ep?.scenes?.length) return {problems: ['episode.json missing or has no scenes'], inputs};
   const n = ep.scenes.length, durs = beatDurs(epDir, n), problems: string[] = [];
   if (!durs) problems.push('no beat timing (build/decisions.json or timings.json with one entry per scene): run the voice stage');
-  const items = readJson<{items: {scene: number; file: string; kind?: string}[]}>(stockFile)?.items ?? [];
+  const items = readJson<{items: ({scene: number; file: string; kind?: string} & Parameters<typeof commentaryProblems>[1][number])[]}>(stockFile)?.items ?? [];
   const all = o.track !== 'stock';
   for (let i = 0; i < n; i++) {
     if (!all && !ep.scenes[i].stock) continue;
@@ -83,6 +83,11 @@ export function visualsCheck(epDir: string, o: {track: string; assetsDir?: strin
     if (file) inputs.push(file);
     if (it && it.kind && it.kind !== 'video') { if (!fs.existsSync(file!)) problems.push(`beat ${i + 1}: image missing (${it.file})`); continue; }
     problems.push(...clipProblems(i + 1, file, durs?.[i] ?? 0, {exact: all && !!durs, stats: o.stats}));
+  }
+  let warnings: string[] = [];
+  if (o.track === 'commentary') {
+    const c = commentaryProblems(epDir, items, {mediaDir: o.mediaDir, cutSec: formatFor(ep.style).cutSec});
+    problems.push(...c.problems); warnings = c.warnings; inputs.push(...c.inputs);
   }
   if (o.track === '3d') {
     const planFile = path.join(epDir, 'blender', 'plan.json'), linesFile = path.join(epDir, 'lines.json');
@@ -95,7 +100,42 @@ export function visualsCheck(epDir: string, o: {track: string; assetsDir?: strin
       else problems.push(...lintPlan(p.data, ep.scenes.map((s, i) => ({text: s.narration ?? '', see: see[i]?.see}))).map(e => `plan: ${e}`));
     }
   }
-  return {problems, inputs};
+  return {problems, inputs, warnings};
+}
+
+/** CC BY / CC0 only (YouTube's CC is CC BY 3.0); SA/NC/ND and anything else is refused. */
+const FREE_LICENCE = /\bCC0\b|\bCC[ -]BY\b(?![ -](SA|NC|ND)\b)/i;
+type Cut = {start: number; len: number; v?: string; motion?: number; peak?: number};
+/** A5 commentary visuals: problems = a shot or a source moment used twice, an average cut slower than 1.5x the format's cutSec,
+ *  a beat clip without a CC BY/CC0 licence or credit, a source whose download never passed the licence + third-party check (media/<id>/checked).
+ *  Warnings = average cut off cutSec by > 25 %, cuts on a dead moment (motion < half the shot's busiest window), no cut data (cut before A5). */
+export function commentaryProblems(epDir: string, items: {scene: number; license?: string; author?: string; pageUrl?: string; cuts?: Cut[]}[], o: {cutSec: number; mediaDir?: string}): Check & {warnings: string[]} {
+  const problems: string[] = [], warnings: string[] = [], linesFile = path.join(epDir, 'lines.json'), srcFile = path.join(epDir, 'source.json');
+  const lines = readJson<{lines: {shots?: number[]}[]}>(linesFile)?.lines ?? [], seen = new Map<number, number>();
+  lines.forEach((l, i) => { for (const n of l.shots ?? []) { if (seen.has(n)) problems.push(`beat ${i + 1}: shot ${n} reused (already in beat ${seen.get(n)! + 1})`); else seen.set(n, i); } });
+  for (const it of items) {
+    if (!it.license || !FREE_LICENCE.test(it.license)) problems.push(`beat ${it.scene + 1}: licence "${it.license ?? 'none'}" is not CC BY / CC0`);
+    if (!it.author || !it.pageUrl) problems.push(`beat ${it.scene + 1}: no credit (author + source URL) for the CC BY attribution`);
+  }
+  const cuts = items.flatMap(it => (it.cuts ?? []).map(c => ({...c, beat: it.scene + 1})));
+  for (const [k, a] of cuts.entries()) for (const b of cuts.slice(k + 1))
+    if (a.v === b.v && Math.min(a.start + a.len, b.start + b.len) - Math.max(a.start, b.start) > 0.3) problems.push(`beat ${b.beat}: cut at ${b.start.toFixed(1)} s reuses source footage of beat ${a.beat} (${a.start.toFixed(1)} s)`);
+  if (!cuts.length && items.length) warnings.push('stock.json has no cut data (clips cut before the A5 gate): re-run the storyboard stage to check cut length and motion');
+  else if (cuts.length) {
+    const avg = cuts.reduce((s, c) => s + c.len, 0) / cuts.length, msg = `average cut ${avg.toFixed(2)} s, format cutSec ${o.cutSec} s`;
+    if (avg > o.cutSec * 1.5) problems.push(`cuts too slow: ${msg}`);
+    else if (Math.abs(avg - o.cutSec) > o.cutSec * 0.25) warnings.push(msg);
+    const dead = cuts.filter(c => c.peak && (c.motion ?? 0) < c.peak / 2), blind = cuts.filter(c => c.peak === undefined).length;
+    for (const c of dead.slice(0, 5)) warnings.push(`beat ${c.beat}: cut at ${c.start.toFixed(1)} s is off the motion peak (motion ${c.motion} vs ${c.peak})`);
+    if (blind) warnings.push(`${blind} cut(s) without a motion profile (shot shorter than its cuts)`);
+  }
+  const srcs = readJson<{videoId: string} | {videoId: string}[]>(srcFile), media = o.mediaDir ?? path.join(ROOT, 'assets/stock-cache/commentary');
+  for (const s of srcs ? [srcs].flat() : []) {
+    const dir = path.join(media, s.videoId);
+    if (!fs.existsSync(dir)) warnings.push(`source ${s.videoId}: not downloaded here, licence check not verifiable`);
+    else if (!fs.existsSync(path.join(dir, 'checked'))) problems.push(`source ${s.videoId}: never passed the licence + third-party check (download it again)`);
+  }
+  return {problems, warnings, inputs: [linesFile, srcFile]};
 }
 
 /** Narration as every later step sees it (loadEpisode numeralizes), so the one-sentence hash matches the one QA and render use. */

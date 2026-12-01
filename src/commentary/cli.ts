@@ -8,6 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {byReview, reviews} from './review.js';
 import {discoverSources, download, notOriginal, rankPeeked, tooStatic, type Source} from './source.js';
 import {mixLists, motionOf, peekVideo, probe, shotList, type Shot, type ShotList} from './shots.js';
+import {FORMATS} from '../engine/formats.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const CACHE = path.join(ROOT, 'assets/stock-cache');
@@ -33,8 +34,9 @@ export function segmentsFor(shots: Shot[], dur: number, cut = Infinity, pick?: (
 
 /** Pure: cut on motion, no dead frames: the m non-overlapping windows of `len` s with the most luma change (profile = YDIF per frame at
  *  `fps` from t0), in time order; null when the profile is too short for m windows (the caller spreads them evenly). */
+const windowMeans = (profile: number[], w: number) => profile.slice(0, Math.max(0, profile.length - w + 1)).map((_, i) => profile.slice(i, i + w).reduce((a, b) => a + b, 0) / w);
 export function bestStarts(profile: number[], t0: number, len: number, m: number, fps = 6): number[] | null {
-  const w = Math.max(1, Math.round(len * fps)), means = profile.slice(0, Math.max(0, profile.length - w + 1)).map((_, i) => profile.slice(i, i + w).reduce((a, b) => a + b, 0) / w);
+  const w = Math.max(1, Math.round(len * fps)), means = windowMeans(profile, w);
   const taken: number[] = [];
   for (let k = 0; k < m; k++) {
     let best = -1;
@@ -43,6 +45,13 @@ export function bestStarts(profile: number[], t0: number, len: number, m: number
     taken.push(best);
   }
   return taken.sort((a, b) => a - b).map(i => Math.round((t0 + i / fps) * 100) / 100);
+}
+
+/** Pure: the motion (mean YDIF) of the cut at `start` and the busiest window of the same length in the shot's profile (`peak`): stored per cut
+ *  in stock.json so the visuals gate can tell a cut on motion from one on a dead moment (src/engine/checks.ts commentaryProblems). */
+export function cutMotion(profile: number[], t0: number, start: number, len: number, fps = 6): {motion: number; peak: number} {
+  const w = Math.max(1, Math.round(len * fps)), i = Math.max(0, Math.round((start - t0) * fps)), win = profile.slice(i, i + w), r = (x: number) => Math.round(x * 100) / 100;
+  return {motion: r(win.reduce((a, b) => a + b, 0) / Math.max(1, win.length)), peak: r(Math.max(0, ...windowMeans(profile, w)))};
 }
 
 /** YDIF per frame at 6 fps over [a, b] of the source (the first frame's 0 dropped). */
@@ -59,19 +68,27 @@ export const feedOf = (src: Source): Feed => { const file = download(src), {w, h
 export function cutClips(id: string, list: ShotList, feeds: Feed[]): void {
   const dir = path.join(ROOT, 'episodes', id), dec = JSON.parse(fs.readFileSync(path.join(dir, 'build/decisions.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'lines.json'), 'utf8')), items: object[] = [];
-  const cut = Number(JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')).style?.cutSec) || 1.2;
+  const cut = Number(JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')).style?.cutSec) || FORMATS.commentary.cutSec;
   const feed = (v?: string) => feeds.find(f => f.src.videoId === v) ?? feeds[0];
   dec.scenes.forEach((d: {durSec: number}, i: number) => {
     const shots = (meta.lines[i]?.shots ?? []).map((n: number) => list.shots.find(s => s.n === n)).filter(Boolean) as Shot[];
     if (!shots.length) throw new Error(`${id}: line ${i + 1} has no shot`);
-    const segs = segmentsFor(shots.map(s => ({...s, x: feed(s.v).src.cropX ?? s.x})), d.durSec + 0.25, cut,
-      (s, len, m) => bestStarts(motionProfile(feed(s.v).file, s.start, Math.max(s.end, s.start + len * m)), s.start + 1 / 6, len, m)), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    const prof: {v?: string; t0: number; p: number[]}[] = [];
+    const segs = segmentsFor(shots.map(s => ({...s, x: feed(s.v).src.cropX ?? s.x})), d.durSec + 0.25, cut, (s, len, m) => {
+      const t0 = s.start + 1 / 6, p = motionProfile(feed(s.v).file, s.start, Math.max(s.end, s.start + len * m));
+      prof.push({v: s.v, t0, p});
+      return bestStarts(p, t0, len, m);
+    }), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    const cuts = segs.map(g => {
+      const pr = prof.find(q => q.v === g.v && g.start >= q.t0 - 0.01 && g.start <= q.t0 + q.p.length / 6);
+      return {start: g.start, len: Math.round(g.len * 100) / 100, ...(g.v ? {v: g.v} : {}), ...(pr ? cutMotion(pr.p, pr.t0, g.start, g.len) : {})};
+    });
     const args = ['-y', '-loglevel', 'error', ...segs.flatMap(s => ['-ss', s.start.toFixed(2), '-t', s.len.toFixed(2), '-i', feed(s.v).file])];
     const fc = segs.map((s, k) => `[${k}:v]${crop916(feed(s.v).w, feed(s.v).h, s.x, s.z)},scale=1080:1920,setsar=1,fps=30,setpts=PTS-STARTPTS[v${k}]`).join(';') + `;${segs.map((_, k) => `[v${k}]`).join('')}concat=n=${segs.length}:v=1:a=0[out]`;
     const r = spawnSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '[out]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', path.join(CACHE, name)], {encoding: 'utf8', timeout: 300000});
     if (r.status !== 0) throw new Error(`ffmpeg clip ${name}: ${r.stderr.slice(-300)}`);
     const used = [...new Set(shots.map(s => feed(s.v)))], src = used[0].src;
-    items.push({scene: i, query: `commentary:${shots.map(s => s.n).join(',')}`, file: `stock-cache/${name}`, provider: 'youtube-cc', pageUrl: src.url, author: used.map(f => f.src.channel).join(' · '), license: src.license, title: src.title, kind: 'video', score: 10});
+    items.push({scene: i, query: `commentary:${shots.map(s => s.n).join(',')}`, file: `stock-cache/${name}`, provider: 'youtube-cc', pageUrl: src.url, author: used.map(f => f.src.channel).join(' · '), license: src.license, title: src.title, kind: 'video', score: 10, cuts});
   });
   const credits = feeds.map(({src}) => `"${src.title.slice(0, 60)}" by ${src.channel} (${src.license}) ${src.url}`);
   fs.writeFileSync(path.join(dir, 'stock.json'), `${JSON.stringify({items, credits}, null, 2)}\n`);

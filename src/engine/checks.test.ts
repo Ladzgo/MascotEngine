@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {VOICE_LIMITS, assembleCheck, captionProblems, clipProblems, clipStats, finalFile, parseStats, parseTake, qaCheck, scriptCheck, takeStats, visualsCheck, voiceCheck, type TakeStats} from './checks.js';
+import {VOICE_LIMITS, assembleCheck, captionProblems, clipProblems, commentaryProblems, clipStats, finalFile, parseStats, parseTake, qaCheck, scriptCheck, takeStats, visualsCheck, voiceCheck, type TakeStats} from './checks.js';
 import {scriptHash} from '../draft/meaning.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'checks-'));
@@ -49,12 +49,34 @@ test('visualsCheck: every beat clip from stock.json; stock track only beats with
   fs.copyFileSync(moving, path.join(assets, 'stock-cache/a.mp4')); fs.copyFileSync(flat, path.join(assets, 'stock-cache/b.mp4'));
   fs.writeFileSync(path.join(ep, 'episode.json'), JSON.stringify({scenes: [{narration: 'one'}, {narration: 'two', stock: 'x'}, {narration: 'three'}]}));
   fs.writeFileSync(path.join(ep, 'build/decisions.json'), JSON.stringify({scenes: [{durSec: 1.9}, {durSec: 2}, {durSec: 1}]}));
-  fs.writeFileSync(path.join(ep, 'stock.json'), JSON.stringify({items: [{scene: 0, file: 'stock-cache/a.mp4', kind: 'video'}, {scene: 1, file: 'stock-cache/b.mp4', kind: 'video'}]}));
+  const cc = {license: 'CC BY 3.0 (YouTube Creative Commons)', author: 'Chan', pageUrl: 'https://youtu.be/x'};
+  fs.writeFileSync(path.join(ep, 'stock.json'), JSON.stringify({items: [{scene: 0, file: 'stock-cache/a.mp4', kind: 'video', ...cc}, {scene: 1, file: 'stock-cache/b.mp4', kind: 'video', ...cc}]}));
   const c = visualsCheck(ep, {track: 'commentary', assetsDir: assets});
   assert.deepEqual(c.problems.map(p => p.split(':')[0]), ['beat 2', 'beat 3']);
   assert.ok(c.inputs.includes(path.join(assets, 'stock-cache/a.mp4')));
   assert.deepEqual(visualsCheck(ep, {track: 'stock', assetsDir: assets}).problems.map(p => p.split(':')[0]), ['beat 2']);
   assert.match(visualsCheck(ep, {track: '3d', assetsDir: assets}).problems.join(), /plan\.json missing/);
+});
+
+test('commentaryProblems: shot/footage reuse, licence + credit, average cut vs cutSec, motion peaks, checked source', () => {
+  const ep = path.join(tmp, 'cmq'), media = path.join(tmp, 'media');
+  fs.mkdirSync(ep, {recursive: true}); fs.mkdirSync(path.join(media, 'ok'), {recursive: true}); fs.mkdirSync(path.join(media, 'bad'), {recursive: true});
+  fs.writeFileSync(path.join(media, 'ok', 'checked'), 'Creative Commons\n');
+  fs.writeFileSync(path.join(ep, 'lines.json'), JSON.stringify({lines: [{shots: [1, 2]}, {shots: [3]}]}));
+  fs.writeFileSync(path.join(ep, 'source.json'), JSON.stringify({videoId: 'ok'}));
+  const cc = {license: 'CC BY 3.0 (YouTube Creative Commons)', author: 'Chan', pageUrl: 'https://youtu.be/ok'};
+  const good = [{scene: 0, ...cc, cuts: [{start: 1, len: 1.2, motion: 9, peak: 10}, {start: 3, len: 1.1, motion: 8, peak: 8}]}, {scene: 1, ...cc, cuts: [{start: 6, len: 1.3, motion: 7, peak: 7}]}];
+  assert.deepEqual(commentaryProblems(ep, good, {cutSec: 1.2, mediaDir: media}), {problems: [], warnings: [], inputs: [path.join(ep, 'lines.json'), path.join(ep, 'source.json')]});
+
+  fs.writeFileSync(path.join(ep, 'lines.json'), JSON.stringify({lines: [{shots: [1, 2]}, {shots: [2]}]}));
+  fs.writeFileSync(path.join(ep, 'source.json'), JSON.stringify([{videoId: 'ok'}, {videoId: 'bad'}, {videoId: 'gone'}]));
+  const bad = [{scene: 0, ...cc, license: 'CC BY-NC 4.0', cuts: [{start: 1, len: 3, motion: 2, peak: 10}]}, {scene: 1, license: 'CC0', cuts: [{start: 2, len: 3}]}];
+  const r = commentaryProblems(ep, bad, {cutSec: 1.2, mediaDir: media});
+  assert.deepEqual(r.problems.map(p => p.replace(/:.*|\(.*/, '').trim()), ['beat 2', 'beat 1', 'beat 2', 'beat 2', 'cuts too slow', 'source bad']);
+  assert.match(r.problems.join('\n'), /shot 2 reused[\s\S]*not CC BY[\s\S]*no credit[\s\S]*reuses source footage/);
+  assert.match(r.warnings.join('\n'), /off the motion peak[\s\S]*without a motion profile[\s\S]*gone: not downloaded/);
+  assert.match(commentaryProblems(ep, [{scene: 0, ...cc}], {cutSec: 1.2, mediaDir: media}).warnings.join(), /no cut data/);
+  assert.match(commentaryProblems(ep, [{scene: 0, ...cc, license: 'CC BY-SA 4.0'}], {cutSec: 1.2, mediaDir: media}).problems.join(), /not CC BY/);
 });
 
 const epDir = (name: string, lines: string[], extra: object = {}, scene: object = {}) => {

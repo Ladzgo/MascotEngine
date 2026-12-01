@@ -85,11 +85,13 @@ test('segmentsFor splits a beat evenly over its shots', () => {
   assert.equal(crop916(1920, 1080, 0.5, 1.25), 'crop=486:864:717:108');
 });
 
-import {bestStarts} from './cli.js';
+import {bestStarts, cutMotion} from './cli.js';
 test('bestStarts cuts on motion: the busiest non-overlapping windows, in time order, null when they do not fit', () => {
   const p = [0, 0, 0, 9, 9, 9, 0, 0, 0, 0, 5, 5, 5, 0]; // 6 fps
   assert.deepEqual(bestStarts(p, 10, 0.5, 2), [10.5, 11.67]); // windows of 3 frames at index 3 (9s) and 10 (5s)
   assert.equal(bestStarts(p, 0, 1.5, 3), null);
+  assert.deepEqual(cutMotion(p, 10, 10.5, 0.5), {motion: 9, peak: 9}, 'a chosen start sits on the peak');
+  assert.deepEqual(cutMotion(p, 10, 11, 0.5), {motion: 0, peak: 9}, 'a dead moment');
 });
 
 import {rejectReason, discoverRank, tooStatic, notOriginal, BLOCKED} from './source.js';
