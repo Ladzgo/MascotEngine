@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {findCandidates, normalizeWords, toSentences} from './segment.js';
+import {findCandidates, hookLine, normalizeWords, toSentences} from './segment.js';
 import {smoothPath, ffmpegXExpr, type Pt} from './smooth.js';
 import {centroidX, cropPath, cropWidth, trackFrames} from './crop.js';
 import {TimelineSchema, type Word} from './timeline.js';
@@ -64,6 +64,12 @@ test('moment picking: scroll-stop of the first second re-ranks, payoff ending sc
   assert.ok(top.reasons.includes('scroll-stop 10'));
   const pay = findCandidates(transcript(['Why does ice float on water?', 'Water expands when it freezes into a crystal.', "That's why ice floats on top."]), {min: 4, max: 20, count: 1}, 100)[0];
   assert.ok(pay.reasons.includes('payoff'));
+});
+
+test('hookLine: first sentence as the title card only within the hook rules', () => {
+  assert.equal(hookLine(transcript(['Why does ice float on water?', 'Because it expands.'])), 'Why does ice float on water?');
+  assert.equal(hookLine(transcript(['This first sentence is far too long to be a hook card on screen.'])), null);
+  assert.equal(hookLine(transcript(['And then it floats.'])), null);
 });
 
 test('smoothPath: spike removed, deadband holds, speed limited, clamped', () => {
@@ -152,6 +158,8 @@ test('captionChunks: <=3 words, contiguous, visible while spoken', () => {
   assert.ok(ch.every(c => c.words.length <= 3 && c.to > c.from));
   for (const w of ws) assert.ok(ch.some(c => w.start + 0.1 >= c.from && w.start + 0.1 < c.to), `word at ${w.start} uncovered`);
   for (let i = 1; i < ch.length; i++) assert.ok(ch[i].from >= ch[i - 1].to - 1e-9, 'no overlap');
+  const two = captionChunks(transcript(['It is liquid.', 'Water is odd.']).map(w => ({...w})));
+  assert.deepEqual(two.map(c => c.words.map(w => w.w).join(' ')), ['It is liquid.', 'Water is odd.'], 'chunk ends at a sentence end');
 });
 
 import {spawnSync} from 'node:child_process';

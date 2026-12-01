@@ -3,7 +3,7 @@ import path from 'node:path';
 import {detectAligner, probeDuration, runAligner, whisperModel} from '../pipeline/align.js';
 import {whisperLang} from './lang.js';
 import {spawnSync} from 'node:child_process';
-import {findCandidates} from './segment.js';
+import {findCandidates, hookLine} from './segment.js';
 import {cropPath, cropWidth, sampleTrack} from './crop.js';
 import {renderClip} from './render.js';
 import {cleanupCaptions, renderBrandLayers, renderCaptionVideos} from './captions.js';
@@ -33,7 +33,7 @@ function batchDir(dir: string) {
 async function main() {
   if (arg('dir', '')) return batchDir(path.resolve(arg('dir', '')));
   const file = process.argv.slice(2).find(a => !a.startsWith('--') && !/^\d+(\.\d+)?$/.test(a));
-  if (!file || !fs.existsSync(file)) throw new Error('usage: npm run clip -- <file> [--min 20 --max 60 --count 5] [--lang auto|hu|en] [--channel <id>] [--words words.json] [--no-render]');
+  if (!file || !fs.existsSync(file)) throw new Error('usage: npm run clip -- <file> [--min 20 --max 60 --count 5] [--lang auto|hu|en] [--channel <id>] [--words words.json] [--no-render] [--no-captions] [--no-hook]');
   const min = +arg('min', '20'), max = +arg('max', '60'), count = +arg('count', '5');
   const dir = path.resolve(arg('out', `out/clips/${path.basename(file, path.extname(file))}`));
   fs.mkdirSync(dir, {recursive: true});
@@ -57,19 +57,19 @@ async function main() {
   const cands = findCandidates(words, {min, max, count, stop}, dur).map(c => { const s = snapClip(file, c.start, c.end); return {...c, start: s.start, end: Math.min(dur, s.end)}; });
   const tl: Timeline = {version: 1, source: path.resolve(file), width: W, height: H, clips: cands.map((c, i) => ({
     id: `clip${i + 1}`, start: +c.start.toFixed(3), end: +c.end.toFixed(3), score: c.score, reasons: c.reasons,
-    text: c.words.map(w => w.w).join(' '), words: c.words,
+    text: c.words.map(w => w.w).join(' '), words: c.words, hook: process.argv.includes('--no-hook') ? null : hookLine(c.words),
     crop: {w: cw, h: H, path: cropPath(sampleTrack(file, c.start, c.end, W, H), W, cw)},
   }))};
   if (!cands.length) console.warn('no clip candidates found (try wider --min/--max)');
   const render = !process.argv.includes('--no-render');
-  const caps = render && !process.argv.includes('--no-captions') ? await renderCaptionVideos(tl.clips, dir) : new Map<string, string | null>();
+  const {caps, hooks} = render ? await renderCaptionVideos(tl.clips, dir, {captions: !process.argv.includes('--no-captions')}) : {caps: new Map<string, string | null>(), hooks: new Map<string, string | null>()};
   const branding = render && arg('channel', '') ? loadBranding(arg('channel', '')) : null; // opt-in: --channel <id> with branding in channel.json
   const brand = branding ? {...(await renderBrandLayers(branding, dir)), outroSec: branding.outroSec} : null;
   for (const c of tl.clips) {
-    if (render) { c.file = path.join(dir, `${c.id}.mp4`); renderClip(file, c, c.file, caps.get(c.id) ?? null, brand); }
+    if (render) { c.file = path.join(dir, `${c.id}.mp4`); renderClip(file, c, c.file, caps.get(c.id) ?? null, brand, hooks.get(c.id) ?? null); }
     console.log(`${c.id} ${c.start.toFixed(1)}-${c.end.toFixed(1)}s score ${c.score} [${c.reasons.join(', ')}]`);
   }
-  cleanupCaptions(caps);
+  cleanupCaptions(caps); cleanupCaptions(hooks);
   for (const f of [brand?.watermark, brand?.cta]) if (f) fs.rmSync(f, {force: true});
   fs.writeFileSync(path.join(dir, 'timeline.json'), JSON.stringify(TimelineSchema.parse(tl), null, 2));
   console.log(`timeline: ${path.join(dir, 'timeline.json')}`);

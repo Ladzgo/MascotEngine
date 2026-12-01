@@ -12,11 +12,13 @@ export type CapWord = {w: string; start: number; end: number}; // seconds from c
 export type ClipCaptionProps = {words: CapWord[]; durationSec: number};
 export type Chunk = {from: number; to: number; words: CapWord[]; first: number};
 
-/** 3-word chunks (2 when long), shown from 0.05 s before the first word until the next chunk starts or 0.2 s after the last word. */
+/** 3-word chunks (2 when long, cut at a sentence end), shown from 0.05 s before the first word until the next chunk starts or 0.2 s after the last word. */
 export function captionChunks(words: CapWord[]): Chunk[] {
   const out: Chunk[] = [];
   for (let i = 0; i < words.length;) {
     let n = Math.min(3, words.length - i);
+    const end = words.slice(i, i + n).findIndex(w => /[.!?]["')\]]*$/.test(w.w)); // a sentence end closes the chunk
+    if (end >= 0) n = end + 1;
     while (n > 1 && words.slice(i, i + n).reduce((a, w) => a + w.w.length + 1, 0) > 24) n--;
     out.push({from: 0, to: 0, words: words.slice(i, i + n), first: i});
     i += n;
@@ -45,6 +47,18 @@ function loadLatinExt() {
   new FontFace('Archivo Black', `url(${staticFile('fonts/archivo-black-latin-ext-400-normal.woff2')})`, {weight: '400', unicodeRange: 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'})
     .load().then(f => { document.fonts.add(f); continueRender(h); }).catch(() => continueRender(h));
 }
+
+/** Title hook card (full-frame transparent still, clipper overlays it on the first 1.5 s): the moment's first line on a dark plate, upper third, below the watermark. */
+export const ClipHook: React.FC<{text: string}> = ({text}) => {
+  loadFonts();
+  loadLatinExt();
+  return (
+    <AbsoluteFill style={{alignItems: 'center'}}>
+      <div style={{marginTop: 330, maxWidth: 920, padding: '28px 40px', background: 'rgba(0,0,0,0.78)', borderRadius: 28, fontFamily: DISPLAY,
+        fontSize: text.length > 36 ? 72 : 88, lineHeight: 1.08, color: '#fff', textAlign: 'center', textTransform: 'uppercase'}}>{text}</div>
+    </AbsoluteFill>
+  );
+};
 
 export const ClipCaptions: React.FC<ClipCaptionProps> = ({words}) => {
   loadFonts();

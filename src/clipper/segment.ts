@@ -1,5 +1,6 @@
 import type {Word} from './timeline.js';
 import {hookScore} from '../engine/ledger.js';
+import {FORMATS} from '../engine/formats.js';
 
 export type Sentence = {start: number; end: number; words: Word[]; closed: boolean};
 export type Candidate = {start: number; end: number; words: Word[]; score: number; reasons: string[]};
@@ -78,6 +79,14 @@ export function scoreRun(run: Sentence[]): {score: number; reasons: string[]} {
   if (last.closed) { s += 2; reasons.push('closed ending'); } else s -= 4;
   if (PAYOFF.test(text(last.words))) { s += 1; reasons.push('payoff'); }
   return {score: Math.round(s * 100) / 100, reasons};
+}
+
+/** The moment's first sentence as a title hook card, or null when it breaks the hook rules (> max words) or starts mid-thought. */
+export function hookLine(words: Word[], max = FORMATS.footage.hookMaxWords): string | null {
+  const s = toSentences(normalizeWords(words))[0];
+  if (!s) return null;
+  const t = text(s.words);
+  return s.words.length <= max && !DANGLING.test(t) ? t : null;
 }
 
 /** Pad a run by 0.15-0.3 s of air, never cutting into the neighbouring words. */

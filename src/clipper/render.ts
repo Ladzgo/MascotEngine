@@ -24,7 +24,10 @@ function loudnormFilter(file: string, start: number, dur: number): string {
 export type BrandLayers = {watermark: string | null; cta: string | null; outroSec: number};
 
 /** `caps` = transparent caption video from captions.ts (null = no captions). `brand` = watermark/end-card PNGs: the end card extends the clip by outroSec (last frame held, audio padded with silence). */
-export function renderClip(file: string, clip: Clip, outFile: string, caps: string | null = null, brand: BrandLayers | null = null): void {
+export const HOOK_SEC = 1.5;
+
+/** `hook` = title card PNG shown over the first HOOK_SEC (fades out the last 0.3 s). */
+export function renderClip(file: string, clip: Clip, outFile: string, caps: string | null = null, brand: BrandLayers | null = null, hook: string | null = null): void {
   const dur = clip.end - clip.start;
   const outro = brand?.cta ? brand.outroSec : 0, total = dur + outro;
   const x = ffmpegXExpr(clip.crop.path);
@@ -34,11 +37,13 @@ export function renderClip(file: string, clip: Clip, outFile: string, caps: stri
   const add = (...a: string[]) => { inputs.push(...a); return n++; };
   const capsIdx = caps ? add('-i', caps) : -1;
   const wmIdx = brand?.watermark ? add('-loop', '1', '-framerate', '30', '-t', String(total), '-i', brand.watermark) : -1;
+  const hookIdx = hook ? add('-loop', '1', '-framerate', '30', '-t', String(HOOK_SEC), '-i', hook) : -1;
   const ctaIdx = outro ? add('-loop', '1', '-framerate', '30', '-t', String(total), '-i', brand!.cta!) : -1;
   const chain: string[] = [`[0:v]crop=${clip.crop.w}:${clip.crop.h}:x='${x}':y=0,scale=1080:1920,setsar=1,format=yuv420p${outro ? `,tpad=stop_mode=clone:stop_duration=${outro}` : ''}[v0]`];
   let cur = 'v0';
   const over = (idx: number, extra: string, tag: string, pre = '') => { chain.push(`${pre}[${cur}][${tag}]overlay=${extra}[${tag}o]`); cur = `${tag}o`; void idx; };
   if (capsIdx >= 0) { chain.push(`[${capsIdx}:v]format=rgba[cap]`); over(capsIdx, '0:H-h-340:eof_action=pass', 'cap'); }
+  if (hookIdx >= 0) { chain.push(`[${hookIdx}:v]format=rgba,fade=t=out:st=${HOOK_SEC - 0.3}:d=0.3:alpha=1[hk]`); over(hookIdx, '0:0:eof_action=pass', 'hk'); }
   if (wmIdx >= 0) { chain.push(`[${wmIdx}:v]format=rgba[wm]`); over(wmIdx, '0:0:eof_action=pass', 'wm'); }
   if (ctaIdx >= 0) { chain.push(`[${ctaIdx}:v]format=rgba,fade=t=in:st=${dur}:d=0.35:alpha=1[cta]`); over(ctaIdx, '0:0:eof_action=pass', 'cta'); }
   run('ffmpeg', ['-y', '-v', 'error', ...inputs, '-filter_complex', chain.join(';'), '-map', `[${cur}]`, '-map', '0:a:0', '-af', af, '-t', String(total),

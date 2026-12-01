@@ -16,6 +16,8 @@ export const ClipSchema = z.object({
   text: z.string(),
   words: z.array(WordSchema), // absolute source seconds
   crop: CropSchema,
+  hook: z.string().nullable().optional(), // title card on the first 1.5 s (first line, <= 9 words); null = none
+  gate: z.object({problems: z.array(z.string()), warnings: z.array(z.string())}).optional(), // clip gate (gate.ts) after render
   file: z.string().optional(),
 }).refine(c => c.end > c.start, {message: 'end must be after start'});
 
