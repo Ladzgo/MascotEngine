@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusErrors, framingRepeats, project, screenCover} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, GOOD_BEAT, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
@@ -360,6 +360,21 @@ test('blender: focus checked mid-beat - a focus that moves away and back is out 
     beats: [{i: 1, focus: 'house', shot: 'medium', action: 'lift', also: [{id: 'coil', action: 'appear'}]}]});
   const s = compilePlan(plan, [{start: 0, end: 3, text: 'x'}], MATERIALS);
   assert.equal(s.beats[0].focus_id, 'house');
+  assert.deepEqual(cameraGrammar(s).errors, []);
+});
+
+test('blender: hero-object framing - an airliner fills >= 35 % of the frame height on medium, >= 20 % on wide; a panel cutaway frames its hole corner from above, uncut floor, stress lines cut with it', () => {
+  const plan = Plan.parse({world: 'hangar', sets: [{id: 'h', stage: 'hangar'}], props: [{id: 'jet', kind: 'airplane', set: 'h'}, {id: 'window', kind: 'sheet', set: 'h'}],
+    beats: [{i: 1, focus: 'jet', shot: 'wide', action: 'none'}, {i: 2, focus: 'jet', shot: 'medium', action: 'none'}, {i: 3, focus: 'window', shot: 'section', action: 'flow'}]});
+  const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  for (const [k, min] of [[0, HERO_FILL.wide!], [1, HERO_FILL.medium!]] as const) {
+    const b = s.beats[k], [lo, hi] = b.focus!, m = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+    const tall = Math.abs(project(b.shot, [m[0], m[1], lo[2]])![1] - project(b.shot, [m[0], m[1], hi[2]])![1]) / 2;
+    assert.ok(tall >= min - 0.01, `beat ${k + 1}: the jet is ${(tall * 100).toFixed(0)} % of the frame height`);
+  }
+  const cut = s.beats[2].shot;
+  assert.ok(cut.pitch! >= 42 && cut.target[0] > s.objects.find(o => o.id === 'window')!.loc![0], 'from above, aimed at the hole edge');
+  assert.ok(!s.objects.find(o => o.part === 'stage')!.cut && s.objects.find(o => o.part === 'flowlines')!.cut);
   assert.deepEqual(cameraGrammar(s).errors, []);
 });
 

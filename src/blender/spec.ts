@@ -146,13 +146,14 @@ export function cameraPose(shot: z.infer<typeof Shot>, u = 0) {
 }
 type Box = [[number, number, number], [number, number, number]];
 /** How much of the frame a world box fills in a shot at progress u: its 8 corners projected, their bounding rect clipped to the frame,
- *  as a fraction of the frame area (0 = outside or behind the camera). in = the box centre lands inside the frame. */
-export function screenCover(shot: z.infer<typeof Shot>, [a, b]: Box, u = 0): {cover: number; in: boolean} {
+ *  as a fraction of the frame area (0 = outside or behind the camera); h = the same rect's share of the frame height. in = the box centre
+ *  lands inside the frame. */
+export function screenCover(shot: z.infer<typeof Shot>, [a, b]: Box, u = 0): {cover: number; in: boolean; h: number} {
   const pts = [0, 1, 2, 3, 4, 5, 6, 7].map(k => project(shot, [k & 1 ? b[0] : a[0], k & 2 ? b[1] : a[1], k & 4 ? b[2] : a[2]], u)).filter(q => !!q) as [number, number][];
   const c = project(shot, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], u);
-  if (!pts.length) return {cover: 0, in: false};
-  const cl = (v: number) => Math.max(-1, Math.min(1, v)), xs = pts.map(q => cl(q[0])), ys = pts.map(q => cl(q[1]));
-  return {cover: (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) / 4, in: !!c && Math.abs(c[0]) <= 1 && Math.abs(c[1]) <= 1};
+  if (!pts.length) return {cover: 0, in: false, h: 0};
+  const cl = (v: number) => Math.max(-1, Math.min(1, v)), xs = pts.map(q => cl(q[0])), ys = pts.map(q => cl(q[1])), h = (Math.max(...ys) - Math.min(...ys)) / 2;
+  return {cover: (Math.max(...xs) - Math.min(...xs)) * h / 2, in: !!c && Math.abs(c[0]) <= 1 && Math.abs(c[1]) <= 1, h};
 }
 /** a close / macro / section shot (lens >= 85 mm) must fill at least this much of the frame with its focus (bl-bunker: a gauge close aimed
  *  0.75 m under the dial showed bare floor) */

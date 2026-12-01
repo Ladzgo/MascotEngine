@@ -3,7 +3,7 @@
 // objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
 // from the others; the camera flies between them.
 import {z} from 'zod';
-import {Spec, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, screenCover, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
@@ -484,6 +484,8 @@ const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number
 /** wide shot: how far the focus sits below the frame centre (fraction of the half height; 1/3 = the lower third line). Lower where the set
  *  above the props is short (workshop pegboard, hangar trusses: at 1/3 the top filled with sky / roof beams), 0 on the horizonless studio. */
 export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0};
+/** hero-object framing (user, 2026-12-01): the focus fills at least this share of the frame HEIGHT on these shots */
+export const HERO_FILL: Partial<Record<Shot, number>> = {medium: 0.35, dutch: 0.35, wide: 0.2}; // dutch = a tilted medium
 /** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
 const REVEAL: string[] = ['appear', 'grow', 'drop', 'swap'];
 /** a line that repeats the previous line's shot gets this one instead (section stays: the cutaway is the point; its yaw swings below) */
@@ -515,6 +517,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const byId = new Map(props.map(p => [p.id, p]));
   const P = (pid: string) => PROPS[byId.get(pid)!.kind];
   const section = new Set(plan.beats.filter(b => b.shot === 'section').map(b => (byId.get(b.focus) ?? props[0]).set));
+  // the floor is cut only for a solid cutaway: under a flat panel's cut the hangar floor showed its slab edge and black below (bl-window 5)
+  const cutFloor = new Set(plan.beats.filter(b => b.shot === 'section' && !['sheet', 'panel'].includes(byId.get(b.focus)?.kind ?? '')).map(b => (byId.get(b.focus) ?? props[0]).set));
   // ---- layout: per set a row of props on its stage; sets far apart along -Y
   const pos: Record<string, V3> = {}, lidH: Record<string, number> = {}, stageW: Record<string, number> = {}, setY: Record<string, number> = {}, grow: Record<string, number> = {};
   let y = 0, prevW = 0;
@@ -553,7 +557,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   }
   // ---- objects
   const objects: SpecObject[] = [];
-  for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(section.has(s.id) && ['street', 'hangar', 'workshop', 'runway'].includes(s.stage) ? {cut: true} : {})}); // solid floors only: a cut terrain surface shows sky
+  for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(cutFloor.has(s.id) && ['street', 'hangar', 'workshop', 'runway'].includes(s.stage) ? {cut: true} : {})}); // solid floors only: a cut terrain surface shows sky
   // two sheets laid on each other read as two layers: painted top skin over a primer-green one (old hand-made bl-rivet); same metal = one slab
   const layer = (p: Plan['props'][number]) => !['sheet', 'panel'].includes(p.kind) ? undefined
     : byId.get(p.place?.match(/^on:(.+)$/)?.[1] ?? '')?.kind.match(/^(sheet|panel)$/) ? 'paint_white' : props.some(q => q.place === `on:${p.id}` && ['sheet', 'panel'].includes(q.kind)) ? 'primer' : undefined;
@@ -761,7 +765,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         }
         case 'flow': {
           const sq = op?.shape === 'square';
-          objects.push({id: fxId, part: 'flowlines', material: 'paint_blue', color: [0.1, 0.3, 0.85], radius: r(size * 0.12), length: r(size * 0.95), thickness: r(size * 0.005), count: 12, spacing: r(size * 0.05), shape: sq ? 'square' : 'round', loc: [loc[0], loc[1], r(tz + 0.002)], hidden: true});
+          objects.push({id: fxId, part: 'flowlines', material: 'paint_blue', color: [0.1, 0.3, 0.85], radius: r(size * 0.12), length: r(size * 0.95), thickness: r(size * 0.005), count: 12, spacing: r(size * 0.05), shape: sq ? 'square' : 'round', loc: [loc[0], loc[1], r(tz + 0.002)], hidden: true, ...(pb.shot === 'section' ? {cut: true} : {})}); // a cutaway cuts its stress lines too
           acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'grow', axis: 'x', at: [0.12, 0.6]}, {id: fxId, do: 'hide', at: [0.97, 0.99]}); break;
         }
         case 'arrows': {
@@ -879,6 +883,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // hand-made bl-window opened on it; a close on the whole 38 m plane from 100 m away was a toy on the floor)
     const skin = fp.kind === 'airplane' && !heroOn && (shot === 'close' || shot === 'macro');
     if (skin) [fx, fy, fz, w, h] = [r(fx + 6), r(fy - 1.87), r(obj(focus)!.loc![2] + 0.1), shot === 'macro' ? 1.6 : 4, 1.2];
+    // a cutaway of a flat sheet / panel = its hole corner on the cut line, from above (square-on and level, the 3 cm cut was a sliver: bl-window 5)
+    const cutFlat = shot === 'section' && ['sheet', 'panel'].includes(fp.kind) && !heroOn;
+    if (cutFlat) [fx, w] = [r(fx + (fp.kind === 'panel' ? w * 0.12 : 0)), r(w * 0.5)];
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
@@ -904,7 +911,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // a nail driven into a sheet: aim at the part above the sheet (aimed at its middle a macro camera sat inside the sheet: black frames); a cutaway looks inside on purpose
     const inBase = fp.place?.match(/^in:(.+)$/)?.[1], cz = inBase && byId.has(inBase) && shot !== 'section' && !worker && !tool ? Math.max(cz0, top(inBase) + h * 0.15) : cz0;
     // a flat focus (sheet, panel, map, cover: h <= w / 10) is seen from above, not edge-on (old hand-made bl-window: its panels at 40-58 deg)
-    const flat = !skin && !worker && !tool && !heroOn && h <= w * 0.1 && ['close', 'macro', 'medium', 'dutch'].includes(shot);
+    const flat = cutFlat || (!skin && !worker && !tool && !heroOn && h <= w * 0.1 && ['close', 'macro', 'medium', 'dutch'].includes(shot));
     const pitch = Math.max(f.pitch, flat ? 42 : -90, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     // wide = the place: aim at the set centre, slid sideways so the focus sits on a vertical third (aimed at the prop it read as a medium)
     let [tx, ty, tz] = [fx, fy, cz];
@@ -988,6 +995,22 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     sh.target = [r((a[0] + c[0]) / 2), r((a[1] + c[1]) / 2), r((a[2] + c[2]) / 2)];
     sh.dist = r(Math.min(caps[k], ext * lens / (20.25 * Math.min(frac, 1))));
     for (const p of [35, 60]) if (focusErrors(b).length && (sh.pitch ?? 10) < p) sh.pitch = p; // a flat sheet seen edge-on: look down onto it
+  });
+  // hero-object framing (user): the subject fills >= HERO_FILL of the frame height over the whole beat; the camera moves in along its ray and the
+  // aim point slides towards the focus by the same ratio, so the focus keeps its place in the frame (bl-window: the airliner a sliver in the hangar)
+  out.forEach((b, k) => {
+    const min = b.focus && HERO_FILL[b.shot.preset as Shot], sh = b.shot, pb = plan.beats.find(q => q.i === k + 1), fp = byId.get(pb?.focus ?? '');
+    if (!min || !fp || pb!.hero) return; // the comedy hero has his own framing (whole body in frame)
+    // a wide shot is the place: the rule holds only for a focus that sets the wide framing itself (>= 0.25 of the set width: the airliner, not a nail)
+    if (sh.preset === 'wide' && Math.max(b.focus![1][0] - b.focus![0][0], b.focus![1][1] - b.focus![0][1]) < stageW[fp.set] * 0.25) return;
+    const fc = [0, 1, 2].map(j => (b.focus![0][j] + b.focus![1][j]) / 2), [lo, hi] = b.focus!, flat = hi[2] - lo[2] <= 0.1 * Math.max(hi[0] - lo[0], hi[1] - lo[1]);
+    // its height on screen = the vertical through its centre (the box's 38 m depth made a 12 m tall airliner count as 21 % at 9 %); a flat thing: its whole box
+    const tall = (u: number) => { const [a, c] = focusAt(b, u), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], p = project(sh, [m[0], m[1], a[2]], u), q = project(sh, [m[0], m[1], c[2]], u), cl = (v: number) => Math.max(-1, Math.min(1, v)); return p && q ? Math.abs(cl(p[1]) - cl(q[1])) / 2 : 0; };
+    const hAt = () => Math.min(...[0, 0.5, 1].map(u => flat ? screenCover(sh, focusAt(b, u), u).h : tall(u)));
+    for (let t = 0, h = hAt(); t < 5 && h < min; t++, h = hAt()) {
+      const q = Math.max(0.3, h / min * 0.97);
+      sh.dist = r(Math.min(caps[k], sh.dist * q)); sh.target = sh.target.map((v, j) => r(fc[j] + (v - fc[j]) * q)) as V3;
+    }
   });
   for (const t of objects.filter(x => x.part === 'cylinder' && x.parent && x.id === `${x.parent}_tail`)) { // a rivet tail shows / hides with its rivet
     t.hidden = obj(t.parent!)!.hidden;
