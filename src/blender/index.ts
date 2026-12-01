@@ -24,7 +24,7 @@ export const blenderBin = (env = process.env) => env.BLENDER_BIN || ['/Applicati
 
 /** see: the visible action the shot must show (lines.json, hand-written scripts) - the planner stages it */
 export type Beat = {start: number; end: number; text: string; see?: string};
-type Chat = (o: {system: string; messages: {role: 'user'; content: string}[]; json: boolean; model?: string; env?: NodeJS.ProcessEnv}) => Promise<string>;
+type Chat = (o: {system: string; messages: {role: 'user' | 'assistant'; content: string}[]; json: boolean; model?: string; env?: NodeJS.ProcessEnv}) => Promise<string>;
 /** the planner's env: never the local 7B (s3-spices: 9 box-only beats for 11 lines); BLENDER_PLAN_LOCAL=1 allows it on purpose */
 export function planEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const p = env.LLM_PROVIDER?.trim().toLowerCase();
@@ -62,9 +62,12 @@ export async function planSpec(beats: Beat[], o: {chat?: Chat; assets?: string[]
   const fixed = worldFor(beats); // deterministic first: the script's words pick the world, the LLM fills it
   const env = o.chat ? undefined : planEnv(), ask = o.chat ?? (llmChat as Chat), system = planPrompt(MATERIALS, assets, o.shape, fixed?.strong ? fixed.world : undefined);
   const user = beats.map((b, i) => `${i + 1}. ${b.text}${b.see ? `\n   MUST SHOW: ${b.see}` : ''}`).join('\n');
-  let err = '', best: {plan: Plan; spec: Spec} | undefined;
+  let err = '', last = '', best: {plan: Plan; spec: Spec} | undefined;
+  const first = `${user}\n\nAnswer exactly ${beats.length} beats, one per numbered line, in order.`;
   for (let k = 0; k < 3 && !(best && !err); k++) {
-    const txt = await ask({system, json: true, model: STAGE_MODELS.draft, ...(env ? {env} : {}), messages: [{role: 'user', content: err ? `${user}\n\nYour last answer was invalid: ${err}. Answer again with valid JSON.` : user}]});
+    // a retry sees its own last answer and fixes it (s3-parfume 12-01: three fresh answers each dropped lines 9-11)
+    const messages = err && last ? [{role: 'user' as const, content: first}, {role: 'assistant' as const, content: last}, {role: 'user' as const, content: `That answer is invalid: ${err}. Fix exactly these problems, keep the beats that are fine, and answer the full plan again as valid JSON with all ${beats.length} beats.`}] : [{role: 'user' as const, content: first}];
+    const txt = last = await ask({system, json: true, model: STAGE_MODELS.draft, ...(env ? {env} : {}), messages});
     try {
       const plan = repairPlan(Plan.parse(extractJson(txt)), beats);
       best = {plan, spec: compilePlan(plan, beats, MATERIALS, {cutSec: o.cutSec})};

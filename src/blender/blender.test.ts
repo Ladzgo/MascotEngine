@@ -519,11 +519,12 @@ test('blender: every PROPS model is in the asset catalog', async () => {
 
 test('blender: planSpec retries once with the validation error, then compiles', async () => {
   const prompts: string[] = [];
-  const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages[0].content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({world: 'studio', sets: [{id: 'desk', stage: 'studio'}], props: [{id: 'phone', kind: 'device', set: 'desk'}], beats: ['close', 'wide', 'macro'].map((shot, k) => ({i: k + 1, focus: 'phone', shot, action: 'appear'}))}); };
+  const chat = async (o: {messages: {content: string}[]}) => { prompts.push(o.messages.at(-1)!.content); return prompts.length === 1 ? '{"props": []}' : JSON.stringify({world: 'studio', sets: [{id: 'desk', stage: 'studio'}], props: [{id: 'phone', kind: 'device', set: 'desk'}], beats: ['close', 'wide', 'macro'].map((shot, k) => ({i: k + 1, focus: 'phone', shot, action: 'appear'}))}); };
   const {spec} = await planSpec(beats, {chat, assets: ['man'], cutSec: 0});
   assert.deepEqual(spec.beats.map(b => b.move), ['glide', 'cut', 'cut']); // cutSec 0: one continuous camera, but a line opening on "appear" cuts on it (A4.17)
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /invalid/);
+  assert.match(prompts[0], /exactly 3 beats/);
   assert.ok(spec.objects.some(o => o.part === 'stage' && o.preset === 'studio'));
   assert.equal(spec.beats.length, 3);
   await assert.rejects(planSpec(beats, {chat: async () => 'nope'}), /3D plan failed/);

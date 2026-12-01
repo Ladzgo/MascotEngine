@@ -246,7 +246,8 @@ async function runJob(job: Job, engine: string) {
       child.on('close', code => {
         if (job.status === 'cancelled') return ok();
         if (code !== 0 && stage !== 'check') { job.status = 'error'; // check: exit 1 = issues found, a result (the verdicts are in the files), not a crash
- const last = job.log.filter(l => !l.startsWith('render ')).slice(-1)[0] ?? `exit ${code}`; job.error = `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendlyError(job.log.slice(-12).join('\n')) !== job.log.slice(-12).join('\n') ? friendlyError(job.log.slice(-12).join('\n')) : last}`; }
+ const lines = job.log.filter(l => !l.startsWith('render ')); // a thrown Error ends in a stack + "Node.js vX": show the Error line, not the version
+ const last = lines.filter(l => /^\w*Error: /.test(l)).slice(-1)[0]?.replace(/^\w*Error: /, '') ?? lines.filter(l => !/^Node\.js v|^\s+at |^\s*\^\s*$/.test(l)).slice(-1)[0] ?? `exit ${code}`; job.error = `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendlyError(job.log.slice(-12).join('\n')) !== job.log.slice(-12).join('\n') ? friendlyError(job.log.slice(-12).join('\n')) : last}`; }
         else job.done.push(stage);
         if (job.status === 'error') logLine(ROOT, 'job-failed', `${job.episode} ${stage}: ${job.error}`);
         ok();
