@@ -491,6 +491,17 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
 }
 
 const r = (x: number) => Math.round(x * 1000) / 1000;
+/** the segment o + t d (0 <= t <= tMax) passes through the box (slab test; starting inside counts) */
+export function rayHitsBox(o: readonly number[], d: readonly number[], [lo, hi]: [V3, V3], tMax = 1): boolean {
+  let t0 = 0, t1 = tMax;
+  for (let j = 0; j < 3; j++) {
+    if (Math.abs(d[j]) < 1e-9) { if (o[j] < lo[j] || o[j] > hi[j]) return false; continue; }
+    const a = (lo[j] - o[j]) / d[j], b = (hi[j] - o[j]) / d[j];
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+    if (t0 > t1) return false;
+  }
+  return true;
+}
 /** build.py balance_ends: (x, z) of the beam ends of a balance of height L tilted `tilt` degrees (+ = the -X pan sinks) */
 const BALANCE_TILT = 12;
 export const balanceEnds = (L: number, tilt: number): [number, number][] => { const h = L * 0.42, a = tilt * Math.PI / 180; return [[-h * Math.cos(a), L * 0.95 - h * Math.sin(a)], [h * Math.cos(a), L * 0.95 + h * Math.sin(a)]]; };
@@ -525,7 +536,7 @@ export const LIGHTS = [
 
 /** Plan + beat timing -> a validated build.py spec without framing repeats. */
 export function compilePlan(plan: Plan, beats: {start: number; end: number; text: string; see?: string}[], materials: readonly string[], o: {cutSec?: number} = {}): Spec {
-  const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k);
+  const props = plan.props.filter((p, k) => plan.props.findIndex(q => q.id === p.id) === k).map(p => ({...p})); // copies: compile rewrites place / kind
   let sets = plan.sets.filter((s, k) => plan.sets.findIndex(q => q.id === s.id) === k);
   for (const p of props) if (!sets.some(s => s.id === p.set)) p.set = sets[0].id;
   const world = plan.world;
@@ -538,6 +549,14 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   for (const p of props) if (p.kind === 'manhole' && !p.place) { // a cover sits in the hole of its shape
     const sh = props.find(q => q.kind === 'shaft' && q.set === p.set && (q.shape ?? 'round') === (p.shape ?? 'round') && !props.some(c => c.kind === 'manhole' && c.place === `on:${q.id}`));
     if (sh) p.place = `on:${sh.id}`;
+  }
+  // things "on:" a base too small to hold them side by side stand beside it in the row (s3-parfume: a clock and a beaker on one bottle
+  // overlapped, the beaker's glass swallowed the clock and its macro was a grey blur); the smallest stay on top, the first one always does
+  for (const b of props) if (!['balance', 'shaft'].includes(b.kind)) {
+    let used = 0;
+    for (const p of props.filter(q => q.place === `on:${b.id}`).sort((x, y) => PROPS[x.kind].w - PROPS[y.kind].w)) {
+      if (used && used + PROPS[p.kind].w > PROPS[b.kind].w * 0.95) delete p.place; else used += PROPS[p.kind].w;
+    }
   }
   const byId = new Map(props.map(p => [p.id, p]));
   const P = (pid: string) => PROPS[byId.get(pid)!.kind];
@@ -1042,6 +1061,18 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     t.hidden = obj(t.parent!)!.hidden;
     for (const b of out) for (const a of [...b.actions ?? []]) if (a.id === t.parent && ['show', 'hide'].includes(a.do)) b.actions!.push({...a, id: t.id});
   }
+  // world boxes of the props that can stand between the camera and focus fid (shrunk 10 %; huge / thin ones are bad box proxies: skipped)
+  const propBoxes = (fid: string) => {
+    const f = byId.get(fid)!, chain = new Set([fid]); // what stands on the focus (and on that), then what the focus stands on / in
+    for (let n = 0; n !== chain.size; ) { n = chain.size; for (const p of props) if ([...chain].some(c => p.place?.endsWith(`:${c}`))) chain.add(p.id); }
+    for (let p: typeof f | undefined = f; p?.place; ) { const b: string | undefined = p.place.match(/^(?:on|in|under):(.+)$/)?.[1]; p = b ? byId.get(b) : undefined; if (!p || chain.has(p.id)) break; chain.add(p.id); }
+    if (f.place?.startsWith('in:')) for (const p of props) if (p.place === f.place) chain.add(p.id); // one hole, one thing: they take turns
+    return props.filter(p => p.set === f.set && !chain.has(p.id) && !obj(p.id)?.hidden && Math.max(PROPS[p.kind].w, PROPS[p.kind].h) <= 3.5 && !['arrow', 'smoke', 'sign', 'crowd'].includes(p.kind)).map(p => {
+      const g = grow[p.id] ?? 1, {w, h} = PROPS[p.kind], [x, y, z] = pos[p.id], dy = THIN.has(p.kind) ? 0.15 : w * g / 2, z0 = p.kind === 'gauge' ? z + 1 - w / 2 : z;
+      const box: [V3, V3] = [[x - w * g * 0.45, y - dy * 0.9, z0 + h * g * 0.05], [x + w * g * 0.45, y + dy * 0.9, z0 + h * g * 0.95]];
+      return {id: p.id, box};
+    });
+  };
   // occlusion: on a long lens (close / macro / section) no tool + glove, hero or worker sits on the camera ray to the focus; the camera swings
   // round the focus (a section keeps its square-on yaw and looks down instead) until the ray is clear
   out.forEach((b, k) => {
@@ -1054,20 +1085,25 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
     const bodies = [...actors.values()].map(a => obj(a)!.loc!).concat(plan.beats.find(q => q.i === k + 1)?.focus === 'hero' ? [] : (heroPts[k] ?? []).filter((_, j) => j % 2 === 0));
     for (const f of bodies) for (const dz of [0.5, 1, 1.5]) balls.push({c: [f[0], f[1], f[2] + dz], r: 0.35});
-    if (!balls.length) return;
+    // other props of the set (not the focus, what it stands on / in, or what stands on it): a glass beaker around a clock made a grey frame
+    const boxes = fid && byId.has(fid) && sh.preset !== 'section' ? propBoxes(fid) : []; // a cutaway removes what stands in front
+    if (!balls.length && !boxes.length) return;
     const [a, c] = b.focus, fc = [0, 1, 2].map(j => (a[j] + c[j]) / 2);
-    const blocked = () => [0, 1].some(u => {
+    const hit = (u: number) => {
       const cam = cameraPose(sh, u).loc, d = fc.map((v, j) => v - cam[j]), L2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
       return balls.some(o => {
         const t = Math.max(0, Math.min(1, ((o.c[0] - cam[0]) * d[0] + (o.c[1] - cam[1]) * d[1] + (o.c[2] - cam[2]) * d[2]) / L2));
         return t < 0.85 && Math.hypot(...o.c.map((v, j) => v - cam[j] - t * d[j])) < o.r; // the last 15 %: what touches the focus is part of the picture
-      });
-    });
+      }) ? 'a hand, worker or the hero' : boxes.find(o => rayHitsBox(cam, d, o.box, 0.85))?.id;
+    };
+    const blocked = () => hit(0) ?? hit(1);
     if (!blocked()) return;
     const yaw0 = sh.yaw ?? 0, pitch0 = sh.pitch ?? 10;
     const tries = sh.preset === 'section' ? [0, 25, 45].map(p => [0, p]) : [0, 30, 50].flatMap(p => [40, -40, 80, -80, 130, -130, 180].map(y => [y, p]));
     for (const [dy, dp] of tries) { sh.yaw = r(yaw0 + dy); sh.pitch = r(Math.max(pitch0, pitch0 + dp)); if (!blocked() && !focusErrors(b).length) return; }
-    sh.yaw = yaw0; sh.pitch = pitch0; // nothing clear: keep the planned view
+    sh.yaw = yaw0; sh.pitch = pitch0; // nothing clear: the frame would show the blocker, not the line's subject - an error the planner fixes
+    const by = blocked();
+    if (by && by !== 'a hand, worker or the hero') throw new Error(`line ${k + 1}: ${fid} is hidden inside / behind ${by} from every camera angle: place them apart (another base or the row)`);
   });
   // the opening line flies in: an establishing move from 3.5x out and higher into its shot over the first 45 % (old hand-made bl-rivet /
   // bl-window both opened on one); a wide opener is the establishing shot already

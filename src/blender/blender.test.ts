@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusErrors, framingRepeats, project, screenCover} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
+import {compilePlan, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, rayHitsBox, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
@@ -419,6 +419,21 @@ test('blender: occlusion - a tool + glove only in its lines, one thing per hole,
       const c = [who[0], who[1], who[2] + dz], t = Math.max(0, Math.min(1, c.reduce((acc, v, j) => acc + (v - cam[j]) * d[j], 0) / d.reduce((acc, v) => acc + v * v, 0)));
       assert.ok(t >= 0.85 || Math.hypot(...c.map((v, j) => v - cam[j] - t * d[j])) >= 0.35, `worker on the camera ray: ${JSON.stringify(sh)}`);
     }
+  }
+});
+
+test('blender: no empty frames - things that cannot share a base stand apart, and no other prop sits on the ray to a close-up focus', () => {
+  assert.ok(rayHitsBox([0, -5, 0.5], [0, 10, 0], [[-0.1, -0.1, 0], [0.1, 0.1, 1]], 0.85) && !rayHitsBox([1, -5, 0.5], [0, 10, 0], [[-0.1, -0.1, 0], [0.1, 0.1, 1]]));
+  // s3-parfume: a clock and a beaker both "on:" one bottle overlapped; the clock macro looked through the beaker glass = a grey frame
+  const plan = Plan.parse({world: 'studio', sets: [{id: 's', stage: 'studio'}], props: [{id: 'bottle', kind: 'cylinder', set: 's', material: 'glass'},
+    {id: 'clock', kind: 'pocket_watch', set: 's', place: 'on:bottle'}, {id: 'beaker', kind: 'cylinder', set: 's', place: 'on:bottle', material: 'glass'}, {id: 'nut', kind: 'nut', set: 's'}],
+  beats: [{i: 1, focus: 'bottle', shot: 'wide', action: 'none'}, {i: 2, focus: 'clock', shot: 'macro', action: 'spin'}, {i: 3, focus: 'beaker', shot: 'close', action: 'none'}]});
+  const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS), o = (id: string) => s.objects.find(x => x.id === id)!;
+  assert.ok(Math.abs(o('clock').loc![0] - o('beaker').loc![0]) > 0.3, 'the beaker stands beside the bottle, not over the clock');
+  const f = s.beats[1].focus!, fc = [0, 1, 2].map(j => (f[0][j] + f[1][j]) / 2);
+  for (const u of [0, 1]) {
+    const cam = cameraPose(s.beats[1].shot, u).loc, d = fc.map((v, j) => v - cam[j]), b = o('beaker');
+    assert.ok(!rayHitsBox(cam, d, [[b.loc![0] - 0.15, -0.15, b.loc![2]], [b.loc![0] + 0.15, 0.15, b.loc![2] + 0.5]], 0.85), 'the macro sees the clock, not the beaker');
   }
 });
 
