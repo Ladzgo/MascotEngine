@@ -282,7 +282,12 @@ function runChild(job: Job, stage: Stage, args: string[], env: Record<string, st
       job.child = child;
       // a PC render is one blocking ssh call with no output: progress = the PC's frame count (render box poll) / the clip's frames
       let remoteJob = '', totalFrames = 0;
-      const poll = stage === 'blender' ? setInterval(() => { if (remoteJob && totalFrames) void renderBoxStatus().then(s => { if (s.job === remoteJob && s.frames) { job.progress = Math.min(0.99, s.frames / totalFrames); emit(job); } }); }, 5000) : undefined;
+      // a local render (PC off) writes build/blender-*.mp4.frames/*.jpg here: count them (the chip sat at 0 % for a 30 min Mac render)
+      const localFrames = () => { const d = `${EPISODES}${job.episode}/build/`; try { return Math.max(0, ...fs.readdirSync(d).filter(f => /^blender-.*\.frames$/.test(f)).map(f => fs.readdirSync(d + f).filter(x => x.endsWith('.jpg')).length)); } catch { return 0; } };
+      const poll = stage === 'blender' ? setInterval(() => {
+        if (remoteJob && totalFrames) void renderBoxStatus().then(s => { if (s.job === remoteJob && s.frames) { job.progress = Math.min(0.99, s.frames / totalFrames); emit(job); } });
+        else if (totalFrames) { const n = localFrames(); if (n) { job.progress = Math.min(0.99, n / totalFrames); emit(job); } }
+      }, 5000) : undefined;
       const onData = (buf: Buffer) => {
         for (const line of buf.toString().split('\n').filter(Boolean)) {
           job.log.push(line);
