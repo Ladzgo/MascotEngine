@@ -30,6 +30,18 @@ export const slug = (q: string) => words(q).join('_').slice(0, 24) || 'model';
 /** how well a candidate's words cover the query (0..1): every query word that some candidate word starts with (stems) */
 export const cover = (q: string, cand: string[]) => { const qs = words(q).map(stem), cs = cand.flatMap(words).map(stem); return qs.length ? qs.filter(w => cs.some(c => c === w || c.startsWith(w))).length / qs.length : 0; };
 
+/** typical standing height (m) of common objects: Objaverse models have arbitrary scale. Whole phrase first, then the words from the last
+ *  (the head noun: "glass jar" -> jar); unknown = 0.3 */
+const HEIGHTS: Record<string, number> = {
+  'perfume bottle': 0.12, perfume: 0.12, bottle: 0.25, 'wine bottle': 0.3, 'water bottle': 0.22, jar: 0.15, dropper: 0.09, pipette: 0.09, vial: 0.07, flask: 0.2, beaker: 0.14,
+  cup: 0.1, mug: 0.1, glass: 0.12, can: 0.12, bowl: 0.08, plate: 0.03, pan: 0.08, pot: 0.2, kettle: 0.25, teapot: 0.18, knife: 0.03, spoon: 0.02, fork: 0.02,
+  apple: 0.08, orange: 0.08, banana: 0.04, lemon: 0.09, egg: 0.06, bread: 0.12, cake: 0.12, pizza: 0.03, burger: 0.1, candle: 0.2, soap: 0.04, lipstick: 0.08,
+  phone: 0.15, smartphone: 0.15, laptop: 0.25, keyboard: 0.03, mouse: 0.04, camera: 0.1, headphones: 0.2, watch: 0.01, clock: 0.3, book: 0.24, pen: 0.14, pencil: 0.18,
+  lamp: 0.5, plant: 0.5, vase: 0.3, flower: 0.4, chair: 0.9, table: 0.75, desk: 0.75, bed: 0.6, sofa: 0.85, door: 2.1, window: 1.2, shelf: 1.8, fridge: 1.8,
+  hand: 0.19, skull: 0.2, shoe: 0.12, hat: 0.15, bag: 0.35, backpack: 0.45, ball: 0.22, guitar: 1.0, drum: 0.5, toy: 0.2, robot: 0.5,
+  dog: 0.6, cat: 0.3, bird: 0.15, fish: 0.08, person: 1.75, car: 1.5, bicycle: 1.0, motorcycle: 1.1, boat: 1.6, tire: 0.65, barrel: 0.9, box: 0.4, crate: 0.5,
+};
+export const guessHeight = (q: string): number => HEIGHTS[words(q).join(' ')] ?? words(q).map(stem).reverse().map(w => HEIGHTS[w]).find(h => h !== undefined) ?? 0.3;
 /** the catalog entry that already is this object (name or tag), if any */
 export const inCatalog = (q: string, cat: Asset[] = catalog()) => cat.find(a => a.kind === 'model' && (a.name === slug(q) || cover(q, [a.name.replace(/_/g, ' '), ...a.tags]) === 1));
 
@@ -120,7 +132,7 @@ export async function ensureModel(q: string, o: {height?: number; world?: string
   }
   if (!found) { log(`no free model for "${q}"`); return undefined; }
   const name = o.name ?? found.name, dir = path.join(ASSET_CACHE, name);
-  let height = o.height ?? 0.3;
+  let height = o.height ?? guessHeight(q);
   if (found.source === 'polyhaven') { // Poly Haven: the 1k glTF at its real size
     for (const [url, rel] of await assetFiles({...found, name, kind: 'model'} as Asset, f)) await download(url, path.join(dir, rel), f);
     const info = await json(`https://api.polyhaven.com/info/${found.id}`, f) as {dimensions?: number[]};

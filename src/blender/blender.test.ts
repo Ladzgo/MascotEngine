@@ -452,6 +452,16 @@ test('blender: regression 12-01 vs the hand-made bl-window - hangar skin panels 
   assert.ok(width(0) < PROPS.panel.w * 0.6 && width(1) < PROPS.panel.w * 0.35, 'framed on the hole, not the whole panel');
 });
 
+test('blender: set dressing - kit models behind the planned props, inside the set, overlapping nothing; none in the studio or a comedy plan', () => {
+  const mk = (world: string, stage: string) => compilePlan(Plan.parse({world, sets: [{id: 's', stage}], props: [{id: 'jar1', kind: world === 'lab' ? 'beaker' : 'box', set: 's'}, {id: 'b2', kind: world === 'lab' ? 'perfume' : 'box', set: 's'}],
+    beats: [{i: 1, focus: 'jar1', shot: 'medium', action: 'spin'}, {i: 2, focus: 'b2', shot: 'close', action: 'spin'}]}), [0, 1].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS);
+  const s = mk('lab', 'lab'), dress = s.objects.filter(o => o.id.startsWith('dress_')), props = s.objects.filter(o => ['jar1', 'b2'].includes(o.id));
+  assert.ok(dress.length >= 2, 'the counter is dressed');
+  for (const d of dress) assert.ok(props.every(p => d.loc![1] > p.loc![1]), `${d.id} stands behind the props`);
+  for (const [i, a] of dress.entries()) for (const b of dress.slice(i + 1)) assert.ok(Math.hypot(a.loc![0] - b.loc![0], a.loc![1] - b.loc![1]) > 0.05, `${a.id} / ${b.id} overlap`);
+  assert.equal(mk('studio', 'studio').objects.filter(o => o.id.startsWith('dress_')).length, 0);
+});
+
 test('blender: world lab - perfume / chemistry topics get the lab counter with glass parts and CC0 lab models, not primitives on a void', () => {
   assert.equal(worldFor([{text: 'How is perfume made?'}, {text: 'A few drops of essential oil.'}])?.world, 'lab');
   const plan = Plan.parse({world: 'lab', sets: [{id: 'b', stage: 'lab'}], props: [{id: 'bottle', kind: 'perfume', set: 'b'}, {id: 'oil', kind: 'dropper', set: 'b', color: [1, 0.5, 0.1]}, {id: 'set', kind: 'chemistry_set', set: 'b'}],

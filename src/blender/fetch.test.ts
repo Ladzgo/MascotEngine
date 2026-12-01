@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {appendCatalog, cover, ensureModel, inCatalog, rankModels, slug} from './fetch.js';
+import {appendCatalog, cover, ensureModel, guessHeight, inCatalog, rankModels, slug} from './fetch.js';
 import {modelCredits} from './index.js';
 import {PROPS, WORLDS, Plan} from './plan.js';
 import type {Asset} from './assets.js';
 
 test('fetch: query matching, licence filter and ranking (free licences only, name match before likes, no packs)', () => {
   assert.equal(slug('Perfume bottle!'), 'perfume_bottle');
+  assert.deepEqual(['perfume bottle', 'glass jar', 'old leather shoes', 'flux capacitor'].map(guessHeight), [0.12, 0.15, 0.12, 0.3]);
   assert.equal(cover('perfume bottle', ['05 Parfum', 'perfume', 'bottles']), 1);
   assert.equal(cover('glass dropper', ['bottle']), 0);
   const m = (uid: string, name: string, lic: string, likes: number, faces = 5000) => ({uid, name, license: {slug: lic}, faceCount: faces, likeCount: likes});

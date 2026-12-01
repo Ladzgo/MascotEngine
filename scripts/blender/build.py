@@ -189,7 +189,20 @@ def make_material(kind, color=None):
     elif kind == 'dirt': m, nt, b = principled(kind, c or (0.35, 0.27, 0.2), 0.0, 0.95); noise_mix(nt, b, (0.25, 0.19, 0.14), c or (0.45, 0.36, 0.27), 1.5, 6, None, 0.3)
     elif kind == 'wood': m, nt, b = principled(kind, c or (0.45, 0.28, 0.14), 0.0, 0.55); noise_mix(nt, b, (0.36, 0.2, 0.09), c or (0.6, 0.4, 0.22), 8, 10, (0.45, 0.65), 0.05)
     elif kind == 'grass': m, nt, b = principled(kind, c or (0.12, 0.24, 0.05), 0.0, 0.95); noise_mix(nt, b, (0.09, 0.16, 0.04), c or (0.24, 0.3, 0.1), 0.6, 8, None, 0.6)
-    elif kind == 'glass': m, nt, b = principled(kind, c or (0.9, 0.95, 1.0), 0.0, 0.02, Transmission_Weight=1.0, IOR=1.45)
+    elif kind == 'glass':  # see-through glass that reads in EEVEE, preview too (Transmission rendered as opaque white there): tinted
+        # transparency mixed with sharp fresnel reflections; `color` tints it (a liquid inside a bottle)
+        m, nt, b = principled(kind, c or (0.9, 0.95, 1.0), 0.0, 0.02, Transmission_Weight=1.0, IOR=1.45); N = nt.nodes.new; L = nt.links.new
+        tr = N('ShaderNodeBsdfTransparent'); tr.inputs['Color'].default_value = (*([v * v for v in c] if c else (0.93, 0.96, 1.0)), 1)  # tinted = denser (a liquid read as clear)
+        gl = N('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = 0.03; lw = N('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.3
+        body = tr.outputs['BSDF']
+        if c:  # a tinted liquid: half its own colour, so it reads as coloured, not as clear glass
+            b.inputs['Transmission Weight'].default_value = 0.0; lq = N('ShaderNodeMixShader'); lq.inputs['Fac'].default_value = 0.55
+            L(tr.outputs['BSDF'], lq.inputs[1]); L(b.outputs['BSDF'], lq.inputs[2]); body = lq.outputs['Shader']
+        mx = N('ShaderNodeMixShader'); L(lw.outputs['Fresnel'], mx.inputs['Fac']); L(body, mx.inputs[1]); L(gl.outputs['BSDF'], mx.inputs[2])
+        L(mx.outputs['Shader'], nt.nodes['Material Output'].inputs['Surface'])
+        for k_, v_ in (('surface_render_method', 'BLENDED'), ('use_transparent_shadow', True), ('show_transparent_back', True)):  # False = only the front shell: the liquid inside vanished
+            try: setattr(m, k_, v_)
+            except Exception: pass
     elif kind == 'dark_glass': m, nt, b = principled(kind, c or (0.02, 0.04, 0.06), 0.0, 0.04)
     elif kind == 'water': m, nt, b = principled(kind, c or (0.02, 0.1, 0.16), 0.0, 0.04)
     elif kind == 'hot': m, nt, b = principled(kind, (0.2, 0.08, 0.03), 0.0, 0.4, Emission_Color=(*(c or (1.0, 0.32, 0.04)), 1), Emission_Strength=25.0)

@@ -49,7 +49,7 @@ export const PROPS = {
   multimeter: {w: 0.22, h: 0.28, mat: 'dark_metal', asset: 'multimeter'}, circuit_board: {w: 0.4, h: 0.08, mat: 'dark_metal', asset: 'circuit_board'},
   bulb: {w: 0.06, h: 0.1, mat: 'chrome', asset: 'bulb'}, pocket_watch: {w: 0.06, h: 0.076, mat: 'brass', asset: 'pocket_watch'},
   // world lab (perfume, chemistry, cosmetics): procedural glass parts (build.py; color = the liquid) and CC0 Poly Haven models
-  perfume: {w: 0.09, h: 0.15, mat: 'glass'}, beaker: {w: 0.1, h: 0.14, mat: 'glass'}, dropper: {w: 0.03, h: 0.13, mat: 'glass'},
+  perfume: {w: 0.09, h: 0.15, mat: 'glass'}, beaker: {w: 0.1, h: 0.14, mat: 'glass'}, dropper: {w: 0.02, h: 0.09, mat: 'glass'} /* a 9 cm pipette: at 13 cm it out-sized the bottle */,
   chemistry_set: {w: 1.08, h: 0.43, mat: 'glass', asset: 'chemistry_set'}, bunsen_burner: {w: 0.14, h: 0.17, mat: 'brass', asset: 'bunsen_burner'},
   microscope: {w: 0.5, h: 0.46, mat: 'dark_metal', asset: 'microscope'}, magnifier: {w: 0.13, h: 0.27, mat: 'brass', asset: 'magnifier'},
   lemon: {w: 0.07, h: 0.095, mat: 'wood', asset: 'lemon'}, vase: {w: 0.21, h: 0.4, mat: 'terracotta', asset: 'vase'}, bust: {w: 0.3, h: 0.51, mat: 'stone', asset: 'bust'},
@@ -562,6 +562,16 @@ const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number
 /** wide shot: how far the focus sits below the frame centre (fraction of the half height; 1/3 = the lower third line). Lower where the set
  *  above the props is short (workshop pegboard, hangar trusses: at 1/3 the top filled with sky / roof beams), 0 on the horizonless studio. */
 export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0, lab: 0.2};
+/** set dressing per world (compilePlan): CC0 kit models that fill the space behind the planned props (studio stays a clean product shot) */
+export const DRESS: Partial<Record<World, PropKind[]>> = {
+  hangar: ['tool_cart', 'gas_tank', 'ladder', 'welder', 'hand_truck'], workshop: ['vice', 'oil_can', 'hand_plane', 'saw', 'hand_drill', 'crate'],
+  street: ['hydrant', 'barrier', 'utility_box', 'trash_bag', 'tyre', 'lamp_post'], bunker: ['crate', 'ammo_box', 'generator', 'jerrycan', 'gas_tank'],
+  mountain: ['boulder', 'log', 'stump', 'rocks'], medieval_kitchen: ['cask', 'basket', 'jug', 'candle', 'pot', 'bowl', 'stool', 'ceramic_pot'],
+  lab: ['chemistry_set', 'microscope', 'vase', 'bunsen_burner', 'books', 'lemon'],
+};
+/** how far behind the set centre the dressing may stand, in stage depths d (build.py stage_mesh: pegboard 0.7 d, tiled wall 0.75 d, hangar
+ *  wall 1.6 d, kitchen wall >= 0.55 d, cave arch) */
+const DRESS_BACK: Partial<Record<string, number>> = {workshop: 0.6, lab: 0.65, hangar: 1.4, kitchen: 0.5, cave: 0.35, street: 0.5, mountain: 2};
 /** hero-object framing (user, 2026-12-01): the focus fills at least this share of the frame HEIGHT on these shots */
 export const HERO_FILL: Partial<Record<Shot, number>> = {medium: 0.35, dutch: 0.35, wide: 0.2, overhead: 0.3}; // dutch = a tilted medium; overhead: the comedy bus was a dot
 /** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
@@ -746,6 +756,27 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       case 'book': objects.push({...base, part: 'book', material: 'leather', size: [w, r(w * 0.7)]}); break;
       case 'fire': objects.push({...base, part: 'fire', material: undefined, radius: r(w / 2)}, {id: `${p.id}_light`, part: 'light', kind: 'point', energy: 400, color: [1, 0.5, 0.18], loc: at(h)}); break;
       default: if ('asset' in PROPS[p.kind]) objects.push({...base, part: 'asset', asset: (PROPS[p.kind] as {asset: string}).asset, height: h, material: undefined, ...(p.turn ? {rot: [0, 0, p.turn]} : {})});
+    }
+  }
+  // ---- set dressing: up to two kit models behind every prop standing in the row (mid layer close behind, back layer further and to the
+  // side), never overlapping a prop or each other, inside the set's back wall - a compiled frame was a lone object on a bare floor where the
+  // hand-made bl-window / bl-rivet had a full bench / hangar behind it. Behind = +Y, away from every camera (the cameras look towards +Y).
+  const dressKinds = world && !plan.hero ? DRESS[world] ?? [] : []; // the comedy chain plays on its own props
+  const taken: [number, number, number, number][] = props.filter(p => pos[p.id]).map(p => { const {w} = PROPS[p.kind], g = grow[p.id] ?? 1, [x, y] = pos[p.id], dy = THIN.has(p.kind) ? 0.15 : w * g / 2; return [x - w * g / 2, x + w * g / 2, y - dy, y + dy]; });
+  for (const s of dressKinds.length ? sets : []) {
+    const d = stageW[s.id] * 0.7, back = setY[s.id] + (DRESS_BACK[s.stage] ?? 1) * d;
+    for (const p of props.filter(q => q.set === s.id && !q.place && pos[q.id] && !['arrow', 'smoke', 'sign', 'card', 'splash', 'crowd'].includes(q.kind))) {
+      const hsh = [...p.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7), {w: pw} = PROPS[p.kind], [px, py] = pos[p.id];
+      const kinds = dressKinds.filter(k => !props.some(q => q.kind === k)), dpy = THIN.has(p.kind) ? 0.15 : pw / 2;
+      let placed = 0;
+      for (let j = 0; j < kinds.length && placed < 2; j++) {
+        const k = kinds[(hsh + j) % kinds.length], {w, h} = PROPS[k], side = (hsh + placed) % 2 ? 1 : -1;
+        const x = px + side * (placed ? pw * 0.3 + w * 0.6 : pw * 0.15), y = py + dpy + w * (placed ? 1.4 : 0.6) + 0.05;
+        const b: [number, number, number, number] = [x - w * 0.55, x + w * 0.55, y - w * 0.55, y + w * 0.55];
+        if (b[3] > back || taken.some(t => b[0] < t[1] && b[1] > t[0] && b[2] < t[3] && b[3] > t[2])) continue;
+        taken.push(b); placed++;
+        objects.push({id: `dress_${p.id}_${k}`, part: 'asset', asset: (PROPS[k] as {asset: string}).asset, height: h, loc: [r(x), r(y), 0], rot: [0, 0, (hsh + j * 47) % 360 - 180]});
+      }
     }
   }
   const obj = (oid: string) => objects.find(x => x.id === oid);
@@ -986,7 +1017,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
+      shot === 'wide' ? (heroFocus ? 2.5 : world === 'lab' ? Math.min(stageW[fp.set] * 0.45, Math.max(w, h, 0.12) * 3) /* a tabletop: the focus and its neighbours, not the whole 3 m counter (10 cm bottles were dots) */
+        : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     // kitchen = a closed room (build.py kitchen_dims: half width max(5, 1.2 W), open front at y = -8): the camera stays inside its walls
     const half = Math.max(5, stageW[fp.set] * 1.2) - 0.6, ya = Math.abs(f.yaw) * Math.PI / 180, pc = Math.cos(f.pitch * Math.PI / 180);
