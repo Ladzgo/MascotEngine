@@ -15,6 +15,7 @@ episodes/*/audio
 episodes/*/history
 batch-report.json
 data/retention.json
+data/yt-token.json
 scripts/qa/golden/FAIL-*
 out-golden-*
 data/jobs.json

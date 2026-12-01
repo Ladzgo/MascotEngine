@@ -38,7 +38,19 @@ export const hms = (s: string | undefined): number | undefined => {
   return p.length > 1 && p.every(Number.isFinite) ? p.reduce((a, b) => a * 60 + b, 0) : num(s);
 };
 
-export type Parsed = {kind: 'table'; videos: Omit<VideoStats, 'importedAt'>[]} | {kind: 'curve'; curve: number[]};
+/** Points (x = % position or absolute seconds, y = retention) -> 101-point curve, nearest point per 1 %. */
+export function toCurve(pts: {x: number; y: number}[]): number[] {
+  const maxX = Math.max(...pts.map(p => p.x)), scale = maxX <= 100 ? 1 : 100 / maxX; // % positions or absolute seconds
+  const curve = Array.from({length: 101}, (_, k) => {
+    const x = k / scale; let best = pts[0];
+    for (const p of pts) if (Math.abs(p.x - x) < Math.abs(best.x - x)) best = p;
+    return best.y;
+  });
+  // some exports give 0..1 instead of percent
+  return Math.max(...curve) <= 1.5 ? curve.map(v => v * 100) : curve;
+}
+
+export type Parsed ={kind: 'table'; videos: Omit<VideoStats, 'importedAt'>[]} | {kind: 'curve'; curve: number[]};
 
 /** Detects YouTube Studio's per-video "Table data" export or an "Audience retention" curve export. */
 export function parseStudioCsv(text: string): Parsed {
@@ -49,14 +61,7 @@ export function parseStudioCsv(text: string): Parsed {
   if (pos >= 0 && ret >= 0) {
     const pts = rows.slice(1).map(r => ({x: num(r[pos]), y: num(r[ret])})).filter((p): p is {x: number; y: number} => p.x !== undefined && p.y !== undefined);
     if (pts.length < 5) throw new Error('Retention CSV has too few rows.');
-    const maxX = Math.max(...pts.map(p => p.x)), scale = maxX <= 100 ? 1 : 100 / maxX; // % positions or absolute seconds
-    const curve = Array.from({length: 101}, (_, k) => {
-      const x = k / scale; let best = pts[0];
-      for (const p of pts) if (Math.abs(p.x - x) < Math.abs(best.x - x)) best = p;
-      return best.y;
-    });
-    // some exports give 0..1 instead of percent
-    return {kind: 'curve', curve: Math.max(...curve) <= 1.5 ? curve.map(v => v * 100) : curve};
+    return {kind: 'curve', curve: toCurve(pts)};
   }
   const t = [/^video title$/, /^videó címe$/, /^title$/, /^content$/, /^tartalom$/].map(n => col(head, n)).find(i => i >= 0) ?? -1, // title beats the video-id 'Content' column
      v = col(head, /^views$/, /^megtekintések$/), pct = col(head, /average percentage viewed/, /átlagos megtekintett százalék/), dur = col(head, /average view duration/, /átlagos megtekintési időtartam/), ctr = col(head, /click-through rate/, /átkattintási arány/);
