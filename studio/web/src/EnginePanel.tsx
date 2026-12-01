@@ -19,8 +19,9 @@ export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMa
     call<{beats: Card[]} | null>(`/api/episodes/${id}/storyboard`).then(r => { setBoard(r?.beats ?? null); setV(Date.now()); }).catch(() => setBoard(null));
   }, [id]);
   useEffect(() => { load(); }, [load, busy]); // busy flips when a run ends: refresh the gates
-  const review = async (beat: number | 'all', approved: boolean) => {
-    const note = approved ? '' : prompt('What is wrong with this beat?') ?? '';
+  const [rej, setRej] = useState<{beat: number; note: string} | null>(null);
+  const review = async (beat: number | 'all', approved: boolean, note = '') => {
+    setRej(null);
     if (!approved && !note.trim()) return;
     try { const b = await call<{beats: Card[]}>(`/api/episodes/${id}/storyboard`, {method: 'POST', body: JSON.stringify({beat, approved, note})}); setBoard(b.beats); setErr(null); load(); } catch (e) { setErr((e as Error).message); }
   };
@@ -67,9 +68,13 @@ export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMa
                 <figcaption>
                   <span>#{c.beat}</span>
                   <button type="button" aria-label={`Approve beat ${c.beat}`} aria-pressed={c.approved === true} onClick={() => void review(c.beat, true)}>✓</button>
-                  <button type="button" aria-label={`Reject beat ${c.beat}`} aria-pressed={c.approved === false} onClick={() => void review(c.beat, false)}>✕</button>
+                  <button type="button" aria-label={`Reject beat ${c.beat}`} aria-pressed={c.approved === false} onClick={() => setRej({beat: c.beat, note: c.note})}>✕</button>
                 </figcaption>
-                {c.note && <small>{c.note}</small>}
+                {rej?.beat === c.beat ? (
+                  <form className="eng-rej" onSubmit={e => { e.preventDefault(); if (rej.note.trim()) void review(c.beat, false, rej.note); }}>
+                    <input autoFocus value={rej.note} maxLength={500} placeholder="What is wrong?" aria-label={`What is wrong with beat ${c.beat}`} onChange={e => setRej({beat: c.beat, note: e.target.value})} onKeyDown={e => { if (e.key === 'Escape') setRej(null); }} />
+                  </form>
+                ) : c.note && <small>{c.note}</small>}
               </figure>
             ))}
           </div>

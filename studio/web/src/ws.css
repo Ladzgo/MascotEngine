@@ -200,3 +200,4 @@
 .as-bar select{width:auto;flex:none}
 .ved-fix{grid-column:1/-1;display:flex;gap:8px;align-items:end;flex-wrap:wrap}
 .ved-fix label{flex:1;min-width:220px}
+.eng-rej input{width:100%;font-size:11px;padding:3px 5px;border-radius:5px;border:1px solid #d9482a;background:transparent;color:inherit;box-sizing:border-box}.eng-rej{padding:0 4px 4px}
