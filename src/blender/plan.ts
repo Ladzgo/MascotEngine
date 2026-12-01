@@ -621,7 +621,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // two sheets laid on each other read as two layers: painted top skin over a primer-green one (old hand-made bl-rivet); same metal = one slab
   const layer = (p: Plan['props'][number]) => !['sheet', 'panel'].includes(p.kind) ? undefined
     : byId.get(p.place?.match(/^on:(.+)$/)?.[1] ?? '')?.kind.match(/^(sheet|panel)$/) ? 'paint_white' : props.some(q => q.place === `on:${p.id}` && ['sheet', 'panel'].includes(q.kind)) ? 'primer' : undefined;
-  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : layer(p) ?? matVariant(p.kind, p.id, world)) as SpecObject['material'];
+  // hangar sheets / panels are aircraft skin: painted white whatever the plan says (the hand-made bl-window skin; a planned 'aluminium'
+  // panel mirrored the dark hangar and read olive-black on the floor, its blue force lines lost: regression check 12-01)
+  const skinMat = (p: Plan['props'][number]) => world === 'hangar' && ['sheet', 'panel'].includes(p.kind) ? layer(p) ?? 'paint_white' : undefined;
+  const mat = (p: Plan['props'][number]) => (skinMat(p) ?? (materials.includes(p.material ?? '') ? p.material : layer(p) ?? matVariant(p.kind, p.id, world))) as SpecObject['material'];
   for (const p of props) {
     const {w, h} = PROPS[p.kind], [px, py, pz] = pos[p.id];
     const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {}), ...(grow[p.id] ? {scale: r(grow[p.id])} : {})};
@@ -949,6 +952,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // a cutaway of a flat sheet / panel = its hole corner on the cut line, from above (square-on and level, the 3 cm cut was a sliver: bl-window 5)
     const cutFlat = shot === 'section' && ['sheet', 'panel'].includes(fp.kind) && !heroOn;
     if (cutFlat) [fx, w] = [r(fx + (fp.kind === 'panel' ? w * 0.12 : 0)), r(w * 0.5)];
+    // a close on a panel = its hole and the corners round it, a macro = one front corner (the hand-made bl-window filled the 9:16 frame with
+    // the hole / the cracked corner; the whole 1.4 m panel lay as a thin strip across a dark floor)
+    else if (fp.kind === 'panel' && !heroOn && (shot === 'close' || shot === 'macro')) {
+      const hole = w * 0.12; [fx, fy, w] = shot === 'macro' ? [r(fx + hole), r(fy - hole), r(w * 0.3)] : [fx, fy, r(w * 0.55)];
+    }
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)

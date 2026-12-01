@@ -437,6 +437,15 @@ test('blender: no empty frames - things that cannot share a base stand apart, an
   }
 });
 
+test('blender: regression 12-01 vs the hand-made bl-window - hangar skin panels are painted white, a panel close / macro frames its hole / corner', () => {
+  const plan = Plan.parse({world: 'hangar', sets: [{id: 'm', stage: 'hangar'}], props: [{id: 'window', kind: 'sheet', set: 'm', material: 'aluminium'}],
+    beats: [{i: 1, focus: 'window', shot: 'close', action: 'glow'}, {i: 2, focus: 'window', shot: 'macro', action: 'cool'}]});
+  const s = compilePlan(plan, [0, 1].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS);
+  assert.equal(s.objects.find(o => o.id === 'window')!.material, 'paint_white');
+  const width = (k: number) => s.beats[k].focus![1][0] - s.beats[k].focus![0][0];
+  assert.ok(width(0) < PROPS.panel.w * 0.6 && width(1) < PROPS.panel.w * 0.35, 'framed on the hole, not the whole panel');
+});
+
 test('blender: world lab - perfume / chemistry topics get the lab counter with glass parts and CC0 lab models, not primitives on a void', () => {
   assert.equal(worldFor([{text: 'How is perfume made?'}, {text: 'A few drops of essential oil.'}])?.world, 'lab');
   const plan = Plan.parse({world: 'lab', sets: [{id: 'b', stage: 'lab'}], props: [{id: 'bottle', kind: 'perfume', set: 'b'}, {id: 'oil', kind: 'dropper', set: 'b', color: [1, 0.5, 0.1]}, {id: 'set', kind: 'chemistry_set', set: 'b'}],
