@@ -781,7 +781,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const shot: Shot = heroFocus && ['tumble', 'bounce', 'stretch'].includes(pb.hero?.gag ?? '') && !['medium', 'dutch'].includes(shot0) ? (prevShot === 'medium' ? 'dutch' : 'medium') : shot0;
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
+      shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     // kitchen = a closed room (build.py kitchen_dims: half width max(5, 1.2 W), open front at y = -8): the camera stays inside its walls
     const half = Math.max(5, stageW[fp.set] * 1.2) - 0.6, ya = Math.abs(f.yaw) * Math.PI / 180, pc = Math.cos(f.pitch * Math.PI / 180);

@@ -160,7 +160,8 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
 - **Stages** (`part: "stage"`, `preset`, `size: [w, d]` = acting area, floor top at z = 0, backdrop towards +Y, dressing scales with w; each
   adds its own key (warm, front-left high), rim (cool, back-right) and fill area lights scaled by w^2, `light` multiplies them):
   studio (seamless cyclorama, `color`), workshop (wooden bench, pegboard wall with holes, shelf with bins), hangar (concrete floor, safety
-  lines, corrugated wall, trusses, lamp strips), runway (asphalt strip, dashes, edge lights, grass), street (deep asphalt road, lane dashes,
+  lines, corrugated back wall at 1.6 d with side walls, four pallet racks of parts boxes in real metres, trusses, lamp strips; the wide frames
+  0.3 of the stage like kitchen / street - at 2.5 d with an open end and 0.45 the wide was half empty floor and sea, stills c5/hangar-wide.mp4-001.0.png), runway (asphalt strip, dashes, edge lights, grass), street (deep asphalt road, lane dashes,
   kerbs, sidewalks, a row of `building` children with window grids, street lamps), mountain (fractal terrain rising to a rocky ridge, pines), cave (rock floor under a rock arch open
   towards the camera, ceiling lamps). `holes: [[x, y, r, square]]` cut the floor slab (a separate clean box: a boolean on the whole set mesh
   deletes the road). A stage with `cut: true` is cut by the section in the shader (cutaway of a shaft in the street).

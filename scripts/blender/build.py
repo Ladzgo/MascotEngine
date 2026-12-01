@@ -497,11 +497,23 @@ def stage_mesh(mb, o, s):
         floor_m = mat('concrete', c or (0.26, 0.27, 0.28)); H = w * 0.9
         floor(floor_m, [w * 4, d * 7, w * 0.02], T(0, -d, -w * 0.01))  # runs far towards the camera: wide shots stand well back
         for y in (-d * 0.55, d * 0.55): mb.box(mat('plastic_yellow'), [w * 3, w * 0.025, w * 0.002], T(0, y, 0.0005 * w))
-        wall = mat('paint_white', (0.32, 0.36, 0.4))
+        wall = mat('paint_white', (0.32, 0.36, 0.4)); by = d * 1.6  # back wall close behind the props (at 2.5 d the wide was half empty floor)
         for i in range(-60, 61):  # corrugation: alternating vertical slats
-            mb.box(wall, [w * 0.034, w * 0.012, H], T(i * w * 0.033, d * 2.5 + (w * 0.012 if i % 2 else 0), H / 2))
+            mb.box(wall, [w * 0.034, w * 0.012, H], T(i * w * 0.033, by + (w * 0.012 if i % 2 else 0), H / 2))
         for i in range(-6, 7):  # a row of high, cold clerestory windows (the hangar's light mood: cool daylight from above)
-            mb.box(mat('lamp', (0.62, 0.76, 1.0)), [w * 0.32, w * 0.01, H * 0.16], T(i * w * 0.4, d * 2.5 - w * 0.012, H * 0.8))
+            mb.box(mat('lamp', (0.62, 0.76, 1.0)), [w * 0.32, w * 0.01, H * 0.16], T(i * w * 0.4, by - w * 0.012, H * 0.8))
+        for sx in (-1, 1):  # side walls: the open end showed sky and sea
+            mb.box(mat('corrugated', (0.3, 0.33, 0.37)), [w * 0.02, by + d * 4, H], T(sx * w * 1.6, (by - d * 4) / 2, H / 2))
+        rack, steel_, crate_ = mat('painted_steel', (0.12, 0.22, 0.42)), mat('dark_metal'), [mat('wood', (0.5, 0.36, 0.2)), mat('painted_steel', (0.45, 0.42, 0.12)), mat('corrugated')]
+        for k, x in enumerate((-w * 1.05, -w * 0.4, w * 0.4, w * 1.05)):  # pallet racks along the back wall: parts boxes fill the background of a wide
+            rw, rd, rh = min(w * 0.55, 2.2), min(d * 0.22, 0.6), min(H * 0.62, 2.4); y0 = by - rd / 2 - 0.1  # real metres: next to an airliner a 40 m rack read as a building
+            for px in (-rw / 2, rw / 2):
+                for py in (-rd / 2, rd / 2): mb.box(rack, [rw * 0.027, rw * 0.027, rh], T(x + px, y0 + py, rh / 2))
+            for j in range(3):
+                z = rh * (0.08 + j * 0.42); mb.box(steel_, [rw, rd, rw * 0.018], T(x, y0, z))
+                for n in range(2 + (k + j) % 2):  # 2-3 boxes per shelf, varied
+                    bw = rw / 3.4; bh = rh * (0.22 + 0.08 * ((k + j + n) % 3))
+                    mb.box(crate_[(k + j + n) % 3], [bw, rd * 0.8, bh], T(x - rw / 2 + bw * 0.7 + n * bw * 1.1, y0, z + rw * 0.009 + bh / 2))
         for i in range(-4, 5):  # trusses + lamp strips
             mb.box(mat('dark_metal'), [w * 0.04, d * 5, w * 0.06], T(i * w * 0.45, d * 0.5, H)); mb.box(mat('lamp'), [w * 0.02, d * 3, w * 0.01], T(i * w * 0.45 + w * 0.2, d * 0.5, H - w * 0.04))
     elif kind == 'runway':  # dark asphalt strip with centre dashes and edge lights in grass; sky beyond
