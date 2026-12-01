@@ -397,6 +397,31 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
     if (plan.hero && kind.has(b.focus)) b.hero = {pose: 'idle', near: b.focus}; else if (!plan.hero) b.actor = 'person'; else return;
     if (['close', 'macro'].includes(b.shot)) b.shot = (['medium', 'low', 'dutch'] as const).find(s => beats[k - 1]?.shot !== s && beats[k + 1]?.shot !== s)!;
   });
+  // self-heal the lint errors the LLM repeats on every retry (s3-parfume 12-01, 3 answers each): the MUST SHOW prop is not in the shot
+  // (focus it, adding it to the focus set if the plan has none), a shot of primitives only (add the plan's most used real prop beside it)
+  const kitAll = (plan.world ? WORLDS[plan.world].kit : Object.keys(PROPS)) as readonly string[];
+  const real = (k?: string) => !!k && !PRIMITIVES.has(k);
+  beats.forEach(b => {
+    const shot = () => { // = lintPlan's "shown": the ids, what stands on/in them, a person actor or hero
+      const ids = [b.focus, b.target, b.hero?.near, ...(b.also ?? []).map(x => x.id)].filter((i): i is string => !!i && kind.has(i));
+      const linked = props.filter(p => ids.some(i => p.place?.endsWith(`:${i}`) || props.find(q => q.id === i)?.place?.endsWith(`:${p.id}`))).map(p => p.kind as string);
+      return [...ids.map(i => kind.get(i)!), ...linked, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
+    };
+    const named = mustShow(lines[b.i - 1]?.see, kitAll), home = props.find(p => p.id === b.focus)?.set ?? props[0]?.set;
+    if (named.length && !shot().some(k => named.includes(k)) && home) {
+      let p = props.find(q => named.includes(q.kind));
+      if (!p) { p = {id: `${named[0]}_auto${b.i}`, kind: named[0] as PropKind, set: home}; props.push(p); kind.set(p.id, p.kind); }
+      b.focus = p.id;
+    }
+    const ks = shot();
+    if (ks.length && !ks.some(real) && !b.hero && b.actor !== 'person') {
+      const count = (id: string) => beats.filter(x => x.focus === id).length;
+      const best = (ps: typeof props) => ps.filter(p => real(p.kind)).sort((x, y) => count(y.id) - count(x.id))[0];
+      const extra = best(props.filter(p => p.set === home));
+      if (extra && (b.also ?? []).length < 3) b.also = [...(b.also ?? []), {id: extra.id, action: 'none'}];
+      else { const other = best(props); if (other) { b.focus = other.id; b.also = undefined; } } // no real prop on this set: look at the plan's main one
+    }
+  });
   // every set holds the focus of a line: a set no line looks at is dropped with its props (compilePlan never built it anyway)
   const focused = new Set(beats.map(b => kind.has(beatProp(b)) ? props.find(p => p.id === beatProp(b))!.set : ''));
   const kept = props.filter(p => focused.has(p.set)), keep = kept.length ? kept : props; // no valid focus at all: the lint says so

@@ -112,6 +112,18 @@ test('blender: the world comes from the script words first (bunker in a mountain
   assert.equal((doc.match(/^\d+\. \*\*/gm) ?? []).length, GOOD_BEAT.length);
 });
 
+test('blender: repairPlan self-heals a missing MUST SHOW prop and a primitives-only shot (s3-parfume)', () => {
+  const lines = [{text: 'Scent fades like a clock ticks.', see: 'a pocket watch ticking'}, {text: 'Layers sit on top.', see: 'three layers'}];
+  const raw = Plan.parse({world: 'studio', sets: [{id: 's', stage: 'studio'}],
+    props: [{id: 'bottle', kind: 'device', set: 's'}, {id: 'a', kind: 'sphere', set: 's'}, {id: 'b', kind: 'box', set: 's'}],
+    beats: [{i: 1, focus: 'a', shot: 'close', action: 'none'}, {i: 2, focus: 'b', shot: 'medium', action: 'none', also: [{id: 'a', action: 'none'}]}]});
+  assert.ok(lintPlan(raw, lines).some(e => /MUST SHOW names pocket_watch/.test(e)) && lintPlan(raw, lines).some(e => /line 2: only primitive/.test(e)));
+  const fixed = repairPlan(raw, lines);
+  assert.equal(fixed.props.find(p => p.id === fixed.beats[0].focus)?.kind, 'pocket_watch');
+  assert.ok(fixed.beats[1].also?.some(x => ['bottle', fixed.beats[0].focus].includes(x.id)));
+  assert.deepEqual(lintPlan(fixed, lines).filter(e => /MUST SHOW|only primitive/.test(e)), []);
+});
+
 test('blender: repairPlan puts a person in frame for a line about one and drops sets no line focuses', () => {
   const lines = [{text: 'Lift the cover.', see: 'A worker lifts the square cover'}, {text: 'It falls toward the man below.', see: 'the cover falls; he looks up'}, {text: 'It drops in.', see: 'the cover drops'}];
   const raw = Plan.parse({world: 'street', sets: [{id: 's', stage: 'street'}, {id: 'far', stage: 'street'}],
