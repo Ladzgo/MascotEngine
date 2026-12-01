@@ -126,7 +126,7 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
   } else { // a kept spec follows the current voice timing (re-voiced episode)
     // gate: a kept plan must pass today's lint (cg-flight re-rendered a stale 16-set plan); --force renders it anyway
     const planFile = path.join(dir, 'plan.json');
-    const lint = fs.existsSync(planFile) ? lintPlan(Plan.parse(JSON.parse(fs.readFileSync(planFile, 'utf8'))), beats, catalog().map(a => a.name)) : ['plan.json is missing next to spec.json'];
+    const lint = fs.existsSync(planFile) ? lintPlan(repairPlan(Plan.parse(JSON.parse(fs.readFileSync(planFile, 'utf8'))), beats), beats, catalog().map(a => a.name)) : ['plan.json is missing next to spec.json']; // the planner gate lints the repaired plan too
     if (lint.length && !o.force) throw new Error(`kept plan fails the lint gate (re-plan with --replan, or --force): ${lint.slice(0, 8).join('; ')}`);
     const s = Spec.parse(JSON.parse(fs.readFileSync(specFile, 'utf8')));
     if (s.beats.length === beats.length) { s.beats.forEach((b, i) => { b.start = beats[i].start; b.end = beats[i].end; }); fs.writeFileSync(specFile, JSON.stringify(s, null, 2)); }

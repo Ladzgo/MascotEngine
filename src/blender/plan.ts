@@ -228,6 +228,8 @@ export const Plan = z.object({
     /** who does it: a gloved hand holding the tool (close-ups), or a person on the set (wide/medium) */
     actor: z.enum(['none', 'hand', 'person']).catch('none').optional(),
     also: z.array(z.object({id: z.string(), action: z.enum(PLAN_ACTIONS).catch('none')})).max(3).optional(),
+    /** camera move for a line where no prop moves (repairPlan picks one): push in, pull out, orbit round, rise up */
+    camera: z.enum(['push', 'pull', 'orbit', 'rise']).optional().catch(undefined),
   })).min(1),
 });
 export type Plan = z.infer<typeof Plan>;
@@ -316,6 +318,7 @@ Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
+camera (optional): push / pull / orbit / rise - the camera move for a line where no prop moves (every line must move: a prop action or a camera move).
 Rules: one world, 1-3 sets (corners of it)${comedy ? '; the hero stays in that one place and the gag chain happens there' : ''}; compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set holds the focus of at least one line; a line whose words or MUST SHOW name a person (person, worker, he, she, they, people) shows one: actor "person"${comedy ? ' or the hero' : ''} with a medium/wide/low shot; on:/in:/swap/hit only between props of the same set.
 A good beat (check every line): ${GOOD_BEAT.map((g, j) => `${j + 1}) ${g}`).join('; ')}.
 Output ONLY JSON in this form. Examples from OTHER episodes (copy the form, not their sets or props):
@@ -385,6 +388,13 @@ function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beat
   return {...b, action, hero: {...b.hero, pose: b.hero.pose === 'idle' ? firstVerb(VERB_POSES, text) ?? 'idle' : b.hero.pose, gag: b.hero.gag ?? firstVerb(VERB_GAGS, text)}};
 }
 
+/** a line where nothing moves on screen: no prop action (nor one from its verb), no also action, no hero, no worker, no camera move */
+export const staticBeat = (b: Plan['beats'][number], l?: {text?: string; see?: string}) =>
+  !b.camera && !b.hero && b.actor !== 'person' && ['none', 'still'].includes(withVerbs(b, l?.text ?? '', l?.see).action) && !(b.also ?? []).some(x => !['none', 'still'].includes(x.action));
+/** the camera grammar move for a static line, by shot: a wide orbits, a low shot rises, a close-up pushes in, the rest orbit (never the
+ *  previous line's move) */
+const CAMERA_MOVE: Record<Shot, NonNullable<Plan['beats'][number]['camera']>[]> = {wide: ['orbit', 'pull'], low: ['rise', 'orbit'], close: ['push', 'orbit'], macro: ['push', 'orbit'],
+  medium: ['orbit', 'push'], dutch: ['orbit', 'push'], overhead: ['orbit', 'pull'], section: ['push', 'orbit']};
 /** the prop a line is about (its set is where the camera goes): the focus, or where the hero is when the camera frames him */
 const beatProp = (b: Plan['beats'][number]) => b.focus === 'hero' && b.hero ? b.hero.near : b.focus;
 
@@ -438,6 +448,8 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
       else { const other = best(props); if (other) { b.focus = other.id; b.also = undefined; } } // no real prop on this set: look at the plan's main one
     }
   });
+  // every line moves (s3-parfume's vision check: "static shot ... no movement"): a line where nothing moves gets a camera move
+  beats.forEach((b, k) => { if (staticBeat(b, lines[b.i - 1])) b.camera = CAMERA_MOVE[b.shot].find(m => m !== beats[k - 1]?.camera)!; });
   // every set holds the focus of a line: a set no line looks at is dropped with its props (compilePlan never built it anyway)
   const focused = new Set(beats.map(b => kind.has(beatProp(b)) ? props.find(p => p.id === beatProp(b))!.set : ''));
   const kept = props.filter(p => focused.has(p.set)), keep = kept.length ? kept : props; // no valid focus at all: the lint says so
@@ -496,6 +508,7 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
     if (b.focus === 'hero' && !b.hero) err.push(`line ${b.i}: focus "hero" needs "hero": {pose, near}`);
     else if (!set.has(beatProp(b))) err.push(`line ${b.i}: focus ${b.focus} is not a prop`);
     if (['hit', 'swap'].includes(b.action) && !(b.target && set.get(b.target) === set.get(b.focus))) err.push(`line ${b.i}: ${b.action} needs "target", a prop of the same set`);
+    if (staticBeat(b, lines[b.i - 1])) err.push(`line ${b.i}: nothing moves (action ${b.action}, no also action): give the focus an action or "camera": push / pull / orbit / rise`);
   }
   // variety rule (user): every line a different shot, gags don't repeat; the place stays (one world): the camera changes, not the set
   plan.beats.forEach((b, k) => {
@@ -1009,7 +1022,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       // a hit frames the hand, the tool and the target; depth of field ~ fstop x size, so small subjects stop down (a 4 cm rivet at f/2:
       // 0.5 mm in focus, every macro a blur)
       shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: r(f.fstop * Math.min(8, Math.max(1, 0.3 / subj))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
-        ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {})},
+        ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {}),
+        ...(pb.camera ? {push: {drift: 0.3}, pull: {drift: -0.3}, orbit: {orbit: 24}, rise: {rise: 10}}[pb.camera] : {})},
       ...(acts.length ? {actions: acts} : {})});
     prevFocus = focus; prevShot = shot; refs[k] = new Set([focus, pb.target ?? '', ...(pb.also ?? []).map(x => x.id)]);
   }

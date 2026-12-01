@@ -86,7 +86,7 @@ test('blender: variety rule - no shot preset twice in a row, one light for the w
 
 test('blender: MUST SHOW lint knows the kit-depth props (A4.19) by their everyday words', () => {
   const ws = (world: string, stage: string, kinds: string[], see: string[]) => lintPlan(Plan.parse({world, sets: [{id: 's', stage}],
-    props: kinds.map(kind => ({id: kind, kind, set: 's'})), beats: see.map((_, k) => ({i: k + 1, focus: kinds[k], shot: k % 2 ? 'close' : 'medium', action: 'none'}))}), see.map(s => ({see: s})));
+    props: kinds.map(kind => ({id: kind, kind, set: 's'})), beats: see.map((_, k) => ({i: k + 1, focus: kinds[k], shot: k % 2 ? 'close' : 'medium', action: 'none', camera: 'orbit'}))}), see.map(s => ({see: s})));
   assert.deepEqual(ws('workshop', 'workshop', ['hand_drill', 'vice', 'saw'], ['he cranks the old drill', 'the part sits in a clamp', 'sawdust flies']), []);
   assert.deepEqual(ws('bunker', 'cave', ['jerrycan', 'generator', 'ammo_box'], ['fuel cans line the wall', 'the diesel generator hums', 'a stack of ammo']), []);
   assert.ok(ws('street', 'street', ['barrel', 'tyre'], ['a street light flickers', 'a tire rolls'])[0]?.includes('MUST SHOW names lamp_post'));
@@ -181,7 +181,9 @@ test('blender: one world per video - lint rejects a second environment, props ou
     props: [{id: 'fire', kind: 'fire', set: 'hearth'}, {id: 'bench', kind: 'table', set: 'table'}, {id: 'map', kind: 'map', set: 'table', place: 'on:bench'},
       {id: 'scale', kind: 'balance', set: 'table', place: 'on:bench'}, {id: 'pepper_sack', kind: 'sack', set: 'table', place: 'on:scale'}, {id: 'coins', kind: 'coins', set: 'table', place: 'on:scale'}],
     beats: [{i: 1, focus: 'map', shot: 'overhead', action: 'grow'}, {i: 2, focus: 'scale', shot: 'close', action: 'none'}, {i: 3, focus: 'fire', shot: 'medium', action: 'none'}]});
-  assert.deepEqual(lintPlan(good, lines), []);
+  assert.ok(lintPlan(good, lines).every(e => /nothing moves/.test(e)) && lintPlan(good, lines).length === 1); // line 2: no verb, no action
+  assert.deepEqual(lintPlan(repairPlan(good, lines), lines), []); // repair gives it a camera move
+  assert.equal(repairPlan(good, lines).beats[1].camera, 'push');
   // a worker actor counts as the person, the shaft under the shown cover counts as in frame (cloud plan of bl-manhole)
   const street = Plan.parse({world: 'street', sets: [{id: 's', stage: 'street'}], props: [{id: 'hole', kind: 'shaft', set: 's'}, {id: 'lid', kind: 'manhole', set: 's', place: 'on:hole'}],
     beats: [{i: 1, focus: 'lid', shot: 'close', action: 'lift', actor: 'person'}, {i: 2, focus: 'lid', shot: 'low', action: 'fall'}]});
@@ -280,7 +282,7 @@ test('blender: comedy track (hero): one rigged character teleports between sets,
 test('blender: cg-flight failure modes are lint errors - mannequin hero, text-card / blank-screen beats, models outside the catalog; set jumps cut', () => {
   const base = {hero: {}, world: 'street', sets: [{id: 'a', stage: 'street'}, {id: 'b', stage: 'street'}],
     props: [{id: 'car', kind: 'car', set: 'a'}, {id: 'phone', kind: 'phone', set: 'a', text: '7:20'}, {id: 'sign', kind: 'sign', set: 'b', text: 'AIRPORT'}, {id: 'bin', kind: 'barrel', set: 'b'}],
-    beats: [{i: 1, focus: 'phone', shot: 'close', action: 'none'}, {i: 2, focus: 'hero', shot: 'wide', action: 'none', hero: {pose: 'run', near: 'car'}},
+    beats: [{i: 1, focus: 'phone', shot: 'close', action: 'none', camera: 'push'}, {i: 2, focus: 'hero', shot: 'wide', action: 'none', hero: {pose: 'run', near: 'car'}},
       {i: 3, focus: 'hero', shot: 'medium', action: 'none', hero: {pose: 'idle', near: 'bin'}, also: [{id: 'sign', action: 'none'}]}]};
   const assets = ['man', 'car'];
   assert.deepEqual(lintPlan(Plan.parse(base), [], assets), []);
@@ -451,7 +453,7 @@ test('blender: world lab - perfume / chemistry topics get the lab counter with g
   const plan = Plan.parse({world: 'lab', sets: [{id: 'b', stage: 'lab'}], props: [{id: 'bottle', kind: 'perfume', set: 'b'}, {id: 'oil', kind: 'dropper', set: 'b', color: [1, 0.5, 0.1]}, {id: 'set', kind: 'chemistry_set', set: 'b'}],
     beats: [{i: 1, focus: 'bottle', shot: 'wide', action: 'none'}, {i: 2, focus: 'oil', shot: 'close', action: 'drop'}, {i: 3, focus: 'set', shot: 'medium', action: 'none'}]});
   const lines = [{text: 'How is perfume made?'}, {text: 'A drop of oil.'}, {text: 'Chemistry.'}];
-  assert.deepEqual(lintPlan(plan, lines, catalog().map(a => a.name)), []);
+  assert.deepEqual(lintPlan(repairPlan(plan, lines), lines, catalog().map(a => a.name)), []);
   const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS), o = (id: string) => s.objects.find(x => x.id === id)!;
   assert.deepEqual([o('b_stage').preset, o('bottle').part, o('oil').part, o('set').asset], ['lab', 'perfume', 'dropper', 'chemistry_set']);
 });
