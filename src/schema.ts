@@ -18,6 +18,8 @@ const Overrides = {
   payoff: z.boolean().optional(),
   /** Video editor: the beat's pop-up word (kinetic headline / side title / callout). text replaces the auto pick, off hides it. */
   pop: z.object({text: z.string().min(1).max(40).optional(), off: z.boolean().optional()}).optional(),
+  /** Video editor: the beat's kinetic overlay on footage (A6.26: stat card / word pop / arrow). kind+text replace the director's pick, off hides it (pop.off hides it too). */
+  overlay: z.object({kind: z.enum(['stat', 'word', 'arrow']).optional(), text: z.string().min(1).max(40).optional(), off: z.boolean().optional()}).optional(),
   layout: z.string().optional(),
   camera: z.string().optional(),
   transition: z.string().optional(),
@@ -172,6 +174,7 @@ export const SceneDecisionSchema = z.object({
   punchIns: z.array(z.object({t: sec, scale: sec.positive(), dur: sec.positive()})),
   sfx: z.array(z.object({t: sec, kind: z.enum(['pop', 'whoosh', 'tick', 'ding', 'chime', 'coin', 'click', 'thud']), variant: z.number().int().min(0)})),
   hook: Hook.optional(), elements: z.array(sec),
+  overlay: z.object({kind: z.enum(['stat', 'word', 'arrow']), text: z.string().optional(), unit: z.string().optional(), at: sec}).optional(),
 });
 export const DecisionsSchema = z.object({
   episodeId: z.string(), seed: z.number(), accent: z.string(),

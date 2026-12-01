@@ -4,6 +4,7 @@ import {episodeDir, loadEpisode, type Scene} from '../schema.js';
 import type {Timings} from '../pipeline/tts.js';
 import {sfxForShot} from './sfxMap.js';
 import {fillInterrupts} from './interrupts.js';
+import {pickOverlay} from './overlay.js';
 import {fbCuts} from '../fullbleed/cuts.js';
 import type {EpisodeDecisions, History, HistoryEntry, SceneDecision, SfxCue} from './types.js';
 
@@ -239,7 +240,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
   const decided: SceneDecision[] = [];
   let cursor = 0;
   const payoffAt = payoffIndex(ep.scenes);
-  let sfxVariantLast: Record<string, number[]> = {}, lastObjSfx = -9, lastWhoosh = -9;
+  let sfxVariantLast: Record<string, number[]> = {}, lastObjSfx = -9, lastWhoosh = -9, lastWordOverlay = -9, lastArrowOverlay = -9;
   let prevPose = '';
 
   ep.scenes.forEach((s, i) => {
@@ -425,10 +426,16 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     // shortcut: fullbleed 3d/commentary clips play unzoomed (the source camera is the only camera), so there the punch-in is data only; a > 5 s 3d beat needs a camera move in the plan
     if (ep.format === 'short') { for (const t of fillInterrupts({durSec, punchIns, sfx})) punchIns.push({t, scale: 1.07, dur: 0.8}); punchIns.sort((a, b) => a.t - b.t); }
 
+    // A6.26: one kinetic overlay (stat / word / arrow) per footage beat; FullBleedScene draws it only over 3d, commentary and stock clips
+    const overlay = ep.look === 'fullbleed' ? pickOverlay({narration: s.narration, emphasis: s.emphasis, words, lead, pop: s.pop, overlay: s.overlay,
+      hookShown: i === 0 && ep.format === 'short' && !!ep.hookOverlay, autoWord: ep.style?.captions !== 'pop' && i - lastWordOverlay >= 3, autoArrow: i - lastArrowOverlay >= 2}) : undefined;
+    if (overlay?.kind === 'word') lastWordOverlay = i;
+    if (overlay?.kind === 'arrow') lastArrowOverlay = i;
+
     decided.push({
       index: i, type: s.type, layout: combo.l, charSide, pose, camera: combo.c, transition,
       startSec: round(cursor), durSec: round(durSec), speechStart: lead, speechEnd: round(speechEnd),
-      punchIns, ...(hook ? {hook} : {}), sfx: sfx.sort((a, b) => a.t - b.t), elements: elements.map(round),
+      punchIns, ...(hook ? {hook} : {}), sfx: sfx.sort((a, b) => a.t - b.t), elements: elements.map(round), ...(overlay ? {overlay} : {}),
     });
     cursor += durSec;
   });

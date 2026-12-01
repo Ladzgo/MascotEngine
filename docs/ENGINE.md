@@ -99,6 +99,15 @@ names a voice; null = channel), `musicMood` (director; null = picked from the em
 Every format's `wpm` must sit inside its own `wps` and the qa pace range (`formats.test.ts`): comedy kept 3d's 185 wpm under a 3.6-4.4 w/s gate.
 `formatFor(style)` returns the merged settings (no format = footage). Not in the files: the end card (decided inside the Remotion composition).
 
+## Overlays on footage (A6.26, src/director/overlay.ts, src/fullbleed/ClipOverlay.tsx)
+The director gives each fullbleed beat at most one `decision.overlay = {kind, text?, unit?, at}` (at = seconds from scene start, so it lives in
+its beat's decision and the render cache stays per beat). Priority: `scene.overlay` (editor: kind/text, `off`) > `scene.pop.text` (word) > a spoken
+number (`stat`: count-up card, "35,000 FEET", "$4.8M", "3.1%"; bare counts < 10 and years skipped) > "this/here/look" (`arrow`: circle + arrow
+draw-on, never two beats in a row) > the emphasis word (`word`, every 3rd beat at most, never with one-word `pop` captions). `scene.overlay.off` /
+`scene.pop.off` hide it, none on beat 1 when the hookOverlay shows. Drawn only over footage (3d, commentary, stock), in the top band (13-45 %
+of a tall frame) clear of the captions; not on drawn beats (they have their own headline) nor stock beats with callouts/versus/big_number.
+Takes effect after `npm run direct` (old decisions have no overlay).
+
 ## API for the Studio
 ```ts
 import {engineState, make} from '../src/engine/make.js';

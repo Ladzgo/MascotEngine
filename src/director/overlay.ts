@@ -1,0 +1,61 @@
+import {numeralize} from '../pipeline/speech.js';
+import {isFunctionWord} from '../fx/captions.js';
+import {pickKeyword} from '../scenes/keyword.js';
+import {isBareVerb, screenNumber} from '../fx/punch.js';
+import type {Overlay} from './types.js';
+
+type Word = {w: string; start: number};
+export type OverlayIn = {
+  narration: string; emphasis: string[]; words: Word[]; lead: number;
+  pop?: {text?: string; off?: boolean}; overlay?: {kind?: 'stat' | 'word' | 'arrow'; text?: string; off?: boolean};
+  /** beat 1 of a Short with a hookOverlay: the hook text owns that frame */
+  hookShown?: boolean;
+  /** auto word pops are allowed on this beat (spacing + not with one-word 'pop' captions, which already say the word mid-frame) */
+  autoWord?: boolean;
+  /** false = no auto arrow on this beat ("this" is common: the director keeps a beat between arrows) */
+  autoArrow?: boolean;
+};
+
+const clean = (w: string) => w.toLowerCase().replace(/[.,!?;:"]+$/, '').replace(/[^a-z0-9$%.']/g, '');
+const SCALE: Record<string, string> = {thousand: 'K', million: 'M', billion: 'B', trillion: 'T'};
+const NOT_UNIT = /^(dollars?|percent|other|others|more|less|fewer|times|each|per|new|old|extra|different|whole|tiny|huge|big|small)$/i; // "500 other strikes": the unit is a noun, not a modifier
+const DEICTIC =/\b(this|here|look)\b/i;
+
+/** The first on-screen-worthy number in the line ("35,000 feet" -> {text: '35,000', unit: 'FEET'}, "$4.8M", "3.1%"); bare counts < 10 and years say nothing as a stat card. */
+export function statOf(narration: string): {text: string; unit?: string} | undefined {
+  const re = /(\$?)(\d[\d,]*(?:\.\d+)?)(%?)(?:[\s_]+(thousand|million|billion|trillion|percent|dollars?))?(?:\s+([A-Za-z]+))?/gi;
+  for (const m of numeralize(narration).matchAll(re)) {
+    const [, cur, num, pc, scale, next] = m, n = Number(num.replace(/,/g, '')), sc = scale?.toLowerCase();
+    const dollar = !!cur || /^dollars?$/.test(sc ?? '') || (!!sc && /^dollars?$/i.test(next ?? '')), pct = !!pc || sc === 'percent', mult = sc ? SCALE[sc] ?? '' : '';
+    if (!dollar && !pct && !mult && (n < 10 || (/^\d{4}$/.test(num) && n >= 1900 && n <= 2100))) continue;
+    const text = mult ? `${dollar ? '$' : ''}${num}${mult}` : screenNumber(`${dollar ? '$' : ''}${num}${pct ? '%' : ''}`);
+    const unit = next && !isFunctionWord(next) && !isBareVerb(next) && !NOT_UNIT.test(next) ? next.toUpperCase() : undefined;
+    return {text, ...(unit && !dollar && !pct ? {unit} : {})};
+  }
+  return undefined;
+}
+
+/** When the number is spoken: the first word from which the rest of the line numeralizes to a digit ("thirty-five thousand feet" starts at "thirty-five"). */
+const numberAt = (words: Word[]) => words.find((_, k) => /^\$?\d/.test(numeralize(words.slice(k, k + 6).map(x => x.w).join(' ')).trim()))?.start;
+const wordAt = (words: Word[], text: string) => { const first = clean(text.split(/\s+/)[0] ?? ''); return words.find(x => clean(x.w).replace(/'s$/, '') === first.replace(/'s$/, ''))?.start; };
+
+/**
+ * A6.26: at most one overlay per beat, picked from the line and its word timings. Priority: editor override (scene.overlay) > pop.text > a spoken
+ * number (stat card) > "this/here/look" (arrow) > the key word (only where autoWord). scene.overlay.off / scene.pop.off hide it; none on the hook frame.
+ * `at` = seconds from scene start (the same clock as the decision's sfx), so the overlay lives in its own beat's decision (render cache stays per beat).
+ */
+export function pickOverlay(o: OverlayIn): Overlay | undefined {
+  if (o.overlay?.off || o.pop?.off || o.hookShown) return undefined;
+  const at = (t: number | undefined) => Math.round(Math.max(0.1, t ?? o.lead + 0.1) * 1000) / 1000;
+  const stat = statOf(o.narration), deictic = o.narration.match(DEICTIC)?.[1];
+  const word = (text: string) => ({kind: 'word' as const, text, at: at(wordAt(o.words, text))});
+  const kind = o.overlay?.kind;
+  if (kind === 'stat') { const s = o.overlay?.text ? {text: o.overlay.text} : stat; return s ? {kind, ...s, at: at(numberAt(o.words))} : undefined; }
+  if (kind === 'word') { const t = o.overlay?.text ?? o.pop?.text ?? pickKeyword(o.narration, o.emphasis); return t ? word(t) : undefined; }
+  if (kind === 'arrow') return {kind, ...(o.overlay?.text ? {text: o.overlay.text} : {}), at: at(deictic ? wordAt(o.words, deictic) : undefined)};
+  if (o.pop?.text) return word(o.pop.text);
+  if (stat) return {kind: 'stat', ...stat, at: at(numberAt(o.words))};
+  if (deictic && o.autoArrow !== false) return {kind: 'arrow', at: at(wordAt(o.words, deictic))};
+  const emph = o.autoWord && o.emphasis.length ? pickKeyword(o.narration, o.emphasis) : '';
+  return emph && o.emphasis.includes(emph) ? word(emph) : undefined;
+}

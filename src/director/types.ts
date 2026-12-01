@@ -23,7 +23,11 @@ export type SceneDecision = {
   hook?: Hook;
   /** Element appear times, seconds from scene start. list: per item; compare: [left,right]; chart: [drawStart,drawEnd]; big_number: [countStart,countEnd] */
   elements: number[];
+  /** Optional (A6.26, src/director/overlay.ts): the beat's one kinetic overlay on footage (3d / commentary / stock); at = seconds from scene start. */
+  overlay?: Overlay;
 };
+/** stat: count-up card (text '$4.8M' / '35,000', unit 'FEET'); word: kinetic word pop; arrow: drawn-on circle + arrow (text = optional label). */
+export type Overlay = {kind: 'stat' | 'word' | 'arrow'; text?: string; unit?: string; at: number};
 
 export type EpisodeDecisions = {
   episodeId: string;

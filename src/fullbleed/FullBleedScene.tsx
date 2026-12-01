@@ -14,6 +14,7 @@ import {actionCopies, ActionOverlay} from './actions';
 import {planEpisode, type ScenePlan} from './episodePlan';
 import {DRAIN, drainValue} from './entities';
 import {pickKeyword} from '../scenes/keyword';
+import {ClipOverlay} from './ClipOverlay';
 
 type Word = {w: string; start: number; end: number};
 export type FBProps = {scene: Scene; dec: SceneDecision; frame: number; fps: number; accent: string; w: number; h: number; words: Word[]; index: number; episodeTitle: string; prevKind?: string; preroll?: number; plan?: ScenePlan; hook?: string; /** stock file -> author, for the on-screen "Source:" credit */ credits?: Record<string, string>; /** Episode.style.cutSec: seconds per sub-shot cut */ cutSec?: number};
@@ -385,10 +386,11 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
   const tall = h > w;
   const plan = planIn ?? planEpisode([sceneIn], [words], [dur], {wide: !tall})[0];
   const scene0 = plan.noStock ? ({...sceneIn, stockFile: undefined} as Scene) : sceneIn; // weak clip dropped (wideStockDrop / footage-led < 7)
-  // own 3D clip (docs/BLENDER.md): it IS the beat, cut to the beat's length; full-frame, no move/crop/grade/trim, nothing drawn over it (captions stay)
+  // own 3D clip (docs/BLENDER.md): it IS the beat, cut to the beat's length; full-frame, no move/crop/grade/trim; only the director's one overlay (A6.26) and captions go over it
   // a commentary clip carries its CC BY credit ("Source: <channel>", refs B/D top-left); own 3D renders have none
+  const overlay = dec.overlay && scene0.stockFile && !sceneIn.overlay?.off && !sceneIn.pop?.off ? <ClipOverlay ov={dec.overlay} t={t} dur={dur} w={w} h={h} accent={accent} /> : null; // footage only: drawn beats have their own headline/callouts
   if (is3d(scene0.stockFile)) return <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}><OffthreadVideo src={staticFile(scene0.stockFile!)} muted style={{position: 'absolute', inset: 0, width: w, height: h, objectFit: 'cover'}} />
-    {tall && credits?.[scene0.stockFile!] && <div style={{position: 'absolute', left: w * 0.045, top: h * 0.075, maxWidth: w * 0.6, fontFamily: SANS, fontWeight: 600, fontSize: w * 0.022, color: 'rgba(255,255,255,0.75)', textShadow: '0 1px 3px rgba(0,0,0,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>Source: {credits[scene0.stockFile!]}</div>}</div>;
+    {tall && credits?.[scene0.stockFile!] && <div style={{position: 'absolute', left: w * 0.045, top: h * 0.075, maxWidth: w * 0.6, fontFamily: SANS, fontWeight: 600, fontSize: w * 0.022, color: 'rgba(255,255,255,0.75)', textShadow: '0 1px 3px rgba(0,0,0,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>Source: {credits[scene0.stockFile!]}</div>}{overlay}</div>;
   const recrop = !scene0.stockFile && !!plan.reuse && !is3d(plan.reuse), scene = recrop ? ({...scene0, stockFile: plan.reuse} as Scene) : scene0; // footage-led: the nearest strongclip, re-cropped
   // a repeated clip must read as a new shot: a tight crop on another part of a photo, a later segment of a video (static, small enough that the QA zoom probes stay in frame)
   const rn = recrop ? plan.reuseN ?? 1 : 0, rc = rn ? `scale(${rn % 2 ? -1.35 : 1.3}, ${rn % 2 ? 1.35 : 1.3}) translate(${[1, -1, 0][rn % 3] * w * 0.02}px, ${[-1, 0, 1][(rn + index) % 3] * h * 0.02}px)` : ''; // mirrored on odd repeats
@@ -517,6 +519,7 @@ export const FullBleedScene: React.FC<FBProps> = ({scene: sceneIn, dec, frame, f
       <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', background: grade.tint, mixBlendMode: 'soft-light', opacity: 0.28}} />
       {/* licence credit on the shot, as refs B/D do ("Source: @handle"): tiny, top-left, under the Shorts top bar */}
       {tall && shown && credits?.[shown] && <div style={{position: 'absolute', left: w * 0.045, top: h * 0.075, maxWidth: w * 0.6, fontFamily: SANS, fontWeight: 600, fontSize: w * 0.02, color: 'rgba(255,255,255,0.7)', textShadow: '0 1px 3px rgba(0,0,0,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>Source: {credits[shown]}</div>}
+      {!showHook && lay !== 'kinetic' && !hasCallouts && !versus && scene.type !== 'big_number' && scene.type !== 'title' && overlay}
       {active < 0 && null}
     </div>
   );
