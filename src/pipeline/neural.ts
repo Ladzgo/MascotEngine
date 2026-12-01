@@ -31,6 +31,10 @@ const VOICES: Record<NeuralName, Record<string, string>> = {
 /** Speed factor per voice so every voice lands near af_heart's pace at the same clause speeds (measured on 3 Short scripts at speed 0.89:
  *  af_heart 148 wpm, am_fenrir 170, am_puck 175, bm_george 145, am_michael 135, bf_emma 164, piper ryan 174; kokoro's rate is not linear in speed, so these are rounded). */
 export const VOICE_RATE: Record<string, number> = {chatterbox: 0.85, qwen: 0.93, am_fenrir: 0.94, am_puck: 0.92, bf_emma: 0.95, am_michael: 1.06, 'en_US-ryan-high': 0.9};
+/** Per-line emotion tag (scene.emotion) as delivery: a pace nudge for every neural engine (kokoro/piper speed, edge rate, qwen/chatterbox stretch) and
+ *  chatterbox's exaggeration on top of the voice's own. Only strong emotions: pose-only tags (explaining, thinking, smug...) leave the read as it is. */
+const EMOTION_VOICE: Record<string, {pace: number; exag: number}> = {excited: {pace: 1.05, exag: 0.2}, shocked: {pace: 1.04, exag: 0.25}, angry: {pace: 1.04, exag: 0.2}, sad: {pace: 0.94, exag: -0.1}, worried: {pace: 0.97, exag: 0.05}};
+export const emotionVoice = (e?: string) => EMOTION_VOICE[e ?? ''] ?? {pace: 1, exag: 0};
 const rateOf = (voice: string) => VOICE_RATE[voice] ?? VOICE_RATE[voice.split(':')[0]] ?? 1;
 /** `chatterbox:<name>` clones the reference in data/voices/<name>.json ({ref: wav path relative to data/voices, exaggeration, cfg, rate?, source}); plain `chatterbox` is the built-in voice. */
 export function chatterboxVoice(voice: string): {ref: string; exaggeration: number; cfg: number} | undefined {
@@ -92,13 +96,15 @@ const f32 = (file: string): Float32Array => { // any audio file -> mono 44.1k fl
 export const neuralPost = () => `highpass=f=70,aecho=0.9:0.9:23|41:0.10|0.06,${TRIM_AF}`; // a function: tts.ts and neural.ts import each other
 
 /** Synthesise `text` (already spoken-form) as clause segments joined with pauses -> mono 44.1k wav at `outWav`. Used by scenes and by voice-test. */
-export function renderSpeech(engine: NeuralName, text: string, lang: string, outWav: string, o: {seed?: number; emphasis?: string[]; pace?: number; voice?: string; whole?: boolean} = {}): void {
+export function renderSpeech(engine: NeuralName, text: string, lang: string, outWav: string, o: {seed?: number; emphasis?: string[]; pace?: number; voice?: string; whole?: boolean; exag?: number} = {}): void {
   const segs = o.whole ? [{text: spoken(text, lang), speed: 1, pauseMs: 0}] : segmentize(spoken(text, lang), {lang, seed: o.seed, emphasis: o.emphasis});
   const tmp = `${outWav}.parts`;
   fs.mkdirSync(tmp, {recursive: true});
   const ext = engine === 'edge' ? 'mp3' : 'wav';
   const voice = o.voice ?? neuralVoice(engine, lang);
-  const job = {engine, voice, lang, models: modelsDir(), cb: engine === 'chatterbox' ? chatterboxVoice(voice) : undefined, qwen: engine === 'qwen' ? qwenVoice(voice) : undefined, segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * rateOf(voice) * (o.pace ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`}))};
+  const cb = engine === 'chatterbox' ? chatterboxVoice(voice) : undefined;
+  const exaggeration = engine === 'chatterbox' && o.exag ? Math.round(Math.max(0.25, Math.min(1, (cb?.exaggeration ?? 0.5) + o.exag)) * 100) / 100 : undefined;
+  const job = {engine, voice, lang, models: modelsDir(), cb, qwen: engine === 'qwen' ? qwenVoice(voice) : undefined, segments: segs.map((s, i) => ({text: s.text, speed: Math.round(s.speed * rateOf(voice) * (o.pace ?? 1) * 1000) / 1000, out: `${tmp}/${i}.${ext}`, ...(exaggeration ? {exaggeration} : {})}))};
   const run = () => spawnSync(engine === 'chatterbox' ? cbPy() : engine === 'qwen' ? qwenPy() : py(), [path.join(ROOT, 'scripts/tts/bridge.py')], {input: JSON.stringify(job), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 24});
   let r = run();
   if (r.status !== 0 && /LibsndfileError|System error/.test(r.stderr ?? '')) { fs.mkdirSync(tmp, {recursive: true}); r = run(); } // a transient write error seen once on ep011; a second try passes
@@ -172,19 +178,22 @@ export class NeuralTTS implements TTSAdapter {
     const aligner = detectAligner(), lang = aligner === 'whisper-cli' ? alignLang(ep) : L, voice = styleVoice(this.name, ep.style?.voice) ?? neuralVoice(this.name, L);
     let t = LEAD_IN;
     const scenes: SceneTiming[] = [], short = ep.format === 'short', pace = ep.style?.wpm ? paceFor(ep.style.wpm) : short ? SHORT_PACE : 1, gap = short ? SHORT_GAP : SCENE_GAP;
+    const emo = (i: number) => emotionVoice(ep.scenes[i].emotion), paceAt = (i: number) => emo(i).pace === 1 ? pace : Math.round(pace * emo(i).pace * 1000) / 1000; // a neutral line keeps its old cache key
     const keyOf = (index: number) => {
       const s = ep.scenes[index];
-      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${rateOf(voice)}${pace === 1 ? '' : `x${pace}`}`; // speed/pause changes re-voice on their own
+      const p = paceAt(index), ex = this.name === 'chatterbox' ? emo(index).exag : 0;
+      const segs = segmentize(spoken(s.narration, L), {lang: L, seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : []}).map(x => `${x.text}@${x.speed}/${x.pauseMs}`).join('|') + `@${rateOf(voice)}${p === 1 ? '' : `x${p}`}${ex ? `e${ex}` : ''}`; // speed/pause/emotion changes re-voice on their own
       const whole = wholeTake(this.name);
       return audioKey(this.name, voice + JSON.stringify(whole ? cloneOf(this.name, voice) ?? '' : ''), whole ? 'neural5w' : 'neural5', neuralPost(), lang ?? '', aligner ?? '', s.narration, segs);
     };
-    if (wholeTake(this.name) && aligner && lang) voiceTogether(this.name, ep, outDir, L, lang, aligner, keyOf, (text, wav) => renderSpeech(this.name, text, L, wav, {pace, voice, whole: true}));
+    const mean = (g: number[], f: (i: number) => number) => g.reduce((a, i) => a + f(i), 0) / g.length; // one take carries one delivery: the group's average
+    if (wholeTake(this.name) && aligner && lang) voiceTogether(this.name, ep, outDir, L, lang, aligner, keyOf, (text, wav, g) => renderSpeech(this.name, text, L, wav, {pace: mean(g, paceAt), voice, whole: true, exag: mean(g, i => emo(i).exag)}));
     for (const [index, s] of ep.scenes.entries()) {
       const file = `${outDir}audio/scene-${index + 1}.mp3`, wav = `${outDir}audio/scene-${index + 1}.wav`;
       const key = keyOf(index), cached = cacheGet(file, key);
       let dur: number, rel: RelWord[];
       if (cached) { dur = cached.dur; rel = cached.rel; console.log(`scene ${index + 1}: audio cached`); } else {
-        renderSpeech(this.name, s.narration, L, wav, {seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : [], pace, voice});
+        renderSpeech(this.name, s.narration, L, wav, {seed: index + 1, emphasis: 'emphasis' in s ? s.emphasis : [], pace: paceAt(index), voice, exag: emo(index).exag});
         const c = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', wav, '-af', neuralPost(), '-ar', '44100', '-codec:a', 'libmp3lame', '-q:a', '3', file], {encoding: 'utf8'});
         fs.rmSync(wav, {force: true});
         if (c.status !== 0) throw new Error(`ffmpeg failed on scene ${index + 1}: ${(c.stderr || '').slice(0, 200)}`);

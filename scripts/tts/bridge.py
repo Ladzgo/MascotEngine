@@ -32,7 +32,8 @@ elif eng == "chatterbox":
     kw = {"audio_prompt_path": cb["ref"], "exaggeration": cb["exaggeration"], "cfg_weight": cb["cfg"]} if cb else {}
     for s in segs:
         torch.manual_seed(7)
-        a = m.generate(s["text"], **kw).squeeze(0).cpu().numpy().astype(np.float32)
+        # per-line emotion (neural.ts emotionVoice) overrides the voice's exaggeration
+        a = m.generate(s["text"], **{**kw, **({"exaggeration": s["exaggeration"]} if "exaggeration" in s else {})}).squeeze(0).cpu().numpy().astype(np.float32)
         sp = s.get("speed", 1.0)
         if abs(sp - 1.0) > 0.01: a = librosa.effects.time_stretch(a, rate=sp)
         sf.write(s["out"], a, m.sr)

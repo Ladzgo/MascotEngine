@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {freshGroups, qwenVoice, sceneGroups, styleVoice, wholeTake} from './neural.js';
+import {emotionVoice, freshGroups, qwenVoice, sceneGroups, styleVoice, wholeTake} from './neural.js';
 import {engineFor, episodeVoice} from './tts.js';
 
 test('sceneGroups packs consecutive scenes under the char budget, a long scene alone', () => {
@@ -16,6 +16,12 @@ test('whole take: a fresh run takes every group, an edited line re-records alone
   assert.deepEqual(freshGroups(lens, () => false), sceneGroups(lens));
   assert.deepEqual(freshGroups(lens, i => i !== 1 && i !== 5), [[5]], 'scene 2 edited inside group 1-3: per-scene path; scene 6 alone: its own take');
   assert.deepEqual(freshGroups(lens, () => true), []);
+});
+
+test('emotionVoice: strong emotions nudge pace (and chatterbox exaggeration), pose-only tags and missing ones keep the read', () => {
+  assert.ok(emotionVoice('excited').pace > 1 && emotionVoice('excited').exag > 0);
+  assert.ok(emotionVoice('sad').pace < 1);
+  for (const e of ['neutral', 'explaining', 'smug', undefined]) assert.deepEqual(emotionVoice(e), {pace: 1, exag: 0});
 });
 
 test('wholeTake: chatterbox/qwen by default, other engines opt in with TTS_WHOLE=1, TTS_WHOLE=0 turns it off', () => {
