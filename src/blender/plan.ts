@@ -3,7 +3,7 @@
 // objects), so the model never writes coordinates. Every set is its own island (a stage: studio, workshop, hangar, street...) far
 // from the others; the camera flies between them.
 import {z} from 'zod';
-import {Spec, cameraGrammar, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
+import {Spec, cameraGrammar, cameraPose, focusErrors, framingRepeats, MIN_CAMERA_RATE, openingAction, project, shotMotion, type SpecObject, type SpecBeat} from './spec.js';
 
 /** Props: footprint width w and height h in metres (small parts oversize so they read), default material. tool = a hand can hold it. */
 export const PROPS = {
@@ -505,7 +505,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const P = (pid: string) => PROPS[byId.get(pid)!.kind];
   const section = new Set(plan.beats.filter(b => b.shot === 'section').map(b => (byId.get(b.focus) ?? props[0]).set));
   // ---- layout: per set a row of props on its stage; sets far apart along -Y
-  const pos: Record<string, V3> = {}, stageW: Record<string, number> = {}, setY: Record<string, number> = {}, grow: Record<string, number> = {};
+  const pos: Record<string, V3> = {}, lidH: Record<string, number> = {}, stageW: Record<string, number> = {}, setY: Record<string, number> = {}, grow: Record<string, number> = {};
   let y = 0, prevW = 0;
   for (const s of sets) {
     const rel = (p: Plan['props'][number]) => { const m = p.place?.match(/^(on|in|under):(.+)$/); return m && byId.has(m[2]) && m[2] !== p.id ? {how: m[1], base: m[2]} : null; };
@@ -535,7 +535,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       }
       if (how === 'in' && big && !section.has(s.id)) { pos[p.id] = [r(bp[0] + P(base).w * 0.3), r(bp[1] - P(base).w * 0.6), bp[2]]; continue; } // inside an opaque thing without a cutaway = invisible: stand in front
       if (how === 'in' && byId.get(base)!.kind === 'shaft') { pos[p.id] = [bp[0], bp[1], r(bp[2] - 2.95)]; continue; } // stands on the shaft floor (shaft part: 3 m deep)
-      pos[p.id] = [bp[0], bp[1], r(how === 'on' ? bp[2] + bh : big ? bp[2] + bh * 0.05 : bp[2] + bh - h * 0.7)];
+      // a sheet laid on the base is a second layer the fastener goes through (bl-rivet skin_top on skin: the hit buried the nail under it)
+      const lid = lidH[base] = Math.max(0, ...mine.filter(q => q.place === `on:${base}` && ['sheet', 'panel'].includes(q.kind)).map(q => PROPS[q.kind].h));
+      pos[p.id] = [bp[0], bp[1], r(how === 'on' ? bp[2] + bh : big ? bp[2] + bh * 0.05 : bp[2] + bh + lid - h * (p.kind === 'rivet' ? 0.6 : 0.7))]; // a rivet's head sits on the surface (its shank is 0.6 h)
     }
   }
   // ---- objects
@@ -549,7 +551,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     switch (p.kind) {
       case 'nail': case 'screw': objects.push({...base, part: p.kind, radius: r(h / 9), length: h}); break;
       case 'nut': objects.push({...base, part: 'nut', radius: w / 2, length: h, bevel: r(h * 0.06)}); break;
-      case 'rivet': objects.push({...base, part: 'rivet', radius: r(h / 5), length: r(h * 0.6)}); break;
+      case 'rivet': objects.push({...base, part: 'rivet', radius: r(h / 5), length: r(h * 0.6)}); // set in a sheet: its shank tail below the sheet bucks (old hand-made bl-rivet)
+        if (p.place?.startsWith('in:')) objects.push({id: `${p.id}_tail`, part: 'cylinder', material: base.material, radius: r(h / 5 * 0.85), length: r(h * 0.3), rot: [180, 0, 0], loc: [0, 0, 0.001], parent: p.id, ...(base.cut ? {cut: true} : {})});
+        break;
       case 'hammer': objects.push({...base, part: 'hammer', radius: r(h / 24), length: h, bevel: r(h / 200)}); break;
       case 'torch': objects.push({...base, part: 'torch', radius: r(h / 16), length: r(h / 2), loc: at(h * 0.1)}); break;
       case 'rivet_gun': objects.push({...base, part: 'rivet_gun', radius: r(h / 8), length: h, loc: at(h * 0.05)}); break;
@@ -635,7 +639,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
   }
   const obj = (oid: string) => objects.find(x => x.id === oid);
-  const top = (pid: string) => pos[pid][2] + (P(pid) === PROPS.airplane ? 6 : P(pid).h);
+  const top = (pid: string) => pos[pid][2] + (P(pid) === PROPS.airplane ? 6 : P(pid).h) + (lidH[pid] ?? 0); // + a sheet layer laid on it
   // ---- the recurring character (comedy track): one rigged asset that every hero line moves and poses
   const hero = plan.hero, rideBy: Record<string, V3> = {}, heroStates = new Set<string>(), heroAsset = HERO_ASSET; // never the plain mannequin, whatever the plan says (lint flags it)
   let heroPos: V3 | undefined, heroTurn = 0, heroPose = '';
@@ -655,7 +659,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
   };
   // ---- beats
-  const out: SpecBeat[] = [], caps: number[] = [], heroPts: V3[][] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
+  const out: SpecBeat[] = [], refs: Set<string>[] = [], caps: number[] = [], heroPts: V3[][] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '', prevShot = '';
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
@@ -686,7 +690,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'slide_out': acts.push({id: oid, do: 'loosen', by: [0, 0, r(ph * 0.7)], turns: 0.4, wobble: 6, amount: r(ph * 0.03), at: [0.1, 0.9]}); break;
         case 'spin': acts.push({id: oid, do: 'spin', turns: 2, at: [0.1, 0.9]}); break;
         case 'unscrew': acts.push({id: oid, do: 'loosen', turns: -3, by: [0, 0, r(ph * 0.5)], wobble: 3, amount: r(ph * 0.015), at: [0.1, 0.9]}); break;
-        case 'squash': acts.push({id: oid, do: 'squash', amount: 0.4, at: [0.2, 0.8], ease: 'weight'}); break;
+        case 'squash': acts.push({id: obj(`${oid}_tail`) ? `${oid}_tail` : oid, do: 'squash', amount: 0.4, at: [0.2, 0.8], ease: 'weight'}); break; // a set rivet: the tail bucks, the head stays on the sheet
         case 'glow': acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
         case 'cool': acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
         case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85], ease: 'weight'}); break;
@@ -708,7 +712,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
             const tp = pos[tgt], tt = top(tgt), L = PROPS[op.kind].h, rr = L / 24;
             const o2 = obj(oid)!; o2.rot = [0, 90, 0]; o2.loc = [r(tp[0] - L - rr * 0.2), tp[1], r(tt + rr * 4.4 + rr * 0.3)];
             for (const [u0, u1, deg] of [[0.1, 0.3, 60], [0.3, 0.4, 90], [0.5, 0.7, 60], [0.7, 0.8, 90]] as const) acts.push({id: oid, do: 'rotate', to: [0, deg, 0], at: [u0, u1]});
-            if (byId.get(tgt)!.kind === 'nail') acts.push({id: tgt, do: 'move', by: [0, 0, r(-P(tgt).h * 0.3)], at: [0.4, 0.8]});
+            if (byId.get(tgt)!.kind === 'nail') acts.push({id: tgt, do: 'move', by: [0, 0, r(-P(tgt).h * 0.15)], at: [0.4, 0.8]}); // the head stays proud (sunk flush, the next macro had nothing to show)
           }
           if (a === 'sparks' || op?.kind === 'torch') {
             objects.push({id: fxId, part: 'sparks', radius: r(size * 0.8), count: 50, loc: [loc[0], loc[1], r(op?.kind === 'torch' ? loc[2] : tz)], hidden: true});
@@ -873,21 +877,23 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       tz = cz + Math.max(0, Math.min(dist * 18 / f.lens * (WIDE_LIFT[world!] ?? 1 / 3) / Math.cos(pr), roof - cz - dist * Math.sin(pr)));
     }
     // what the line is about, as a world box (focusErrors keeps it in frame and big enough): the worker, the struck target + tool head, or the focus
+    // (in: a sheet = only the part above it)
     const off3: V3 = fp.kind === 'mountain' ? [0, h, -h * 0.05] : fp.kind === 'smoke' ? [0, w * 3, 0] : [0, 0, 0], dy = THIN.has(fp.kind) ? 0.15 : w / 2;
     const tp = tool ? pos[pb.target!] : undefined;
     const focusBox: [V3, V3] = worker ? [[r(worker.loc![0] - 0.4), r(worker.loc![1] - 0.4), 0], [r(worker.loc![0] + 0.4), r(worker.loc![1] + 0.4), 1.8]]
       : tp ? [[r(tp[0] - P(focus).h * 0.5), r(tp[1] - P(pb.target!).w), tp[2]], [r(tp[0] + P(pb.target!).w), r(tp[1] + P(pb.target!).w), r(top(pb.target!) + P(focus).h * 0.2)]]
-        : [[r(fx - w / 2 + off3[0]), r(fy - dy + off3[1]), r(fz + off3[2])], [r(fx + w / 2 + off3[0]), r(fy + dy + off3[1]), r(fz + h + off3[2])]];
+        : [[r(fx - w / 2 + off3[0]), r(fy - dy + off3[1]), r(inBase && byId.has(inBase) && shot !== 'section' ? Math.min(Math.max(fz, top(inBase)), fz + h * 0.9) : fz + off3[2])], [r(fx + w / 2 + off3[0]), r(fy + dy + off3[1]), r(fz + h + off3[2])]];
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, focus: focusBox,
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
       // camera grammar (A4.17): a line that opens on a prop action cuts on it, even in a one-glide video (a glide hid the action's start)
       move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : prevFocus && openingAction(acts, beats[k].end - beats[k].start) ? 'cut' : 'glide',
-      // a hit frames the hand, the tool and the target
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: f.fstop, ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+      // a hit frames the hand, the tool and the target; depth of field ~ fstop x size, so small subjects stop down (a 4 cm rivet at f/2:
+      // 0.5 mm in focus, every macro a blur)
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens: f.lens, fstop: r(f.fstop * Math.min(8, Math.max(1, 0.3 / subj))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {})},
       ...(acts.length ? {actions: acts} : {})});
-    prevFocus = focus; prevShot = shot;
+    prevFocus = focus; prevShot = shot; refs[k] = new Set([focus, pb.target ?? '', ...(pb.also ?? []).map(x => x.id)]);
   }
   // secondary motion: a prop standing on a prop that moves rides on it with lag (trails the start, swings past the stop, settles)
   const moved = (oid: string, dos: string[]) => out.some(b => b.actions?.some(a => a.id === oid && dos.includes(a.do)));
@@ -899,6 +905,28 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   for (const x of objects) if (hidden.has(x.id)) {
     x.hidden = true;
     if (out.some(b => b.actions?.some(a => a.id === x.id && a.do === 'move' && Array.isArray(a.to)))) x.loc = [x.loc![0], x.loc![1], r(x.loc![2] + P(x.id).h * 3 + 0.3)];
+  }
+  // a gloved hand + its tool are on screen only in the lines that use the tool (old hand-made bl-rivet: the gun showed for its two lines);
+  // left lying on the work after a hit, hammer / gun and glove filled the next macros (bl-rivet 2-4, 7, 9-10). build.py shows/hides the hand with it.
+  const toolOn = (t: string) => out.map((_, k) => refs[k].has(t));
+  const visibleIn = (oid: string, on: boolean[]) => { // per-beat visibility as show/hide keys at beat starts (a beat's own show/appear wins)
+    if (!on[0]) obj(oid)!.hidden = true;
+    for (let k = 1; k < out.length; k++) if (on[k] !== on[k - 1] && !out[k].actions?.some(a => a.id === oid && ['show', 'hide'].includes(a.do) && a.at![0] < 0.2)) (out[k].actions ??= []).unshift({id: oid, do: on[k] ? 'show' : 'hide', at: [0, 0.01]});
+  };
+  for (const t of new Set(objects.filter(x => x.holds).map(x => x.holds!))) visibleIn(t, toolOn(t));
+  // a crack stays while its prop is on screen, then goes: left on the sheet it lay as a black log in front of the next macros (bl-rivet 7, 9, 10)
+  for (const x of objects.filter(o => o.part === 'crack' && /_fx\d+$/.test(o.id))) {
+    const k = Number(x.id.match(/_fx(\d+)$/)![1]) - 1, pid = x.id.replace(/_fx\d+$/, ''), j = out.findIndex((_, i) => i > k && !refs[i].has(pid));
+    if (j > 0) (out[j].actions ??= []).unshift({id: x.id, do: 'hide', at: [0, 0.01]});
+  }
+  // one hole holds one thing: props placed in: the same base at the same spot (bl-rivet nail -> bolt -> rivet) take turns, the one the
+  // latest line used is the one there (the bolt stood in the rivet's section cut)
+  for (const p of props) {
+    const sib = props.filter(q => q.place === p.place && p.place?.startsWith('in:') && pos[q.id].every((v, j) => j === 2 || v === pos[p.id][j]));
+    if (sib[0] !== p || sib.length < 2) continue;
+    let cur = sib.find(q => refs.some(s => s.has(q.id)))?.id ?? p.id;
+    const owner = out.map((_, k) => (cur = sib.find(q => refs[k].has(q.id))?.id ?? cur));
+    for (const q of sib) visibleIn(q.id, owner.map(o => o === q.id));
   }
   // variety rule: a beat that repeats the previous framing swings to the other side and changes distance
   for (let pass = 0; pass < 3; pass++) for (const n of framingRepeats({beats: out})) {
@@ -919,6 +947,37 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     sh.target = [r((a[0] + c[0]) / 2), r((a[1] + c[1]) / 2), r((a[2] + c[2]) / 2)];
     sh.dist = r(Math.min(caps[k], ext * lens / (20.25 * Math.min(frac, 1))));
     for (const p of [35, 60]) if (focusErrors(b).length && (sh.pitch ?? 10) < p) sh.pitch = p; // a flat sheet seen edge-on: look down onto it
+  });
+  for (const t of objects.filter(x => x.part === 'cylinder' && x.parent && x.id === `${x.parent}_tail`)) { // a rivet tail shows / hides with its rivet
+    t.hidden = obj(t.parent!)!.hidden;
+    for (const b of out) for (const a of [...b.actions ?? []]) if (a.id === t.parent && ['show', 'hide'].includes(a.do)) b.actions!.push({...a, id: t.id});
+  }
+  // occlusion: on a long lens (close / macro / section) no tool + glove, hero or worker sits on the camera ray to the focus; the camera swings
+  // round the focus (a section keeps its square-on yaw and looks down instead) until the ray is clear
+  out.forEach((b, k) => {
+    const sh = b.shot, fid = [...refs[k]][0];
+    if (!b.focus || (sh.lens ?? 35) < 85) return;
+    const balls: {c: V3; r: number}[] = [];
+    for (const t of new Set(objects.filter(x => x.holds).map(x => x.holds!))) if (t !== fid && toolOn(t)[k]) {
+      const o = obj(t)!, L = o.length ?? 0.3, ry = (o.rot?.[1] ?? 0) * Math.PI / 180;
+      balls.push({c: [o.loc![0] + Math.sin(ry) * L / 2, o.loc![1], o.loc![2] + Math.cos(ry) * L / 2], r: L * 0.6});
+    }
+    const bodies = [...actors.values()].map(a => obj(a)!.loc!).concat(plan.beats.find(q => q.i === k + 1)?.focus === 'hero' ? [] : (heroPts[k] ?? []).filter((_, j) => j % 2 === 0));
+    for (const f of bodies) for (const dz of [0.5, 1, 1.5]) balls.push({c: [f[0], f[1], f[2] + dz], r: 0.35});
+    if (!balls.length) return;
+    const [a, c] = b.focus, fc = [0, 1, 2].map(j => (a[j] + c[j]) / 2);
+    const blocked = () => [0, 1].some(u => {
+      const cam = cameraPose(sh, u).loc, d = fc.map((v, j) => v - cam[j]), L2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+      return balls.some(o => {
+        const t = Math.max(0, Math.min(1, ((o.c[0] - cam[0]) * d[0] + (o.c[1] - cam[1]) * d[1] + (o.c[2] - cam[2]) * d[2]) / L2));
+        return t < 0.85 && Math.hypot(...o.c.map((v, j) => v - cam[j] - t * d[j])) < o.r; // the last 15 %: what touches the focus is part of the picture
+      });
+    });
+    if (!blocked()) return;
+    const yaw0 = sh.yaw ?? 0, pitch0 = sh.pitch ?? 10;
+    const tries = sh.preset === 'section' ? [0, 25, 45].map(p => [0, p]) : [0, 30, 50].flatMap(p => [40, -40, 80, -80, 130, -130, 180].map(y => [y, p]));
+    for (const [dy, dp] of tries) { sh.yaw = r(yaw0 + dy); sh.pitch = r(Math.max(pitch0, pitch0 + dp)); if (!blocked() && !focusErrors(b).length) return; }
+    sh.yaw = yaw0; sh.pitch = pitch0; // nothing clear: keep the planned view
   });
   // a line that names the hero has him inside the frame at its start and end (compile error = the LLM retries with it)
   for (const [k, pts] of heroPts.entries()) if (pts) {

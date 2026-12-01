@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, focusErrors, framingRepeats, project, screenCover} from './spec.js';
+import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusErrors, framingRepeats, project, screenCover} from './spec.js';
 import {compilePlan, EXAMPLE_COMEDY, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
@@ -344,6 +344,34 @@ test('blender: close/macro focus check - every beat carries its focus box; the g
   assert.deepEqual(s.beats[2].actions!.find(a => a.id === 'p')!.by, [0, -30, 0]); // a lying pipe lifts its end, not into the floor
   const floor = {...s.beats[0], shot: {...s.beats[0].shot, target: [s.beats[0].shot.target[0] + 3, s.beats[0].shot.target[1], 0] as [number, number, number]}};
   assert.match(cameraGrammar({beats: [floor]}).errors.join(), /beat 1: focus (outside the frame|fills)/);
+});
+
+test('blender: occlusion - a tool + glove only in its lines, one thing per hole, a crack goes with its prop, the rivet tail bucks, a long lens swings off a worker', () => {
+  const plan = Plan.parse({world: 'hangar', sets: [{id: 'b', stage: 'hangar'}], props: [{id: 'skin', kind: 'sheet', set: 'b'}, {id: 'top', kind: 'sheet', set: 'b', place: 'on:skin'},
+    {id: 'nail', kind: 'nail', set: 'b', place: 'in:skin'}, {id: 'hammer', kind: 'hammer', set: 'b'}, {id: 'rivet', kind: 'rivet', set: 'b', place: 'in:skin'}],
+  beats: [{i: 1, focus: 'hammer', target: 'nail', shot: 'close', action: 'hit', actor: 'hand'}, {i: 2, focus: 'nail', shot: 'macro', action: 'none'},
+    {i: 3, focus: 'top', shot: 'overhead', action: 'crack'}, {i: 4, focus: 'rivet', shot: 'macro', action: 'appear'}, {i: 5, focus: 'rivet', shot: 'section', action: 'squash'}]});
+  const s = compilePlan(plan, [0, 1, 2, 3, 4].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS);
+  const acts = (k: number, id: string) => (s.beats[k].actions ?? []).filter(a => a.id === id).map(a => a.do);
+  assert.deepEqual(acts(1, 'hammer'), ['hide']); // the hammer (and its glove, build.py) leaves after its line
+  assert.ok(acts(3, 'nail').includes('hide') && acts(3, 'rivet').includes('show')); // the rivet takes the nail's hole
+  assert.deepEqual(acts(3, 'top_fx3'), ['hide']); // the crack goes when the line looks at something else
+  assert.deepEqual(acts(4, 'rivet_tail'), ['squash']); // the tail bucks, the head stays on the sheet
+  const nail = s.objects.find(o => o.id === 'nail')!;
+  assert.ok(nail.loc![2] + 0.1 - 0.015 > 0.04, 'after the hit the nail head stays proud of the top sheet');
+  for (const b of s.beats) assert.ok(b.shot.fstop! >= 4 || (b.shot.lens ?? 35) < 85 || b.shot.dist > 1,`small subject stops down: ${JSON.stringify(b.shot)}`);
+  // a worker between the camera and a close-up focus: the camera swings round
+  const w = Plan.parse({world: 'workshop', sets: [{id: 'a', stage: 'workshop'}], props: [{id: 'box', kind: 'box', set: 'a'}, {id: 'drum', kind: 'barrel', set: 'a'}],
+    beats: [{i: 1, focus: 'drum', shot: 'medium', action: 'lift', actor: 'person'}, {i: 2, focus: 'box', shot: 'close', action: 'none'}]});
+  const ws = compilePlan(w, [0, 1].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS), who = ws.objects.find(o => o.id === 'a_worker')!.loc!;
+  const sh = ws.beats[1].shot, f = ws.beats[1].focus!, fc = [0, 1, 2].map(j => (f[0][j] + f[1][j]) / 2);
+  for (const u of [0, 1]) {
+    const cam = cameraPose(sh, u).loc, d = fc.map((v, j) => v - cam[j]);
+    for (const dz of [0.5, 1, 1.5]) {
+      const c = [who[0], who[1], who[2] + dz], t = Math.max(0, Math.min(1, c.reduce((acc, v, j) => acc + (v - cam[j]) * d[j], 0) / d.reduce((acc, v) => acc + v * v, 0)));
+      assert.ok(t >= 0.85 || Math.hypot(...c.map((v, j) => v - cam[j] - t * d[j])) >= 0.35, `worker on the camera ray: ${JSON.stringify(sh)}`);
+    }
+  }
 });
 
 test('blender: a wide shot frames the place - aimed at the set centre with the focus on a vertical third (aimed at the prop it read as a medium)', () => {
