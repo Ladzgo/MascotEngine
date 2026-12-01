@@ -7,7 +7,7 @@ import {FILL_GAP, fillInterrupts} from './interrupts.js';
 import {pickOverlay} from './overlay.js';
 import {focusOnScreen} from '../blender/screen.js';
 import {fbCuts} from '../fullbleed/cuts.js';
-import {boundaryKinds, densityOf, pickStickers, type StickerItem} from './graphics.js';
+import {boundaryKinds, densityOf, moodOfTopic, pickStickers, type StickerItem} from './graphics.js';
 import {hookLine, keyWord} from '../fx/hookText.js';
 const LOTTIE = new URL('../../assets/lottie/', import.meta.url).pathname;
 let stickerCache: StickerItem[] | undefined;
@@ -244,9 +244,10 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
   const tense = arc(['worried', 'angry', 'shocked', 'sweating', 'sad']);
   const upbeat = arc(['happy', 'excited', 'smug']);
   const curious = arc(['thinking', 'confused', 'explaining']);
+  const topicMood = moodOfTopic(`${ep.title} ${ep.scenes[0]?.narration ?? ''}`);
   const mood = formatFor(ep.style).musicMood ?? pick([...MOODS], m => {
     const fit = m === 'tense' ? 1 + tense : m === 'upbeat' ? 1 + upbeat : m === 'curious' ? 1 + curious * 0.6 : m === 'serious' ? 0.8 + tense * 0.5 : m === 'warm' ? 1 + upbeat * 0.3 : 1.5;
-    return fit * freqPenalty(m, 'music', recent) * noise(rand);
+    return fit * (m === topicMood ? 4 : 1) * freqPenalty(m, 'music', recent) * noise(rand); // the topic's tone weighs most (sound design: mood per video)
   }, rand);
 
   // --- scene level ---
@@ -413,7 +414,8 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     // restrained: a whoosh only on every third cut at most (never back to back), and the beat's own object cue takes its place when it has one
     // full-bleed: the renderer cuts by fbCuts, not by this transition; a hard cut there gets no whoosh
     // shortcut: no matchCut plans here (they need final timings), so a match-cut beat that fbCuts would have moved may still get a whoosh; pass planEpisode's plans if that shows up
-    const whooshHere = i > 0 && (fbKinds ? fbKinds[i] : transition) !== 'cut' && i - lastWhoosh >= 3;
+    // footage: every camera-move boundary gets its whoosh (mixed transitions move about every 2nd cut), drawn beats keep every 3rd
+    const whooshHere = i > 0 && (fbKinds ? fbKinds[i] : transition) !== 'cut' && i - lastWhoosh >= (fbKinds ? 2 : 3);
     if (whooshHere) { sfx.push({t: 0, kind: 'whoosh', variant: variant('whoosh')}); lastWhoosh = i; }
     if (s.type === 'list') elements.forEach(t => sfx.push({t, kind: 'pop', variant: variant('pop')}));
     if (['compare', 'before_after', 'timeline', 'table', 'checklist'].includes(s.type)) elements.forEach(t => sfx.push({t, kind: 'pop', variant: variant('pop')}));
@@ -462,6 +464,8 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     const endCard = ep.look === 'fullbleed' && ep.format === 'short' && i === ep.scenes.length - 1 && density !== 'low' && durSec > 1.6 ? {text: keyWord(hookLine(ep.scenes[0].narration)).replace(/[^\w$%'-]/g, '').toUpperCase().slice(0, 40), at: round(durSec - 1.2)} : undefined;
     for (const st of stickers) if (!sfx.some(c => Math.abs(c.t - st.at) < 0.25)) sfx.push({t: st.at, kind: 'pop', variant: variant('pop')});
     if (i === payoffAt && i > 0) sfx.push({t: round(lead + 0.05), kind: 'hit', variant: variant('hit')}); // the payoff lands with an impact
+    // the hook opens on a riser (a rising whoosh variant) under the title card
+    if (i === 0 && ep.look === 'fullbleed' && ep.format === 'short' && !sfx.some(c => c.t < 0.3)) sfx.push({t: 0.02, kind: 'whoosh', variant: 2 * Math.floor(rand() * 3)});
     if (!sfxOn) sfx.length = 0;
 
     decided.push({

@@ -93,6 +93,18 @@ export function pickStickers(o: StickerIn, items: StickerItem[], used: Map<strin
   return [];
 }
 
+/** The music mood a topic's tone asks for (title + hook line), or undefined: danger/death -> tense, money/business -> upbeat, history
+ *  and old crafts -> warm, science/how-it-works mysteries -> curious, health/law/war -> serious, calm nature -> calm. First match wins. */
+const TOPIC_MOOD: [RegExp, string][] = [
+  [/\b(danger\w*|deadl\w*|death|dies?|kill\w*|disaster|crash\w*|explo\w*|poison\w*|toxic|lightning|storm\w*|fire|scam\w*)\b/i, 'tense'],
+  [/\b(war|wars|law|illegal|crime\w*|disease|cancer|virus\w*|health|hospital)\b/i, 'serious'],
+  [/\b(money|cash|price\w*|rich|profit\w*|business|invest\w*|cost\w*|salary|cheap|expensive|coins?)\b/i, 'upbeat'],
+  [/\b(medieval|ancient|history|historic\w*|century|centuries|old|craft\w*|forge\w*|tradition\w*|grandma)\b/i, 'warm'],
+  [/\b(sleep\w*|relax\w*|ocean|forest|garden\w*|tea|meditat\w*)\b/i, 'calm'],
+  [/\b(why|how|secret\w*|myster\w*|science|physics|work|works)\b/i, 'curious'],
+];
+export const moodOfTopic = (text: string) => TOPIC_MOOD.find(([re]) => re.test(text))?.[1];
+
 const MOVES = ['cam_pan', 'whip', 'zoom_through', 'cam_push', 'light_leak', 'cam_tilt'];
 /**
  * Footage beat boundaries by transition style. cuts = the editor's default (fbCuts: hard cuts, a move only where it carries meaning);

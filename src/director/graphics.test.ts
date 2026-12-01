@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {boundaryKinds, densityOf, pickStickers, tagOf, type StickerItem, type StickerIn} from './graphics.js';
+import {boundaryKinds, densityOf, moodOfTopic, pickStickers, tagOf, type StickerItem, type StickerIn} from './graphics.js';
 
 const items: StickerItem[] = ['money', 'clock', 'fire', 'question', 'sparkle', 'shocked', 'plane', 'eyes', 'explosion', 'coin', 'cross'].flatMap(t => [1, 2].map(n => ({id: `lf-${t}-${n}`, file: `lottie/${t}-${n}.json`, tags: [t]})));
 const words = (s: string, step = 0.4) => s.split(' ').map((w, i) => ({w, start: 0.2 + i * step}));
@@ -48,6 +48,14 @@ test('boundaryKinds: cuts keeps the editor cuts, mixed moves about every 2nd bou
   for (let i = 2; i < d.length; i++) assert.notEqual(d[i], d[i - 1]);
   assert.ok(new Set(d.slice(1)).size >= 4, 'varied, not one type');
   assert.equal(boundaryKinds(base, 'dynamic', 3, [undefined, undefined, 'whip'])[2], 'cut');
+});
+
+test('moodOfTopic: the topic tone picks the music mood; nothing matching = undefined (the emotion arc decides)', () => {
+  assert.equal(moodOfTopic('This building gets hit by lightning 23 times'), 'tense');
+  assert.equal(moodOfTopic('Why coins have ridged edges'), 'upbeat');
+  assert.equal(moodOfTopic('Did medieval cooks hide rotten meat?'), 'warm');
+  assert.equal(moodOfTopic('Why does sand not melt under liquid aluminium?'), 'curious');
+  assert.equal(moodOfTopic('Purple elephants'), undefined);
 });
 
 test('sticker manifest: every entry has its source page, author field and the Lottie Simple License', () => {
