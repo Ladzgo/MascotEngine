@@ -117,8 +117,12 @@ Units are free (metres for worlds, cm-scale for small mechanisms: the rivet demo
   grey plastic. Use it in every metal-parts video.
 - **Light preset per world** (A4.16, `LOOK` in plan.ts; AgX view transform always on): bunker = `foundry` HDRI + AgX High Contrast + exposure
   -0.5 (dark, hard cave), studio = `studio_small` softbox HDRI + Base Contrast + exposure 0.3, workshop = `workshop_warm` HDRI; the street's golden
-  hour (`venice_sunset`) and the firelit kitchen stay in compilePlan. Hangar / mountain / kitchen presets looked the same as the default on preview
-  stills and were dropped. New HDRIs: `npx tsx src/blender/assets.ts studio_small workshop_warm foundry interior_warm` (CC0 Poly Haven, 1k).
+  hour (`venice_sunset`) stays in compilePlan. A reflection HDRI swap alone looked the same as the default on stills, so hangar and kitchen
+  got real light changes (2026-12-01, stills c4/light-ab2.png, light-ab3.png): hangar = cold, high windows: a row of cool emissive
+  clerestory windows high on the back wall, cool sun (0.78, 0.87, 1) x4 with a sharp angle (crisp truss shadows), cool key/rim, AgX High
+  Contrast, exposure -0.3 (world fog for light shafts went black with speckles: dropped); kitchen = warm hearth: key 30 -> 12, rim 16 -> 5
+  (they drowned the fire), fire light 150 -> 260, `interior_warm` reflections, AgX High Contrast, exposure -0.4 (dark corners, the hearth
+  glows). Mountain is still the default. New HDRIs: `npx tsx src/blender/assets.ts studio_small workshop_warm foundry interior_warm` (CC0 Poly Haven, 1k).
 - **Framing gates** (compilePlan): a line that names the hero frames him with the focus prop (`project()` in spec.ts mirrors build.py's camera;
   feet + head at the beat's start and end inside the frame, else the distance grows, else a compile error the LLM retries on; a phone focus is an
   insert and exempt); a wide aims at the set centre with the focus on a vertical third and, since 2026-12-01, below the centre: pitch 12

@@ -500,6 +500,8 @@ def stage_mesh(mb, o, s):
         wall = mat('paint_white', (0.32, 0.36, 0.4))
         for i in range(-60, 61):  # corrugation: alternating vertical slats
             mb.box(wall, [w * 0.034, w * 0.012, H], T(i * w * 0.033, d * 2.5 + (w * 0.012 if i % 2 else 0), H / 2))
+        for i in range(-6, 7):  # a row of high, cold clerestory windows (the hangar's light mood: cool daylight from above)
+            mb.box(mat('lamp', (0.62, 0.76, 1.0)), [w * 0.32, w * 0.01, H * 0.16], T(i * w * 0.4, d * 2.5 - w * 0.012, H * 0.8))
         for i in range(-4, 5):  # trusses + lamp strips
             mb.box(mat('dark_metal'), [w * 0.04, d * 5, w * 0.06], T(i * w * 0.45, d * 0.5, H)); mb.box(mat('lamp'), [w * 0.02, d * 3, w * 0.01], T(i * w * 0.45 + w * 0.2, d * 0.5, H - w * 0.04))
     elif kind == 'runway':  # dark asphalt strip with centre dashes and edge lights in grass; sky beyond
@@ -608,12 +610,12 @@ def stage_mesh(mb, o, s):
 STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that gets holes
 STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
 STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
-               'hangar': (18, 30, 5, (1, 0.95, 0.88), (0.7, 0.8, 1)), 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
+               'hangar': (18, 30, 5, (0.8, 0.88, 1), (0.62, 0.74, 1)),  # cold: the light is the high windows' daylight 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'street': (5, 20, 10, (1, 0.8, 0.6), (0.55, 0.68, 1)),  # weak key: the low sun casts the shadows, a cool sky fill lifts them
                'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
                'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1)), 'room': (45, 40, 14, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'water': (6, 0, 0, (1, 0.92, 0.8), (0.7, 0.8, 1)),  # no rim on water: its mirror image read as a white card
-               'kitchen': (30, 16, 6, (1, 0.72, 0.48), (0.55, 0.68, 1))}  # dim warm key + cool window rim; the hearth fire is the main light
+               'kitchen': (12, 5, 3, (1, 0.72, 0.48), (0.55, 0.68, 1))}  # dim warm key + cool window rim; the hearth fire is the main light (key 30 drowned it)
 
 def stage_lights(ob, o):
     w = o.get('size', [10])[0]; ek, er, ef, ck, cr = STAGE_LIGHT[o.get('preset', 'studio')]; k = o.get('light', 1.0)
@@ -629,7 +631,7 @@ def stage_lights(ob, o):
         ld = bpy.data.lights.new(f"{o['id']}_fire_light", 'POINT'); ld.color = (1, 0.5, 0.18); ld.shadow_soft_size = 0.35
         lo = bpy.data.objects.new(f"{o['id']}_fire_light", ld); scene.collection.objects.link(lo); lo.parent = ob; lo.location = (hx, back + 0.1, 0.6)
         rr = random.Random(2)
-        for f in range(1, int(spec['beats'][-1]['end'] * FPS) + 2, 5): ld.energy = 150 * k * rr.uniform(0.8, 1.1); ld.keyframe_insert('energy', frame=f)
+        for f in range(1, int(spec['beats'][-1]['end'] * FPS) + 2, 5): ld.energy = 260 * k * rr.uniform(0.8, 1.1); ld.keyframe_insert('energy', frame=f)  # 150 read as a lit room, not a hearth
 
 def grip(t):
     """Where a hand holds tool spec t: (matrix in the tool's local space, handle radius)."""

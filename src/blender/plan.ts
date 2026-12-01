@@ -58,17 +58,19 @@ export type World = keyof typeof WORLDS;
 /** the light mood of a world: one key light for the whole video */
 const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_strength: number; sun_color: [number, number, number]}> = {
   medieval_kitchen: {sun_elevation: 30, sun_rotation: 200, sun_strength: 0.6, sun_color: [0.75, 0.82, 1]},  // dim cool window light; the hearth fire is the key
-  workshop: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.9, 0.78]}, hangar: {sun_elevation: 55, sun_rotation: 215, sun_strength: 2.5, sun_color: [1, 0.97, 0.93]},
+  workshop: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.9, 0.78]}, hangar: {sun_elevation: 55, sun_rotation: 215, sun_strength: 4, sun_color: [0.78, 0.87, 1]} /* cold daylight from high up */,
   street: {sun_elevation: 11, sun_rotation: 195, sun_strength: 16, sun_color: [1, 0.58, 0.3]} /* golden hour from the left, a little in front: long shadows across the road (from behind the camera it lit everything flat) */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
 };
 /** light preset per world (A4.16): the CC0 HDRI that lights + reflects in materials (camera rays keep the art-directed sky), AgX look, exposure.
  *  The street's golden hour lives in compilePlan's sceneWorld, the firelit kitchen in its own branch; hangar (aircraft_workshop), mountain
  *  (forest_day) and kitchen (interior_warm) presets were tried 2026-12-01 and looked the same as the default, so they are not here. */
-export const LOOK: Partial<Record<World, {look?: string; reflect?: string; reflect_strength?: number; exposure?: number}>> = {
+export const LOOK: Partial<Record<World, {look?: string; reflect?: string; reflect_strength?: number; exposure?: number; sun_angle?: number}>> = {
   bunker: {look: 'AgX - High Contrast', reflect: 'foundry', reflect_strength: 0.5, exposure: -0.5}, // cave: darker, harder, industrial reflections
   studio: {look: 'AgX - Base Contrast', reflect: 'studio_small', reflect_strength: 1, exposure: 0.3}, // clean product shot: softbox reflections, bright
   workshop: {reflect: 'workshop_warm', reflect_strength: 0.6}, // warm workshop light in the metal
+  hangar: {look: 'AgX - High Contrast', reflect: 'aircraft_workshop', reflect_strength: 0.5, exposure: -0.3, sun_angle: 1}, // cold, high windows: crisp truss shadows (world fog for light shafts went black with speckles)
+  medieval_kitchen: {look: 'AgX - High Contrast', reflect: 'interior_warm', reflect_strength: 0.5, exposure: -0.4}, // warm hearth: dark corners, warm bounce in brass
 };
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
 const NOUNS: Partial<Record<string, RegExp>> = {
@@ -830,7 +832,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,
       gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, objects, beats: out});
   if (world === 'medieval_kitchen') return Spec.parse({fps: 24, size: [1080, 1920], fstop: 4, wear_dist: 0.04, // firelit interior: warm, dark corners (world fog read as bokeh speckles)
-    world: {look: 'AgX - Medium High Contrast', ...MOOD[world], sun_angle: 3, ground: 'none', sky_strength: 0.04, gradient: [[0.01, 0.01, 0.012], [0.03, 0.03, 0.035]] as [V3, V3], reflect: 'aircraft_workshop', reflect_strength: 0.25},
+    world: {look: 'AgX - Medium High Contrast', ...MOOD[world], sun_angle: 3, ground: 'none', sky_strength: 0.04, gradient: [[0.01, 0.01, 0.012], [0.03, 0.03, 0.035]] as [V3, V3], reflect: 'aircraft_workshop', reflect_strength: 0.25, ...LOOK[world]},
     objects, beats: out});
   const mood = world ? MOOD[world] : undefined;
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),

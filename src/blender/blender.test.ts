@@ -102,7 +102,7 @@ test('blender: one world per video - lint rejects a second environment, props ou
   assert.ok(err.some(e => /line 2: MUST SHOW names .*balance/.test(e)) && err.some(e => /line 2: only primitive shapes/.test(e)));
   const s = compilePlan(mixed, lines.map((l, k) => ({start: k * 2, end: k * 2 + 2, text: `line ${k + 1}`, see: l.see})), MATERIALS);
   assert.deepEqual([...new Set(s.objects.filter(o => o.part === 'stage').map(o => o.preset))], ['kitchen']); // compile repairs it to one place
-  assert.ok(s.beats.every(b => !b.light) && s.world?.look === 'AgX - Medium High Contrast'); // one light mood for the whole video
+  assert.ok(s.beats.every(b => !b.light) && s.world?.look === 'AgX - High Contrast'); // one light mood for the whole video
   assert.ok(s.beats.every(b => b.shot.dist <= 7.5)); // closed room: the camera stays inside its walls
   const sack = s.objects.find(o => o.id === 'pepper_sack')!, coins = s.objects.find(o => o.id === 'coins')!, bal = s.objects.find(o => o.id === 'scale')!;
   assert.ok(sack.fill && bal.tilt === 12 && sack.loc![2] < coins.loc![2] && sack.loc![0] < coins.loc![0]); // the sack sits in the sinking -X pan
@@ -298,6 +298,8 @@ test('blender: light preset per world -catalog HDRI reflections, AgX look and ex
   assert.deepEqual([one('bunker', 'crate').reflect, one('bunker', 'crate').exposure, one('bunker', 'crate').look], ['foundry', -0.5, 'AgX - High Contrast']);
   assert.equal(one('studio', 'nut').reflect, 'studio_small');
   assert.equal(one('street', 'hydrant').reflect, 'venice_sunset');
+  assert.deepEqual([one('hangar', 'panel').look, one('hangar', 'panel').sun_color], ['AgX - High Contrast', [0.78, 0.87, 1]]); // cold high windows
+  assert.deepEqual([one('medieval_kitchen', 'meat').reflect, one('medieval_kitchen', 'meat').exposure], ['interior_warm', -0.4]); // warm hearth, dark corners
 });
 
 test('blender: weight - gags land 0.4 s before the line ends (reaction hold), prop moves ease with weight, a rider on a moving prop follows it', () => {
