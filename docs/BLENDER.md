@@ -6,6 +6,9 @@ for every sentence. Free: Blender 5.3 (Eevee) headless + CC0 assets + the local 
 ## Install
 - `brew install --cask blender` (CLI: `/Applications/Blender.app/Contents/MacOS/Blender`; override with `BLENDER_BIN`).
 - Assets: `npx tsx src/blender/assets.ts` (CC0, ~25 MB, into `scripts/blender/cache/`, gitignored). List + licenses: `scripts/blender/ASSETS.md`.
+- Asset previews (Studio asset browser): `npm run blender:thumbs [-- out_dir name ...]` renders `assets/lib/3d-thumbs/<name>.png` (256 px,
+  Eevee, one Blender process, ~15 s for 65 assets; models on a grey studio floor, HDRIs as chrome + matte ball, textures on a ball; up-to-date
+  PNGs are skipped). Local only like the rest of `assets/lib` (gitignored): run it after downloading assets.
 - CI has no Blender: `src/blender/blender.test.ts` never calls it.
 
 ## Run
