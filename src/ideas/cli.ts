@@ -2,7 +2,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {
   MODEL, buildSystem, buildUser, episodeTitles, generateIdeas, ideasPath,
-  mergeIdeas, misconceptionSeeds, rankIdeas, readIdeas, seedFocus, writeIdeas,
+  mergeIdeas, misconceptionSeeds, rankIdeas, unusualSeeds, readIdeas, seedFocus, writeIdeas,
 } from './ideas.js';
 import {requireClient} from '../llm/llm.js';
 import {loadChannel} from '../channel/channel.js';
@@ -35,7 +35,7 @@ if (values.scout) {
   if (sf) focus = [focus, sf].filter(Boolean).join('\n'); else console.error('Scout: no headlines (offline?), continuing without.');
 }
 if (!values['no-seeds'] && channel.language === 'en') { // default: ideas grounded in Wikipedia's misconception lists (free, sourced, built-in surprise)
-  const sf = seedFocus(await misconceptionSeeds(14, used));
+  const sf = seedFocus([...await misconceptionSeeds(9, used), ...await unusualSeeds(6, used)]); // half belief-busters, half weird-but-true (funnier)
   if (sf) focus = [focus, sf].filter(Boolean).join('\n'); else console.error('Seeds: Wikipedia unreachable, continuing without.');
 }
 const client = await requireClient(die);

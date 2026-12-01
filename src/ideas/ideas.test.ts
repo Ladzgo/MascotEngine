@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Channel} from '../channel/channel.js';
-import {generateIdeas, lintIdeas, mergeIdeas, misconceptionSeeds, rankIdeas, readIdeas, writeIdeas, slug, } from './ideas.js';
+import {generateIdeas, lintIdeas, mergeIdeas, misconceptionSeeds, rankIdeas, readIdeas, unusualSeeds, writeIdeas, slug, } from './ideas.js';
 
 const ch = Channel.parse({id: 'x', name: 'X', niche: 'money', bannedTopics: ['crypto']});
 const idea = (title: string, extra: any = {}) => ({
@@ -91,6 +91,15 @@ test('misconceptionSeeds: list paragraphs of usable length, used topics skipped'
   assert.equal(s.length, 1);
   assert.match(s[0].text, /^Bulls/);
   assert.match(s[0].wiki, /history/);
+});
+
+test('unusualSeeds: leads of articles linked from an Unusual articles page; used and short ones skipped', async () => {
+  const lead = (s: string) => `${s} is a real and rather absurd thing that people keep writing about. `.repeat(3);
+  const pages: Record<string, string> = {'Toilet paper orientation': lead('Toilet paper orientation'), 'Stub thing': 'too short to use as a seed paragraph at all, really.', 'Exploding whale': lead('The exploding whale')};
+  const fetcher = async (u: string) => { const q = new URL(u).searchParams; const t = q.get('titles')!;
+    return new Response(JSON.stringify(q.get('prop') === 'links' ? {query: {pages: {'1': {links: Object.keys(pages).map(title => ({title}))}}}} : {query: {pages: {'1': {title: t, extract: pages[t], fullurl: 'u'}}}})); };
+  const s = await unusualSeeds(5, ['Exploding whale'], {fetcher: fetcher as any, rand: () => 0});
+  assert.deepEqual(s.map(x => x.wiki), ['Toilet paper orientation']);
 });
 
 test('rankIdeas: judge score, x0.6 when no fact is in the Wikipedia article, x0.3 when the article is missing; best first', async () => {

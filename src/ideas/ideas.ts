@@ -41,7 +41,7 @@ export function buildSystem(ch: ChannelInfo): string {
   return `You generate video ideas for a YouTube channel.
 ${channelContext(ch)}
 
-What wins on YouTube Shorts / TikTok / Reels: a scroll-stopping idea is a TRUE, counter-intuitive claim about something nearly everyone has seen, used, paid for or wondered about (everyday objects, the body, food, money habits, famous places, nature). The title opens a curiosity gap: the viewer has a wrong or no answer and wants the real one, which the video gives in under 50 seconds with one mechanism and one surprising number. Prefer "Why X does Y" / "the real reason" / "X is not what you think" shapes over lists and how-tos. Avoid niche jargon, insider topics and anything only an expert would care about, and stay away from politics, religion, abortion, vaccines/medical advice and tragedies. Worn-out title phrases are banned: "than you think", "the truth about", "the real cost of", "is lying to you", "hidden". The claim must be literally true as stated (no "grows every day" for a summer-heat effect).
+What wins on YouTube Shorts / TikTok / Reels: a scroll-stopping idea is a TRUE, counter-intuitive claim about something nearly everyone has seen, used, paid for or wondered about (everyday objects, the body, food, money habits, famous places, nature). The title opens a curiosity gap: the viewer has a wrong or no answer and wants the real one, which the video gives in under 50 seconds with one mechanism and one surprising number. Prefer "Why X does Y" / "the real reason" / "X is not what you think" shapes over lists and how-tos. FUN beats worthy: at least half of the batch should be genuinely funny, absurd or weird-but-true (a law that sounds made up, an animal or object behaving ridiculously, a historical blunder, a bizarre record, an everyday thing with an embarrassing origin) - the kind of fact people send to a friend with "wait, what?". Dry textbook science is the last resort. Avoid niche jargon, insider topics and anything only an expert would care about, and stay away from politics, religion, abortion, vaccines/medical advice and tragedies. Worn-out title phrases are banned: "than you think", "the truth about", "the real cost of", "is lying to you", "hidden". The claim must be literally true as stated (no "grows every day" for a summer-heat effect).
 
 Rules: ideas must be specific (one concrete claim, number or situation, not a broad subject), surprising, and non-clickbait (no "you won't believe", no fear-baiting). Each has a clear opinion/angle. No guaranteed-returns or advice claims, never tell viewers what to buy, sell or hold. Every idea needs an angle package: a hook that contains a number or a named person, a target viewer, and 3 surprising facts with sources (or a calc). Every idea must be checkable: list what facts must be verified in needsSources. Write every field (title, angle, hook, whyInteresting) in the channel's language; keep the JSON keys and the format/difficulty values exactly as specified. Do not repeat or lightly reword the titles listed as already used, and do not reuse their core claim in a new wrapper. Vary the formats across the batch; about a third of the titles should contain a concrete number, amount or timeframe; never write generic titles like "Everything you need to know about X".
 
@@ -151,13 +151,34 @@ export async function misconceptionSeeds(n: number, used: string[], o: {fetcher?
   for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
   return fresh.slice(0, n);
 }
-export const seedFocus = (seeds: {wiki: string; text: string}[]) => seeds.length ? `True, sourced material (Wikipedia's lists of common misconceptions). Build most ideas on ONE of these entries when it fits the channel niche: the common belief is the hook, the correction is the payoff; copy facts close to the entry wording and set "wiki" to the list title given in brackets. Never add claims the entry does not make. Titles stay a plain claim or a why-question about the everyday thing ("Bulls don't hate red", "Why your goldfish remembers you"), never "Topic: A or B?".\n${seeds.map((s, i) => `${i + 1}. [${s.wiki}] ${s.text}`).join('\n')}` : '';
+/** Wikipedia's "Unusual articles" pages that list real, odd, often funny topics (other subpages exist but these four are big and stable). */
+export const UNUSUAL_PAGES = ['Wikipedia:Unusual articles/Places and infrastructure', 'Wikipedia:Unusual articles/History', 'Wikipedia:Unusual articles/Science', 'Wikipedia:Unusual articles/Language'];
+/** Seed material for funny / weird-but-true ideas (user 12-01: "sokkal erdekesebb es vicces temak"): the lead of n random articles linked from
+ *  one Unusual articles page, used topics skipped. Some links are plain context (a country): the generator and the judge drop those. [] offline. */
+export async function unusualSeeds(n: number, used: string[], o: {fetcher?: Fetcher; rand?: () => number} = {}): Promise<{wiki: string; text: string}[]> {
+  const rand = o.rand ?? Math.random, f = o.fetcher ?? fetch, page = UNUSUAL_PAGES[Math.floor(rand() * UNUSUAL_PAGES.length)];
+  let titles: string[] = [];
+  try {
+    const r = await f(`https://en.wikipedia.org/w/api.php?action=query&prop=links&plnamespace=0&pllimit=max&format=json&titles=${encodeURIComponent(page)}`, {headers: {'User-Agent': 'MascotEngine/1.0'}, signal: AbortSignal.timeout(15000)});
+    titles = Object.values(((await r.json()) as {query?: {pages?: Record<string, {links?: {title: string}[]}>}}).query?.pages ?? {}).flatMap(p => p.links ?? []).map(l => l.title);
+  } catch { return []; }
+  for (let i = titles.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [titles[i], titles[j]] = [titles[j], titles[i]]; }
+  const out: {wiki: string; text: string}[] = [];
+  for (const t of titles.filter(t => !used.some(u => similar(u, t))).slice(0, n * 2)) { // one at a time: Wikimedia 429s bursts
+    if (out.length >= n) break;
+    const lead = (await wikiText(t, o.fetcher))?.text.split('\n').filter(x => x.length >= 80 && !x.startsWith('=')).slice(0, 2).join(' ').slice(0, 900);
+    if (lead && lead.length >= 140) out.push({wiki: t, text: lead});
+  }
+  return out;
+}
+export const seedFocus = (seeds: {wiki: string; text: string}[]) => seeds.length ? `True, sourced material (Wikipedia: lists of common misconceptions, and leads of its "unusual articles" - odd, funny, true topics). Build most ideas on ONE of these entries when it fits the channel niche: the common belief (or the absurd fact) is the hook, the correction (or the explanation) is the payoff; skip an entry that is just a country, a person's biography or a dry definition; copy facts close to the entry wording and set "wiki" to the list title given in brackets. Never add claims the entry does not make. Titles stay a plain claim or a why-question about the everyday thing ("Bulls don't hate red", "Why your goldfish remembers you"), never "Topic: A or B?".\n${seeds.map((s, i) => `${i + 1}. [${s.wiki}] ${s.text}`).join('\n')}` : '';
 
 const JUDGE_SYSTEM =`You pick topics for YouTube Shorts / TikTok / Reels. Score each idea 0-100 as the share of casual scrollers who would stop and watch to the end:
-curiosity gap (0-30): the title makes the viewer feel they do not know the answer and want it;
-surprise (0-25): the answer contradicts what most people believe, with one striking number;
-broad appeal (0-25): about something nearly everyone has seen, used, paid for or wondered about (not niche, not jargon);
-short fit (0-20): one claim and one mechanism, explainable and showable in under 50 seconds.
+curiosity gap (0-25): the title makes the viewer feel they do not know the answer and want it;
+surprise (0-20): the answer contradicts what most people believe, with one striking number;
+broad appeal (0-20): about something nearly everyone has seen, used, paid for or wondered about (not niche, not jargon);
+fun (0-20): funny, absurd or weird-but-true, something people forward to a friend (a dry textbook fact gets 0 here);
+short fit (0-15): one claim and one mechanism, explainable and showable in under 50 seconds.
 Be harsh: a plain how-to or a list is under 40; politics, religion, abortion, vaccines/medical advice, crime victims and tragedies are under 30 (they divide or upset a casual audience); only a genuine "wait, really?" scores over 80. A claim that sounds false or exaggerated scores 0.
 Output ONLY JSON: {"scores": [one integer per idea, in order]}`;
 
