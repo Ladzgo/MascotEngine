@@ -496,6 +496,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const focused = new Set(plan.beats.map(b => props.find(p => p.id === beatProp(b))?.set ?? props[0].set));
   sets = sets.filter(s => focused.has(s.id)); // a set no line looks at is not built
   for (const p of props.splice(0)) if (focused.has(p.set)) props.push(p);
+  for (const p of props) if (p.kind === 'sheet' && /window|hole|cutout/.test(p.id)) { p.kind = 'panel'; p.shape ??= /round|circle|oval/.test(p.id) ? 'round' : 'square'; } // a "window" sheet has its opening
   for (const p of props) p.shape ??= /square/.test(p.id) ? 'square' : /round|circle/.test(p.id) ? 'round' : undefined;
   for (const p of props) if (p.kind === 'manhole' && !p.place) { // a cover sits in the hole of its shape
     const sh = props.find(q => q.kind === 'shaft' && q.set === p.set && (q.shape ?? 'round') === (p.shape ?? 'round') && !props.some(c => c.kind === 'manhole' && c.place === `on:${q.id}`));
@@ -543,7 +544,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // ---- objects
   const objects: SpecObject[] = [];
   for (const s of sets) if (s.stage !== 'sky') objects.push({id: `${s.id}_stage`, part: 'stage', preset: s.stage, size: [r(stageW[s.id]), r(stageW[s.id] * 0.7)], loc: [0, setY[s.id], 0], ...(section.has(s.id) && ['street', 'hangar', 'workshop', 'runway'].includes(s.stage) ? {cut: true} : {})}); // solid floors only: a cut terrain surface shows sky
-  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : matVariant(p.kind, p.id, world)) as SpecObject['material'];
+  // two sheets laid on each other read as two layers: painted top skin over a primer-green one (old hand-made bl-rivet); same metal = one slab
+  const layer = (p: Plan['props'][number]) => !['sheet', 'panel'].includes(p.kind) ? undefined
+    : byId.get(p.place?.match(/^on:(.+)$/)?.[1] ?? '')?.kind.match(/^(sheet|panel)$/) ? 'paint_white' : props.some(q => q.place === `on:${p.id}` && ['sheet', 'panel'].includes(q.kind)) ? 'primer' : undefined;
+  const mat = (p: Plan['props'][number]) => (materials.includes(p.material ?? '') ? p.material : layer(p) ?? matVariant(p.kind, p.id, world)) as SpecObject['material'];
   for (const p of props) {
     const {w, h} = PROPS[p.kind], [px, py, pz] = pos[p.id];
     const base = {id: p.id, loc: [px, py, pz] as V3, material: mat(p), ...(section.has(p.set) && CUTTABLE.has(p.kind) ? {cut: true} : {}), ...(grow[p.id] ? {scale: r(grow[p.id])} : {})};
@@ -567,10 +571,11 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       case 'box': objects.push({...base, part: 'box', size: [w, w, h], loc: at(h / 2), bevel: r(h * 0.04)}); break;
       case 'cylinder': objects.push({...base, part: 'cylinder', radius: w / 2, length: h}); break;
       case 'sphere': objects.push({...base, part: 'sphere', radius: h / 2, loc: at(h / 2)}); break;
-      case 'sheet': objects.push({...base, part: 'box', size: [w, r(w * 0.66), h], loc: at(h / 2), bevel: r(h * 0.1)}); break;
+      // aircraft skin: rivet rows along the edges (old hand-made bl-window panels), on every panel and on sheets in the hangar
+      case 'sheet': objects.push({...base, part: 'box', size: [w, r(w * 0.66), h], loc: at(h / 2), bevel: r(h * 0.1), ...(world === 'hangar' ? {rivets: r(w / 28)} : {})}); break;
       case 'panel': {
         const sq = p.shape === 'square', hole = r(w * 0.12);
-        objects.push({...base, part: 'box', size: [w, r(w * 0.7), h], loc: at(h / 2), bevel: r(h * 0.15), ...(sq ? {} : {holes: [[0, 0]], hole_radius: hole})});
+        objects.push({...base, part: 'box', size: [w, r(w * 0.7), h], loc: at(h / 2), bevel: r(h * 0.15), rivets: r(w / 28), ...(sq ? {} : {holes: [[0, 0]], hole_radius: hole})});
         if (sq) objects.push({id: `${p.id}_cut`, part: 'box', size: [hole * 2, hole * 2, h * 4], loc: at(h / 2), carve: p.id});
         break;
       }
@@ -661,6 +666,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // ---- beats
   const out: SpecBeat[] = [], refs: Set<string>[] = [], caps: number[] = [], heroPts: V3[][] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '', prevShot = '';
+  const hotOf: Record<string, string[]> = {}; // live stress hot spots per sheet / panel (a later 'cool' fades them)
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
   for (let k = 0; k < beats.length; k++) {
     const pb = withVerbs(plan.beats.find(b => b.i === k + 1) ?? plan.beats[Math.min(k, plan.beats.length - 1)], beats[k].text, beats[k].see);
@@ -672,6 +678,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (fp.kind === 'gauge') fz = r(fz + 1 - h / 2); // the dial hangs at eye height (part loc z + 1): aimed at its foot a close showed bare floor
     const acts: NonNullable<SpecBeat['actions']> = [];
     const add = (oid: string, a: Action, tgt?: string) => {
+      if (['appear', 'grow'].includes(a) && seen.has(oid) && !off.has(oid)) a = 'pulse'; // already on screen: it swells, not pops out of nothing again (bl-window's plane re-grew 3x)
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
       off.delete(oid);
       if (['vanish', 'hide'].includes(a)) off.add(oid);
@@ -691,10 +698,27 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'spin': acts.push({id: oid, do: 'spin', turns: 2, at: [0.1, 0.9]}); break;
         case 'unscrew': acts.push({id: oid, do: 'loosen', turns: -3, by: [0, 0, r(ph * 0.5)], wobble: 3, amount: r(ph * 0.015), at: [0.1, 0.9]}); break;
         case 'squash': acts.push({id: obj(`${oid}_tail`) ? `${oid}_tail` : oid, do: 'squash', amount: 0.4, at: [0.2, 0.8], ease: 'weight'}); break; // a set rivet: the tail bucks, the head stays on the sheet
-        case 'glow': acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
-        case 'cool': acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
+        case 'glow': {
+          if (op && ['sheet', 'panel'].includes(op.kind)) { // stress, not a red-hot slab: hot spots where it concentrates (old hand-made bl-window) -
+            // the corners of a square hole, the sides of a round one (smaller), the middle of a plain sheet
+            const pw = PROPS[op.kind].w, hr = pw * 0.12, sq = obj(`${oid}_cut`), round = op.kind === 'panel' && !sq;
+            const at: [number, number][] = sq ? [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [a * hr, b * hr]) : round ? [[-hr * 1.1, 0], [hr * 1.1, 0]] : [[0, 0]];
+            at.forEach(([dx, dy2], j) => {
+              const hid = `${oid}_hot${k + 1}_${j}`;
+              objects.push({id: hid, part: 'sphere', material: 'hot', color: [1, 0.04, 0.01], radius: r(pw * (round ? 0.02 : 0.035)), scale: [1, 1, 0.25], loc: [r(loc[0] + dx), r(loc[1] + dy2), r(tz)], hidden: true});
+              acts.push({id: hid, do: 'show', at: [0.15, 0.17]}, {id: hid, do: 'appear', at: [0.17, 0.45], ease: 'weight'}); (hotOf[oid] ??= []).push(hid);
+            });
+            break;
+          }
+          acts.push({id: oid, do: 'color', to: [0.9, 0.08, 0.03], at: [0.1, 0.5]}, {id: oid, do: 'glow', to: 6, at: [0.1, 0.5]}); break;
+        }
+        case 'cool': if (hotOf[oid]?.length) { for (const hid of hotOf[oid].splice(0)) acts.push({id: hid, do: 'vanish', at: [0.15, 0.6]}, {id: hid, do: 'hide', at: [0.6, 0.62]}); break; }
+          acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
         case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85], ease: 'weight'}); break;
-        case 'tilt': acts.push({id: oid, do: 'rotate', by: [0, op && ['pipe', 'beam'].includes(op.kind) ? -30 : 70, 0], at: [0.15, 0.7], ease: 'weight'}); break; // a lying pipe lifts its far end (+70 swung it into the floor)
+        case 'tilt': if (op && ['sheet', 'panel'].includes(op.kind)) { // a flat sheet flexes and settles back (tilted 70 deg it stood on edge for the rest of bl-window)
+            acts.push({id: oid, do: 'rotate', by: [0, 12, 0], at: [0.15, 0.45], ease: 'weight'}, {id: oid, do: 'rotate', by: [0, -12, 0], at: [0.55, 0.85], ease: 'weight'}); break;
+          }
+          acts.push({id: oid, do: 'rotate', by: [0, op && ['pipe', 'beam'].includes(op.kind) ? -30 : 70, 0], at: [0.15, 0.7], ease: 'weight'}); break; // a lying pipe lifts its far end (+70 swung it into the floor)
         case 'roll': { // tips onto its side (axis along Y), rolls along +X on its radius; framed on its path, later lines find it there
           const by: V3 = [r(size * 4), 0, r(op ? PROPS[op.kind].w / 2 : size / 2)];
           acts.push({id: oid, do: 'rotate', by: [90, 0, 0], at: [0.05, 0.2]}, {id: oid, do: 'move', by, at: [0.2, 0.9]}, {id: oid, do: 'spin', axis: 'y', turns: 2, at: [0.2, 0.9]});
@@ -841,6 +865,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const shot0: Shot = pb.shot === prevShot ? SHOT_ALT[pb.shot] : pb.shot; // variety rule: never the same shot twice in a row
     // whole-body gags (flip, hops, stretch) read only on a full figure: medium (dutch when medium was the last one); wide made him a dot, close cut him off
     const shot: Shot = heroFocus && ['tumble', 'bounce', 'stretch'].includes(pb.hero?.gag ?? '') && !['medium', 'dutch'].includes(shot0) ? (prevShot === 'medium' ? 'dutch' : 'medium') : shot0;
+    // a close / macro on an airliner is its skin: the forward window belt (windows, rivet rows, seams) on the camera side, 4 m wide (the old
+    // hand-made bl-window opened on it; a close on the whole 38 m plane from 100 m away was a toy on the floor)
+    const skin = fp.kind === 'airplane' && !heroOn && (shot === 'close' || shot === 'macro');
+    if (skin) [fx, fy, fz, w, h] = [r(fx + 6), r(fy - 1.87), r(obj(focus)!.loc![2] + 0.1), shot === 'macro' ? 1.6 : 4, 1.2];
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
@@ -862,10 +890,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       if (fit < half) { objects.splice(objects.indexOf(sl), 1); for (let j = acts.length; j--;) if (acts[j].id === sl.id) acts.splice(j, 1); } // they would cover the prop: the prop + camera shake carry it
       else { sl.radius = r(Math.min(sl.radius!, fit)); sl.thickness = r(Math.max(0.001, view * 0.003)); }
     }
-    const cz0 = worker ? 1.1 : fp.kind === 'airplane' ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
+    const cz0 = worker ? 1.1 : fp.kind === 'airplane' && !skin ? top(focus) * 0.55 : fp.kind === 'mountain' ? h * 0.3 : tool ? top(pb.target!) + P(focus).h * 0.15 : fz + (heroOn ? h : Math.min(h, w * 2)) / 2; // the hero: his full height (a stretch lost its head)
     // a nail driven into a sheet: aim at the part above the sheet (aimed at its middle a macro camera sat inside the sheet: black frames); a cutaway looks inside on purpose
     const inBase = fp.place?.match(/^in:(.+)$/)?.[1], cz = inBase && byId.has(inBase) && shot !== 'section' && !worker && !tool ? Math.max(cz0, top(inBase) + h * 0.15) : cz0;
-    const pitch = Math.max(f.pitch, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
+    // a flat focus (sheet, panel, map, cover: h <= w / 10) is seen from above, not edge-on (old hand-made bl-window: its panels at 40-58 deg)
+    const flat = !skin && !worker && !tool && !heroOn && h <= w * 0.1 && ['close', 'macro', 'medium', 'dutch'].includes(shot);
+    const pitch = Math.max(f.pitch, flat ? 42 : -90, (Math.asin(Math.max(-1, Math.min(1, (0.15 * subj - cz) / dist))) * 180) / Math.PI);
     // wide = the place: aim at the set centre, slid sideways so the focus sits on a vertical third (aimed at the prop it read as a medium)
     let [tx, ty, tz] = [fx, fy, cz];
     if (shot === 'wide' && !heroFocus && !tool) {
@@ -979,6 +1009,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     for (const [dy, dp] of tries) { sh.yaw = r(yaw0 + dy); sh.pitch = r(Math.max(pitch0, pitch0 + dp)); if (!blocked() && !focusErrors(b).length) return; }
     sh.yaw = yaw0; sh.pitch = pitch0; // nothing clear: keep the planned view
   });
+  // the opening line flies in: an establishing move from 3.5x out and higher into its shot over the first 45 % (old hand-made bl-rivet /
+  // bl-window both opened on one); a wide opener is the establishing shot already
+  if (out[0] && out[0].shot.preset !== 'wide' && !hero) {
+    const sh = out[0].shot;
+    out[0].intro = {...sh, dist: r(Math.min(caps[0], sh.dist * 3.5)), pitch: r(Math.min(80, (sh.pitch ?? 10) + 14)), orbit: 0, drift: 0}; out[0].until = 0.45;
+  }
   // a line that names the hero has him inside the frame at its start and end (compile error = the LLM retries with it)
   for (const [k, pts] of heroPts.entries()) if (pts) {
     const sh = out[k].shot, inside = () => [0, 1].every(u => pts.every(p => { const q = project(sh, p, u); return !!q && Math.abs(q[0]) <= 0.95 && Math.abs(q[1]) <= 0.95; }));

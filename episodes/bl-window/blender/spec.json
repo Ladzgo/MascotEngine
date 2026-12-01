@@ -5,7 +5,7 @@
     1920
   ],
   "fstop": 2.8,
-  "wear_dist": 1.423,
+  "wear_dist": 1.452,
   "world": {
     "sun_elevation": 55,
     "sun_rotation": 215,
@@ -31,8 +31,8 @@
       "id": "main_stage",
       "part": "stage",
       "size": [
-        71.162,
-        49.813
+        72.618,
+        50.833
       ],
       "loc": [
         0,
@@ -48,7 +48,7 @@
       "material": "aluminium",
       "length": 38,
       "loc": [
-        -0.77,
+        -1.33,
         0,
         3.4
       ]
@@ -58,18 +58,34 @@
       "part": "box",
       "material": "aluminium",
       "size": [
-        0.6,
-        0.396,
-        0.02
+        1.4,
+        0.98,
+        0.03
       ],
       "loc": [
         26.25,
         0,
-        0.01
+        0.015
       ],
-      "bevel": 0.002,
+      "bevel": 0.005,
       "cut": true,
-      "hidden": true
+      "hidden": true,
+      "rivets": 0.05
+    },
+    {
+      "id": "window_cut",
+      "part": "box",
+      "size": [
+        0.336,
+        0.336,
+        0.12
+      ],
+      "loc": [
+        26.25,
+        0,
+        0.015
+      ],
+      "carve": "window"
     },
     {
       "id": "arrow",
@@ -78,10 +94,98 @@
       "radius": 0.15,
       "length": 0.5,
       "loc": [
-        27.02,
+        27.58,
         0,
         0.06
       ]
+    },
+    {
+      "id": "window_hot6_0",
+      "part": "sphere",
+      "material": "hot",
+      "color": [
+        1,
+        0.04,
+        0.01
+      ],
+      "radius": 0.049,
+      "loc": [
+        26.082,
+        -0.168,
+        0.03
+      ],
+      "scale": [
+        1,
+        1,
+        0.25
+      ],
+      "hidden": true
+    },
+    {
+      "id": "window_hot6_1",
+      "part": "sphere",
+      "material": "hot",
+      "color": [
+        1,
+        0.04,
+        0.01
+      ],
+      "radius": 0.049,
+      "loc": [
+        26.418,
+        -0.168,
+        0.03
+      ],
+      "scale": [
+        1,
+        1,
+        0.25
+      ],
+      "hidden": true
+    },
+    {
+      "id": "window_hot6_2",
+      "part": "sphere",
+      "material": "hot",
+      "color": [
+        1,
+        0.04,
+        0.01
+      ],
+      "radius": 0.049,
+      "loc": [
+        26.082,
+        0.168,
+        0.03
+      ],
+      "scale": [
+        1,
+        1,
+        0.25
+      ],
+      "hidden": true
+    },
+    {
+      "id": "window_hot6_3",
+      "part": "sphere",
+      "material": "hot",
+      "color": [
+        1,
+        0.04,
+        0.01
+      ],
+      "radius": 0.049,
+      "loc": [
+        26.418,
+        0.168,
+        0.03
+      ],
+      "scale": [
+        1,
+        1,
+        0.25
+      ],
+      "hidden": true
     },
     {
       "id": "key_section5",
@@ -92,13 +196,13 @@
         0.88
       ],
       "loc": [
-        24.988,
-        -1.803,
-        1.551
+        23.305,
+        -4.206,
+        3.61
       ],
       "hidden": true,
       "kind": "point",
-      "energy": 577.34
+      "energy": 3143.026
     }
   ],
   "beats": [
@@ -110,8 +214,8 @@
       "shot": {
         "preset": "wide",
         "target": [
-          13.781,
-          -10.767,
+          13.433,
+          -10.495,
           23.033
         ],
         "dist": 150.123,
@@ -120,7 +224,19 @@
         "lens": 28,
         "orbit": 16,
         "fstop": 8
-      }
+      },
+      "focus": [
+        [
+          -20.33,
+          -19,
+          0
+        ],
+        [
+          17.67,
+          19,
+          12
+        ]
+      ]
     },
     {
       "start": 3.333,
@@ -130,7 +246,7 @@
       "shot": {
         "preset": "medium",
         "target": [
-          -0.77,
+          -1.33,
           0,
           3.3
         ],
@@ -163,6 +279,18 @@
             0.5
           ]
         }
+      ],
+      "focus": [
+        [
+          -20.33,
+          -19,
+          0
+        ],
+        [
+          17.67,
+          19,
+          12
+        ]
       ]
     },
     {
@@ -173,7 +301,7 @@
       "shot": {
         "preset": "dutch",
         "target": [
-          -0.77,
+          -1.33,
           0,
           3.3
         ],
@@ -192,6 +320,18 @@
             0.8
           ]
         }
+      ],
+      "focus": [
+        [
+          -20.33,
+          -19,
+          0
+        ],
+        [
+          17.67,
+          19,
+          12
+        ]
       ]
     },
     {
@@ -204,11 +344,11 @@
         "target": [
           26.25,
           0,
-          0.01
+          0.015
         ],
-        "dist": 2.963,
+        "dist": 6.914,
         "yaw": -18,
-        "pitch": 10,
+        "pitch": 42,
         "lens": 85,
         "drift": 0.25,
         "fstop": 1.8
@@ -231,6 +371,18 @@
           ],
           "axis": "z"
         }
+      ],
+      "focus": [
+        [
+          25.55,
+          -0.7,
+          0
+        ],
+        [
+          26.95,
+          0.7,
+          0.03
+        ]
       ]
     },
     {
@@ -243,12 +395,13 @@
         "target": [
           26.25,
           0,
-          0.01
+          0.015
         ],
-        "dist": 3.358,
+        "dist": 7.835,
         "yaw": 0,
-        "pitch": 2,
+        "pitch": 35,
         "lens": 85,
+        "orbit": -4.39,
         "fstop": 5.6
       },
       "actions": [
@@ -270,12 +423,26 @@
           "do": "rotate",
           "by": [
             0,
-            70,
+            12,
             0
           ],
           "at": [
             0.15,
-            0.7
+            0.45
+          ],
+          "ease": "weight"
+        },
+        {
+          "id": "window",
+          "do": "rotate",
+          "by": [
+            0,
+            -12,
+            0
+          ],
+          "at": [
+            0.55,
+            0.85
           ],
           "ease": "weight"
         },
@@ -295,6 +462,18 @@
             1
           ]
         }
+      ],
+      "focus": [
+        [
+          25.55,
+          -0.7,
+          0
+        ],
+        [
+          26.95,
+          0.7,
+          0.03
+        ]
       ]
     },
     {
@@ -307,11 +486,11 @@
         "target": [
           26.25,
           0,
-          0.01
+          0.015
         ],
-        "dist": 2.963,
+        "dist": 6.914,
         "yaw": -18,
-        "pitch": 10,
+        "pitch": 42,
         "lens": 85,
         "fstop": 1.8
       },
@@ -330,68 +509,194 @@
           ]
         },
         {
-          "id": "window",
-          "do": "color",
-          "to": [
-            0.9,
-            0.08,
-            0.03
-          ],
+          "id": "window_hot6_0",
+          "do": "show",
           "at": [
-            0.1,
-            0.5
+            0.15,
+            0.17
           ]
         },
         {
-          "id": "window",
-          "do": "glow",
-          "to": 6,
+          "id": "window_hot6_0",
+          "do": "appear",
           "at": [
-            0.1,
-            0.5
+            0.17,
+            0.45
+          ],
+          "ease": "weight"
+        },
+        {
+          "id": "window_hot6_1",
+          "do": "show",
+          "at": [
+            0.15,
+            0.17
           ]
+        },
+        {
+          "id": "window_hot6_1",
+          "do": "appear",
+          "at": [
+            0.17,
+            0.45
+          ],
+          "ease": "weight"
+        },
+        {
+          "id": "window_hot6_2",
+          "do": "show",
+          "at": [
+            0.15,
+            0.17
+          ]
+        },
+        {
+          "id": "window_hot6_2",
+          "do": "appear",
+          "at": [
+            0.17,
+            0.45
+          ],
+          "ease": "weight"
+        },
+        {
+          "id": "window_hot6_3",
+          "do": "show",
+          "at": [
+            0.15,
+            0.17
+          ]
+        },
+        {
+          "id": "window_hot6_3",
+          "do": "appear",
+          "at": [
+            0.17,
+            0.45
+          ],
+          "ease": "weight"
         }
+      ],
+      "focus": [
+        [
+          25.55,
+          -0.7,
+          0
+        ],
+        [
+          26.95,
+          0.7,
+          0.03
+        ]
       ]
     },
     {
       "start": 18.233,
       "end": 21.3,
       "text": "Flight after flight, a crack creeps out from that corner.",
-      "move": "cut",
+      "move": "glide",
       "shot": {
         "preset": "macro",
         "target": [
           26.25,
           0,
-          0.01
+          0.015
         ],
-        "dist": 2.116,
+        "dist": 4.938,
         "yaw": -10,
-        "pitch": 6,
+        "pitch": 42,
         "lens": 100,
         "fstop": 2
       },
       "actions": [
         {
-          "id": "window",
-          "do": "cool",
+          "id": "window_hot6_0",
+          "do": "vanish",
           "at": [
-            0.1,
-            0.8
+            0.15,
+            0.6
+          ]
+        },
+        {
+          "id": "window_hot6_0",
+          "do": "hide",
+          "at": [
+            0.6,
+            0.62
+          ]
+        },
+        {
+          "id": "window_hot6_1",
+          "do": "vanish",
+          "at": [
+            0.15,
+            0.6
+          ]
+        },
+        {
+          "id": "window_hot6_1",
+          "do": "hide",
+          "at": [
+            0.6,
+            0.62
+          ]
+        },
+        {
+          "id": "window_hot6_2",
+          "do": "vanish",
+          "at": [
+            0.15,
+            0.6
+          ]
+        },
+        {
+          "id": "window_hot6_2",
+          "do": "hide",
+          "at": [
+            0.6,
+            0.62
+          ]
+        },
+        {
+          "id": "window_hot6_3",
+          "do": "vanish",
+          "at": [
+            0.15,
+            0.6
+          ]
+        },
+        {
+          "id": "window_hot6_3",
+          "do": "hide",
+          "at": [
+            0.6,
+            0.62
           ]
         }
+      ],
+      "focus": [
+        [
+          25.55,
+          -0.7,
+          0
+        ],
+        [
+          26.95,
+          0.7,
+          0.03
+        ]
       ]
     },
     {
       "start": 21.3,
       "end": 25.533,
       "text": "In 1954, a Comet jetliner broke apart high in the sky.",
-      "move": "glide",
+      "move": "cut",
       "shot": {
         "preset": "wide",
         "target": [
-          13.781,
-          -10.767,
+          13.433,
+          -10.495,
           23.033
         ],
         "dist": 150.123,
@@ -404,21 +709,52 @@
       "actions": [
         {
           "id": "airplane",
-          "do": "show",
+          "do": "scale",
+          "to": 1.15,
           "at": [
             0.1,
-            0.12
+            0.3
           ]
         },
         {
           "id": "airplane",
-          "do": "grow",
+          "do": "scale",
+          "to": 1,
           "at": [
-            0.12,
-            0.6
-          ],
-          "axis": "z"
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "airplane",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "airplane",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
         }
+      ],
+      "focus": [
+        [
+          -20.33,
+          -19,
+          0
+        ],
+        [
+          17.67,
+          19,
+          12
+        ]
       ]
     },
     {
@@ -429,7 +765,7 @@
       "shot": {
         "preset": "overhead",
         "target": [
-          -0.77,
+          -1.33,
           0,
           3.3
         ],
@@ -443,21 +779,52 @@
       "actions": [
         {
           "id": "airplane",
-          "do": "show",
+          "do": "scale",
+          "to": 1.15,
           "at": [
             0.1,
-            0.12
+            0.3
           ]
         },
         {
           "id": "airplane",
-          "do": "grow",
+          "do": "scale",
+          "to": 1,
           "at": [
-            0.12,
-            0.6
-          ],
-          "axis": "z"
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "airplane",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "airplane",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
         }
+      ],
+      "focus": [
+        [
+          -20.33,
+          -19,
+          0
+        ],
+        [
+          17.67,
+          19,
+          12
+        ]
       ]
     },
     {
@@ -470,11 +837,11 @@
         "target": [
           26.25,
           0,
-          0.01
+          0.015
         ],
-        "dist": 2.963,
+        "dist": 6.914,
         "yaw": -18,
-        "pitch": 10,
+        "pitch": 42,
         "lens": 85,
         "drift": 0.25,
         "fstop": 1.8
@@ -482,21 +849,52 @@
       "actions": [
         {
           "id": "window",
-          "do": "show",
+          "do": "scale",
+          "to": 1.15,
           "at": [
             0.1,
-            0.12
+            0.3
           ]
         },
         {
           "id": "window",
-          "do": "grow",
+          "do": "scale",
+          "to": 1,
           "at": [
-            0.12,
-            0.6
-          ],
-          "axis": "z"
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "window",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "window",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
         }
+      ],
+      "focus": [
+        [
+          25.55,
+          -0.7,
+          0
+        ],
+        [
+          26.95,
+          0.7,
+          0.03
+        ]
       ]
     },
     {
@@ -509,11 +907,11 @@
         "target": [
           26.25,
           0,
-          0.01
+          0.015
         ],
-        "dist": 2.116,
+        "dist": 4.938,
         "yaw": -10,
-        "pitch": 6,
+        "pitch": 42,
         "lens": 100,
         "fstop": 2
       },
@@ -526,6 +924,18 @@
             0.8
           ]
         }
+      ],
+      "focus": [
+        [
+          25.55,
+          -0.7,
+          0
+        ],
+        [
+          26.95,
+          0.7,
+          0.03
+        ]
       ]
     },
     {
@@ -536,8 +946,8 @@
       "shot": {
         "preset": "wide",
         "target": [
-          13.781,
-          -10.767,
+          13.433,
+          -10.495,
           23.033
         ],
         "dist": 150.123,
@@ -550,21 +960,52 @@
       "actions": [
         {
           "id": "airplane",
-          "do": "show",
+          "do": "scale",
+          "to": 1.15,
           "at": [
             0.1,
-            0.12
+            0.3
           ]
         },
         {
           "id": "airplane",
-          "do": "grow",
+          "do": "scale",
+          "to": 1,
           "at": [
-            0.12,
-            0.6
-          ],
-          "axis": "z"
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "id": "airplane",
+          "do": "scale",
+          "to": 1.15,
+          "at": [
+            0.5,
+            0.7
+          ]
+        },
+        {
+          "id": "airplane",
+          "do": "scale",
+          "to": 1,
+          "at": [
+            0.7,
+            0.9
+          ]
         }
+      ],
+      "focus": [
+        [
+          -20.33,
+          -19,
+          0
+        ],
+        [
+          17.67,
+          19,
+          12
+        ]
       ]
     }
   ]

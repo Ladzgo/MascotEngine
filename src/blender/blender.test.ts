@@ -374,6 +374,25 @@ test('blender: occlusion - a tool + glove only in its lines, one thing per hole,
   }
 });
 
+test('blender: hand-made spec ideas as defaults - layered sheets, flat focus from above, window panel with hole + rivet rows, stress hot spots, flex not flip, skin close on a plane, fly-in opener', () => {
+  const plan = Plan.parse({world: 'hangar', sets: [{id: 'h', stage: 'hangar'}], props: [{id: 'jet', kind: 'airplane', set: 'h'}, {id: 'window', kind: 'sheet', set: 'h'},
+    {id: 'skin', kind: 'sheet', set: 'h'}, {id: 'skin_top', kind: 'sheet', set: 'h', place: 'on:skin'}],
+  beats: [{i: 1, focus: 'jet', shot: 'close', action: 'none'}, {i: 2, focus: 'window', shot: 'close', action: 'glow'}, {i: 3, focus: 'window', shot: 'macro', action: 'cool'},
+    {i: 4, focus: 'window', shot: 'medium', action: 'tilt'}, {i: 5, focus: 'jet', shot: 'wide', action: 'grow'}, {i: 6, focus: 'jet', shot: 'overhead', action: 'grow'}]});
+  const s = compilePlan(plan, [0, 1, 2, 3, 4, 5].map(k => ({start: k * 2, end: k * 2 + 2, text: 'x'})), MATERIALS), o = (id: string) => s.objects.find(x => x.id === id)!;
+  assert.deepEqual([o('skin_top').material, o('skin').material], ['paint_white', 'primer']);
+  assert.ok(o('window_cut') && o('window').rivets, 'a "window" sheet is a panel with a square opening and rivet rows');
+  assert.equal(s.objects.filter(x => /^window_hot2_/.test(x.id)).length, 4); // hot spots at the four corners, not a red slab
+  assert.ok(!s.beats[1].actions!.some(a => a.id === 'window' && a.do === 'glow') && s.beats[2].actions!.some(a => a.do === 'vanish' && /^window_hot2_/.test(a.id)));
+  assert.ok(s.beats[1].shot.pitch! >= 40 && s.beats[3].shot.pitch! >= 40, 'flat focus seen from above');
+  const flex = s.beats[3].actions!.filter(a => a.id === 'window' && a.do === 'rotate').map(a => a.by![1]);
+  assert.deepEqual(flex, [12, -12]); // flexes and settles, never stands on edge
+  const jet = o('jet').loc!, t0 = s.beats[0].shot.target;
+  assert.ok(Math.abs(t0[1] - (jet[1] - 1.87)) < 0.01 && s.beats[0].shot.dist < 30, `close on the plane = its window belt: ${JSON.stringify(s.beats[0].shot)}`);
+  assert.ok(s.beats[0].intro && s.beats[0].intro.dist > s.beats[0].shot.dist * 3, 'the opener flies in');
+  assert.ok(!s.beats[5].actions?.some(a => a.do === 'grow') && s.beats[5].actions!.some(a => a.id === 'jet' && a.do === 'scale'), 'a plane on screen swells, it does not re-grow');
+});
+
 test('blender: a wide shot frames the place - aimed at the set centre with the focus on a vertical third (aimed at the prop it read as a medium)', () => {
   const plan = Plan.parse({world: 'workshop', sets: [{id: 'bench', stage: 'workshop'}],
     props: ['box', 'hammer', 'barrel', 'crate', 'nail'].map((k, j) => ({id: `p${j}`, kind: k, set: 'bench'})),
