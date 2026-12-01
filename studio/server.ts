@@ -681,6 +681,8 @@ async function episodeDataApi(req: http.IncomingMessage, res: http.ServerRespons
     const b = await body(req, z.object({lines: z.array(z.object({narration: z.string().max(2000), emphasis: z.array(z.string().max(60)).max(20).default([])})).max(200)}));
     json(res, 200, b.lines.map(l => pickKeyword(l.narration, l.emphasis))); return true;
   }
+  // per-beat vision verdicts of the 3D preview check (src/blender/vision.ts writes blender/vision.json; none = empty list)
+  if (p[2] === 'vision' && p.length === 3 && m === 'GET') { json(res, 200, readJson<{at?: string; verdicts?: unknown[]}>(`${d}blender/vision.json`) ?? {verdicts: []}); return true; }
   if (p[2] === 'engine' && p.length === 3 && m === 'GET') { json(res, 200, {...engineState(id), score: ledgerFor(id).at(-1) ?? scoreCard(d)}); return true; } // score: last ledger row, else scored live from the files
   if (p[2] === 'storyboard') {
     if (p.length === 3 && m === 'GET') { json(res, 200, listStoryboard(id)); return true; }

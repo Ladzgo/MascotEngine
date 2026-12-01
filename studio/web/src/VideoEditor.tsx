@@ -14,6 +14,9 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
   useEffect(() => { bases.set(id, base.current); }, [id]);
   useEffect(() => { if (!busy) return; base.current = scenes.map(s => JSON.stringify(s)); bases.set(id, base.current); }, [busy]); // a run started: what it renders is the new baseline
   const [auto, setAuto] = useState<string[]>([]);
+  // 3D preview check per beat (blender/vision.json, lane C): a small ok / warn dot on the beat cell, keyed by 1-based beat
+  const [vis, setVis] = useState<Record<number, {ok: boolean; why: string; seen?: string}>>({});
+  useEffect(() => { fetch(`/api/episodes/${id}/vision`).then(r => (r.ok ? r.json() : {verdicts: []})).then((v: {verdicts?: {beat: number; ok: boolean; why: string; seen?: string}[]}) => setVis(Object.fromEntries((v.verdicts ?? []).map(x => [x.beat, x])))).catch(() => setVis({})); }, [id, busy]);
   const lineKey = JSON.stringify(scenes.map(x => [x.narration, x.emphasis]));
   useEffect(() => { // shortcut: paper-look keyword picker; the fullbleed look may prefer a storyboard number label
     const t = setTimeout(() => { fetch(`/api/episodes/${id}/pops`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({lines: scenes.map(x => ({narration: x.narration, emphasis: x.emphasis}))})}).then(r => (r.ok ? r.json() : [])).then(setAuto).catch(() => {}); }, 400);
@@ -53,6 +56,7 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
             <div className="ved-lane">
               {(scenes as Ed[]).map((x, i) => (
                 <button type="button" key={i} role="option" aria-selected={i === sel} className={`ved-cell${i === sel ? ' on' : ''}${dirty[i] ? ' dirty' : ''}${name === 'Pop-up' && x.pop?.off ? ' off' : ''}`} style={{flexGrow: dur(i)}} onClick={() => onSel(i)} title={x.narration}>
+                  {name === 'Beat' && vis[i + 1] && <span className={`ved-dot ${vis[i + 1].ok ? 'ok' : 'warn'}`} role="img" aria-label={`3D check: ${vis[i + 1].ok ? 'ok' : 'warning'}`} title={`3D check: ${vis[i + 1].why}${vis[i + 1].seen ? ` (seen: ${vis[i + 1].seen})` : ''}`} />}
                   {(fn as (x: Ed, i: number) => string)(x, i)}
                 </button>
               ))}

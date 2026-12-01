@@ -156,6 +156,9 @@
 .ved-cell{flex-basis:0;min-width:22px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;padding:5px 4px;border:1px solid var(--line,#8884);border-radius:5px;background:none;color:inherit;cursor:pointer;position:relative}
 .ved-cell.on{border-color:var(--ep,#2e6fdb);background:color-mix(in srgb,var(--ep,#2e6fdb) 18%,transparent)}
 .ved-cell.off{opacity:.45;text-decoration:line-through}
+.ved-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.ved-dot.ok{background:var(--ok,#23800a)}
+.ved-dot.warn{background:var(--warn,#c98a00)}
 .ved-cell.dirty::after{content:'';position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:#c98600}
 .ved-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;align-items:end}
 .ved-form label{display:flex;flex-direction:column;gap:3px;font-size:12px}
