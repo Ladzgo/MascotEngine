@@ -133,6 +133,13 @@ test('blender: repairPlan gives a repeated shot the nearest framing its neighbou
   assert.deepEqual(lintPlan(fixed).filter(e => /repeats/.test(e)), []);
 });
 
+test('blender: a cutaway in the medieval kitchen gets its cut plane (s3-why-coins: unknown id section)', () => {
+  const plan = Plan.parse({world: 'medieval_kitchen', sets: [{id: 't', stage: 'kitchen'}], props: [{id: 'c', kind: 'coins', set: 't'}, {id: 'b', kind: 'table', set: 't'}],
+    beats: [{i: 1, focus: 'c', shot: 'macro', action: 'spin'}, {i: 2, focus: 'c', shot: 'section', action: 'none', camera: 'push'}]});
+  const beats = [{text: 'a', start: 0, end: 2}, {text: 'b', start: 2, end: 4}];
+  assert.ok(compilePlan(repairPlan(plan, beats), beats, MATERIALS).section);
+});
+
 test('blender: repairPlan puts a person in frame for a line about one and drops sets no line focuses', () => {
   const lines = [{text: 'Lift the cover.', see: 'A worker lifts the square cover'}, {text: 'It falls toward the man below.', see: 'the cover falls; he looks up'}, {text: 'It drops in.', see: 'the cover drops'}];
   const raw = Plan.parse({world: 'street', sets: [{id: 's', stage: 'street'}, {id: 'far', stage: 'street'}],

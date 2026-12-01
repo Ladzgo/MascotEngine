@@ -1250,10 +1250,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // cartoon daylight is only left for a legacy plan without a world (lint rejects those)
   if (hero && !world) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,
-      gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, objects, beats: out});
+      gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
   if (world === 'medieval_kitchen') return Spec.parse({fps: 24, size: [1080, 1920], fstop: 4, wear_dist: 0.04, // firelit interior: warm, dark corners (world fog read as bokeh speckles)
     world: {look: 'AgX - Medium High Contrast', ...MOOD[world], sun_angle: 3, ground: 'none', sky_strength: 0.04, gradient: [[0.01, 0.01, 0.012], [0.03, 0.03, 0.035]] as [V3, V3], reflect: 'aircraft_workshop', reflect_strength: 0.25, ...LOOK[world]},
-    objects, beats: out});
+    ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out}); // s3-why-coins 12-01: a kitchen cutaway had no cut plane -> 'unknown id section'
   const mood = world ? MOOD[world] : undefined;
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
     // outdoors: a low warm late-afternoon sun with long shadows (ref A's golden look), not a flat noon
