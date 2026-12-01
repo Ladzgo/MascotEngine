@@ -4,7 +4,8 @@ import {t} from './i18n';
 
 // B1b video editor: a beat timeline with the pop-up layers; edits go into episode.json (autosaved by the workspace).
 // The render cache keys every beat chunk by its own scene data, so a re-render only redraws the touched beats (+ neighbours for transitions).
-type Ed = Scene & {pop?: {text?: string; off?: boolean}; sticker?: {text: string; at?: string}};
+type Ov = {kind?: 'stat' | 'word' | 'arrow'; text?: string; off?: boolean};
+type Ed = Scene & {pop?: {text?: string; off?: boolean}; sticker?: {text: string; at?: string}; overlay?: Ov};
 
 export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, onRerender}: {id: string; scenes: Scene[]; decisions: Decisions | null; sel: number; onSel: (i: number) => void; onScene: (i: number, s: Scene) => void; busy: boolean; onRerender: (voice: boolean) => void}) {
   const base = useRef<string[]>(scenes.map(s => JSON.stringify(s)));
@@ -43,7 +44,7 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
         <button type="button" className="btn primary" disabled={busy || !nDirty} onClick={() => onRerender(voiceDirty)} title={voiceDirty ? 'A spoken line changed: re-records only that line, then the final render (unchanged beats from the cache)' : 'Final render; unchanged beats come from the cache'}>{t('Re-render changed')}</button>
       </div>
       <div className="ved-tl" role="listbox" aria-label="Beats">
-        {[['Beat', (x: Ed, i: number) => `#${i + 1}`], ['Pop-up', popLabel], ['Sticker', (x: Ed) => x.sticker?.text ?? '']].map(([name, fn]) => (
+        {[['Beat', (x: Ed, i: number) => `#${i + 1}`], ['Pop-up', popLabel], ['Overlay', (x: Ed, i: number) => (x.overlay?.off ? 'hidden' : x.overlay?.kind ? `${x.overlay.kind}${x.overlay.text ? `: ${x.overlay.text}` : ''}` : (decisions?.scenes[i] as {overlay?: {kind: string; text?: string}} | undefined)?.overlay ? `${(decisions!.scenes[i] as {overlay?: {kind: string; text?: string}}).overlay!.kind} ·auto` : '')], ['Sticker', (x: Ed) => x.sticker?.text ?? '']].map(([name, fn]) => (
           <div className="ved-row" key={name as string}>
             <span className="ved-name">{name as string}</span>
             <div className="ved-lane">
@@ -62,6 +63,8 @@ export function VideoEditor({id, scenes, decisions, sel, onSel, onScene, busy, o
           <label>{t('Pop-up word')}<input value={s.pop?.text ?? ''} placeholder={auto[sel] ? `auto: ${auto[sel]}` : 'auto'} maxLength={40} disabled={!!s.pop?.off} onChange={e => set({pop: {...s.pop, text: e.target.value || undefined}})} /></label>
           <label className="chk"><input type="checkbox" checked={!!s.pop?.off} onChange={e => set({pop: {...s.pop, off: e.target.checked || undefined}})} />{t('Hide pop-up')}</label>
           <label>{t('Sticker')}<input value={s.sticker?.text ?? ''} placeholder="none" maxLength={14} onChange={e => set({sticker: e.target.value ? {...s.sticker, text: e.target.value} : undefined})} /></label>
+          <label>{t('Overlay')}<select value={s.overlay?.off ? 'off' : s.overlay?.kind ?? ''} onChange={e => { const v = e.target.value; set({overlay: v === '' ? undefined : v === 'off' ? {off: true} : {...s.overlay, off: undefined, kind: v as Ov['kind']}}); }}><option value="">auto</option><option value="stat">stat (number)</option><option value="word">word pop</option><option value="arrow">arrow</option><option value="off">none</option></select></label>
+          {s.overlay?.kind && s.overlay.kind !== 'arrow' && <label>{t('Overlay text')}<input value={s.overlay.text ?? ''} maxLength={40} placeholder={s.overlay.kind === 'stat' ? 'e.g. 35,000 FEET' : 'e.g. PRESSURE'} onChange={e => set({overlay: {...s.overlay, text: e.target.value || undefined}})} /></label>}
           <label>{t('Emphasis')}<input value={s.emphasis.join(', ')} onChange={e => set({emphasis: e.target.value.split(',').map(w => w.trim()).filter(Boolean)})} /></label>
           <label>{t('Camera')}<select value={s.camera ?? ''} onChange={e => set({camera: e.target.value || undefined})}><option value="">auto</option>{CAMERAS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
           <label>{t('Transition in')}<select value={s.transition ?? ''} onChange={e => set({transition: e.target.value || undefined})}><option value="">auto</option>{TRANSITIONS.map(c => <option key={c} value={c}>{nice(c)}</option>)}</select></label>
