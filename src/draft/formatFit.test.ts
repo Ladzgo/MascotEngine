@@ -8,5 +8,5 @@ test('fit3d: the model verdict routes, an AI error keeps 3D', async () => {
   assert.equal((await fit3d('why manhole covers are round', async () => '{"fit3d": true, "why": "shape"}')).ok, true);
   assert.equal((await fit3d('x', async () => { throw new Error('quota'); })).ok, true);
   assert.equal((await fit3d('why manhole covers are round', async () => '{"fit3d": false, "why": "noise"}')).ok, true); // names a buildable object
-  assert.equal((await fit3d('creating your own perfume', async () => '{"fit3d": false, "why": "no bottle model"}')).ok, false);
+  assert.equal((await fit3d('how to fold a kimono', async () => '{"fit3d": false, "objects": ["kimono"], "why": "no cloth model"}')).ok, false);
 });
