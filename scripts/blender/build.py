@@ -479,9 +479,36 @@ def stage_mesh(mb, o, s):
         if o.get('holes'): STAGE_FLOOR[o['id']] = (m, size, mtx)
         else: mb.box(m, size, mtx)
     if kind == 'studio':  # seamless cyclorama: the floor curves up into a back wall (product-shot look, no horizon)
-        R = d * 0.4
-        prof = [(-d * 2, 0)] + [(d / 2 - R + R * math.sin(a * math.pi / 32), R - R * math.cos(a * math.pi / 32)) for a in range(17)] + [(d / 2, d * 2.5)]
-        strip(mb, mat('paint_white', c or (0.2, 0.22, 0.26)), prof, -w * 2, w * 2)
+        # coloured gradient sweep (deep floor -> lighter wall, in bands up the curve) under a round white display plinth the props stand on
+        # (the flat grey void read as "plain gray background, no objects" to the vision check: s3-parfume 12-01)
+        R = d * 0.4; ph = w * 0.035; lo = c or (0.07, 0.1, 0.17); hi = tuple(min(1, v * 3.2 + 0.08) for v in lo)
+        yo = max(0, w * 0.55 - (d / 2 - R))  # the curve starts behind the plinth (it cut the disc in half)
+        prof = [(-d * 2, -ph)] + [(yo + d / 2 - R + R * math.sin(a * math.pi / 32), R - R * math.cos(a * math.pi / 32) - ph) for a in range(17)] + [(yo + d / 2, d * 2.5)]
+        for k in range(len(prof) - 1):
+            u = k / (len(prof) - 2); strip(mb, mat('paint_white', tuple(a + (b - a) * u for a, b in zip(lo, hi))), prof[k:k + 2], -w * 2, w * 2)
+        mb.cyl(mat('paint_white', (0.86, 0.86, 0.85)), w * 0.5, ph, T(0, 0, -ph / 2), segs=96)
+        mb.torus(mat('gold'), w * 0.5, ph * 0.12, T(0, 0, -ph * 0.12), segs=96, rsegs=8)  # thin brass edge catches the rim light
+    elif kind == 'lab':  # bright lab / vanity counter (props stand on its top at z = 0): pale worktop, dark cabinet front, white tiled wall,
+        # a glass shelf of tinted bottles with gold / black caps; everyday-object topics (perfume, chemistry, cosmetics) get a real place
+        t = w * 0.04; by = d * 0.75; H = w * 1.3; ts = w * 0.12
+        W4 = w * 4  # wide enough that a wide shot never sees past the wall's end
+        floor(mat('paint_white', c or (0.84, 0.82, 0.78)), [W4, d * 1.4 + by, t], T(0, (by - d * 0.7) / 2, -t / 2))
+        mb.box(mat('dark_wood', (0.16, 0.1, 0.07)), [W4, t, w * 0.9], T(0, -d * 0.7 + t * 0.6, -t - w * 0.45))
+        mb.box(mat('paint_white', (0.42, 0.43, 0.44)), [W4, t * 0.5, H], T(0, by + t * 0.3, H / 2))  # grout
+        tile = mat('paint_white', (0.9, 0.92, 0.93))
+        for i in range(int(W4 / ts)):
+            for j in range(int(H / ts)): mb.box(tile, [ts * 0.95, t * 0.2, ts * 0.95], T(-W4 / 2 + ts * (i + 0.5), by, ts * (j + 0.5)))
+        sz = w * 0.45; sy = by - d * 0.1
+        mb.box(mat('glass'), [w * 1.6, d * 0.18, t * 0.3], T(0, sy, sz))
+        for x in (-w * 0.7, w * 0.7): mb.box(mat('gold'), [t * 0.3, d * 0.18, t * 1.2], T(x, sy, sz - t * 0.6))
+        rr = random.Random(7); x = -w * 0.72
+        while x < w * 0.72:
+            br = rr.uniform(0.02, 0.045) * w; bh = rr.uniform(0.08, 0.2) * w; z0 = sz + t * 0.15
+            col = rr.choice(((1, 0.6, 0.2), (0.55, 0.28, 0.1), (0.92, 0.95, 1), (0.45, 0.8, 0.6), (0.95, 0.55, 0.65), (0.4, 0.55, 0.95)))
+            mb.cyl(mat('glass', col), br, bh, T(x, sy, z0 + bh / 2), segs=8 if rr.random() < 0.5 else 24, smooth=False)
+            mb.cyl(mat('gold' if rr.random() < 0.5 else 'dark_metal'), br * 0.55, bh * 0.18, T(x, sy, z0 + bh * 1.09), segs=16)
+            x += br * 2 + rr.uniform(0.015, 0.05) * w
+        mb.box(mat('paint_white', (0.25, 0.25, 0.26)), [w * 8, d * 8, t], T(0, 0, -w * 0.95 - t))  # floor far below
     elif kind == 'workshop':  # wooden workbench with a pegboard wall and a tool shelf behind
         t = w * 0.05; wood = mat('wood', (0.5, 0.33, 0.18)); ply = mat('paint_white', c or (0.55, 0.45, 0.32))  # painted hardboard: wood grain at this scale read as sponge
         floor(wood, [w * 1.6, d * 1.2, t], T(0, d * 0.1, -t / 2))
@@ -621,7 +648,7 @@ def stage_mesh(mb, o, s):
 # key / rim / fill area lights per stage preset: (energy per w^2 for key, rim, fill; key colour; rim colour)
 STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that gets holes
 STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
-STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
+STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'lab': (50, 70, 14, (1, 0.93, 0.84), (0.7, 0.82, 1)),'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
                'hangar': (18, 30, 5, (0.8, 0.88, 1), (0.62, 0.74, 1)),  # cold: the light is the high windows' daylight 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'street': (5, 20, 10, (1, 0.8, 0.6), (0.55, 0.68, 1)),  # weak key: the low sun casts the shadows, a cool sky fill lifts them
                'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
@@ -1115,6 +1142,22 @@ def part_mesh(o):
         mb.sphere(tc, 1.0, T(0, 0, L * 0.42) @ Matrix.Diagonal((r, r, L * 0.42, 1)), segs=40)
         mb.cyl(tc, r * 0.55, L * 0.2, T(0, 0, L * 0.86), r2=r * 0.5, segs=32); mb.torus(tc, r * 0.52, r * 0.07, T(0, 0, L * 0.96), segs=32, rsegs=8)
         mb.cyl(mat('wood'), r * 0.45, L * 0.1, T(0, 0, L * 1.0), segs=24)
+    elif p == 'perfume':  # perfume bottle (radius r = half width, height L): faceted flat glass body, tinted scent inside (`color`), gold collar + cap
+        flat = Matrix.Diagonal((1, 0.62, 1, 1)); body = L * 0.66
+        mb.cyl(mat('glass'), r, body, T(0, 0, body / 2) @ flat, segs=8, smooth=False)
+        mb.cyl(mat('glass', o.get('color') or (1.0, 0.58, 0.2)), r * 0.84, body * 0.78, T(0, 0, body * 0.08 + body * 0.39) @ flat, segs=8, smooth=False)
+        mb.cyl(mat('gold'), r * 0.3, L * 0.07, T(0, 0, body + L * 0.035), segs=24)
+        mb.cyl(mat('gold'), r * 0.46, L * 0.27, T(0, 0, body + L * 0.07 + L * 0.135), segs=8, smooth=False)
+    elif p == 'beaker':  # lab beaker (radius r, height L): thin open glass wall + base, rim lip, tinted liquid to 55 % (`color`), white graduation marks
+        gl = mat('glass')
+        mb.cyl(gl, r, L, T(0, 0, L / 2), caps=False); mb.cyl(gl, r, L * 0.03, T(0, 0, L * 0.015)); mb.torus(gl, r, r * 0.035, T(0, 0, L), segs=48, rsegs=8)
+        mb.cyl(mat('glass', o.get('color') or (0.35, 0.7, 1.0)), r * 0.96, L * 0.55, T(0, 0, L * 0.03 + L * 0.275))
+        for i in range(1, 7): mb.box(mat('paint_white', (0.95, 0.95, 0.95)), [r * (0.5 if i % 2 else 0.25), r * 0.02, L * 0.01], T(0, -r * 1.005, L * 0.12 * i))
+    elif p == 'dropper':  # glass pipette (radius r of the tube, height L): tapered tip, tinted oil inside (`color`), black rubber bulb on top
+        gl = mat('glass'); rub = mat('rubber', (0.03, 0.03, 0.03))
+        mb.cyl(gl, r * 0.25, L * 0.2, T(0, 0, L * 0.1), r2=r, segs=24); mb.cyl(gl, r, L * 0.58, T(0, 0, L * 0.2 + L * 0.29), segs=24)
+        mb.cyl(mat('glass', o.get('color') or (1.0, 0.62, 0.15)), r * 0.8, L * 0.28, T(0, 0, L * 0.16 + L * 0.14), segs=24)
+        mb.cyl(rub, r * 1.25, L * 0.05, T(0, 0, L * 0.8), segs=24); mb.sphere(rub, 1.0, T(0, 0, L * 0.9) @ Matrix.Diagonal((r * 1.5, r * 1.5, L * 0.12, 1)), segs=24)
     elif p == 'facade':  # city building (size [w, d, h] metres) facing -Y: brick / plaster PBR wall, stone plinth, string course per floor,
         # cornice, framed windows (sill, mullion, dark reflective glass, a few lit warm) and a ground-floor shopfront (glazing, door, awning, sign)
         W_, D_, H_ = s; rr = random.Random(o.get('seed', 1)); wall = mat(o.get('material', 'brick'), o.get('color')); fy = -D_ / 2

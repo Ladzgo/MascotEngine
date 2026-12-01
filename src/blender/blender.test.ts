@@ -437,6 +437,16 @@ test('blender: no empty frames - things that cannot share a base stand apart, an
   }
 });
 
+test('blender: world lab - perfume / chemistry topics get the lab counter with glass parts and CC0 lab models, not primitives on a void', () => {
+  assert.equal(worldFor([{text: 'How is perfume made?'}, {text: 'A few drops of essential oil.'}])?.world, 'lab');
+  const plan = Plan.parse({world: 'lab', sets: [{id: 'b', stage: 'lab'}], props: [{id: 'bottle', kind: 'perfume', set: 'b'}, {id: 'oil', kind: 'dropper', set: 'b', color: [1, 0.5, 0.1]}, {id: 'set', kind: 'chemistry_set', set: 'b'}],
+    beats: [{i: 1, focus: 'bottle', shot: 'wide', action: 'none'}, {i: 2, focus: 'oil', shot: 'close', action: 'drop'}, {i: 3, focus: 'set', shot: 'medium', action: 'none'}]});
+  const lines = [{text: 'How is perfume made?'}, {text: 'A drop of oil.'}, {text: 'Chemistry.'}];
+  assert.deepEqual(lintPlan(plan, lines, catalog().map(a => a.name)), []);
+  const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS), o = (id: string) => s.objects.find(x => x.id === id)!;
+  assert.deepEqual([o('b_stage').preset, o('bottle').part, o('oil').part, o('set').asset], ['lab', 'perfume', 'dropper', 'chemistry_set']);
+});
+
 test('blender: hand-made spec ideas as defaults - layered sheets, flat focus from above, window panel with hole + rivet rows, stress hot spots, flex not flip, skin close on a plane, fly-in opener', () => {
   const plan = Plan.parse({world: 'hangar', sets: [{id: 'h', stage: 'hangar'}], props: [{id: 'jet', kind: 'airplane', set: 'h'}, {id: 'window', kind: 'sheet', set: 'h'},
     {id: 'skin', kind: 'sheet', set: 'h'}, {id: 'skin_top', kind: 'sheet', set: 'h', place: 'on:skin'}],

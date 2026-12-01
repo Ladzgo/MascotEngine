@@ -92,6 +92,13 @@
     {"name": "pomegranate", "kind": "model", "tags": ["pomegranate", "fruit", "food"], "height": 0.115, "source": "polyhaven", "id": "food_pomegranate_01", "page": "https://polyhaven.com/a/food_pomegranate_01", "author": "Poly Haven", "license": "CC0"},
     {"name": "spinning_wheel", "kind": "model", "tags": ["spinning wheel", "wool", "medieval"], "height": 0.97, "source": "polyhaven", "id": "spinning_wheel_01", "page": "https://polyhaven.com/a/spinning_wheel_01", "author": "Poly Haven", "license": "CC0"},
     {"name": "hatchet", "kind": "model", "tags": ["hatchet", "axe", "cleaver", "wood"], "height": 0.29, "source": "polyhaven", "id": "hatchet", "page": "https://polyhaven.com/a/hatchet", "author": "Poly Haven", "license": "CC0"},
-    {"name": "ceramic_pot", "kind": "model", "tags": ["pot", "ceramic", "vessel", "storage"], "height": 0.37, "source": "polyhaven", "id": "ceramic_pot", "page": "https://polyhaven.com/a/ceramic_pot", "author": "Poly Haven", "license": "CC0"}
+    {"name": "ceramic_pot", "kind": "model", "tags": ["pot", "ceramic", "vessel", "storage"], "height": 0.37, "source": "polyhaven", "id": "ceramic_pot", "page": "https://polyhaven.com/a/ceramic_pot", "author": "Poly Haven", "license": "CC0"},
+    {"name": "chemistry_set", "kind": "model", "tags": ["chemistry", "lab", "glassware", "test tubes"], "height": 0.43, "source": "polyhaven", "id": "chemistry_set", "page": "https://polyhaven.com/a/chemistry_set", "author": "Poly Haven", "license": "CC0"},
+    {"name": "bunsen_burner", "kind": "model", "tags": ["burner", "lab", "flame", "heat"], "height": 0.17, "source": "polyhaven", "id": "bunsen_burner", "page": "https://polyhaven.com/a/bunsen_burner", "author": "Poly Haven", "license": "CC0"},
+    {"name": "microscope", "kind": "model", "tags": ["microscope", "lab", "science"], "height": 0.46, "source": "polyhaven", "id": "industrial_microscope", "page": "https://polyhaven.com/a/industrial_microscope", "author": "Poly Haven", "license": "CC0"},
+    {"name": "magnifier", "kind": "model", "tags": ["magnifying glass", "inspect", "detail"], "height": 0.27, "source": "polyhaven", "id": "magnifying_glass_01", "page": "https://polyhaven.com/a/magnifying_glass_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "lemon", "kind": "model", "tags": ["lemon", "citrus", "fruit"], "height": 0.095, "source": "polyhaven", "id": "lemon", "page": "https://polyhaven.com/a/lemon", "author": "Poly Haven", "license": "CC0"},
+    {"name": "vase", "kind": "model", "tags": ["vase", "ceramic", "flowers"], "height": 0.4, "source": "polyhaven", "id": "ceramic_vase_01", "page": "https://polyhaven.com/a/ceramic_vase_01", "author": "Poly Haven", "license": "CC0"},
+    {"name": "bust", "kind": "model", "tags": ["bust", "statue", "marble", "art"], "height": 0.51, "source": "polyhaven", "id": "marble_bust_01", "page": "https://polyhaven.com/a/marble_bust_01", "author": "Poly Haven", "license": "CC0"}
   ]
 }

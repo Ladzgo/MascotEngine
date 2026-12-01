@@ -47,6 +47,11 @@ export const PROPS = {
   ammo_box: {w: 0.26, h: 0.18, mat: 'painted_steel', asset: 'ammo_box'}, generator: {w: 0.82, h: 0.58, mat: 'painted_steel', asset: 'generator'}, jerrycan: {w: 0.34, h: 0.32, mat: 'rubber', asset: 'jerrycan'},
   multimeter: {w: 0.22, h: 0.28, mat: 'dark_metal', asset: 'multimeter'}, circuit_board: {w: 0.4, h: 0.08, mat: 'dark_metal', asset: 'circuit_board'},
   bulb: {w: 0.06, h: 0.1, mat: 'chrome', asset: 'bulb'}, pocket_watch: {w: 0.06, h: 0.076, mat: 'brass', asset: 'pocket_watch'},
+  // world lab (perfume, chemistry, cosmetics): procedural glass parts (build.py; color = the liquid) and CC0 Poly Haven models
+  perfume: {w: 0.09, h: 0.15, mat: 'glass'}, beaker: {w: 0.1, h: 0.14, mat: 'glass'}, dropper: {w: 0.03, h: 0.13, mat: 'glass'},
+  chemistry_set: {w: 1.08, h: 0.43, mat: 'glass', asset: 'chemistry_set'}, bunsen_burner: {w: 0.14, h: 0.17, mat: 'brass', asset: 'bunsen_burner'},
+  microscope: {w: 0.5, h: 0.46, mat: 'dark_metal', asset: 'microscope'}, magnifier: {w: 0.13, h: 0.27, mat: 'brass', asset: 'magnifier'},
+  lemon: {w: 0.07, h: 0.095, mat: 'wood', asset: 'lemon'}, vase: {w: 0.21, h: 0.4, mat: 'terracotta', asset: 'vase'}, bust: {w: 0.3, h: 0.51, mat: 'stone', asset: 'bust'},
 } as const;
 const PRIMITIVES = new Set(['box', 'cylinder', 'sphere', 'sheet', 'panel', 'asset']);
 /** One world per video (user, 2026-11-30): one stage, one palette, one light mood; variety comes from the camera and which corner is in frame.
@@ -67,7 +72,10 @@ export const WORLDS = {
     kit: ['tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall', 'boulder', 'log', 'rocks', 'stump', 'cliff']},
   bunker: {stage: 'cave', about: 'a rock tunnel / bunker interior: blast doors, springs, pipes, crates, rock (cliff, rocks, boulder)',
     kit: ['door', 'building', 'spring', 'pipe', 'box', 'crate', 'beam', 'barrel', 'person', 'arrow', 'wall', 'gauge', 'cylinder', 'ammo_box', 'generator', 'jerrycan', 'gas_tank', 'cliff', 'rocks', 'boulder']},
-  studio: {stage: 'studio', about: 'a clean product-shot studio: abstract demos of technical parts',
+  lab: {stage: 'lab', about: 'a bright lab / vanity counter with a tiled wall and a shelf of tinted bottles: perfume, scents, oils, chemistry, cosmetics, liquids',
+    kit: ['perfume', 'beaker', 'dropper', 'jar', 'chemistry_set', 'bunsen_burner', 'microscope', 'magnifier', 'lemon', 'vase', 'bust', 'apple', 'pomegranate',
+      'bowl', 'book', 'books', 'candle', 'pocket_watch', 'bulb', 'arrow']},
+  studio: {stage: 'studio', about: 'a product-shot set (coloured sweep, white display plinth): technical parts and gadgets',
     kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
@@ -79,7 +87,9 @@ const WORLD_WORDS: Record<World, [RegExp, RegExp?]> = {
   hangar: [/\b(air)?planes?\b|\baircraft\b|\bairliners?\b|\bjetliners?\b|\bjets?\b|\bhangars?\b|\bfuselage\b|\bflights?\b/g, /\bwings?\b|\bpilots?\b/g],
   street: [/\bstreets?\b|\bcity\b|\bmanholes?\b|\bsidewalks?\b|\btraffic\b|\bbridges?\b|\broads?\b/g, /\bcars?\b|\bbus\b|\btires?\b|\btyres?\b/g],
   workshop: [/\bworkshops?\b|\bworkbench\b|\btools?\b|\bgarage\b/g, /\bhammer\b|\bnails?\b|\bscrews?\b|\bbolts?\b|\bnuts?\b|\bdrill/g],
-  studio: [/\blab(oratory)?\b|\bstudio\b|\bexperiments?\b|\bcircuits?\b|\belectronics?\b/g],
+  lab: [/\bperfumes?\b|\bfragrances?\b|\bcolognes?\b|\bscents?\b|\blab(oratory|s)?\b|\bchemistry\b|\bchemicals?\b|\bexperiments?\b|\bcosmetics?\b|\bpotions?\b|\bessential oils?\b/g,
+    /\bsmells?\b|\boils?\b|\bliquids?\b|\bbottles?\b|\bmolecules?\b/g],
+  studio: [/\bstudio\b|\bcircuits?\b|\belectronics?\b/g],
   mountain: [/\bforests?\b|\blog cabins?\b|\bwildfires?\b|\bpines?\b|\bcliffs?\b|\bhik(e|ing)\b|\bsequoias?\b/g, /\bmountains?\b|\bcabins?\b|\btrees?\b/g],
 };
 /** the world the script's words ask for; strong = a strong word hit it, so the planner gets it fixed and the lint enforces it */
@@ -98,6 +108,7 @@ const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_stre
   workshop: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.9, 0.78]}, hangar: {sun_elevation: 55, sun_rotation: 215, sun_strength: 4, sun_color: [0.78, 0.87, 1]} /* cold daylight from high up */,
   street: {sun_elevation: 11, sun_rotation: 195, sun_strength: 16, sun_color: [1, 0.58, 0.3]} /* golden hour from the left, a little in front: long shadows across the road (from behind the camera it lit everything flat) */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
+  lab: {sun_elevation: 40, sun_rotation: 150, sun_strength: 2, sun_color: [1, 0.95, 0.88]},
 };
 /** light preset per world (A4.16): the CC0 HDRI that lights + reflects in materials (camera rays keep the art-directed sky), AgX look, exposure.
  *  The street's golden hour lives in compilePlan's sceneWorld, the firelit kitchen in its own branch; hangar (aircraft_workshop), mountain
@@ -105,6 +116,7 @@ const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_stre
 export const LOOK: Partial<Record<World, {look?: string; reflect?: string; reflect_strength?: number; exposure?: number; sun_angle?: number}>> = {
   bunker: {look: 'AgX - High Contrast', reflect: 'foundry', reflect_strength: 0.5, exposure: -0.5}, // cave: darker, harder, industrial reflections
   studio: {look: 'AgX - Base Contrast', reflect: 'studio_small', reflect_strength: 1, exposure: 0.3}, // clean product shot: softbox reflections, bright
+  lab: {look: 'AgX - Base Contrast', reflect: 'studio_small', reflect_strength: 1, exposure: 0.1}, // softbox highlights on the glass
   workshop: {reflect: 'workshop_warm', reflect_strength: 0.6}, // warm workshop light in the metal
   hangar: {look: 'AgX - High Contrast', reflect: 'aircraft_workshop', reflect_strength: 0.5, exposure: -0.3, sun_angle: 1}, // cold, high windows: crisp truss shadows (world fog for light shafts went black with speckles)
   medieval_kitchen: {look: 'AgX - High Contrast', reflect: 'interior_warm', reflect_strength: 0.5, exposure: -0.4}, // warm hearth: dark corners, warm bounce in brass
@@ -125,7 +137,11 @@ const NOUNS: Partial<Record<string, RegExp>> = {
   trash_bag: /\btrash\b|\brubbish\b|\bgarbage\b|\bbin bags?\b/, tyre: /\btyres?\b|\btires?\b/, boulder: /\bboulders?\b|\brockfall\b|\blandslide\b/,
   log: /\blogs?\b|\btree trunks?\b|\btimber\b/, rocks: /\brocks\b|\bscree\b|\brubble\b/, cliff: /\bcliffs?\b|\brock face|\bcrags?\b/, ammo_box: /\bammo\b|\bammunition\b/,
   jerrycan: /\bjerry ?cans?\b|\bfuel cans?\b|\bwater cans?\b|\bcanisters?\b/, multimeter: /\bmultimeters?\b|\bvoltmeters?\b|\bvoltage\b/,
-  circuit_board: /\bcircuit|\bpcbs?\b|\bchips?\b|\bmotherboards?\b/, bulb: /\bbulbs?\b|\bfilament/, pocket_watch: /\bpocket watch|\bclocks?\b|\bclockwork\b|\bwatch face/,
+  circuit_board: /\bcircuit|\bpcbs?\b|\bchips?\b|\bmotherboards?\b/,
+  perfume: /\bperfumes?\b|\bbottles?\b|\bfragrances?\b|\bcolognes?\b|\bscents?\b/, beaker: /\bbeakers?\b|\bflasks?\b|\bsolvents?\b|\balcohol\b|\bethanol\b|\bmix(es|ing|ture)?\b/,
+  dropper: /\bdroppers?\b|\bpipettes?\b|\bdrops?\b|\bessential oils?\b/, chemistry_set: /\bchemistry\b|\btest tubes?\b|\bglassware\b/,
+  bunsen_burner: /\bburners?\b|\bbunsen\b/, microscope: /\bmicroscopes?\b|\bmolecules?\b/, magnifier: /\bmagnif|\bloupe\b/, lemon: /\blemons?\b|\bcitrus\b|\blimes?\b/,
+  vase: /\bvases?\b|\bflowers?\b|\bfloral\b|\broses?\b/, bust: /\bbusts?\b|\bstatues?\b/, bulb: /\bbulbs?\b|\bfilament/, pocket_watch: /\bpocket watch|\bclocks?\b|\bclockwork\b|\bwatch face/,
 };
 /** a person in the narration (repairPlan); "they" only counts in a MUST SHOW note (in narration it is mostly the parts: "they shake") */
 const PERSON_WORDS = /\bperson\b|\bworkers?\b|\bm[ae]n\b|\bwom[ae]n\b|\bpeople\b|\bsomeone\b|\bcrews?\b|\bhe\b|\bshe\b|\bfirefighters?\b/;
@@ -159,7 +175,7 @@ export function matVariant(kind: PropKind, pid: string, world?: World): string {
   const v = (world && WORLD_MATS[world]?.[kind]) || MAT_VARIANTS[kind];
   return v ? v[[...pid].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % v.length] : PROPS[kind].mat;
 }
-export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen'] as const;
+export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
   'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
@@ -291,7 +307,7 @@ Props must belong to the world and to the line: when a MUST SHOW note names a th
 `;
   return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short (9:16) rendered in Blender. Each "set" is a corner of the video's one place.
 ${worlds}For the numbered narration lines choose the sets and props once, then for EVERY line (one beat per line, "i" = the line number): the prop on screen ("focus"), a shot, an action and who does it, so a viewer with the sound off sees exactly what the line (and its MUST SHOW note) says.
-Stages: studio (clean product-shot backdrop: abstract demos, panels, parts), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor), kitchen (medieval stone kitchen with a burning hearth).
+Stages: studio (product-shot sweep with a display plinth: technical parts, gadgets), lab (lab / vanity counter: perfume, glassware, oils, chemistry), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor), kitchen (medieval stone kitchen with a burning hearth).
 Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Historical props: meat (a raw cut; id with "spoiled" = grey), ham (cured, with bone), pile (a heap of grains: id with pepper/salt/cinnamon picks the colour), sack (burlap sack, id with "pepper" = full of peppercorns), map (parchment with a dotted trade route India -> Europe; "grow" = it unrolls), balance (beam scale: the first prop placed "on:" it sits in the sinking pan), coins (a gold stack; "grow" = it stacks up), chest (a small iron-bound box: "lift" shows it off), fire (open fire), long_table (banquet table). Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
@@ -519,7 +535,7 @@ const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number
 };
 /** wide shot: how far the focus sits below the frame centre (fraction of the half height; 1/3 = the lower third line). Lower where the set
  *  above the props is short (workshop pegboard, hangar trusses: at 1/3 the top filled with sky / roof beams), 0 on the horizonless studio. */
-export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0};
+export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0, lab: 0.2};
 /** hero-object framing (user, 2026-12-01): the focus fills at least this share of the frame HEIGHT on these shots */
 export const HERO_FILL: Partial<Record<Shot, number>> = {medium: 0.35, dutch: 0.35, wide: 0.2}; // dutch = a tilted medium
 /** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
@@ -694,6 +710,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         color: p.color ?? (/salt/.test(p.id) ? [0.92, 0.92, 0.9] : /cinnamon|clove|nutmeg/.test(p.id) ? [0.42, 0.2, 0.09] : /saffron/.test(p.id) ? [0.85, 0.3, 0.05] : [0.06, 0.045, 0.03])}); break;
       case 'sack': objects.push({...base, part: 'sack', material: 'burlap', radius: w / 2, length: h, ...(/pepper|spice|corn/.test(p.id) ? {fill: [0.06, 0.045, 0.03] as V3} : /salt|flour|grain/.test(p.id) ? {fill: [0.9, 0.88, 0.82] as V3} : {})}); break;
       case 'jar': objects.push({...base, part: 'jar', material: 'terracotta', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
+      case 'perfume': case 'beaker': objects.push({...base, part: p.kind, material: 'glass', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
+      case 'dropper': objects.push({...base, part: 'dropper', material: 'glass', radius: r(w / 3), length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'map': objects.push({...base, part: 'map', material: 'parchment', size: [w, r(w * 0.68)]}); break;
       case 'balance': objects.push({...base, part: 'balance', material: 'brass', length: h, tilt: props.some(q => q.place === `on:${p.id}`) ? BALANCE_TILT : 0}); break;
       case 'book': objects.push({...base, part: 'book', material: 'leather', size: [w, r(w * 0.7)]}); break;

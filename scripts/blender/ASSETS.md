@@ -45,6 +45,7 @@ Every entry below is CC0: no attribution required (credited anyway). Add only CC
 | tex_stone / tex_flagstone | PBR textures 1k (kitchen stage walls / floor) | Poly Haven | CC0 | https://polyhaven.com/a/castle_wall_slates, https://polyhaven.com/a/monastery_stone_floor |
 | brass_pot, goblet, candle, candelabra, lantern, chest, cask, basket, bowl, plate, board, jug, bucket, stool, apple, onion, books, ship | glTF 1k (medieval_kitchen world kit) | Poly Haven | CC0 | https://polyhaven.com/a/<id in assets.json> |
 | pomegranate, spinning_wheel, hatchet, ceramic_pot (kitchen); vice, hand_plane, handsaw, oil_can, hand_drill (workshop); welding_cart, tool_cart, gas_tank, hand_truck, ladder (hangar); utility_box, trash_bag, tyre (street); boulder, log, mossy_rocks (mountain); ammo_box, generator, jerrycan (bunker); multimeter, circuit_board, bulb, pocket_watch (studio) | glTF 1k, real size (A4.19 kit depth, 2026-12-01) | Poly Haven | CC0 | https://polyhaven.com/a/<id in assets.json> |
+| chemistry_set, bunsen_burner, microscope (industrial_microscope), magnifier (magnifying_glass_01), lemon, vase (ceramic_vase_01), bust (marble_bust_01) | glTF 1k, real size (world lab: perfume, chemistry, cosmetics; 2026-12-01) | Poly Haven | CC0 | https://polyhaven.com/a/<id in assets.json> |
 
 Tried and dropped (A4.19): `old_military_crate` (1k diffuse HTTP 500 on dl.polyhaven.org), `food_ginger_01` (stands 0.58 m tall, not a
 root on a table), `caged_hanging_light` (comes with its chain, 1.2 m wide), `korean_fire_extinguisher_01` (Korean label text in EN videos),
