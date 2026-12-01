@@ -247,6 +247,8 @@ export const Plan = z.object({
     also: z.array(z.object({id: z.string(), action: z.enum(PLAN_ACTIONS).catch('none')})).max(3).optional(),
     /** camera move for a line where no prop moves (repairPlan picks one): push in, pull out, orbit round, rise up */
     camera: z.enum(['push', 'pull', 'orbit', 'rise']).optional().catch(undefined),
+    /** the shot from the opposite side (mirrored yaw): the vision self-heal's second try */
+    flip: z.boolean().optional(),
   })).min(1),
 });
 export type Plan = z.infer<typeof Plan>;
@@ -410,6 +412,8 @@ function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beat
 export const DETAIL: Partial<Record<PropKind, RegExp>> = {coin: /\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b|\bgrooves?\b|\bpattern\b|\bsmooth spot\b/};
 /** words that the detail is damaged (show the damaged variant: a clipped coin) and the prop ids that are that variant */
 const DAMAGE = /\bsmooth\b|\bmissing\b|\bdestroyed\b|\bshaved\b|\bbitten\b|\bclipped\b|\bworn\b/, DAMAGED = /clip|shav|smooth|bitten|cut/;
+/** camera yaw square to the rim of a coin compiled standing with rot [90, 0, 55] (its face normal at (sin 55, -cos 55)) */
+const COIN_EDGE_YAW = -35;
 /** where a prop a repair adds stands: a small one on the set's table / workbench prop when there is one (s3-coins: the added coins stood on
  *  the flagstones under the table), else in the row */
 const restOn = (props: Plan['props'], set: string, k: PropKind): {place?: string} => {
@@ -884,7 +888,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const add = (oid: string, a: Action, tgt?: string) => {
       if (['appear', 'grow'].includes(a) && seen.has(oid) && !off.has(oid)) a = 'pulse';
       if (a === 'glow' && byId.get(oid) && 'asset' in PROPS[byId.get(oid)!.kind]) a = 'pulse';
-      if (a === 'crack' && byId.get(oid)?.kind === 'coin') a = 'spin'; // a crack bar lay across the top of a standing coin like a floating stick (s3-coins 8-11); its damage is the clipped variant // a model keeps its own textures (build.py cannot heat them): it throbs instead // already on screen: it swells, not pops out of nothing again (bl-window's plane re-grew 3x)
+      if (a === 'crack' && byId.get(oid)?.kind === 'coin') a = 'spin';
+      if (a === 'spin' && byId.get(oid)?.kind === 'coin' && pb.shot === 'macro') a = 'none'; // the edge-on macro holds the rim square to the lens (the camera moves) // a crack bar lay across the top of a standing coin like a floating stick (s3-coins 8-11); its damage is the clipped variant // a model keeps its own textures (build.py cannot heat them): it throbs instead // already on screen: it swells, not pops out of nothing again (bl-window's plane re-grew 3x)
       if (off.has(oid) && !['appear', 'drop', 'grow'].includes(a)) acts.push({id: oid, do: 'show', at: [0, 0.02]}); // swapped/hidden earlier, needed again
       off.delete(oid);
       if (['vanish', 'hide'].includes(a)) off.add(oid);
@@ -1089,9 +1094,13 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // floor slabs, a striped wall); an opening door = its whole swing round the hinge at x - h / 2 (bl-bunker 11 framed the opening: bare rock)
     if (shot === 'section' && ['building', 'cabin'].includes(fp.kind) && !heroOn) [w, h] = [r(w * 2.4), r(h * 1.6)];
     if (fp.kind === 'door' && pb.action === 'open' && !heroOn) [fx, w] = [r(fx - h * 0.4), r(h * 1.8)];
-    if (fp.kind === 'coin' && shot === 'macro' && !heroOn) [fz, h, w] = [r(fz + h * 0.5), r(h * 0.5), r(w * 0.6)]; // a coin macro = its upper rim: the reeded edge
+    // a coin macro = its reeded edge seen side-on (the camera square to the rim, COIN_EDGE_YAW for the coin's 55 deg turn): the middle half of the
+    // rim band fills the 9:16 frame top to bottom (aimed at the upper rim from the front it showed the face)
+    const edgeOn = fp.kind === 'coin' && shot === 'macro' && !heroOn;
+    if (edgeOn) w = r(w * 0.11 * 2.5); // the whole rim height: framed on its middle half from 4 cm the depth of field blurred it all
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
-    const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h, P(pb.target!).w) * 1.5 : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
+    // a tool line = the tool head striking the target, filling the frame (the whole tool x 1.5 gave the sack under its far end half the frame: s3-coins 2)
+    const subj = worker ? 3 : Math.max(tool ? Math.max(P(focus).h * 0.6, P(pb.target!).w * 3) : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
       shot === 'wide' ? (heroFocus ? 2.5 : world === 'lab' ? Math.min(stageW[fp.set] * 0.45, Math.max(w, h, 0.12) * 3) /* a tabletop: the focus and its neighbours, not the whole 3 m counter (10 cm bottles were dots) */
         : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
@@ -1144,7 +1153,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : prevFocus && openingAction(acts, beats[k].end - beats[k].start) ? 'cut' : 'glide',
       // a hit frames the hand, the tool and the target; depth of field ~ fstop x size, so small subjects stop down (a 4 cm rivet at f/2:
       // 0.5 mm in focus, every macro a blur)
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.4) : tx, ty, r(tz)], dist: r(dist), yaw: f.yaw, pitch: r(pitch), lens, fstop: r(f.fstop * Math.min(8, Math.max(1, 0.3 / subj))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(focus).h * 0.15) : tx, ty, r(tz)], dist: r(dist), yaw: edgeOn ? COIN_EDGE_YAW : pb.flip ? -f.yaw : f.yaw, pitch: r(pitch), lens, fstop: edgeOn ? 32 : r(Math.max(tool ? 4 : 0, f.fstop * Math.min(8, Math.max(1, 0.3 / subj)))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {}),
         ...(pb.camera ? {push: {drift: 0.3}, pull: {drift: -0.3}, orbit: {orbit: 24}, rise: {rise: 10}}[pb.camera] : {})},
       ...(acts.length ? {actions: acts} : {})});
@@ -1190,7 +1199,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   out.forEach((b, k) => {
     const same = (x: SpecBeat) => b.shot.preset === x.shot.preset && x.shot.target.every((v, j) => Math.abs(v - b.shot.target[j]) < 0.05 * b.shot.dist) && Math.abs(x.shot.dist - b.shot.dist) < 0.1 * b.shot.dist;
     const n = out.slice(0, k).filter(same).length;
-    if (n) { b.shot.yaw = r(-(b.shot.yaw ?? 0) + 20 * (n - 1)); if (b.shot.orbit) b.shot.orbit = -b.shot.orbit; }
+    if (n && b.shot.yaw === COIN_EDGE_YAW) b.shot.yaw = COIN_EDGE_YAW + 180 * (n % 2); // the other edge-on side (mirrored it saw the face)
+    else if (n) { b.shot.yaw = r(-(b.shot.yaw ?? 0) + 20 * (n - 1)); if (b.shot.orbit) b.shot.orbit = -b.shot.orbit; }
   });
   // variety rule: a beat that repeats the previous framing swings to the other side and changes distance
   for (let pass = 0; pass < 3; pass++) for (const n of framingRepeats({beats: out})) {

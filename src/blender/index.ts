@@ -129,7 +129,11 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
     const st = episodeStyle(epDir);
     let {plan, spec} = await planSpec(beats, {chat: o.chat, shape: st.shape, cutSec: st.cutSec});
     // self-heal before the full render: preview stills, exposure + free vision check, failing beats re-shot (BLENDER_VISION=0 turns it off)
-    if (!o.chat && process.env.BLENDER_VISION !== '0') ({plan, spec} = await selfHeal(plan, spec, beats, blenderBin(), {cutSec: st.cutSec, log}));
+    if (!o.chat && process.env.BLENDER_VISION !== '0') {
+      const h = await selfHeal(plan, spec, beats, blenderBin(), {cutSec: st.cutSec, log});
+      ({plan, spec} = h);
+      fs.writeFileSync(path.join(dir, 'vision.json'), JSON.stringify({at: new Date().toISOString(), verdicts: h.verdicts}, null, 2)); // per-beat verdicts for the Studio
+    }
     fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     fs.writeFileSync(specFile, JSON.stringify(spec, null, 2));
   } else { // a kept spec follows the current voice timing (re-voiced episode)

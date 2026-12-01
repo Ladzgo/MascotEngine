@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {exposureFault, healPlan, luma, selfHeal} from './vision.js';
+import {askAbout, exposureFault, healPlan, luma, selfHeal} from './vision.js';
 import {Plan, compilePlan} from './plan.js';
 import {MATERIALS} from './spec.js';
 
@@ -16,11 +16,19 @@ test('vision: exposure guard flags near-black and blown-out frames from the pixe
   assert.equal(exposureFault(grey), '');
 });
 
-test('vision: a failing beat is re-shot (its shot pair + a push in), a broken check never blocks the run', async () => {
-  const plan = Plan.parse({world: 'workshop', sets: [{id: 'w', stage: 'workshop'}], props: [{id: 'n', kind: 'nut', set: 'w'}],
+test('vision: asks only about buildable MUST SHOW props; a failing beat tries the named prop, then closer, then the other side; never blocks', async () => {
+  const plan = Plan.parse({world: 'workshop', sets: [{id: 'w', stage: 'workshop'}], props: [{id: 'n', kind: 'nut', set: 'w'}, {id: 'v', kind: 'vice', set: 'w'}],
     beats: [{i: 1, focus: 'n', shot: 'close', action: 'spin'}, {i: 2, focus: 'n', shot: 'overhead', action: 'spin'}]});
-  const h = healPlan(plan, [2]);
-  assert.deepEqual(h.beats.map(b => [b.shot, b.camera]), [['close', undefined], ['medium', 'push']]);
+  const see = [{see: 'the part sits in a clamp'}, {see: 'a portrait of the inventor'}];
+  assert.equal(askAbout(plan, see[0]), 'a vice');
+  assert.equal(askAbout(plan, see[1]), ''); // a portrait: nothing the engine builds, exposure only
+  const bad = (beat: number, why = 'does not show it') => ({beat, ok: false, why, asked: 'x'});
+  assert.equal(healPlan(plan, [bad(1)], see, 0).beats[0].focus, 'v'); // the named prop
+  assert.deepEqual(healPlan(plan, [bad(2)], see, 0).beats[1].shot, 'close'); // closer
+  assert.equal(healPlan(plan, [bad(2)], see, 1).beats[1].flip, true); // the other side
+  assert.deepEqual(healPlan(plan, [bad(1, 'blurred')], see, 0).beats[0].camera, 'pull');
+  assert.notEqual(compilePlan({...plan, beats: [plan.beats[0], {...plan.beats[1], flip: true}]}, [0, 1].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS).beats[1].shot.yaw,
+    compilePlan(plan, [0, 1].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), MATERIALS).beats[1].shot.yaw);
   const lines = [0, 1].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), spec = compilePlan(plan, lines, MATERIALS);
   const r = await selfHeal(plan, spec, lines, '/nonexistent/blender', {log: () => {}}); // no stills, no verdicts: everything passes
   assert.equal(r.spec, spec);
