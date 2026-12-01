@@ -9,6 +9,7 @@ import {focusOnScreen} from '../blender/screen.js';
 import {fbCuts} from '../fullbleed/cuts.js';
 import {boundaryKinds, densityOf, moodOfTopic, pickStickers, type StickerItem} from './graphics.js';
 import {hookLine, keyWord} from '../fx/hookText.js';
+import {pacingFix} from './pacing.js';
 const LOTTIE = new URL('../../assets/lottie/', import.meta.url).pathname;
 let stickerCache: StickerItem[] | undefined;
 /** assets/lottie/manifest.json items whose file is on this machine (files are fetched by scripts/assets/lottie.ts, gitignored) */
@@ -476,6 +477,8 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     cursor += durSec;
   });
 
+  // retention pacing lint + auto-fix (src/director/pacing.ts): a change every <= 2.5 s, an interrupt mid-video, the loop end card
+  if (ep.look === 'fullbleed' && ep.format === 'short') for (const f of pacingFix(decided, {endCardText: density === 'low' ? undefined : keyWord(hookLine(ep.scenes[0].narration)).replace(/[^\w$%'-]/g, '').toUpperCase().slice(0, 40)})) console.log(`pacing: ${f}`);
   const track = moodTrack(mood, rand), bpm = bedBpm(track);
   const snapped = snapCuts(decided, bpm, musicOffset(ep.id, ep.seed, bpm)); // cuts on the music's beat when it is within 80 ms
   const total = decided.length ? decided.at(-1)!.startSec + decided.at(-1)!.durSec : cursor;
