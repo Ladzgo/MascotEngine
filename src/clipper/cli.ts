@@ -10,6 +10,8 @@ import {cleanupCaptions, renderBrandLayers, renderCaptionVideos} from './caption
 import {loadBranding} from '../channel/branding.js';
 import {snapClip} from './snap.js';
 import {statsOf, stopScore} from '../commentary/shots.js';
+import {lufs} from '../pipeline/audio.js';
+import {clipGate} from './gate.js';
 import {TimelineSchema, WordSchema, type Timeline} from './timeline.js';
 
 function arg(name: string, def: string) { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; }
@@ -68,6 +70,10 @@ async function main() {
   for (const c of tl.clips) {
     if (render) { c.file = path.join(dir, `${c.id}.mp4`); renderClip(file, c, c.file, caps.get(c.id) ?? null, brand, hooks.get(c.id) ?? null); }
     console.log(`${c.id} ${c.start.toFixed(1)}-${c.end.toFixed(1)}s score ${c.score} [${c.reasons.join(', ')}]`);
+    c.gate = clipGate(c, {lufs: c.file ? lufs(c.file) : null, captions: caps.has(c.id) ? caps.get(c.id) !== null : null});
+    for (const p of c.gate.problems) console.error(`  GATE ${c.id}: ${p}`);
+    for (const w of c.gate.warnings) console.warn(`  warn ${c.id}: ${w}`);
+    if (c.gate.problems.length) process.exitCode = 1; // hard gate: never ship an unchecked clip
   }
   cleanupCaptions(caps); cleanupCaptions(hooks);
   for (const f of [brand?.watermark, brand?.cta]) if (f) fs.rmSync(f, {force: true});

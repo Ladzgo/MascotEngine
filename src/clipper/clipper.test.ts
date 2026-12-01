@@ -66,7 +66,18 @@ test('moment picking: scroll-stop of the first second re-ranks, payoff ending sc
   assert.ok(pay.reasons.includes('payoff'));
 });
 
-test('hookLine: first sentence as the title card only within the hook rules', () => {
+import {clipGate} from './gate.js';
+test('clipGate: length, captions, loudness, sentence start are problems; an open ending warns', () => {
+  const words = transcript(['Why does ice float on water?', 'Water expands when it freezes into a crystal.', 'The crystal is open and takes more room.', "That's why ice floats on top of every lake."]);
+  const clip = {id: 'c', start: words[0].start - 0.2, end: words.at(-1)!.end + 0.2, score: 1, reasons: [], text: '', words, crop: {w: 10, h: 10, path: [{t: 0, x: 0}]}};
+  assert.deepEqual(clipGate(clip, {lufs: -14.2, captions: true}), {problems: [], warnings: []});
+  const bad = clipGate({...clip, start: words[1].start + 0.1, end: words[8].end + 0.2, words: [{w: 'and', start: words[1].start, end: words[1].end}, ...words.slice(2, 9)]}, {lufs: -18, captions: false});
+  assert.equal(bad.problems.length, 5, bad.problems.join('; ')); // length, captions, loudness, first word cut, mid-thought
+  assert.equal(bad.warnings.length, 1);
+  assert.ok(clipGate(clip, {lufs: NaN, captions: null}).problems[0].includes('silent'));
+});
+
+test('hookLine:first sentence as the title card only within the hook rules', () => {
   assert.equal(hookLine(transcript(['Why does ice float on water?', 'Because it expands.'])), 'Why does ice float on water?');
   assert.equal(hookLine(transcript(['This first sentence is far too long to be a hook card on screen.'])), null);
   assert.equal(hookLine(transcript(['And then it floats.'])), null);
