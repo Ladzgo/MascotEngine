@@ -82,7 +82,8 @@ Done (commits on main):
 - B1 Deck Studio: CSV/TSV/XLSX/JSON/text upload, 9 layouts, facts gate, live edit + AI per slide, present, PDF, PPTX (native charts), brand kit, deck -> video, docs -> video.
 - B1b video editor v1: beat timeline (beat / pop-up / sticker), edit or hide pop-ups, per-beat AI fix, only touched beats re-render (segment cache), only edited lines re-recorded.
 - B2.1 brand kit, B2.3 reference match, B2.4 hook lab, B2.5 per-beat fix, B2.6 asset browser, B2.7 quality dashboard, B2.8 thumbnail lab; Studio shows gates + score.
-Open: A1.3 provenance hash, A1.6 formats/<track>.json, A3 voice finish, A5 commentary scoring gate, A6.24/26/27, PDF upload for decks, 3D previews in the asset browser, publishing + analytics loop (needs the user's YouTube OAuth).
+- A1.6 formats/<format>.json (settings, zod); A5.21-22 commentary visuals gate (reuse, licence, avg cut, motion peaks); A1.3 light provenance (gate git hash, warning only).
+Open: A1.3 full (per-artefact input+code hash, refuse stale artefacts), A3 voice finish, A5.21 scroll-stop scoring, A6.24/26/27, PDF upload for decks, 3D previews in the asset browser, publishing + analytics loop (needs the user's YouTube OAuth).
 
 ## Order (one commit + report each)
 1. Engine gates + `make` (lane A, running) · 3D no-fallback/one-world (lane C, running) · Studio shows gates (main).

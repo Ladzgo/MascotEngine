@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {assembleCheck, qaCheck, scriptCheck, verdictFresh, visualsCheck, voiceCheck, type Check} from './checks.js';
-import {gateBlock, readGates, requireGate, writeGate, type Gate} from './gates.js';
+import {gateBlock, olderEngine, readGates, requireGate, writeGate, type Gate} from './gates.js';
 import {ledgerCheck} from './ledger.js';
 import {storyboardCheck} from './storyboard.js';
 import {TRACKS, trackOf, type TrackName} from './tracks.js';
@@ -66,10 +66,11 @@ export function stages(id: string, o: Omit<MakeOpts, 'from' | 'plan' | 'log'> = 
 }
 
 /** Studio API: the stage list and gate state of an episode, read-only (no checks run, no ffmpeg). */
-export type StageState = {name: StageName; run: boolean; gate: Gate | null; block: string | null};
+/** older: provenance warning (A1.3), shown only, never blocks or re-runs the stage */
+export type StageState = {name: StageName; run: boolean; gate: Gate | null; block: string | null; older: string | null};
 export function engineState(id: string, o: {from?: StageName} = {}): {id: string; track: TrackName; stages: StageState[]} {
   const d = epDirOf(id), gates = readGates(d);
-  return {id, track: trackOf(readEp(d).style?.format), stages: planRun(stages(id), o.from).map(({step, run}) => ({name: step.name, run, gate: gates[step.name] ?? null, block: gateBlock(gates[step.name], d)}))};
+  return {id, track: trackOf(readEp(d).style?.format), stages: planRun(stages(id), o.from).map(({step, run}) => ({name: step.name, run, gate: gates[step.name] ?? null, block: gateBlock(gates[step.name], d), older: olderEngine(gates[step.name])}))};
 }
 
 export function make(id: string, o: MakeOpts = {}): void {
@@ -79,10 +80,10 @@ export function make(id: string, o: MakeOpts = {}): void {
   const plan = planRun(stages(id, o), o.from);
   for (const [i, {step, run}] of plan.entries()) {
     const s = stages(id, o)[i]; // re-read: the scene count and track come from episode.json, which the script stage may have just written
-    const gate = readGates(d)[s.name], block = gateBlock(gate, d);
-    if (o.plan) { log(`[make] ${s.name}: ${run ? `would run ${s.cmds.map(c => c.join(' ')).join(' && ') || '(check only)'}` : 'skip (up to date)'}; gate ${gate ? (block ? block : gate.forced ? 'forced' : 'ok') : 'none'}`); continue; }
+    const gate = readGates(d)[s.name], block = gateBlock(gate, d), older = olderEngine(gate);
+    if (o.plan) { log(`[make] ${s.name}: ${run ? `would run ${s.cmds.map(c => c.join(' ')).join(' && ') || '(check only)'}` : 'skip (up to date)'}; gate ${gate ? (block ? block : gate.forced ? 'forced' : 'ok') : 'none'}${older ? `; warning: ${older}` : ''}`); continue; }
     if (i > 0) requireGate(d, STAGES[i - 1]);
-    if (!run && !block) { log(`[make] ${s.name}: skip (up to date, gate ${gate!.forced ? 'forced' : 'ok'})`); continue; }
+    if (!run && !block) { log(`[make] ${s.name}: skip (up to date, gate ${gate!.forced ? 'forced' : 'ok'})${older ? `; warning: ${older}` : ''}`); continue; }
     let failed = '';
     if (run) {
       const t0 = Date.now();

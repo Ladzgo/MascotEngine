@@ -55,9 +55,12 @@ names a voice; null = channel), `musicMood` (director; null = picked from the em
 ```ts
 import {engineState, make} from '../src/engine/make.js';
 engineState(id: string, o?: {from?: StageName}): {id: string; track: '3d' | 'commentary' | 'stock'; stages: StageState[]}
-type StageState = {name: 'script' | 'voice' | 'visuals' | 'assemble' | 'qa'; run: boolean /* would run now */; gate: Gate | null; block: string | null /* null = ok or forced and fresh */}
-type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]; inputs?: string[]}
+type StageState = {name: 'script' | 'voice' | 'visuals' | 'assemble' | 'qa'; run: boolean /* would run now */; gate: Gate | null; block: string | null /* null = ok or forced and fresh */; older: string | null /* A1.3 warning */}
+type Gate = {ok: boolean; at: string; inputsHash: string; forced?: boolean; problems: string[]; warnings?: string[]; inputs?: string[]; code?: string /* engine git short hash */}
 ```
+Provenance (A1.3, light): `writeGate` stores the engine's git short hash (`code`). When it differs from the running checkout, `engineState`
+gives `older: "built with an older engine (<old>, now <new>)"` and `make` / `make --plan` print it as a warning. Never a block, never a re-run:
+a stage is redone only by its inputs, a failed gate or `--from`. Gates written before A1.3 carry no hash and get no warning.
 Read-only and cheap (no ffmpeg, no LLM). To run: spawn `npm run make -- <id> [--from <stage>] [--force]` (stdout lines `[make] <stage>: ...`).
 
 ### Partial re-render (B1b, render path)
