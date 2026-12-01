@@ -10,6 +10,7 @@ import {extractJson} from '../llm/json.js';
 import {MATERIALS, Spec, cameraGrammar} from './spec.js';
 import {Plan, compilePlan, lintPlan, planPrompt, repairPlan, worldFor} from './plan.js';
 import {catalog} from './assets.js';
+import {selfHeal} from './vision.js';
 
 /** Episode.style (src/schema.ts StyleProfile): the 3D path runs for format "3d"; shape picks the scene style, cutSec 0 = one gliding camera. */
 export function episodeStyle(epDir: string): {format?: string; shape?: string; cutSec?: number} {
@@ -126,7 +127,9 @@ export async function blenderEpisode(epDir: string, o: {preview?: boolean; chat?
   if (o.replan || !fs.existsSync(specFile)) {
     log(`planning ${beats.length} beats with ${o.chat ? 'the injected chat' : `${process.env.LLM_PROVIDER || 'ollama'} (${STAGE_MODELS.draft}, no local fallback)`}`);
     const st = episodeStyle(epDir);
-    const {plan, spec} = await planSpec(beats, {chat: o.chat, shape: st.shape, cutSec: st.cutSec});
+    let {plan, spec} = await planSpec(beats, {chat: o.chat, shape: st.shape, cutSec: st.cutSec});
+    // self-heal before the full render: preview stills, exposure + free vision check, failing beats re-shot (BLENDER_VISION=0 turns it off)
+    if (!o.chat && process.env.BLENDER_VISION !== '0') ({plan, spec} = await selfHeal(plan, spec, beats, blenderBin(), {cutSec: st.cutSec, log}));
     fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     fs.writeFileSync(specFile, JSON.stringify(spec, null, 2));
   } else { // a kept spec follows the current voice timing (re-voiced episode)

@@ -335,6 +335,7 @@ Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
+Each beat SHOWS its line: the line's noun is the focus and its verb the action. A line about a detail of a thing (a coin's edge, rim, ridges, a groove, a pattern) = macro / close on that thing ("coin" = one coin, "coins" = a stack); damage (clipped, shaved, missing, smooth spot) = a prop whose id says it (coin_clipped). Never a stand-in: no hatchet for a file, no stack for one coin - use the kit kind or leave the thing out. A line about a person or history = a period prop of the world (book, map, candle), not the main object again.
 camera (optional): push / pull / orbit / rise - the camera move for a line where no prop moves (every line must move: a prop action or a camera move).
 Rules: one world, 1-3 sets (corners of it)${comedy ? '; the hero stays in that one place and the gag chain happens there' : ''}; compare variants (square vs round, before vs after) as two props side by side in the SAME set; a prop kind must really be that thing (no "device" for a crane, no "sheet" for a manhole cover); things you cannot model (labels, numbers, tags) are left out: show them with the action instead (heavy = low shot + fall); every set holds the focus of at least one line; a line whose words or MUST SHOW name a person (person, worker, he, she, they, people) shows one: actor "person"${comedy ? ' or the hero' : ''} with a medium/wide/low shot; on:/in:/swap/hit only between props of the same set.
 A good beat (check every line): ${GOOD_BEAT.map((g, j) => `${j + 1}) ${g}`).join('; ')}.
@@ -507,7 +508,10 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
       if (b.action === 'hit' && 'tool' in PROPS[(kind.get(b.focus) ?? 'box') as PropKind]) { b.target = p.id; continue; }
       b.focus = p.id; b.also = b.also?.filter(x => x.id !== p.id);
     }
-    for (const b of hits) if (b.focus === whole.id || b.focus === hurt?.id) { const prev = beats[beats.indexOf(b) - 1]; b.shot = prev?.shot === 'macro' ? 'close' : 'macro'; }
+    for (const b of hits) if (b.focus === whole.id || b.focus === hurt?.id) { // a macro / close stays (the vision self-heal may have picked it)
+      const prev = beats[beats.indexOf(b) - 1]?.shot;
+      if (!['macro', 'close'].includes(b.shot)) b.shot = prev === 'macro' ? 'close' : 'macro'; else if (b.shot === prev) b.shot = b.shot === 'macro' ? 'close' : 'macro';
+    }
   }
   // exposure guard: an overhead on a metal prop in a dark interior mirrors the black ceiling (s3-coins 4: the gold stack as black blobs): medium
   if (plan.world === 'medieval_kitchen' || plan.world === 'bunker') beats.forEach((b, k) => {
