@@ -4,7 +4,8 @@ import {episodeDir, loadEpisode, type Scene} from '../schema.js';
 import type {Timings} from '../pipeline/tts.js';
 import {sfxForShot} from './sfxMap.js';
 import {FILL_GAP, fillInterrupts} from './interrupts.js';
-import {arrowTarget, pickOverlay} from './overlay.js';
+import {pickOverlay} from './overlay.js';
+import {focusOnScreen} from '../blender/screen.js';
 import {fbCuts} from '../fullbleed/cuts.js';
 import {boundaryKinds, densityOf, pickStickers, type StickerItem} from './graphics.js';
 import {hookLine, keyWord} from '../fx/hookText.js';
@@ -443,15 +444,18 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
 
     // A6.26: one kinetic overlay (stat / word / arrow) per footage beat; FullBleedScene draws it only over 3d, commentary and stock clips
     // explainer: a labelled arrow at the 3d subject when the line names something the picture shows (lines.json see); density sets how often
-    const autoLabel = is3dEp && i > 0 && density !== 'low' && (density === 'high' || i - lastArrowOverlay >= 2);
-    const overlay = ep.look === 'fullbleed' ? pickOverlay({narration: s.narration, emphasis: s.emphasis, words, lead, pop: s.pop, overlay: s.overlay,
+    // ...only at a subject that is in frame, big enough (>= 6 % of the frame height: a wide shot gets none) and not under the captions
+    const fo = is3dEp && spec3d?.beats?.[i] ? focusOnScreen(spec3d.beats[i], 0.5) : undefined, visible = !!fo && fo.in && fo.h >= 0.06 && fo.y >= 0.12 && fo.y <= 0.62;
+    const autoLabel = visible && i > 0 && density !== 'low' && (density === 'high' || i - lastArrowOverlay >= 2);
+    let overlay = ep.look === 'fullbleed' ? pickOverlay({narration: s.narration, emphasis: s.emphasis, words, lead, pop: s.pop, overlay: s.overlay,
       hookShown: (i === 0 && ep.format === 'short' && !!ep.hookOverlay) || (i === 0 && is3dEp), autoWord: ep.style?.captions !== 'pop' && density !== 'low' && i - lastWordOverlay >= (density === 'high' ? 2 : 3), autoArrow: i - lastArrowOverlay >= 2,
-      see: see3d[i], autoLabel}) : undefined;
+      see: see3d[i], autoLabel, autoKey: !is3dEp && i > 0 && density !== 'low' && (density === 'high' || i - lastWordOverlay >= 2)}) : undefined;
+    const cl = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)) * 1000) / 1000;
+    const focus = fo?.in ? {x: cl(fo.x, 0, 1), y: cl(fo.y, 0, 1)} : undefined;
+    // 3d: aim the arrow at the focus box on screen (a hidden / tiny subject gets no ring at all); commentary/stock keep the frame centre
+    if (overlay?.kind === 'arrow' && is3dEp) { if (visible) Object.assign(overlay, {x: cl(fo!.x, 0.2, 0.8), y: cl(fo!.y, 0.18, 0.6)}); else overlay = undefined; }
     if (overlay?.kind === 'word') lastWordOverlay = i;
     if (overlay?.kind === 'arrow') lastArrowOverlay = i;
-    // 3d: aim the arrow at the focus prop on screen; commentary/stock keep the frame centre
-    const focus = is3dEp && spec3d?.objects ? arrowTarget(spec3d, focus3d[i], i, 0.5) : undefined;
-    if (overlay?.kind === 'arrow' && ep.style?.format === '3d' && spec3d?.objects) Object.assign(overlay, arrowTarget(spec3d, focus3d[i], i, overlay.at));
     // animated stickers (graphics.ts): only where the line's meaning matches one, ~1 per 4 s at most, clear of the subject; each pops with a pop cue
     const stickers = ep.look === 'fullbleed' ? pickStickers({narration: s.narration, emphasis: s.emphasis, words, durSec, beat: i, density, startSec: cursor, overlayAt: overlay?.at, focus, avoid: subjectWords}, STICKERS(), stickerUsed, stickerState) : [];
     // loop hook: the last beat ends on the hook's key word again, so the replay lands on its answer

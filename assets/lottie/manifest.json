@@ -266,23 +266,6 @@
       "bytes": 55408
     },
     {
-      "id": "lf-fire-2",
-      "file": "fire-2.json",
-      "tags": [
-        "fire"
-      ],
-      "name": "fire",
-      "url": "https://lottiefiles.com/animations/fire-gytSkBYUYM",
-      "author": "ae699dafd7be8elj",
-      "licence": "Lottie Simple License",
-      "source": "https://assets-v2.lottiefiles.com/a/2eb7e182-a052-11ee-a0b8-efffc28c3ed2/rpmlQDNrqh.json",
-      "w": 2000,
-      "h": 2000,
-      "fr": 12,
-      "sec": 0.83,
-      "bytes": 97593
-    },
-    {
       "id": "lf-explosion-2",
       "file": "explosion-2.json",
       "tags": [

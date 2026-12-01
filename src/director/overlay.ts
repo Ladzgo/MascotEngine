@@ -19,7 +19,19 @@ export type OverlayIn = {
   see?: string;
   /** a labelled arrow is allowed on this beat (density + spacing) */
   autoLabel?: boolean;
+  /** footage with no 3D subject: a kinetic keyword card for the line's key noun is allowed on this beat */
+  autoKey?: boolean;
 };
+
+const WEAK = /(ing|ed|ly|ous|ful|able|ible|ive|less)$/i; // verb / adjective / adverb endings: no keyword card
+/** The line's key noun for a kinetic card: an emphasised word, else the longest content word of 6+ letters that does not look like a
+ *  verb/adjective/adverb ("lightning", "building"? -ing -> skipped; "Maracaibo", "thunderstorm"). undefined = the line has none. */
+export function keyNoun(narration: string, emphasis: string[]): string | undefined {
+  const e = emphasis.find(x => x.length >= 4 && !/'/.test(x) && !isFunctionWord(x));
+  if (e) return e;
+  const ws = narration.replace(/[^A-Za-z' -]/g, ' ').split(/\s+/).filter(w => w.length >= 6 && !/'/.test(w) && !isFunctionWord(w) && !WEAK.test(w) && !isBareVerb(w));
+  return ws.sort((a, b) => b.length - a.length)[0];
+}
 
 const stem = (w: string) => clean(w).replace(/[.,]+$/, '').replace(/'s$/, '').replace(/ies$/, 'y').replace(/(ss|sh|ch|x|z)es$/, '$1').replace(/(?<!s)s$/, '');
 /** Callout label: the line's word(s) that the picture shows (also in `see`), a pair of neighbours when both are ("SMOOTH SPOT"), else the longest. */
@@ -94,7 +106,9 @@ export function pickOverlay(o: OverlayIn): Overlay | undefined {
   if (deictic && o.autoArrow !== false) return {kind: 'arrow', ...(label ? {text: label} : {}), at: at(wordAt(o.words, deictic))};
   if (label) return {kind: 'arrow', text: label, at: at(wordAt(o.words, label.split(' ')[0].toLowerCase()))};
   const emph = o.autoWord && o.emphasis.length ? pickKeyword(o.narration, o.emphasis) : '';
-  return emph && o.emphasis.includes(emph) ? word(emph) : undefined;
+  if (emph && o.emphasis.includes(emph)) return word(emph);
+  const key = o.autoKey ? keyNoun(o.narration, o.emphasis) : undefined;
+  return key ? word(key) : undefined;
 }
 
 /**

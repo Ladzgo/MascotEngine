@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {arrowTarget, labelOf, pickOverlay, statOf, versusOf} from './overlay';
+import {arrowTarget, keyNoun, labelOf, pickOverlay, statOf, versusOf} from './overlay';
 
 test('arrowTarget: the focus prop projected through the beat shot; centred target -> centre, offset -> that side; unknown -> undefined', () => {
   const shot = {target: [0, 0, 0] as [number, number, number], dist: 10, yaw: 0, pitch: 0, lens: 35, orbit: 0, drift: 0};
@@ -69,6 +69,14 @@ test('labelOf: the line word(s) the picture shows (lines.json see), a neighbour 
   assert.equal(labelOf('You see a smooth spot where ridges should be.', 'The smooth spot glows red'), 'SMOOTH SPOT');
   assert.equal(labelOf('Isaac Newton became Master of the Royal Mint.', 'A machine presses lines'), undefined);
   assert.equal(labelOf('Isaac Newton became Master of the Royal Mint.', 'Portrait of Newton fades into the Mint building'), undefined, 'names are not props');
+});
+
+test('keyNoun: an emphasised word, else the longest noun-looking word; contractions, verbs and adjectives never become a keyword card', () => {
+  assert.equal(keyNoun('Lake Maracaibo gets struck all night.', []), 'Maracaibo');
+  assert.equal(keyNoun("That's why it stays liquid.", ["That's"]), 'liquid');
+  assert.equal(keyNoun('It keeps glowing and melted quickly.', []), undefined);
+  assert.equal(keyNoun('The molten metal flows.', ['molten']), 'molten');
+  assert.equal(pickOverlay(base('Lake Maracaibo gets struck all night.', {autoKey: true}))?.text, 'Maracaibo');
 });
 
 test('versusOf + pickOverlay: comparisons become a split card, a visible noun on 3d becomes a labelled arrow', () => {
