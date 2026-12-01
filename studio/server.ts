@@ -1376,7 +1376,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       if (p[1] === 'test' && m === 'POST') { const k = key(); return json(res, 200, k ? await testPixabayKey(k) : {ok: false, message: 'No key saved yet.'}); }
     }
     if (p[0] === 'settings') {
-      if (m === 'GET') { const e = readEnv(); return json(res, 200, {elevenKeySet: !!(e.ELEVENLABS_API_KEY || process.env.ELEVENLABS_API_KEY), voiceId: e.ELEVENLABS_VOICE_ID ?? process.env.ELEVENLABS_VOICE_ID ?? '', model: e.ELEVENLABS_MODEL ?? 'eleven_multilingual_v2', engine: e.STUDIO_ENGINE ?? 'auto', ffmpeg: await has('ffmpeg'), draftInstalled: draftInstalled(), ideasInstalled: scriptInstalled('ideas'), publishInstalled: scriptInstalled('publish-pack')}); }
+      if (m === 'GET') { const e = readEnv(); return json(res, 200, {elevenKeySet: !!(e.ELEVENLABS_API_KEY || process.env.ELEVENLABS_API_KEY), voiceId: e.ELEVENLABS_VOICE_ID ?? process.env.ELEVENLABS_VOICE_ID ?? '', model: e.ELEVENLABS_MODEL ?? 'eleven_multilingual_v2', engine: e.STUDIO_ENGINE ?? 'auto', usePc: (e.USE_PC ?? process.env.USE_PC) !== 'off', pcConfigured: !!(e.BLENDER_REMOTE || process.env.BLENDER_REMOTE), ffmpeg: await has('ffmpeg'), draftInstalled: draftInstalled(), ideasInstalled: scriptInstalled('ideas'), publishInstalled: scriptInstalled('publish-pack')}); }
       if (m === 'PUT') {
         const b = await body(req, SettingsBody); const upd: Record<string, string> = {};
         if (typeof b.apiKey === 'string' && b.apiKey.trim()) upd.ELEVENLABS_API_KEY = b.apiKey.trim();
@@ -1384,6 +1384,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         if (typeof b.voiceId === 'string') upd.ELEVENLABS_VOICE_ID = b.voiceId.trim();
         if (typeof b.model === 'string') upd.ELEVENLABS_MODEL = b.model.trim();
         if (typeof b.engine === 'string') upd.STUDIO_ENGINE = b.engine;
+        if (typeof b.usePc === 'boolean') upd.USE_PC = b.usePc ? 'on' : 'off'; // Blender renders + ComfyUI images on the PC, or everything on this Mac
         writeEnv(upd); return json(res, 200, {ok: true});
       }
     }

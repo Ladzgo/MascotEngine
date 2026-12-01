@@ -78,6 +78,9 @@ export function Settings({onSaved}: {onSaved: () => void}) {
       </label>
       <label className="field"><span>Voice ID</span><input value={voiceId} onChange={e => setVoice(e.target.value)} placeholder="From the ElevenLabs voice library" /></label>
       <label className="field"><span>Model</span><input value={model} onChange={e => setModel(e.target.value)} /></label>
+      {s.pcConfigured && <label className="field"><span>{t('PC render box')}</span>
+        <label><input type="checkbox" checked={s.usePc !== false} onChange={async e => { const usePc = e.target.checked; await api.saveSettings({usePc}); setS(await api.settings()); setMsg({ok: true, text: usePc ? 'The PC renders Blender and makes AI images again.' : 'PC off: Blender renders on this Mac, no AI images from the PC.'}); }} /> Use the PC (Blender renders, AI images)</label>
+        <small className="hint">Turn off while you use the PC (gaming): runs then render on this Mac, slower but they still finish.</small></label>}
       <div className="row">
         <button className="btn primary" type="submit">{t('Save settings')}</button>
         <span className={`pill ${s.ffmpeg ? 'ok' : 'bad'}`}>{s.ffmpeg ? <Check size={14} /> : <Alert size={14} />}ffmpeg {s.ffmpeg ? 'found' : 'not found. Install it to render audio'}</span>

@@ -23,7 +23,7 @@ export type DraftStatus = {id: string; state: 'running' | 'done' | 'error'; prog
 export type Stage = 'voice' | 'direct' | 'blender' | 'clips' | 'preview' | 'final' | 'qa' | 'shorts' | 'check' | 'make' | 'fix';
 export type JobState = {id: string; episode: string; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; current: Stage | null; done: Stage[]; stages: Stage[]; progress: number; /** whole job 0-1, stage-time weighted */ overall?: number; error?: string; /** qa / shorts problems: the video is finished */ warnings?: string[]; log: string[]};
 export type LlmStatus = {phase: 'idle' | 'starting' | 'pulling' | 'ready' | 'error'; model?: string; pct?: number; message?: string; reachable: boolean; models: string[]; chosen: string | null};
-export type Settings = {elevenKeySet: boolean; voiceId: string; model: string; engine: string; ffmpeg: boolean; draftInstalled: boolean; ideasInstalled: boolean; publishInstalled: boolean};
+export type Settings = {elevenKeySet: boolean; voiceId: string; model: string; engine: string; usePc?: boolean; pcConfigured?: boolean; ffmpeg: boolean; draftInstalled: boolean; ideasInstalled: boolean; publishInstalled: boolean};
 export type Readiness = {ok: boolean; items: {id: string; label: string; ok: boolean; required?: boolean; detail: string; fix: string}[]};
 export type ClipItem = {id: string; start: number; end: number; score: number; reasons: string[]; text: string; video: string | null};
 export type ClipsData = {job: {status: 'idle' | 'running' | 'done' | 'error'; name?: string; log: string[]; error?: string}; sources: string[]; items: {name: string; source: string; clips: ClipItem[]}[]};
@@ -115,7 +115,7 @@ export const api = {
   llmProviderSave: (b: {provider: string; key?: string; model?: string; active?: boolean}) => call<{ok: boolean}>('/api/llm/providers', {method: 'PUT', body: JSON.stringify(b)}),
   llmTest: (provider: string) => call<{ok: boolean; message: string}>('/api/llm/test', {method: 'POST', body: JSON.stringify({provider})}),
   llmSetup: () => call<LlmStatus>('/api/llm/setup', {method: 'POST'}),
-  saveSettings: (b: Partial<{apiKey: string; llmModel: string; voiceId: string; model: string; engine: string}>) => call<{ok: boolean}>('/api/settings', {method: 'PUT', body: JSON.stringify(b)}),
+  saveSettings: (b: Partial<{apiKey: string; llmModel: string; voiceId: string; model: string; engine: string; usePc: boolean}>) => call<{ok: boolean}>('/api/settings', {method: 'PUT', body: JSON.stringify(b)}),
 };
 
 export const ACCENT_HEX: Record<string, string> = {tomato: '#d9482a', teal: '#128c82', mustard: '#c98600', violet: '#7b4bb7', green: '#2e8a52', blue: '#2e6fdb', pink: '#d63f7e'};

@@ -11,7 +11,7 @@ export type Remote = {host: string; dir: string; bin: string};
 /** BLENDER_REMOTE=<ssh host or alias>; BLENDER_REMOTE_DIR (relative to the remote home, default mascot); BLENDER_REMOTE_BIN. */
 export function remoteConfig(env: NodeJS.ProcessEnv = process.env): Remote | null {
   const host = env.BLENDER_REMOTE?.trim();
-  if (!host) return null;
+  if (!host || env.USE_PC === 'off') return null; // Studio Settings > "Use the PC render box" off: render on this Mac
   return {host, dir: env.BLENDER_REMOTE_DIR?.trim() || 'mascot', bin: env.BLENDER_REMOTE_BIN?.trim() || 'C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe'};
 }
 
