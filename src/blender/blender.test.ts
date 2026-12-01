@@ -83,6 +83,14 @@ test('blender: variety rule - no shot preset twice in a row, one light for the w
   assert.deepEqual(framingRepeats(s), []);
 });
 
+test('blender: MUST SHOW lint knows the kit-depth props (A4.19) by their everyday words', () => {
+  const ws = (world: string, stage: string, kinds: string[], see: string[]) => lintPlan(Plan.parse({world, sets: [{id: 's', stage}],
+    props: kinds.map(kind => ({id: kind, kind, set: 's'})), beats: see.map((_, k) => ({i: k + 1, focus: kinds[k], shot: k % 2 ? 'close' : 'medium', action: 'none'}))}), see.map(s => ({see: s})));
+  assert.deepEqual(ws('workshop', 'workshop', ['hand_drill', 'vice', 'saw'], ['he cranks the old drill', 'the part sits in a clamp', 'sawdust flies']), []);
+  assert.deepEqual(ws('bunker', 'cave', ['jerrycan', 'generator', 'ammo_box'], ['fuel cans line the wall', 'the diesel generator hums', 'a stack of ammo']), []);
+  assert.ok(ws('street', 'street', ['barrel', 'tyre'], ['a street light flickers', 'a tire rolls'])[0]?.includes('MUST SHOW names lamp_post'));
+});
+
 test('blender: one world per video - lint rejects a second environment, props outside the kit, boxes for a named thing; compile keeps one mood', () => {
   const lines = [{see: 'a map unrolls on the table'}, {see: 'a balance scale: a pepper sack outweighs a pile of coins and a ham'}, {see: 'the hearth fire crackles'}];
   const good = Plan.parse({world: 'medieval_kitchen', sets: [{id: 'hearth', stage: 'kitchen'}, {id: 'table', stage: 'kitchen'}],

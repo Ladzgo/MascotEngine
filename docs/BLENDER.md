@@ -304,6 +304,9 @@ c4/kit-wide.png, kit-medium.png, kit-thumbs.png; the rest of each kit is procedu
 | bunker | crate, man, + ammo_box, generator, jerrycan, gas_tank |
 | studio | (none before) + multimeter, circuit_board, bulb, pocket_watch |
 Download: `npx tsx src/blender/assets.ts` (skips what is cached). Dropped candidates: see scripts/blender/ASSETS.md.
+MUST SHOW words (plan.ts NOUNS): each new kind is recognised by its everyday words (drill, clamp/vise, sawdust, weld, trolley, propane,
+dolly, street light, trash, tire, ammo, fuel can, circuit/chip, clock...), so the lint wants that prop on screen. Catalog `"rot"`: a rest
+pose applied before the height fit; hand_drill `[90, 0, 90]` lies on its side (it stood on its bit tip), height 0.125 (still c5/drill.mp4-001.5.png).
 
 ## Demos (scripts/blender/demos/)
 | spec | ref | length | render | contact sheet |

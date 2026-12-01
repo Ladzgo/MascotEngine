@@ -1302,6 +1302,8 @@ def load_asset(o):
     bpy.context.view_layer.update()
     dg_ = bpy.context.evaluated_depsgraph_get()
     pts = [x.matrix_world @ Vector(c) for x in new if x.type == 'MESH' for c in x.bound_box] or [Vector((0, 0, 0)), Vector((1, 1, 1))]
+    if a.get('rot'):  # catalog "rot": rest pose (the hand drill lies on its side, not on its bit), height = after it; coll is not in the scene yet, so rotate the points by hand
+        fit.rotation_euler = Euler([math.radians(v) for v in a['rot']]); R_ = fit.rotation_euler.to_matrix(); pts = [R_ @ p for p in pts]
     lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
     k = o.get('height', a.get('height', 1.0)) / max(1e-6, hi.z - lo.z)
     fit.scale = (k, k, k); fit.location = (-(lo.x + hi.x) / 2 * k, -(lo.y + hi.y) / 2 * k, -lo.z * k)

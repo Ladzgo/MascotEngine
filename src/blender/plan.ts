@@ -37,7 +37,7 @@ export const PROPS = {
   pomegranate: {w: 0.115, h: 0.115, mat: 'wood', asset: 'pomegranate'}, spinning_wheel: {w: 1.03, h: 0.97, mat: 'wood', asset: 'spinning_wheel'}, hatchet: {w: 0.1, h: 0.29, mat: 'wood', asset: 'hatchet'},
   ceramic_pot: {w: 0.66, h: 0.37, mat: 'terracotta', asset: 'ceramic_pot'},
   vice: {w: 0.3, h: 0.2, mat: 'steel', asset: 'vice'}, hand_plane: {w: 0.33, h: 0.2, mat: 'steel', asset: 'hand_plane'}, saw: {w: 0.63, h: 0.17, mat: 'steel', asset: 'handsaw'},
-  oil_can: {w: 0.27, h: 0.24, mat: 'steel', asset: 'oil_can'}, hand_drill: {w: 0.13, h: 0.49, mat: 'steel', asset: 'hand_drill'},
+  oil_can: {w: 0.27, h: 0.24, mat: 'steel', asset: 'oil_can'}, hand_drill: {w: 0.49, h: 0.125, mat: 'steel', asset: 'hand_drill'} /* lies on its side (catalog rot) */,
   welder: {w: 0.84, h: 1.56, mat: 'painted_steel', asset: 'welding_cart'}, tool_cart: {w: 1.27, h: 0.97, mat: 'painted_steel', asset: 'tool_cart'}, gas_tank: {w: 0.34, h: 0.55, mat: 'painted_steel', asset: 'gas_tank'},
   hand_truck: {w: 0.69, h: 1.4, mat: 'steel', asset: 'hand_truck'}, ladder: {w: 0.66, h: 2.14, mat: 'aluminium', asset: 'ladder'},
   lamp_post: {w: 1, h: 4.5, mat: 'dark_metal', asset: 'street_lamp'}, utility_box: {w: 0.52, h: 1.12, mat: 'painted_steel', asset: 'utility_box'}, trash_bag: {w: 0.53, h: 0.58, mat: 'rubber', asset: 'trash_bag'},
@@ -93,6 +93,16 @@ const NOUNS: Partial<Record<string, RegExp>> = {
   balance: /\bscales?\b|\bbalance\b|\bweighs?\b/, book: /\bbooks?\b/, books: /\bbooks\b|\blibrary\b/, fire: /\bfire\b|\bhearth\b|\bflames?\b|\bsmok/, pot: /\bpots?\b|\bcauldron/,
   long_table: /\bbanquet|\blong table|\bfeast/, table: /\btables?\b/, goblet: /\bgoblets?\b|\bcups?\b|\bwine\b/, candle: /\bcandles?\b/, chest: /\bchests?\b|\bspice box|\bbox\b/,
   cask: /\bbarrels?\b|\bcasks?\b/, plate: /\bplates?\b|\bdish/, ship: /\bships?\b|\bsea\b|\bvoyage/, person: /\bperson\b|\bworkers?\b|\bman\b|\bwoman\b/,
+  // kit depth (A4.19); a kind's own name already matches (pomegranate, ladder, stump, generator)
+  spinning_wheel: /\bspinning wheels?\b|\bspindles?\b|\bwool\b|\byarn\b/, hatchet: /\bhatchets?\b|\baxes?\b|\bcleavers?\b/, ceramic_pot: /\bceramic|\bamphoras?\b|\burns?\b|\bclay pots?\b/,
+  vice: /\bvices?\b|\bvises?\b|\bclamps?\b/, hand_plane: /\bhand planes?\b|\bwood planes?\b|\bplaning\b|\bshavings?\b/, saw: /\bhand ?saws?\b|\bsaws\b|\bsawing\b|\bsawdust\b/,
+  oil_can: /\boil cans?\b|\boil(ed|ing|s)?\b|\blubric|\bgrease\b/, hand_drill: /\bdrill(s|ed|ing)?\b/, welder: /\bweld/, tool_cart: /\btool carts?\b|\btrolleys?\b|\btool chests?\b/,
+  gas_tank: /\bgas (tanks?|bottles?|cylinders?)\b|\bpropane\b|\bfuel tanks?\b/, hand_truck: /\bhand trucks?\b|\bdolly\b|\bdollies\b/,
+  lamp_post: /\blamp ?posts?\b|\bstreet ?(lights?|lamps?)\b|\blamps?\b/, utility_box: /\butility box|\belectric(al)? (cabinet|box)|\bjunction box|\bfuse box/,
+  trash_bag: /\btrash\b|\brubbish\b|\bgarbage\b|\bbin bags?\b/, tyre: /\btyres?\b|\btires?\b/, boulder: /\bboulders?\b|\brockfall\b|\blandslide\b/,
+  log: /\blogs?\b|\btree trunks?\b|\btimber\b/, rocks: /\brocks\b|\bscree\b|\brubble\b/, cliff: /\bcliffs?\b|\brock face|\bcrags?\b/, ammo_box: /\bammo\b|\bammunition\b/,
+  jerrycan: /\bjerry ?cans?\b|\bfuel cans?\b|\bwater cans?\b|\bcanisters?\b/, multimeter: /\bmultimeters?\b|\bvoltmeters?\b|\bvoltage\b/,
+  circuit_board: /\bcircuit|\bpcbs?\b|\bchips?\b|\bmotherboards?\b/, bulb: /\bbulbs?\b|\bfilament/, pocket_watch: /\bpocket watch|\bclocks?\b|\bclockwork\b|\bwatch face/,
 };
 const noun = (kind: string) => NOUNS[kind] ?? new RegExp(`\\b${kind.replace(/_/g, ' ')}s?\\b`);
 export type PropKind = keyof typeof PROPS;
