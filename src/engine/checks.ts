@@ -15,6 +15,7 @@ import {spokenWords} from '../draft/lint.js';
 import {formatFor} from './formats.js';
 import {trackOf} from './tracks.js';
 import {MAX_INTERRUPT_GAP, interruptGaps} from '../director/interrupts.js';
+import {WEAK_STOP} from '../commentary/shots.js';
 
 /** warnings: shown with the gate, never block it (qa: below the channel median, src/engine/ledger.ts) */
 export type Check = {problems: string[]; inputs: string[]; warnings?: string[]};
@@ -109,7 +110,7 @@ type Cut = {start: number; len: number; v?: string; motion?: number; peak?: numb
 /** A5 commentary visuals: problems = a shot or a source moment used twice, an average cut slower than 1.5x the format's cutSec,
  *  a beat clip without a CC BY/CC0 licence or credit, a source whose download never passed the licence + third-party check (media/<id>/checked).
  *  Warnings = average cut off cutSec by > 25 %, cuts on a dead moment (motion < half the shot's busiest window), no cut data (cut before A5). */
-export function commentaryProblems(epDir: string, items: {scene: number; license?: string; author?: string; pageUrl?: string; cuts?: Cut[]}[], o: {cutSec: number; mediaDir?: string}): Check & {warnings: string[]} {
+export function commentaryProblems(epDir: string, items: {scene: number; license?: string; author?: string; pageUrl?: string; cuts?: Cut[]; stop?: number}[], o: {cutSec: number; mediaDir?: string}): Check & {warnings: string[]} {
   const problems: string[] = [], warnings: string[] = [], linesFile = path.join(epDir, 'lines.json'), srcFile = path.join(epDir, 'source.json');
   const lines = readJson<{lines: {shots?: number[]}[]}>(linesFile)?.lines ?? [], seen = new Map<number, number>();
   lines.forEach((l, i) => { for (const n of l.shots ?? []) { if (seen.has(n)) problems.push(`beat ${i + 1}: shot ${n} reused (already in beat ${seen.get(n)! + 1})`); else seen.set(n, i); } });
@@ -129,6 +130,9 @@ export function commentaryProblems(epDir: string, items: {scene: number; license
     for (const c of dead.slice(0, 5)) warnings.push(`beat ${c.beat}: cut at ${c.start.toFixed(1)} s is off the motion peak (motion ${c.motion} vs ${c.peak})`);
     if (blind) warnings.push(`${blind} cut(s) without a motion profile (shot shorter than its cuts)`);
   }
+  // A5.21: the hook beat opens on a weak shot (stop < WEAK_STOP, or below the median beat)
+  const hook = items.find(it => it.scene === 0)?.stop, stops = items.map(it => it.stop).filter((s): s is number => s !== undefined).sort((a, b) => a - b), med = stops[Math.floor(stops.length / 2)];
+  if (hook !== undefined && (hook < WEAK_STOP || (stops.length >= 3 && hook < med))) warnings.push(`beat 1 (hook) opens on a weak shot: stop ${hook} (weak < ${WEAK_STOP}, median beat ${med}); anchor line 1 to a more striking shot`);
   const srcs = readJson<{videoId: string} | {videoId: string}[]>(srcFile), media = o.mediaDir ?? path.join(ROOT, 'assets/stock-cache/commentary');
   for (const s of srcs ? [srcs].flat() : []) {
     const dir = path.join(media, s.videoId);

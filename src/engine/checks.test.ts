@@ -79,6 +79,15 @@ test('commentaryProblems: shot/footage reuse, licence + credit, average cut vs c
   assert.match(commentaryProblems(ep, [{scene: 0, ...cc, license: 'CC BY-SA 4.0'}], {cutSec: 1.2, mediaDir: media}).problems.join(), /not CC BY/);
 });
 
+test('commentaryProblems: A5.21 warns when beat 1 (the hook) opens on a weak or below-median shot', () => {
+  const ep = path.join(tmp, 'cmstop'), cc = {license: 'CC BY 3.0', author: 'Chan', pageUrl: 'https://youtu.be/ok'};
+  fs.mkdirSync(ep, {recursive: true});
+  const run = (stops: number[]) => commentaryProblems(ep, stops.map((stop, scene) => ({scene, ...cc, stop, cuts: [{start: scene * 2, len: 1.2}]})), {cutSec: 1.2, mediaDir: tmp}).warnings.filter(w => /hook/.test(w));
+  assert.deepEqual(run([6, 4, 5]), []);
+  assert.match(run([2, 6, 5]).join(), /beat 1 \(hook\) opens on a weak shot: stop 2/);
+  assert.match(run([4, 6, 5, 7]).join(), /median beat 6/);
+});
+
 const epDir = (name: string, lines: string[], extra: object = {}, scene: object = {}) => {
   const d = path.join(tmp, name);
   fs.mkdirSync(path.join(d, 'build'), {recursive: true});

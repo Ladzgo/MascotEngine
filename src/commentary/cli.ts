@@ -7,7 +7,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {byReview, reviews} from './review.js';
 import {discoverSources, download, notOriginal, rankPeeked, tooStatic, type Source} from './source.js';
-import {mixLists, motionOf, peekVideo, probe, shotList, type Shot, type ShotList} from './shots.js';
+import {mixLists, motionOf, peekVideo, probe, shotList, strongest, type Shot, type ShotList} from './shots.js';
 import {FORMATS} from '../engine/formats.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -73,6 +73,7 @@ export function cutClips(id: string, list: ShotList, feeds: Feed[]): void {
   dec.scenes.forEach((d: {durSec: number}, i: number) => {
     const shots = (meta.lines[i]?.shots ?? []).map((n: number) => list.shots.find(s => s.n === n)).filter(Boolean) as Shot[];
     if (!shots.length) throw new Error(`${id}: line ${i + 1} has no shot`);
+    if (i === 0) { const top = strongest(shots); if (top) shots.unshift(...shots.splice(shots.indexOf(top), 1)); } // A5.21: the hook opens on its strongest shot
     const prof: {v?: string; t0: number; p: number[]}[] = [];
     const segs = segmentsFor(shots.map(s => ({...s, x: feed(s.v).src.cropX ?? s.x})), d.durSec + 0.25, cut, (s, len, m) => {
       const t0 = s.start + 1 / 6, p = motionProfile(feed(s.v).file, s.start, Math.max(s.end, s.start + len * m));
@@ -88,7 +89,7 @@ export function cutClips(id: string, list: ShotList, feeds: Feed[]): void {
     const r = spawnSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '[out]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', path.join(CACHE, name)], {encoding: 'utf8', timeout: 300000});
     if (r.status !== 0) throw new Error(`ffmpeg clip ${name}: ${r.stderr.slice(-300)}`);
     const used = [...new Set(shots.map(s => feed(s.v)))], src = used[0].src;
-    items.push({scene: i, query: `commentary:${shots.map(s => s.n).join(',')}`, file: `stock-cache/${name}`, provider: 'youtube-cc', pageUrl: src.url, author: used.map(f => f.src.channel).join(' · '), license: src.license, title: src.title, kind: 'video', score: 10, cuts});
+    items.push({scene: i, query: `commentary:${shots.map(s => s.n).join(',')}`, file: `stock-cache/${name}`, provider: 'youtube-cc', pageUrl: src.url, author: used.map(f => f.src.channel).join(' · '), license: src.license, title: src.title, kind: 'video', score: 10, cuts, ...(shots[0].stop !== undefined ? {stop: shots[0].stop} : {})});
   });
   const credits = feeds.map(({src}) => `"${src.title.slice(0, 60)}" by ${src.channel} (${src.license}) ${src.url}`);
   fs.writeFileSync(path.join(dir, 'stock.json'), `${JSON.stringify({items, credits}, null, 2)}\n`);

@@ -5,7 +5,25 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {flatItems, isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
-import {mixLists, pieces, peekVideo} from './shots.js';
+import {mixLists, pieces, peekVideo, statsOf, stopScore, strongest, type Shot} from './shots.js';
+
+test('A5.21 stopScore on ffmpeg fixtures: a moving colourful clip beats a static grey one; strongest + the hook shot check', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-stop-')), gen = (src: string, f: string) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', src, '-t', '2', '-pix_fmt', 'yuv420p', path.join(tmp, f)]);
+  try {
+    gen('color=c=gray:s=320x180:r=30', 'flat.mp4'); gen('testsrc2=s=320x180:r=30', 'busy.mp4');
+    const flat = statsOf(path.join(tmp, 'flat.mp4'), 0, 2), busy = statsOf(path.join(tmp, 'busy.mp4'), 0, 2);
+    assert.ok(flat.motion < 1 && flat.colour < 2, JSON.stringify(flat));
+    assert.ok(stopScore(busy) > stopScore(flat) + 3, `${stopScore(busy)} vs ${stopScore(flat)}`);
+    assert.equal(stopScore(flat), 0);
+  } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
+  assert.equal(stopScore({motion: 30, contrast: 200, colour: 60}), 10);
+  const sh = (n: number, stop: number): Shot => ({n, start: n * 3, end: n * 3 + 3, desc: `shot ${n}`, x: 0.5, text: false, quality: 7, stop});
+  const shots = [1, 2, 3, 4, 5, 6].map(n => sh(n, n === 5 ? 8 : 2));
+  assert.equal(strongest(shots)?.n, 5);
+  const line = (k: number[]) => ({say: 'Why does this happen here at all?', shots: k, fact: '-', quote: '-'});
+  assert.match(shotErrors([line([1]), line([2])], shots).join(), /line 1: the hook's shots are weak \(stop 2\); .*S5 \(stop 8\)/);
+  assert.ok(!shotErrors([line([5]), line([2])], shots).some(e => /hook/.test(e)));
+});
 import {byReview} from './review.js';
 import {crop916, segmentsFor} from './cli.js';
 import {shotErrors, parseLinesCm, checkLines, mixNote} from '../draft/commentary.js';

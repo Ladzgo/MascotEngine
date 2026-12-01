@@ -8,7 +8,7 @@ import {FORMATS} from '../engine/formats.js';
 import {researchFacts, type Fact, type Page} from './facts.js';
 import {claimErrors, hookChoices, localErrors, moreFacts, quoteErrors, totalWords, MIN_WORDS, type Line3d} from './script3d.js';
 import {isQuota, muteJudge, oneSentence, type MuteVerdict, type SentenceVerdict} from './meaning.js';
-import type {Shot} from '../commentary/shots.js';
+import {strongest, WEAK_STOP, type Shot} from '../commentary/shots.js';
 
 export type LineCm = {say: string; shots: number[]; fact: string; quote: string};
 export type DraftCm = {lines: LineCm[]; facts: Fact[]; sentence: SentenceVerdict; mute: MuteVerdict; issues: string[]; rounds: number; title: string; hooks: string[]};
@@ -42,12 +42,15 @@ export function shotErrors(lines: LineCm[], shots: Shot[]): string[] {
   // the hook may flash the most striking shot from anywhere; after it the footage tells its own story in source order (one step back allowed)
   const back = lines.slice(2).map((l, i) => (l.shots[0] ?? 0) < (lines[i + 1].shots[0] ?? 0) ? i + 3 : 0).filter(Boolean);
   if (back.length > 1) e.push(`lines ${back.join(', ')} jump back in the footage: after the hook, keep the shots in source order so the muted story makes sense.`);
+  // A5.21: the hook plays a strong shot (stop >= WEAK_STOP) whenever the footage has one
+  const hook = strongest(lines[0]?.shots.map(k => shots.find(s => s.n === k)).filter((s): s is Shot => !!s) ?? []), top = strongest(shots.filter(usable));
+  if (hook?.stop !== undefined && hook.stop < WEAK_STOP && top?.stop !== undefined && top.stop >= WEAK_STOP) e.push(`line 1: the hook's shots are weak (stop ${hook.stop}); anchor the hook to a striking shot such as S${top.n} (stop ${top.stop}).`);
   return e;
 }
 
 /** The checks in script3d expect a `see`; here the picture is the anchored shot, checked by shotErrors and the mute test instead. */
 const as3d = (l: LineCm): Line3d => ({say: l.say, see: 'the anchored real footage shot plays here', fact: l.fact, quote: l.quote});
-const shotText = (shots: Shot[]) => shots.filter(usable).map(s => `S${s.n} (${(s.end - s.start).toFixed(1)} s${s.motion !== undefined ? `, motion ${Math.round(s.motion)}` : ''}): ${s.desc}`).join('\n');
+const shotText = (shots: Shot[]) => shots.filter(usable).map(s => `S${s.n} (${(s.end - s.start).toFixed(1)} s${s.motion !== undefined ? `, motion ${Math.round(s.motion)}` : ''}${s.stop !== undefined ? `, stop ${s.stop}` : ''}): ${s.desc}`).join('\n');
 /** --mix footage (shots tagged `v`): cm-wildweather's first draft told lightning, then surfers, no link (one-sentence FAIL) and skipped clip 3. */
 export const mixNote = (shots: Shot[]): string => {
   const clips = [...new Set(shots.map(s => s.v).filter(Boolean))].map(v => shots.filter(s => s.v === v && usable(s)).map(s => s.n)).filter(ns => ns.length);
@@ -66,7 +69,7 @@ Story first: hook (the most striking moment, line 1) -> setup (where we are, wha
 Voice: a friend pointing at the screen, not a textbook. Present tense, short words, "this", "watch", "here's the trick", "and that's the genius part". Never a definition line ("A lock is a device that..."), never "In this video", never filler (ensures, utilizes, various, process of).
 Rules:
 - 9 to 13 lines, ${MIN_WORDS} to 130 words in total. Each line ONE spoken sentence of 4 to 14 words.
-- Line 1 is the hook: a question of max ${FORMATS.commentary.hookMaxWords} words about what the viewer sees, anchored to the single most STRIKING shot (biggest action or the end result; a high "motion" number means something is moving), even if it comes late in the footage: the first second decides if people stay.
+- Line 1 is the hook: a question of max ${FORMATS.commentary.hookMaxWords} words about what the viewer sees, anchored to the single most STRIKING shot (biggest action or the end result; a high "motion" number means something is moving, a high "stop" (0-10 scroll-stop: motion + contrast + colour) means it grabs the eye; never a shot with stop under ${WEAK_STOP}), even if it comes late in the footage: the first second decides if people stay.
 - After line 1 the shots follow the footage in source order (S-numbers rising), so a muted viewer still follows the story.
 - One line near the end is the twist or payoff: the surprising "why it works" or "but here's the catch" (from a fact), not a summary. The last line answers line 1 in plain words.
 - Every line is anchored to 1-3 shots ("shots": [S-numbers], 2 when you can: the edit cuts every ~1.2 s) that SHOW what the line says; every shot at most once in the whole video; the shots of a line must last at least as long as the line takes to say (~${WPS} words per second). A line that names an action ("the water rushes in", "the gates swing open") needs a shot whose description shows exactly that.

@@ -10,14 +10,29 @@ import {resolveVlm} from '../stock/index.js';
 import type {Peek} from './source.js';
 
 /** start/end in source seconds; x = subject centre (0 left - 1 right) for the 9:16 crop; text = burned-in captions/titles (never used). */
-export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** watermark / channel logo / @handle text the vision model read (original-footage check) */ logo?: string; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number; /** mix episodes: the source videoId this shot comes from */ v?: string};
+export type Shot = {n: number; start: number; end: number; desc: string; x: number; text: boolean; quality: number; /** watermark / channel logo / @handle text the vision model read (original-footage check) */ logo?: string; /** mean luma change per frame at 6 fps (ffmpeg YDIF): action or a moving camera; a static wide ~6, a pour ~25 */ motion?: number; /** A5.21 scroll-stop strength 0-10 (stopScore: motion + contrast + colour) */ stop?: number; /** mix episodes: the source videoId this shot comes from */ v?: string};
 
-/** Deterministic motion score of a time range (qwen3-vl's quality was 7 on every shot of two videos, so the hook shot is picked with this). */
-export function motionOf(file: string, a: number, b: number): number {
+/** A time range's look at 6 fps (one ffmpeg signalstats pass): motion = mean YDIF, contrast = mean YHIGH-YLOW (10-90 % luma spread), colour = mean SATAVG. */
+export type ShotStats = {motion: number; contrast: number; colour: number};
+export function statsOf(file: string, a: number, b: number): ShotStats {
   const r = run('ffmpeg', ['-hide_banner', '-nostats', '-ss', a.toFixed(2), '-t', Math.max(0.5, b - a).toFixed(2), '-i', file, '-an', '-vf', 'fps=6,scale=160:-2,signalstats,metadata=print', '-f', 'null', '-']);
-  const d = [...r.stderr.matchAll(/YDIF=([0-9.]+)/g)].map(m => +m[1]).slice(1); // the first frame has no previous one
-  return d.length ? Math.round((d.reduce((s, x) => s + x, 0) / d.length) * 10) / 10 : 0;
+  const all = (k: string) => [...r.stderr.matchAll(new RegExp(`${k}=([0-9.]+)`, 'g'))].map(m => +m[1]);
+  const mean = (d: number[]) => (d.length ? Math.round((d.reduce((s, x) => s + x, 0) / d.length) * 10) / 10 : 0), lo = all('YLOW');
+  return {motion: mean(all('YDIF').slice(1)), contrast: mean(all('YHIGH').map((h, i) => h - (lo[i] ?? h))), colour: mean(all('SATAVG'))}; // YDIF: the first frame has no previous one
 }
+/** Deterministic motion score of a time range (qwen3-vl's quality was 7 on every shot of two videos, so the hook shot is picked with this). */
+export const motionOf = (file: string, a: number, b: number): number => statsOf(file, a, b).motion;
+
+/** Pure, A5.21: would a scrolling thumb stop here? 0-10 from motion (half: a static wide ~6, a pour ~25), luma contrast and colourfulness (a quarter each).
+ *  shortcut: no face/subject signal (no free cheap detector in the pipeline); the vision model's quality stays the usable/not gate. */
+export function stopScore(s: ShotStats): number {
+  const c = (x: number) => Math.min(1, Math.max(0, x));
+  return Math.round(10 * (0.5 * c((s.motion - 4) / 20) + 0.25 * c((s.contrast - 30) / 120) + 0.25 * c(s.colour / 40)) * 10) / 10;
+}
+/** A shot below this is weak: never the hook, flagged by the visuals gate on beat 1. */
+export const WEAK_STOP = 3;
+/** Pure: the strongest usable-looking shot of a list (highest stop, then motion). */
+export const strongest = (shots: Shot[]): Shot | undefined => [...shots].sort((a, b) => (b.stop ?? 0) - (a.stop ?? 0) || (b.motion ?? 0) - (a.motion ?? 0))[0];
 export type ShotList = {videoId: string; file: string; w: number; h: number; shots: Shot[]};
 
 /** Pure: several sources' shot lists -> one list (videoId "mix"), shots renumbered 1..n in source-then-time order and tagged with their videoId. */
@@ -97,8 +112,8 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
   let list: ShotList = {videoId, file: path.relative(path.dirname(out), file), w, h, shots: []};
   try { const c = JSON.parse(fs.readFileSync(out, 'utf8')); if (c.videoId === videoId) list = {...c, w, h}; } catch { /* first run */ }
   const ps = pieces(cutsOf(file), dur, o.max);
-  if (list.shots.length >= ps.length) { // older lists: add the motion score (ffmpeg only, ~1 s a shot)
-    if (list.shots.some(s => s.motion === undefined)) { list.shots = list.shots.map(s => ({...s, motion: s.motion ?? motionOf(file, s.start, s.end)})); fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`); }
+  if (list.shots.length >= ps.length) { // older lists: add the motion + scroll-stop scores (ffmpeg only, ~1 s a shot)
+    if (list.shots.some(s => s.motion === undefined || s.stop === undefined)) { list.shots = list.shots.map(s => { if (s.motion !== undefined && s.stop !== undefined) return s; const st = statsOf(file, s.start, s.end); return {...s, motion: s.motion ?? st.motion, stop: stopScore(st)}; }); fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`); }
     return list;
   }
   const model = await resolveVlm();
@@ -110,7 +125,8 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
       const pngs = [0.2, 0.8].map((p, k) => { const f = path.join(tmp, `${i}-${k}.png`); run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', (a + (b - a) * p).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=384:-2', f]); return f; }).filter(f => fs.existsSync(f));
       let d: Omit<Shot, 'n' | 'start' | 'end'> = {desc: '(not described)', x: 0.5, text: false, quality: 0};
       for (let k = 0; k < 2; k++) try { d = await describe(model, pngs); break; } catch (e) { o.log?.(`shot ${i + 1}: ${(e as Error).message.slice(0, 80)}`); }
-      list.shots.push({n: i + 1, start: a, end: b, ...d, motion: motionOf(file, a, b)});
+      const st = statsOf(file, a, b);
+      list.shots.push({n: i + 1, start: a, end: b, ...d, motion: st.motion, stop: stopScore(st)});
       o.log?.(`shot ${i + 1}/${ps.length} ${a.toFixed(1)}-${b.toFixed(1)} s q${d.quality}${d.text ? ' TEXT' : ''}: ${d.desc}`);
       fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`);
     }
