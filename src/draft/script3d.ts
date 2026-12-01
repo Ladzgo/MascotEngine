@@ -410,7 +410,7 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   process.env.LLM_NO_LOCAL ??= '1'; // the local fallback cannot write a 3D script: fail in seconds, not after 5 minutes of 4-line drafts
   const {parseArgs} = await import('node:util');
   const {providerClient} = await import('../llm/llm.js');
-  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, model: {type: 'string'}, judge: {type: 'string'}, adversary: {type: 'string'}, rounds: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, channel: {type: 'string'}}});
+  const {values: v, positionals} = parseArgs({allowPositionals: true, options: {id: {type: 'string'}, model: {type: 'string'}, judge: {type: 'string'}, adversary: {type: 'string'}, rounds: {type: 'string'}, force: {type: 'boolean'}, check: {type: 'string'}, channel: {type: 'string'}, 'fix-sentence': {type: 'string'}}});
   if (v.check) { // physics check of an existing (hand-written or generated) script: --check <id>
     const ep = JSON.parse(fs.readFileSync(path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.check, 'episode.json'), 'utf8'));
     const lf = path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v.check, 'lines.json'), meta = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : {lines: []};
@@ -419,6 +419,32 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
     for (const x of issues) console.log(`line ${x.n}: ${lines[x.n - 1].say}\n  ${x.why}`);
     console.log(`${v.check}: ${issues.length} physics issue(s) (${v.adversary ?? STAGE_MODELS.adversary})`);
     process.exit(issues.length ? 1 : 0);
+  }
+  if (v['fix-sentence']) { // self-heal before a Studio run: rewrite a script whose one-sentence check failed; files change only on a pass
+    const dir = path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v['fix-sentence']);
+    const ep = JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')), lf = path.join(dir, 'lines.json'), meta = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : {lines: []};
+    let lines: Line3d[] = ep.scenes.map((s: {narration: string}, i: number) => ({say: s.narration, see: meta.lines?.[i]?.see ?? '', fact: '-', quote: meta.lines?.[i]?.quote ?? '-'}));
+    const client = providerClient(), judge = STAGE_MODELS.judge;
+    let verdict = await oneSentence(client, lines.map(l => l.say), {model: judge});
+    const system = `You fix the narration of a 30-45 second vertical 3D explainer Short so a viewer can retell it in ONE sentence that answers the hook (line 1). Keep the hook question, the facts and every "quote" word for word; keep 11 to 13 lines of 4 to 14 spoken words; every line must follow from the one before for a stated reason and serve the single takeaway; cut or rewrite the tangent the problem names; the last line answers the hook ("That's why..."). Keep "see" (what is visibly shown) for kept lines, write a new one for a new line. Output ONLY JSON: {"lines": [{"say": "...", "see": "...", "quote": "... or -"}]}`;
+    for (let r = 1; r <= 3 && !verdict.ok; r++) {
+      console.log(`fix-sentence round ${r}: ${verdict.why}`);
+      let next: Line3d[] = [];
+      try { next = parseLines(extractJson(await ask(client, STAGE_MODELS.draft, system, [{role: 'user', content: `Question: ${meta.question ?? ''}\nAnswer: ${meta.answer ?? ''}\nProblem: ${verdict.why}\n${JSON.stringify({lines: lines.map(({say, see, quote}) => ({say, see, quote}))})}`}], 6000))); } catch (e) { console.log(`round ${r}: ${(e as Error).message.slice(0, 120)}`); }
+      if (next.length < 9) continue;
+      const cand = await oneSentence(client, next.map(l => l.say), {model: judge});
+      lines = next; verdict = cand;
+    }
+    if (verdict.ok) {
+      const old = (meta.lines ?? []) as {quote?: string; source?: string}[];
+      ep.scenes = lines.map((l, i) => ({...(ep.scenes[i] ?? ep.scenes.at(-1)), narration: l.say}));
+      meta.lines = lines.map((l, i) => ({n: i + 1, see: l.see, quote: l.quote, source: old.find(o => o.quote && o.quote === l.quote)?.source ?? '-'}));
+      fs.writeFileSync(path.join(dir, 'episode.json'), `${JSON.stringify(ep, null, 2)}\n`);
+      fs.writeFileSync(lf, `${JSON.stringify(meta, null, 2)}\n`);
+      fs.writeFileSync(path.join(dir, 'sentence.json'), JSON.stringify({...verdict, at: new Date().toISOString()}, null, 2));
+    }
+    console.log(`${v['fix-sentence']}: one-sentence ${verdict.ok ? 'PASS' : `FAIL (${verdict.why})`}`);
+    process.exit(verdict.ok ? 0 : 1);
   }
   const topic = positionals.join(' ').trim();
   if (!topic || !v.id || !/^[a-z0-9-]+$/.test(v.id)) { console.error('Usage: npx tsx src/draft/script3d.ts "<topic>" --id <id> [--model <groq id>] [--judge <groq id>] [--rounds 3] [--force]'); process.exit(2); }

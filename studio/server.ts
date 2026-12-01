@@ -12,7 +12,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {spawn, spawnSync} from 'node:child_process';
+import {execFile, spawn, spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {createServer as createVite} from 'vite';
 import {deletePreset, listPresets, savePreset} from '../src/channel/userPresets.js';
@@ -31,6 +31,7 @@ import {measureReference, toStyle} from '../src/reference/measure.js';
 import {listStoryboard, reviewBeat} from '../src/engine/storyboard.js';
 import {lineChecks, type LineMeta} from '../src/commentary/lineChecks.js';
 import {fit3d} from '../src/draft/formatFit.js';
+import {sentenceBlock} from '../src/draft/meaning.js';
 import {renderBoxStatus} from '../src/blender/renderbox.js';
 import {listSources, setReview, sourceFrame, VIDEO_ID} from '../src/commentary/review.js';
 import {scriptHash} from '../src/draft/meaning.js';
@@ -141,7 +142,7 @@ const STAGE_CMD: Record<Stage, (id: string, o: {engine: string; final: boolean})
   blender: (id, o) => ['blender', id, ...(o.final ? [] : ['--preview'])], // 3d episodes only (src/blender/cli.ts)
   clips: id => ['clips', id], // commentary episodes only (src/commentary/cli.ts clipsStep)
   preview: id => ['render', id, '--preview'],
-  final: id => ['render', id, '--final'],
+  final: id => ['render', id, '--final', '--sentence-warn'],
   qa: id => ['qa', id],
   shorts: id => ['shorts', id],
   make: (id, o) => ['make', id, '--engine', o.engine], // engine v2: every stage gated; stops at the first failed gate (storyboard waits for approval)
@@ -222,6 +223,13 @@ function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
 }
 
 async function runJob(job: Job, engine: string) {
+  // self-heal before the voice: a script whose one-sentence check failed is rewritten (up to 3 rounds) instead of refusing the final after the render
+  const epj = readJson<{scenes?: {narration?: string}[]}>(`${EPISODES}${job.episode}/episode.json`);
+  if (job.stages.includes('voice') && epj?.scenes && sentenceBlock(readJson(`${EPISODES}${job.episode}/sentence.json`) ?? undefined, epj.scenes.map(s => s.narration ?? '')) && !process.env.STUDIO_TEST_FAKE_JOBS) {
+    job.log.push('script: one-sentence check failed, rewriting the script automatically'); emit(job);
+    const r = await new Promise<string>(ok => execFile(path.join(ROOT, 'node_modules/.bin/tsx'), [`${ROOT}src/draft/script3d.ts`, '--fix-sentence', job.episode], {cwd: ROOT, env: process.env, timeout: 600000}, (_e, out, err) => ok(`${out}${err}`)));
+    job.log.push(...r.split('\n').filter(Boolean).slice(-6)); emit(job);
+  }
   for (const stage of job.stages) {
     if (job.status === 'cancelled') return;
     job.current = stage; job.progress = 0; emit(job);
@@ -253,7 +261,7 @@ async function runJob(job: Job, engine: string) {
         clearInterval(poll);
         if (job.status === 'cancelled') return ok();
         if (code !== 0 && stage !== 'check') { job.status = 'error'; // check: exit 1 = issues found, a result (the verdicts are in the files), not a crash
- const lines = job.log.filter(l => !l.startsWith('render ')); // a thrown Error ends in a stack + "Node.js vX": show the Error line, not the version
+ const lines = job.log.filter(l => !/^render \d+%/.test(l)); // drop progress lines only: "render --final refused: ..." is the reason // a thrown Error ends in a stack + "Node.js vX": show the Error line, not the version
  const last = lines.filter(l => /^\w*Error: /.test(l)).slice(-1)[0]?.replace(/^\w*Error: /, '') ?? lines.filter(l => !/^Node\.js v|^\s+at |^\s*\^\s*$/.test(l)).slice(-1)[0] ?? `exit ${code}`; job.error = `${stage} failed: ${/ENOENT.*episode\.json/.test(last) ? 'episode.json is missing for this episode' : friendlyError(job.log.slice(-12).join('\n')) !== job.log.slice(-12).join('\n') ? friendlyError(job.log.slice(-12).join('\n')) : last}`; }
         else job.done.push(stage);
         if (job.status === 'error') logLine(ROOT, 'job-failed', `${job.episode} ${stage}: ${job.error}`);

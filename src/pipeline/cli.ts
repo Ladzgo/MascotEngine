@@ -82,7 +82,9 @@ async function main() {
         const ep = loadEpisode(id);
         let v; try { v = JSON.parse(fs.readFileSync(`${episodeDir(ep.id)}sentence.json`, 'utf8')); } catch { /* no verdict yet */ }
         const why = sentenceBlock(v, ep.scenes.map(s => s.narration));
-        if (why) { console.error(`render --final refused: ${why}. Rewrite the script or pass --force.`); process.exit(1); }
+        // --sentence-warn (Studio runs, after the auto-rewrite tried): the judge's verdict is shown, it does not throw away a finished render
+        if (why && rest.includes('--sentence-warn')) console.warn(`render --final: WARNING ${why} (auto-rewrite did not pass; the video is made anyway)`);
+        else if (why) { console.error(`render --final refused: ${why}. Rewrite the script or pass --force.`); process.exit(1); }
       }
       if (rest.includes('--final')) { // engine v2 visuals gate, checked now (the Studio queue renders without make): blank, frozen, short clips or a lint-failing 3D plan never reach a final
         const {visualsCheck} = await import('../engine/checks.js'), {writeGate} = await import('../engine/gates.js'), {trackOf} = await import('../engine/tracks.js');
