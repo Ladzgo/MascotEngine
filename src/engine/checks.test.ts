@@ -143,6 +143,9 @@ test('assembleCheck + qaCheck: final newer than its inputs, qa.json on this fina
   fs.writeFileSync(qf, JSON.stringify({ok: false, file: fin, checks: [{name: 'pace', ok: false, value: '150 wpm'}, {name: 'loud', ok: true, value: ''}]}));
   fs.utimesSync(qf, soon, soon);
   assert.deepEqual(qaCheck(d).problems, ['pace: 150 wpm']);
+  fs.writeFileSync(qf, JSON.stringify({ok: true, file: fin, checks: [], warnings: ['loop ending: x']}));
+  fs.utimesSync(qf, soon, soon);
+  assert.deepEqual([qaCheck(d).problems, qaCheck(d).warnings], [[], ['loop ending: x']], 'loop ending warns, never blocks');
   fs.utimesSync(qf, past, past);
   assert.match(qaCheck(d).problems.join(), /older than the final/);
 });

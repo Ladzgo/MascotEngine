@@ -17,6 +17,7 @@ export const LIMITS = {
   blankStd: 4, marginEdge: 0.12, captionEdge: 0.02, captionCover: 0.9,
   minSec: 45, maxSec: 20 * 60, shortSec: [15, 62], shortWpm: [175, 225], shortChange: 3, wideChange: 6, // Shorts: duration, speaking pace, seconds per visual change
   preRoll: [0.15, 1.0], outro: 0.5, sceneSpreadDb: 4, // voice: first word start (s), silence after the last word (s), max level gap between scenes (dB)
+  loopDiff: 40, // Shorts loop ending: mean gray difference (0-255) of the last vs the first frame, 54x96 (warning only)
   footageShot: 2.5, // footage-led Short: median shot length (s); footage-commentary refs cut every 1.3-2.5 s (docs/VISUAL-BAR.md)
 };
 /** Footage-led as the renderer decides it (isFootageLed over stock.json: a third of the beats with a >= 7 clip). */
@@ -83,7 +84,9 @@ export function edgeDensity(g: Uint8Array, w: number, h: number, r: {x0: number;
     }
   return n ? e / n : 0;
 }
-export const stdDev = (g: Uint8Array) => { let m = 0; for (const v of g) m += v; m /= g.length; let s = 0; for (const v of g) s += (v - m) ** 2; return Math.sqrt(s / g.length); };
+/** Mean absolute difference (0-255) of two equal-size gray frames. */
+export const frameDiff = (a: Uint8Array, b: Uint8Array) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / Math.max(1, a.length); };
+export const stdDev =(g: Uint8Array) => { let m = 0; for (const v of g) m += v; m /= g.length; let s = 0; for (const v of g) s += (v - m) ** 2; return Math.sqrt(s / g.length); };
 
 /** Fraction of speech seconds covered by a visible caption phrase (same window the renderer uses). */
 export function captionCoverage(words: {start: number; end: number}[], phrases: {start: number; end: number}[]): number {
@@ -198,8 +201,11 @@ export function qa(id: string, fileArg?: string) {
   add('script score', script.total >= SCORE_FAIL_BELOW, `${script.total}/100 (${script.items.map(i => `${i.name} ${i.got}/${i.max}`).join(', ')})`, `>= ${SCORE_FAIL_BELOW}`);
   if (ep.look === 'fullbleed') { const z = zoomRows(ep.id), over = z.filter(r => r.over.length); add('camera zoom', !over.length, over.length ? over.slice(0, 3).map(r => `beat ${r.beat} ${r.kind}: ${r.over.join(', ')}`).join('; ') : `max move ${(Math.max(...z.map(r => r.move)) * 100).toFixed(1)}%, max cut ${(Math.max(...z.map(r => r.cut)) * 100).toFixed(1)}%, one layer at a time`, 'clip 0%, photo <= 4.5%, push <= 6%, cut <= 5%'); }
   if (ep.scenes.some(s => s.shot)) { const se = checkShots(ep); add('storyboard', !se.length, se.length ? se.slice(0, 3).join('; ') : 'subjects vary, actions vary, numbers from the script'); }
+  // loop ending (A6.27, warning only): on a Short the last frame should lead back into the first, so a replay feels seamless
+  const warnings: string[] = [];
+  if (short) { const lw = 54, lh = 96, d = frameDiff(gray(file, 0.05, lw, lh), gray(file, Math.max(0, dur - 0.1), lw, lh)); if (d > LIMITS.loopDiff) warnings.push(`loop ending: last frame differs from the first by ${d.toFixed(0)}/255 (aim <= ${LIMITS.loopDiff})`); }
   const ok = checks.every(c => c.ok);
-  const report = {id: ep.id, file, at: new Date().toISOString(), ok, checks, loudness: L, pauses: P, script};
+  const report = {id: ep.id, file, at: new Date().toISOString(), ok, checks, warnings, loudness: L, pauses: P, script};
   fs.writeFileSync(`${b}qa.json`, JSON.stringify(report, null, 2));
   return report;
 }

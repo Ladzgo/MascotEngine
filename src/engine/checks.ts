@@ -221,9 +221,9 @@ export function assembleCheck(epDir: string): Check {
 /** QA gate: build/qa.json from scripts/qa/qa.ts, measured on this final render after it was made, with every check passing. */
 export function qaCheck(epDir: string): Check {
   const fin = finalFile(epDir), qf = path.join(epDir, 'build', 'qa.json'), inputs = [fin, qf];
-  const r = readJson<{ok: boolean; file?: string; checks: {name: string; ok: boolean; value: string}[]}>(qf);
+  const r = readJson<{ok: boolean; file?: string; checks: {name: string; ok: boolean; value: string}[]; warnings?: string[]}>(qf);
   if (!r) return {problems: ['build/qa.json missing: run npm run qa'], inputs};
   if (r.file && path.resolve(r.file) !== path.resolve(fin)) return {problems: [`qa measured ${path.basename(r.file)}, not the final render`], inputs};
   if ((mtime(qf) ?? 0) < (mtime(fin) ?? Infinity)) return {problems: ['qa.json is older than the final render: run npm run qa'], inputs};
-  return {problems: r.checks.filter(c => !c.ok).map(c => `${c.name}: ${c.value}`), inputs};
+  return {problems: r.checks.filter(c => !c.ok).map(c => `${c.name}: ${c.value}`), inputs, warnings: r.warnings ?? []};
 }

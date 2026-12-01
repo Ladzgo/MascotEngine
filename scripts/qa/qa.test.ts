@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LIMITS, captionCoverage, edgeDensity, parseEbur128, parseSilence, pauseStats, stdDev} from './qa.js';
+import {LIMITS, captionCoverage, edgeDensity, frameDiff, parseEbur128, parseSilence, pauseStats, stdDev} from './qa.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,11 @@ test('loudness: ebur128 summary parsed (last Summary wins), -14 LUFS +-1.5 LU li
   assert.deepEqual(parseEbur128(log), {lufs: -14.4, tp: -1.9, lra: 1.2});
   assert.throws(() => parseEbur128('no audio'));
   assert.deepEqual(LIMITS.lufs, [-15.5, -12.5]);
+});
+
+test('frameDiff: loop ending compares the last frame with the first', () => {
+  assert.equal(frameDiff(new Uint8Array([10, 20]), new Uint8Array([10, 20])), 0);
+  assert.equal(frameDiff(new Uint8Array([0, 0]), new Uint8Array([255, 155])), 205);
 });
 
 test('mute test before render (commentary): 3 frames per line from its anchored source shots, mix shots from their own file', () => {
