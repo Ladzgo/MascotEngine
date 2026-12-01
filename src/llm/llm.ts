@@ -180,7 +180,7 @@ export const retryIn = (msg: string): number => {
   return m ? Math.ceil(+(m[1] ?? 0) * 3600 + +(m[2] ?? 0) * 60 + +(m[3] ?? 0) + +(m[4] ?? 0) / 1000) : 0;
 };
 /** Groq (gsk_ keys, free tier), Cerebras (csk- keys, free tier) and OpenRouter speak the OpenAI chat format. */
-async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages: ChatMsg[], json: boolean, env: NodeJS.ProcessEnv, stageModel?: string): Promise<string> {
+async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages: ChatMsg[], json: boolean, env: NodeJS.ProcessEnv, stageModel?: string, max = 4096): Promise<string> {
   const c = OPENAI_COMPAT[p], key = env[c.key]?.trim();
   if (!key) throw new Error(`${c.key} is missing (only needed when LLM_PROVIDER=${p}).`);
   const forced = env[c.model]?.trim();
@@ -190,7 +190,7 @@ async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages
   for (const model of models) {
     // LLM_REASONING_EFFORT=low cuts gpt-oss reasoning tokens, which count against Groq's 200k tokens/day per model
     const mk = (jsonMode: boolean, max: number) => JSON.stringify({model, temperature: Number(env.LLM_TEMPERATURE ?? 0.6), max_tokens: max, ...(jsonMode ? {response_format: {type: 'json_object'}} : {}), ...(env.LLM_REASONING_EFFORT && /gpt-oss/.test(model) ? {reasoning_effort: env.LLM_REASONING_EFFORT} : {}), messages: [{role: 'system', content: system}, ...messages]});
-    let body = mk(json, 4096), relaxed = false;
+    let body = mk(json, max), relaxed = false;
     // Groq's free tier allows ~8k tokens per MINUTE per model: most 429s clear in seconds (retry-after), only a "per day" one means the quota is spent
     for (let attempt = 0; attempt < 4; attempt++) {
       res = await fetch(c.url, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${key}`}, body, signal: AbortSignal.timeout(120000)});
@@ -209,7 +209,9 @@ async function viaOpenAi(p: keyof typeof OPENAI_COMPAT, system: string, messages
   if (res!.status === 429) throw new Error(`${c.name} free quota reached for every model, try later (${models.at(-1)}: ${(await res!.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)})`);
   if (res!.status === 401 || res!.status === 403) throw new Error(`${c.name} rejected the key (HTTP ${res!.status}). Check it is copied completely.`);
   if (!res!.ok) throw new Error(`${c.name} HTTP ${res!.status}: ${(await res!.text()).slice(0, 200)}`);
-  const text = ((await res!.json()) as any).choices?.[0]?.message?.content;
+  const choice = ((await res!.json()) as any).choices?.[0], text = choice?.message?.content;
+  // cut at max_tokens: extractJson closes the cut JSON, so an 11-beat plan silently lost its last beats (s3-parfume 12-01); ask once with room
+  if (choice?.finish_reason === 'length' && max < 8192) return viaOpenAi(p, system, messages, json, env, stageModel, 8192);
   if (typeof text !== 'string' || !text) throw new Error(`${c.name} returned no text.`);
   return text;
 }
