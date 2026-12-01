@@ -1148,7 +1148,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       // New video > Advanced (studio/advanced.ts): straight to final also for 3d (skips the line editor stop), story shape -> the drafter, comedy -> backfire drafter
       const comedy = format === '3d' && adv.shape === 'backfire_chain';
       const j = startDraft({topic, angle, channel, commentary: format === 'commentary', script3d: format === '3d', comedy, advanced: adv, device: adv.shape && adv.shape !== 'backfire_chain' ? adv.shape : undefined, short: b.format !== 'wide', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '',
-        make: format === '3d' && !adv.final ? undefined : {stages: stagesFor(adv, b.stopAtPreview !== false) as Stage[], engine}});
+        make: format === '3d' && adv.final === false ? undefined : {stages: stagesFor(adv) as Stage[], engine}}); // one click = the final video, 3d too
       if (routed) j.warning = j.warning ? `${routed} ${j.warning}` : routed;
       return json(res, 202, {id: j.id, draft: true});
     }

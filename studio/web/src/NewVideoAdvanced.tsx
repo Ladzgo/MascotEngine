@@ -24,7 +24,7 @@ export function AdvancedFields({v, set, angle, setAngle}: {v: Adv; set: (v: Adv)
       <div className="nv-grid">
         <label className="field"><span>Angle</span><input value={angle} placeholder="e.g. the hidden cost nobody mentions" onChange={e => setAngle(e.target.value)} /><small className="hint">The take the script argues (set by an idea, editable here).</small></label>
         <label className="field"><span>Run</span>
-          <select value={v.final ? 'final' : ''} onChange={e => up('final', e.target.value === 'final' || undefined)}><option value="">Stop at the preview (3D: at the script)</option><option value="final">Straight to the final video</option></select></label>
+          <select value={v.final === false ? 'stop' : ''} onChange={e => up('final', e.target.value === 'stop' ? false : undefined)}><option value="">Straight to the final video</option><option value="stop">Stop at the preview (3D: at the script)</option></select></label>
         {sel('shape', 'Story shape', SHAPES)}
         <label className="field"><span>Exact voice</span><input value={v.voice ?? ''} placeholder="auto (e.g. am_fenrir, qwen:storyteller)" onChange={e => up('voice', e.target.value.trim())} /><small className="hint">A voice id of the chosen engine.</small></label>
         {num('wpm', 'Speaking pace (words/min)', 140, 260, 5, 'Shorts usually 180-220.')}

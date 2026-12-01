@@ -39,8 +39,9 @@ export function parseAdvanced(raw: unknown): Advanced {
 export const styleOf = (a: Advanced) => Object.fromEntries((['voice', 'wpm', 'captions', 'cutSec', 'musicMood', 'hookMaxWords', 'graphics', 'transitions', 'sfx'] as const).filter(k => a[k] !== undefined).map(k => [k, a[k]]));
 export const makeOptsOf = (a: Advanced): MakeOpts => ({...(a.shorts !== undefined ? {shorts: a.shorts} : {}), ...(a.thumbnails !== undefined ? {thumbnails: a.thumbnails} : {}), ...(a.renderOn ? {renderOn: a.renderOn} : {})});
 
-/** Stages after the draft: preview or straight to final (+ shorts unless 0, + thumbnails when asked). */
-export function stagesFor(a: Advanced, stopAtPreview: boolean): string[] {
-  if (stopAtPreview && !a.final) return ['voice', 'direct', 'preview'];
+/** Stages after the draft: straight to final by default (user 12-01: one click = the finished video, no approval per phase);
+ *  final: false (Advanced > "Stop at the preview") stops at the preview. + shorts unless 0, + thumbnails when asked. */
+export function stagesFor(a: Advanced): string[] {
+  if (a.final === false) return ['voice', 'direct', 'preview'];
   return ['voice', 'direct', 'final', ...((a.shorts ?? 0) > 0 ? ['shorts'] : []), ...(a.thumbnails ? ['thumbnail'] : [])];
 }

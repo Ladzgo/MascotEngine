@@ -15,8 +15,8 @@ test('styleOf / makeOptsOf: style fields go to episode.json, run picks to make.j
   assert.deepEqual(makeOptsOf(a), {shorts: 0, thumbnails: 2, renderOn: 'pc'});
 });
 
-test('stagesFor: preview by default; final adds shorts and thumbnails only when asked', () => {
-  assert.deepEqual(stagesFor({}, true), ['voice', 'direct', 'preview']);
-  assert.deepEqual(stagesFor({}, false), ['voice', 'direct', 'final']);
-  assert.deepEqual(stagesFor({final: true, shorts: 3, thumbnails: 1}, true), ['voice', 'direct', 'final', 'shorts', 'thumbnail']);
+test('stagesFor: final by default, preview only when asked; shorts and thumbnails only when asked', () => {
+  assert.deepEqual(stagesFor({final: false}), ['voice', 'direct', 'preview']);
+  assert.deepEqual(stagesFor({}), ['voice', 'direct', 'final']);
+  assert.deepEqual(stagesFor({final: true, shorts: 3, thumbnails: 1}), ['voice', 'direct', 'final', 'shorts', 'thumbnail']);
 });
