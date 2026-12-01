@@ -8,7 +8,9 @@ const run = (bin: string, args: string[]) => {
   return r.stderr;
 };
 
-const AF = 'highpass=f=80';
+// light compression + peak limit first: a peaky voice (PLR ~14 dB) could not take the linear loudnorm gain under TP -1.5 and
+// loudnorm fell back short of the target (a say() sample measured -15.4 LUFS, gate wants -14 +-1)
+const AF = 'highpass=f=80,acompressor=threshold=-20dB:ratio=3:attack=5:release=120,alimiter=limit=0.6:level=disabled';
 const LOUD = 'I=-14:TP=-1.5:LRA=11';
 
 /** Two-pass loudnorm (measure, then linear apply) so the result lands on -14 LUFS. */

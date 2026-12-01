@@ -56,7 +56,7 @@ async function main() {
   const cw = cropWidth(W, H);
   const dur = probeDuration(file);
   const stop = (t: number) => stopScore(statsOf(file, t, t + 1)); // the first second decides the scroll
-  const cands = findCandidates(words, {min, max, count, stop}, dur).map(c => { const s = snapClip(file, c.start, c.end); return {...c, start: s.start, end: Math.min(dur, s.end)}; });
+  const cands = findCandidates(words, {min, max, count, stop}, dur).map(c => { const s = snapClip(file, c.start, c.end, c.words.length ? {first: c.words[0].start, last: c.words.at(-1)!.end} : undefined); return {...c, start: s.start, end: Math.min(dur, s.end)}; });
   const tl: Timeline = {version: 1, source: path.resolve(file), width: W, height: H, clips: cands.map((c, i) => ({
     id: `clip${i + 1}`, start: +c.start.toFixed(3), end: +c.end.toFixed(3), score: c.score, reasons: c.reasons,
     text: c.words.map(w => w.w).join(' '), words: c.words, hook: process.argv.includes('--no-hook') ? null : hookLine(c.words),

@@ -47,7 +47,9 @@ export function snapCut(e: {t0: number; rms: number[]}, t: number, kind: 'start'
 }
 
 /** Snap both cut points of a clip to silence (audio-based; whisper word times can be contiguous across sentences). */
-export function snapClip(file: string, start: number, end: number): {start: number; end: number} {
+export function snapClip(file: string, start: number, end: number, words?: {first: number; last: number}): {start: number; end: number} {
   const f = (t: number, k: 'start' | 'end') => snapCut(loadEnergy(file, t - 0.7, t + 0.7), t, k);
-  return {start: Math.max(0, f(start, 'start')), end: f(end, 'end')};
+  // never into the first / last word: a micro-pause right after "Why" pulled a start past the word (clip gate: first word is cut)
+  const s = f(start, 'start'), e = f(end, 'end');
+  return {start: Math.max(0, words ? Math.min(s, words.first) : s), end: words ? Math.max(e, words.last) : e};
 }
