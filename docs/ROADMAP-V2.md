@@ -73,6 +73,17 @@ Rules stay: free only, English videos, one step = one commit + short report, onl
 9. **Pro Clipper** (lane A after the engine): long video → best moments → 9:16 cuts.
 10. **Publishing + analytics loop** (YouTube Data API, free): retention per hook → better hooks.
 
+## Status (2026-12-01, night run)
+Done (commits on main):
+- A1.1/A1.2 `make` + hard gates; A1.4 storyboard approval gate; A1.5 quality ledger + `qa:golden` (old frame check = `qa:frames`).
+- A2 script gates (hook ≤ 9 words, visual intent per line, pace, sources, slop; loop line = warning).
+- A4 3D: lint gate, one world, no fallbacks, weight/anticipation/overshoot + 0.4 s gag hold, camera grammar + DOF, CC0 crowd, splash, PBR palettes, hero kept in frame, wide frames the set (lane C; light presets in progress).
+- A6.23 captions ≤ 3 words/cue, A6.25 loudness measured in qa (lane A; 24/27 in progress).
+- B1 Deck Studio: CSV/TSV/XLSX/JSON/text upload, 9 layouts, facts gate, live edit + AI per slide, present, PDF, PPTX (native charts), brand kit, deck -> video, docs -> video.
+- B1b video editor v1: beat timeline (beat / pop-up / sticker), edit or hide pop-ups, per-beat AI fix, only touched beats re-render (segment cache), only edited lines re-recorded.
+- B2.1 brand kit, B2.3 reference match, B2.4 hook lab, B2.5 per-beat fix, B2.6 asset browser, B2.7 quality dashboard, B2.8 thumbnail lab; Studio shows gates + score.
+Open: A1.3 provenance hash, A1.6 formats/<track>.json, A3 voice finish, A5 commentary scoring gate, A6.24/26/27, PDF upload for decks, 3D previews in the asset browser, publishing + analytics loop (needs the user's YouTube OAuth).
+
 ## Order (one commit + report each)
 1. Engine gates + `make` (lane A, running) · 3D no-fallback/one-world (lane C, running) · Studio shows gates (main).
 2. Storyboard approval gate (A1.4).
