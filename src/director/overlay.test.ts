@@ -11,6 +11,8 @@ test('arrowTarget: the focus prop projected through the beat shot; centred targe
   assert.ok(k.x > 0.6 && k.y === 0.5, JSON.stringify(k));
   assert.equal(arrowTarget(spec, 'airplane', 0, 1), undefined);
   assert.equal(arrowTarget(spec, 'door', 5, 1), undefined);
+  const moving = {...spec, beats: [{start: 0, end: 2, shot, actions: [{id: 'door', do: 'move', by: [2, 0, 0], at: [0, 0.5]}]}]} as unknown as Parameters<typeof arrowTarget>[0];
+  assert.deepEqual(arrowTarget(moving, 'door', 0, 0.6), arrowTarget(spec, 'knob', 0, 1)); // the move is done by 1.2 s: the door sits where the knob is
 });
 
 const words = (s: string, step = 0.3) => s.split(/\s+/).map((w, i) => ({w, start: 0.2 + i * step}));
@@ -24,6 +26,7 @@ test('statOf: digits, spelled numbers, money, percent, units; skips small counts
   assert.deepEqual(statOf('It hit 500 other buildings.'), {text: '500'});
   assert.equal(statOf('You borrow one bike and two helmets.'), undefined);
   assert.equal(statOf('In 1984 nobody had a phone.'), undefined);
+  assert.equal(statOf('In 1954, a Comet jetliner broke apart.'), undefined); // the comma after a year is not part of the number
 });
 
 test('statOf: spelled 10-99 and scaled numbers become digits on the card only', () => {

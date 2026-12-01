@@ -31,7 +31,7 @@ const digits = (s: string) => numeralize(s).replace(SMALL, (_m, t: string, o?: s
 
 /** The first on-screen-worthy number in the line ("35,000 feet" -> {text: '35,000', unit: 'FEET'}, "$4.8M", "3.1%"); bare counts < 10 and years say nothing as a stat card. */
 export function statOf(narration: string): {text: string; unit?: string} | undefined {
-  const re = /(\$?)(\d[\d,]*(?:\.\d+)?)(%?)(?:[\s_]+(thousand|million|billion|trillion|percent|dollars?))?(?:\s+([A-Za-z]+))?/gi;
+  const re = /(\$?)(\d(?:[\d,]*\d)?(?:\.\d+)?)(%?)(?:[\s_]+(thousand|million|billion|trillion|percent|dollars?))?(?:\s+([A-Za-z]+))?/gi;
   for (const m of digits(narration).matchAll(re)) {
     const [, cur, num, pc, scale, next] = m, n = Number(num.replace(/,/g, '')), sc = scale?.toLowerCase();
     const dollar = !!cur || /^dollars?$/.test(sc ?? '') || (!!sc && /^dollars?$/i.test(next ?? '')), pct = !!pc || sc === 'percent', mult = sc ? SCALE[sc] ?? '' : '';
@@ -70,17 +70,19 @@ export function pickOverlay(o: OverlayIn): Overlay | undefined {
 
 /**
  * 3d beats: where the arrow should point = the beat's focus prop (plan.json beats[i].focus = a spec object id) projected through the beat's
- * shot at the overlay's moment, as 0-1 frame coords (x right, y down), clamped so the circle stays on screen above the captions.
- * undefined (= frame centre) when the focus is not a spec object or sits behind the camera.
- * shortcut: uses the object's spawn loc (+ parent locs, no parent rotation) and ignores move actions / the intro shot; upgrade if arrows miss on animated props.
+ * shot 0.6 s after the overlay lands (mid-way through its draw-on + hold), as 0-1 frame coords (x right, y down), clamped so the circle stays
+ * on screen above the captions. undefined (= frame centre) when the focus is not a spec object or sits behind the camera.
+ * shortcut: spawn loc + parent locs (no parent rotation) + this beat's `move ... by` actions on the prop; earlier beats' moves, `to` targets and the
+ * intro shot are ignored; upgrade if arrows miss on props moved in earlier beats.
  */
 export function arrowTarget(spec: Pick<Spec, 'objects' | 'beats'>, focus: string | undefined, beat: number, at: number): {x: number; y: number} | undefined {
   const b = spec.beats[beat], byId = new Map(spec.objects.map(o => [o.id, o]));
   let o = focus ? byId.get(focus) : undefined;
   if (!b || !o?.loc) return undefined;
-  const p = [...o.loc] as [number, number, number];
+  const p = [...o.loc] as [number, number, number], u = Math.min(1, Math.max(0, (at + 0.6) / (b.end - b.start)));
+  for (const a of b.actions ?? []) if (a.id === focus && a.do === 'move' && a.by) { const [a0, a1] = a.at ?? [0, 1], k = Math.min(1, Math.max(0, (u - a0) / Math.max(0.01, a1 - a0))); a.by.forEach((c, j) => p[j] += c * k); }
   for (let n = 0; o.parent && n < 8; n++) { o = byId.get(o.parent); if (!o) break; o.loc?.forEach((c, j) => p[j] += c); }
-  const q = project(b.shot, p, Math.min(1, Math.max(0, at / (b.end - b.start))));
+  const q = project(b.shot, p, u);
   if (!q) return undefined;
   const r = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)) * 1000) / 1000;
   return {x: r((q[0] + 1) / 2, 0.2, 0.8), y: r((1 - q[1]) / 2, 0.18, 0.6)};
