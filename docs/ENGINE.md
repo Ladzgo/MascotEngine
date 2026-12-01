@@ -27,7 +27,7 @@ cg-flight came out as chaos while the morning bl-window was good. Causes found i
 
 | stage | runs | gate (src/engine/checks.ts) |
 |---|---|---|
-| script | drafter when episode.json is missing (track), `scripts/qa/meaning.ts --sentence-only` | verdict for this exact script (hash) passed; no stock phrases; every line with a number has a source (lines.json source/quote, else episode sources); truth checks (arithmetic, pronoun). Comedy (backfire_chain): no verdict needed, no number sources. A2: with facts.json a number must be backed by its facts (unsourcedNumbers) unless lines.json gives the line a source; hook <= 9 words and no slow intro (story.ts SETUP); every line has a visual intent (3d lines.json `see`, commentary lines.json `shots`, stock a stock query / visual / non-talk scene); Shorts pace before TTS = spoken words / (planned wpm squeezed into 20-60 s) inside WPS_RANGE (2.6-3.2 w/s, commentary 3.0-3.6, comedy 3.6-4.4). Warnings only: hook with no question/number/conflict/"you", last line that neither echoes the hook nor pays off |
+| script | drafter when episode.json is missing (track), `scripts/qa/meaning.ts --sentence-only` | verdict for this exact script (hash) passed; no stock phrases; every line with a number has a source (lines.json source/quote, else episode sources); truth checks (arithmetic, pronoun). Comedy (backfire_chain): no verdict needed, no number sources. A2: with facts.json a number must be backed by its facts (unsourcedNumbers) unless lines.json gives the line a source; hook <= 9 words and no slow intro (story.ts SETUP); every line has a visual intent (3d lines.json `see`, commentary lines.json `shots`, stock a stock query / visual / non-talk scene); Shorts pace before TTS = spoken words / (planned wpm squeezed into 20-60 s) inside the format's `wps` (formats/*.json: 2.6-3.2 w/s, commentary 3.0-3.6, comedy 3.6-4.4). Warnings only: hook with no question/number/conflict/"you", last line that neither echoes the hook nor pays off |
 | voice | `tts`, `direct --final` | timings + decisions for every scene, every scene has words, total 20-60 s; A3: a voiced engine (not silent) has a take per scene, none clipped (peak >= -0.1 dBFS) or too quiet (mean < -40 dB); warnings: a pause > 1.2 s inside a take, a scene > 8 dB off the median level (`voiceCheck`, `VOICE_LIMITS`) |
 | storyboard | 3d: `src/blender/cli.ts --plan-only` (only when spec.json is missing), then `src/engine/storyboard.ts` = one Blender `--preview --still` call, a PNG at the middle of every beat (~10 s). commentary/stock: `cli.ts clips` / `cli.ts stock` (the clips are chosen here), then a frame of each beat's clip | `build/storyboard/storyboard.json` has a card for every beat of decisions.json, each still exists, every card `approved: true` |
 | visuals | 3d `src/blender/cli.ts`; commentary/stock: check only (clips were chosen in storyboard) | every beat clip in stock.json exists, covers its beat (3d/commentary), not blank/flat (signalstats YHIGH-YLOW < 12 in > 50 % of frames), not frozen (YDIF < 0.15 for >= 1.5 s); 3d: plan.json passes lintPlan |
@@ -42,6 +42,14 @@ before the payoff line (scene `payoff: true`, else the last). The mix normalises
 de-ess, light compression, -9 dBFS peak catch) and lands the mix at -14 LUFS with a -1.7 dBFS limiter (measured gain, corrected up to twice).
 A stage is skipped when its outputs are newer than its inputs (script: when the verdict hash matches) and its gate is ok and fresh.
 A gate stores the files it read (`inputs`, relative to the episode dir); a changed file makes it stale. Failed + `--force` = `forced: true`.
+
+## Format settings (A1.6, src/engine/formats.ts)
+One file per picture format, `formats/<format>.json` (3d, commentary, footage, drawn), zod-validated at load (an invalid file throws):
+`wpm`, `captions`, `cutSec` (defaults for `autoStyle`, src/draft/style.ts), `wps` [min, max] (script gate pace), `hookMaxWords` (script gate),
+`captionMaxWords` (assemble gate, Shorts cues), `voice` (tts `episodeVoice` when the episode names its format and neither it nor the channel
+names a voice; null = channel), `musicMood` (director; null = picked from the emotion arc), `loopCheck` (qa loop-ending warning).
+`formats/comedy.json` is a partial overlay applied on top of the episode's format for `shape: backfire_chain` (today only `wps`).
+`formatFor(style)` returns the merged settings (no format = footage). Not in the files: the end card (decided inside the Remotion composition).
 
 ## API for the Studio
 ```ts

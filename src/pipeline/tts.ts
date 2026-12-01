@@ -6,6 +6,7 @@ import {langCode, langInfo} from '../channel/lang.js';
 import {whisperModel} from './align.js';
 import {whisperLang} from '../clipper/lang.js';
 import type {Episode} from '../schema.js';
+import {formatFor} from '../engine/formats.js';
 import {NeuralTTS, bestNeural, neuralReady, voiceTogether, wholeTake} from './neural.js';
 import {detectAligner, mapToNarration, probeDuration, proportionalWords, runAligner, type AlignerName, type RelWord} from './align.js';
 
@@ -297,11 +298,10 @@ export function autoEngineName(lang = 'en'): string {
   return hasBin('say') ? 'say' : 'silent';
 }
 
-/** Voice per format when neither the episode nor its channel names one (user 2026-11-30: commentary = hype, whatever the channel). */
-export const FORMAT_VOICE: Partial<Record<string, string>> = {commentary: 'qwen:hype'};
-/** The voice an episode is spoken with: its own style.voice, else its format's, else its channel's style.voice. */
+/** The voice an episode is spoken with: its own style.voice, else its format's (formats/<format>.json voice, only when the episode names
+ *  its format; user 2026-11-30: commentary = hype, whatever the channel), else its channel's style.voice. */
 export function episodeVoice(ep: Pick<Episode, 'channel' | 'style'>, chanVoice = (id: string) => { try { return loadChannel(id).style?.voice; } catch { return undefined; } }): string | undefined {
-  return ep.style?.voice ?? FORMAT_VOICE[ep.style?.format ?? ''] ?? chanVoice(ep.channel);
+  return ep.style?.voice ?? (ep.style?.format ? formatFor(ep.style).voice : null) ?? chanVoice(ep.channel);
 }
 
 /** The engine a run uses: an explicit choice, else the episode voice's engine prefix (qwen:storyteller -> qwen), else auto. */

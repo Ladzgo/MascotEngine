@@ -9,6 +9,7 @@ import {spoken} from '../../src/pipeline/speech.js';
 import {median, medianShot, visualChanges, zoomRows} from './zoom.js';
 import {isFootageLed} from '../../src/fullbleed/episodePlan.js';
 import {frameZoomRows} from './zoomFrames.js';
+import {formatFor} from '../../src/engine/formats.js';
 
 /** Thresholds (documented in docs/QA.md). */
 export const LIMITS = {
@@ -203,7 +204,7 @@ export function qa(id: string, fileArg?: string) {
   if (ep.scenes.some(s => s.shot)) { const se = checkShots(ep); add('storyboard', !se.length, se.length ? se.slice(0, 3).join('; ') : 'subjects vary, actions vary, numbers from the script'); }
   // loop ending (A6.27, warning only): on a Short the last frame should lead back into the first, so a replay feels seamless
   const warnings: string[] = [];
-  if (short) { const lw = 54, lh = 96, d = frameDiff(gray(file, 0.05, lw, lh), gray(file, Math.max(0, dur - 0.1), lw, lh)); if (d > LIMITS.loopDiff) warnings.push(`loop ending: last frame differs from the first by ${d.toFixed(0)}/255 (aim <= ${LIMITS.loopDiff})`); }
+  if (short && formatFor(ep.style).loopCheck) { const lw = 54, lh = 96, d = frameDiff(gray(file, 0.05, lw, lh), gray(file, Math.max(0, dur - 0.1), lw, lh)); if (d > LIMITS.loopDiff) warnings.push(`loop ending: last frame differs from the first by ${d.toFixed(0)}/255 (aim <= ${LIMITS.loopDiff})`); }
   const ok = checks.every(c => c.ok);
   const report = {id: ep.id, file, at: new Date().toISOString(), ok, checks, warnings, loudness: L, pauses: P, script};
   fs.writeFileSync(`${b}qa.json`, JSON.stringify(report, null, 2));

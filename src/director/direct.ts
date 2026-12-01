@@ -9,6 +9,7 @@ import type {EpisodeDecisions, History, HistoryEntry, SceneDecision, SfxCue} fro
 
 import {ACCENT_HEX as ACCENTS} from '../accents.js';
 import {loadChannel} from '../channel/channel.js';
+import {formatFor} from '../engine/formats.js';
 import {retentionWeights} from '../analytics/summary.js';
 export {ACCENTS};
 const BACKGROUNDS = ['plain', 'grid', 'dots', 'vignette'] as const;
@@ -226,7 +227,7 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
   const tense = arc(['worried', 'angry', 'shocked', 'sweating', 'sad']);
   const upbeat = arc(['happy', 'excited', 'smug']);
   const curious = arc(['thinking', 'confused', 'explaining']);
-  const mood = pick([...MOODS], m => {
+  const mood = formatFor(ep.style).musicMood ?? pick([...MOODS], m => {
     const fit = m === 'tense' ? 1 + tense : m === 'upbeat' ? 1 + upbeat : m === 'curious' ? 1 + curious * 0.6 : m === 'serious' ? 0.8 + tense * 0.5 : m === 'warm' ? 1 + upbeat * 0.3 : 1.5;
     return fit * freqPenalty(m, 'music', recent) * noise(rand);
   }, rand);

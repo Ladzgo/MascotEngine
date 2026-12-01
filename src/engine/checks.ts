@@ -12,7 +12,7 @@ import {truthGates} from '../draft/truth.js';
 import {unsourcedNumbers} from '../draft/truthJudge.js';
 import {hookHeuristic, SETUP} from '../draft/story.js';
 import {spokenWords} from '../draft/lint.js';
-import {FORMAT_DEFAULTS} from '../draft/style.js';
+import {formatFor} from './formats.js';
 import {trackOf} from './tracks.js';
 import {MAX_INTERRUPT_GAP, interruptGaps} from '../director/interrupts.js';
 
@@ -112,8 +112,6 @@ export function verdictFresh(epDir: string): boolean {
   return !!n && v?.hash === scriptHash(n.lines);
 }
 
-/** Shorts speaking pace before TTS (words/s): planned wpm, squeezed into 20-60 s. Comedy (backfire_chain) reads ~250 wpm. */
-export const WPS_RANGE = {default: [2.6, 3.2], commentary: [3.0, 3.6], comedy: [3.6, 4.4]} as const;
 const CLAIM = /\b(but|not|never|no|nothing|wrong|actually|really|myth|lie|lying|instead|without|secret|nobody|everyone|only|you|your|you're|you've)\b|n't\b/i;
 const IMPERATIVE = /^(stop|watch|look|don't|try|guess|forget|meet|listen|check|hammer|never)\b/i;
 const PAYOFF = /\b(that's why|that is why|this is why|which is why|that's how|so|next time|remember)\b/i;
@@ -121,7 +119,8 @@ const kw = (t: string) => t.toLowerCase().match(/[a-z]{4,}/g)?.map(w => w.slice(
 
 /** Script gate: a one-sentence verdict for exactly this script that passed, no stock AI phrases, every line with a number has a source
  *  (and, with facts.json, a number the facts back), the deterministic truth checks (arithmetic between lines, a pronoun with no person),
- *  a hook of <= 9 words with no slow intro, a visual intent per line (track), and a Shorts pace in WPS_RANGE.
+ *  a hook of <= hookMaxWords with no slow intro, a visual intent per line (track), and a Shorts pace (planned wpm squeezed into 20-60 s)
+ *  inside the format's wps range (formats/<format>.json; comedy = formats/comedy.json overrides).
  *  Warnings: a hook with no question/number/conflict/"you", a last line that neither echoes the hook nor pays off. */
 export function scriptCheck(epDir: string): Check {
   const sentFile = path.join(epDir, 'sentence.json'), linesFile = path.join(epDir, 'lines.json'), factsFile = path.join(epDir, 'facts.json');
@@ -145,8 +144,8 @@ export function scriptCheck(epDir: string): Check {
   const said = n.lines.flatMap(l => (l.match(/\d[\d,.]*/g) ?? []).map(x => Number(x.replace(/,/g, ''))));
   problems.push(...truthGates(n.ep, said).dropped.map(d => `truth: ${d}`));
 
-  const warnings: string[] = [], hook = n.lines[0].trim(), hw = hook.split(/\s+/).length;
-  if (hw > 9) problems.push(`hook: ${hw} words, max 9 ("${hook}")`);
+  const warnings: string[] = [], hook = n.lines[0].trim(), hw = hook.split(/\s+/).length, F = formatFor(n.ep.style);
+  if (hw > F.hookMaxWords) problems.push(`hook: ${hw} words, max ${F.hookMaxWords} ("${hook}")`);
   if (SETUP.test(hook)) problems.push(`hook: slow intro ("${hook}"): open on the claim, question or conflict`);
   else if (!/\?/.test(hook) && hookHeuristic(hook) < 7 && !CLAIM.test(hook) && !IMPERATIVE.test(hook)) warnings.push(`hook: no question, number, conflict or "you" ("${hook}")`);
 
@@ -160,7 +159,7 @@ export function scriptCheck(epDir: string): Check {
   if (n.lines.length > 1 && !PAYOFF.test(last) && !kw(last).some(w => kw(hook).includes(w))) warnings.push(`ending: the last line neither echoes the hook nor pays off ("${last}")`);
 
   if (n.ep.format === 'short') {
-    const fmt = n.ep.style?.format ?? 'footage', wpm = n.ep.style?.wpm ?? FORMAT_DEFAULTS[fmt].wpm, [lo, hi] = WPS_RANGE[comedy ? 'comedy' : fmt === 'commentary' ? 'commentary' : 'default'];
+    const fmt = n.ep.style?.format ?? 'footage', wpm = n.ep.style?.wpm ?? F.wpm, [lo, hi] = F.wps;
     const words = n.lines.reduce((a, l) => a + spokenWords(l), 0), sec = Math.min(60, Math.max(20, words / wpm * 60)), wps = words / sec;
     if (wps < lo || wps > hi) problems.push(`pace: ${words} spoken words in ${sec.toFixed(0)} s = ${wps.toFixed(2)} words/s at ${wpm} wpm, ${fmt} Shorts need ${lo}-${hi}`);
   }
@@ -222,12 +221,12 @@ const CAPTION_CHECKER = path.join(ROOT, '.agents/skills/caption-styling/scripts/
 /** Caption cues (the .srt render.ts writes = the cues on screen): Shorts <= 3 words per cue, then the caption-styling checker (line length,
  *  reading speed, overlap). Shorts cues follow the voice word by word (punchy captions, not subtitles): min 0.2 s on screen, 25 chars/s
  *  (~4.4 words/s comedy pace). Safe zones and contrast are fixed by the layout (SHORTS_SAFE, outlined/boxed type), not readable from an .srt. */
-export function captionProblems(srt: string, short: boolean): string[] {
+export function captionProblems(srt: string, short: boolean, maxWords = formatFor().captionMaxWords): string[] {
   if (!fs.existsSync(srt)) return [`${path.basename(srt)} missing: run render --final`];
   const out: string[] = [];
   if (short) fs.readFileSync(srt, 'utf8').split(/\r?\n\s*\r?\n/).forEach((b, i) => {
     const text = b.split(/\r?\n/).slice(2).join(' ').trim(), n = text ? text.split(/\s+/).length : 0;
-    if (n > 3) out.push(`captions: cue ${i + 1} has ${n} words, Shorts max 3 ("${text}")`);
+    if (n > maxWords) out.push(`captions: cue ${i + 1} has ${n} words, Shorts max ${maxWords} ("${text}")`);
   });
   const args = short ? ['--min-dur', '0.2', '--max-cps', '25'] : ['--min-dur', '0.5', '--max-chars', '42'];
   const r = spawnSync('python3', [CAPTION_CHECKER, srt, '--json', ...args], {encoding: 'utf8'});
@@ -242,10 +241,10 @@ export function assembleCheck(epDir: string): Check {
   const t = mtime(fin);
   if (t === undefined) return {problems: [`${path.basename(fin)} missing: run render --final`], inputs};
   const older = inputs.slice(1, 3).filter(f => (mtime(f) ?? 0) > t).map(f => path.basename(f));
-  const short = readJson<{format?: string}>(path.join(epDir, 'episode.json'))?.format === 'short';
+  const ep = readJson<{format?: string; style?: {format?: string; shape?: string}}>(path.join(epDir, 'episode.json')), short = ep?.format === 'short';
   const dec = short ? readJson<{scenes: Parameters<typeof interruptGaps>[0]}>(inputs[1]) : undefined;
   const gaps = dec?.scenes ? interruptGaps(dec.scenes).map(g => `pattern interrupt: nothing changes for ${g.len.toFixed(1)} s from ${g.at.toFixed(1)} s (Shorts: cut, punch-in or SFX every <= ${MAX_INTERRUPT_GAP} s): re-run direct`) : [];
-  return {problems: [...(older.length ? [`final render is older than ${older.join(', ')}: re-render`] : []), ...captionProblems(srt, short), ...gaps], inputs};
+  return {problems: [...(older.length ? [`final render is older than ${older.join(', ')}: re-render`] : []), ...captionProblems(srt, short, formatFor(ep?.style).captionMaxWords), ...gaps], inputs};
 }
 
 /** QA gate: build/qa.json from scripts/qa/qa.ts, measured on this final render after it was made, with every check passing. */

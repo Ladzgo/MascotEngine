@@ -1,0 +1,11 @@
+{
+  "wpm": 205,
+  "captions": "word",
+  "cutSec": 1.3,
+  "wps": [3.0, 3.6],
+  "captionMaxWords": 3,
+  "hookMaxWords": 9,
+  "voice": "qwen:hype",
+  "musicMood": null,
+  "loopCheck": true
+}
