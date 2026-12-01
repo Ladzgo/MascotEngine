@@ -174,9 +174,12 @@ export const ProCaptions: React.FC<{phrases: Phrase[]; t: number; w: number; h: 
   // width in em: display caps run ~0.8 em per glyph, the active word scales 1.08 and the stroke paints outside: gaps of 0.55 em ("THEEDGES" touched at 0.3)
   const emOf = (k: number) => ws.reduce((a, x) => a + x.w.length * (x.key ? k : 1) * 0.8 + 0.24, 0) + (ws.length - 1) * 0.55;
   // a long cue ("CLIPPING DETECTABLE") drops the key-word bump instead of shrinking everything to a whisper
-  const kb = (w * 0.76) / Math.max(3, emOf(1.25)) >= w * 0.075 ? 1.25 : 1, size = Math.min(w * 0.11, (w * 0.76) / Math.max(3, emOf(kb))), stroke = `${size * 0.12}px #000`;
+  const kb = (w * 0.76) / Math.max(3, emOf(1.25)) >= w * 0.075 ? 1.25 : 1, one = Math.min(w * 0.11, (w * 0.76) / Math.max(3, emOf(kb)));
+  // still too small on one line (two long words, ~5 % of the width): wrap onto two lines sized by the longest word
+  const wrap = one < w * 0.075 && ws.length > 1, size = wrap ? Math.min(w * 0.11, (w * 0.76) / Math.max(3, ...ws.map(x => x.w.length * 0.8 + 0.24))) : one;
+  const stroke = `${size * 0.16}px #000`; // paint-order stroke-under-fill shows half of it
   return (
-    <div style={{position: 'absolute', left: w * 0.08, width: w * 0.76, top: h * proCaptionTop(focusY), display: 'flex', justifyContent: 'center', alignItems: 'baseline', columnGap: size * 0.55, whiteSpace: 'nowrap'}}>
+    <div style={{position: 'absolute', left: w * 0.08, width: w * 0.76, top: h * (proCaptionTop(focusY) - (wrap ? 0.03 : 0)), display: 'flex', flexWrap: wrap ? 'wrap' : 'nowrap', justifyContent: 'center', alignItems: 'baseline', columnGap: size * 0.55, whiteSpace: 'nowrap'}}>
       {ws.map((x, i) => {
         const shown = t >= x.start - 0.05, active = t >= x.start - 0.02 && t < x.end + 0.08, e = spring(clamp((t - x.start + 0.05) / 0.12));
         return <span key={i} style={{fontFamily: DISPLAY, fontSize: size * (x.key ? kb : 1), lineHeight: 1.05, textTransform: 'uppercase', color: active ? accent : x.key ? '#ffe033' : '#fff',
