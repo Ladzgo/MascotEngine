@@ -1,14 +1,17 @@
 import type {Word} from './timeline.js';
+import {hookScore} from '../engine/ledger.js';
 
 export type Sentence = {start: number; end: number; words: Word[]; closed: boolean};
 export type Candidate = {start: number; end: number; words: Word[]; score: number; reasons: string[]};
-export type SegOpts = {min: number; max: number; count: number; gap?: number};
+/** stop: scroll-stop strength 0-10 of the picture from `start` (A5.21 stopScore over the first second); omitted = text-only ranking */
+export type SegOpts = {min: number; max: number; count: number; gap?: number; stop?: (start: number) => number};
 
-const TERMINAL = /[.!?]["')\]]*$/;
+export const TERMINAL = /[.!?]["')\]]*$/;
+const PAYOFF = /\b(that'?s why|which is why|that'?s how|the answer|turns out|the reason|in the end|bottom line|that means|the trick|the secret is)\b/i;
 const HOOK = /^(why|how|what|stop|never|secret|nobody|everyone|most|imagine|here'?s|this|truth|biggest|worst|best|warning|mistake|you)\b/i;
 const EMO = /\b(love|hate|crazy|insane|shocking|amazing|incredible|terrible|afraid|fear|angry|huge|massive|brutal|painful|never|always|free|dead|secret|mistake|wrong|truth|lie|worst|best)\b/gi;
 const NUMWORD = /\b(one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion|percent)\b/i;
-const DANGLING = /^(and|but|so|because|which|that|then|or|also|however|anyway)\b/i;
+export const DANGLING = /^(and|but|so|because|which|that|then|or|also|however|anyway)\b/i;
 
 /** Merge stray punctuation-only tokens into the previous word, drop empties, sort by time. */
 export function normalizeWords(words: Word[]): Word[] {
@@ -55,6 +58,8 @@ export function scoreRun(run: Sentence[]): {score: number; reasons: string[]} {
   if (/\d|\b(one|two|three|five|ten|hundred|thousand|million|billion|percent)\b/i.test(ft)) { s += 1.5; reasons.push('number in hook'); }
   if (first.words.length <= 12) { s += 1; reasons.push('short hook'); }
   if (DANGLING.test(ft)) { s -= 3; reasons.push('starts mid-thought'); }
+  const hs = hookScore(ft); // engine hook rules: <= 9 words, a question or a stake
+  s += 0.3 * hs; reasons.push(`hook ${hs}/10`);
   // concision: speech density and no long internal dead air
   const wps = words.length / dur;
   if (wps >= 2.2) { s += 1; reasons.push('dense'); } else if (wps < 1.6) s -= 1.5;
@@ -71,6 +76,7 @@ export function scoreRun(run: Sentence[]): {score: number; reasons: string[]} {
   if (emo) { s += Math.min(1.5, 0.5 * emo); reasons.push('emotion'); }
   // closed thought at the end
   if (last.closed) { s += 2; reasons.push('closed ending'); } else s -= 4;
+  if (PAYOFF.test(text(last.words))) { s += 1; reasons.push('payoff'); }
   return {score: Math.round(s * 100) / 100, reasons};
 }
 
@@ -103,6 +109,16 @@ export function findCandidates(rawWords: Word[], o: SegOpts, mediaDuration?: num
     }
   }
   cands.sort((a, b) => b.score - a.score || a.start - b.start);
+  if (o.stop) {
+    // shortcut: only the text-best pool is measured (one ffmpeg pass per distinct start); widen the pool if good visual moments get missed
+    const memo = new Map<number, number>();
+    for (const c of cands.slice(0, Math.max(20, 4 * o.count))) {
+      if (!memo.has(c.start)) memo.set(c.start, o.stop(c.start));
+      const st = memo.get(c.start)!;
+      c.score = Math.round((c.score + 0.4 * st) * 100) / 100; c.reasons.push(`scroll-stop ${st}`);
+    }
+    cands.sort((a, b) => b.score - a.score || a.start - b.start);
+  }
   const picked: Candidate[] = [];
   for (const c of cands) {
     if (picked.length >= o.count) break;

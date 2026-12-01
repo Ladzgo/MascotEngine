@@ -49,6 +49,21 @@ test('candidates start/end on sentence boundaries, padded 0.15-0.3, never half a
   }
   for (let i = 1; i < cs.length; i++) assert.ok(cs[i].start >= cs[i - 1].end);
   assert.ok(cs[0].words[0].w === 'Why' || cs.some(c => c.words[0].w === 'Why'), 'question hook ranked in');
+  assert.ok(cs.every(c => c.reasons.some(r => /^hook \d/.test(r))), 'hook score in reasons');
+});
+
+test('moment picking: scroll-stop of the first second re-ranks, payoff ending scores', () => {
+  const ws = transcript(S.slice(4));
+  const base = findCandidates(ws, {min: 4, max: 8, count: 1}, 100)[0];
+  // a strong picture at a slightly weaker text start wins once the first second is measured
+  const other = toSentences(ws).at(-1)!;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+  assert.ok(!near(base.start, other.start));
+  const top = findCandidates(ws, {min: 4, max: 8, count: 1, stop: t => (near(t, other.start) ? 10 : 0)}, 100)[0];
+  assert.ok(near(top.start, other.start), `${top.start} vs ${other.start}`);
+  assert.ok(top.reasons.includes('scroll-stop 10'));
+  const pay = findCandidates(transcript(['Why does ice float on water?', 'Water expands when it freezes into a crystal.', "That's why ice floats on top."]), {min: 4, max: 20, count: 1}, 100)[0];
+  assert.ok(pay.reasons.includes('payoff'));
 });
 
 test('smoothPath: spike removed, deadband holds, speed limited, clamped', () => {

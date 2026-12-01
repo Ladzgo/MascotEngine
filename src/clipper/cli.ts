@@ -9,6 +9,7 @@ import {renderClip} from './render.js';
 import {cleanupCaptions, renderBrandLayers, renderCaptionVideos} from './captions.js';
 import {loadBranding} from '../channel/branding.js';
 import {snapClip} from './snap.js';
+import {statsOf, stopScore} from '../commentary/shots.js';
 import {TimelineSchema, WordSchema, type Timeline} from './timeline.js';
 
 function arg(name: string, def: string) { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; }
@@ -52,7 +53,8 @@ async function main() {
   if (!W || !H) throw new Error('cannot read video size');
   const cw = cropWidth(W, H);
   const dur = probeDuration(file);
-  const cands = findCandidates(words, {min, max, count}, dur).map(c => { const s = snapClip(file, c.start, c.end); return {...c, start: s.start, end: Math.min(dur, s.end)}; });
+  const stop = (t: number) => stopScore(statsOf(file, t, t + 1)); // the first second decides the scroll
+  const cands = findCandidates(words, {min, max, count, stop}, dur).map(c => { const s = snapClip(file, c.start, c.end); return {...c, start: s.start, end: Math.min(dur, s.end)}; });
   const tl: Timeline = {version: 1, source: path.resolve(file), width: W, height: H, clips: cands.map((c, i) => ({
     id: `clip${i + 1}`, start: +c.start.toFixed(3), end: +c.end.toFixed(3), score: c.score, reasons: c.reasons,
     text: c.words.map(w => w.w).join(' '), words: c.words,
