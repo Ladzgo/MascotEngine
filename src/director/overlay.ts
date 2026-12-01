@@ -20,11 +20,18 @@ const clean = (w: string) => w.toLowerCase().replace(/[.,!?;:"]+$/, '').replace(
 const SCALE: Record<string, string> = {thousand: 'K', million: 'M', billion: 'B', trillion: 'T'};
 const NOT_UNIT = /^(dollars?|percent|other|others|more|less|fewer|times|each|per|new|old|extra|different|whole|tiny|huge|big|small)$/i; // "500 other strikes": the unit is a noun, not a modifier
 const DEICTIC =/\b(this|here|look)\b/i;
+const ONES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const TWO_DIGIT: Record<string, number> = {ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90};
+const NUMW = [...ONES, ...Object.keys(TWO_DIGIT), 'hundred', 'thousand', 'million', 'billion'].join('|');
+// numeralize() leaves 10-99 as words ("forty minutes" reads better in TTS); the stat card wants digits. Only before a non-number word, so "eleven thirty" (a time) stays words.
+const SMALL = new RegExp(`\\b(${Object.keys(TWO_DIGIT).join('|')})(?:[\\s-](${ONES.join('|')}))?\\b(?=\\s+(?!(?:${NUMW})\\b)[a-z])`, 'gi');
+/** Overlay-only digits: numeralize() plus the spelled 10-99 it keeps (narration/TTS text is never changed). */
+const digits = (s: string) => numeralize(s).replace(SMALL, (_m, t: string, o?: string) => String(TWO_DIGIT[t.toLowerCase()] + (o ? ONES.indexOf(o.toLowerCase()) + 1 : 0)));
 
 /** The first on-screen-worthy number in the line ("35,000 feet" -> {text: '35,000', unit: 'FEET'}, "$4.8M", "3.1%"); bare counts < 10 and years say nothing as a stat card. */
 export function statOf(narration: string): {text: string; unit?: string} | undefined {
   const re = /(\$?)(\d[\d,]*(?:\.\d+)?)(%?)(?:[\s_]+(thousand|million|billion|trillion|percent|dollars?))?(?:\s+([A-Za-z]+))?/gi;
-  for (const m of numeralize(narration).matchAll(re)) {
+  for (const m of digits(narration).matchAll(re)) {
     const [, cur, num, pc, scale, next] = m, n = Number(num.replace(/,/g, '')), sc = scale?.toLowerCase();
     const dollar = !!cur || /^dollars?$/.test(sc ?? '') || (!!sc && /^dollars?$/i.test(next ?? '')), pct = !!pc || sc === 'percent', mult = sc ? SCALE[sc] ?? '' : '';
     if (!dollar && !pct && !mult && (n < 10 || (/^\d{4}$/.test(num) && n >= 1900 && n <= 2100))) continue;
@@ -36,7 +43,7 @@ export function statOf(narration: string): {text: string; unit?: string} | undef
 }
 
 /** When the number is spoken: the first word from which the rest of the line numeralizes to a digit ("thirty-five thousand feet" starts at "thirty-five"). */
-const numberAt = (words: Word[]) => words.find((_, k) => /^\$?\d/.test(numeralize(words.slice(k, k + 6).map(x => x.w).join(' ')).trim()))?.start;
+const numberAt = (words: Word[]) => words.find((_, k) => /^\$?\d/.test(digits(words.slice(k, k + 6).map(x => x.w).join(' ')).trim()))?.start;
 const wordAt = (words: Word[], text: string) => { const first = clean(text.split(/\s+/)[0] ?? ''); return words.find(x => clean(x.w).replace(/'s$/, '') === first.replace(/'s$/, ''))?.start; };
 
 /**

@@ -15,6 +15,15 @@ test('statOf: digits, spelled numbers, money, percent, units; skips small counts
   assert.equal(statOf('In 1984 nobody had a phone.'), undefined);
 });
 
+test('statOf: spelled 10-99 and scaled numbers become digits on the card only', () => {
+  assert.deepEqual(statOf('It took forty minutes to land.'), {text: '40', unit: 'MINUTES'});
+  assert.deepEqual(statOf('Only twenty-five seconds left.'), {text: '25', unit: 'SECONDS'});
+  assert.deepEqual(statOf('Over three million people saw it.'), {text: '3M', unit: 'PEOPLE'});
+  assert.equal(statOf('We met at eleven thirty.'), undefined); // a time, not a stat
+  const n = 'The burn lasted forty minutes.';
+  assert.deepEqual(pickOverlay(base(n)), {kind: 'stat', text: '40', unit: 'MINUTES', at: 1.1}); // timed to "forty"
+});
+
 test('pickOverlay: a spoken number becomes a stat card timed to the number word', () => {
   const o = pickOverlay(base('Planes cruise at thirty-five thousand feet up.'));
   assert.equal(o?.kind, 'stat');
