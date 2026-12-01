@@ -3,6 +3,7 @@ import {bedBpm, musicOffset, snapCuts} from './beatSnap.js';
 import {episodeDir, loadEpisode, type Scene} from '../schema.js';
 import type {Timings} from '../pipeline/tts.js';
 import {sfxForShot} from './sfxMap.js';
+import {fillInterrupts} from './interrupts.js';
 import {fbCuts} from '../fullbleed/cuts.js';
 import type {EpisodeDecisions, History, HistoryEntry, SceneDecision, SfxCue} from './types.js';
 
@@ -415,6 +416,9 @@ export async function direct(idArg: string, opts: {final: boolean; weights?: Rec
     // 3D Short (refs A/C/E): the picture is one camera, so sound only marks its moves: a whoosh where the camera whip-pans into this beat
     // (episodes/<id>/blender/spec.json beats[i].move; glide and cut are silent), an impact on a number reveal; no pops/ticks/object cues
     if (ep.style?.format === '3d') sfx.splice(0, sfx.length, ...(i > 0 && moves3d[i] === 'whip' ? [{t: 0, kind: 'whoosh' as const, variant: variant('whoosh')}] : []), ...(['big_number', 'stats'].includes(s.type) ? [{t: round(elements[1] ?? elements[0] ?? lead), kind: 'thud' as const, variant: variant('thud')}] : []));
+    // Shorts: a pattern interrupt (cut, punch-in or SFX) at least every 5 s (A6.24); elements landing silently don't count, so close the rest with soft punch-ins
+    // shortcut: fullbleed 3d/commentary clips play unzoomed (the source camera is the only camera), so there the punch-in is data only; a > 5 s 3d beat needs a camera move in the plan
+    if (ep.format === 'short') { for (const t of fillInterrupts({durSec, punchIns, sfx})) punchIns.push({t, scale: 1.07, dur: 0.8}); punchIns.sort((a, b) => a.t - b.t); }
 
     decided.push({
       index: i, type: s.type, layout: combo.l, charSide, pose, camera: combo.c, transition,

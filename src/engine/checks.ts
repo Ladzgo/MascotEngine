@@ -14,6 +14,7 @@ import {hookHeuristic, SETUP} from '../draft/story.js';
 import {spokenWords} from '../draft/lint.js';
 import {FORMAT_DEFAULTS} from '../draft/style.js';
 import {trackOf} from './tracks.js';
+import {MAX_INTERRUPT_GAP, interruptGaps} from '../director/interrupts.js';
 
 /** warnings: shown with the gate, never block it (qa: below the channel median, src/engine/ledger.ts) */
 export type Check = {problems: string[]; inputs: string[]; warnings?: string[]};
@@ -212,7 +213,9 @@ export function assembleCheck(epDir: string): Check {
   if (t === undefined) return {problems: [`${path.basename(fin)} missing: run render --final`], inputs};
   const older = inputs.slice(1, 3).filter(f => (mtime(f) ?? 0) > t).map(f => path.basename(f));
   const short = readJson<{format?: string}>(path.join(epDir, 'episode.json'))?.format === 'short';
-  return {problems: [...(older.length ? [`final render is older than ${older.join(', ')}: re-render`] : []), ...captionProblems(srt, short)], inputs};
+  const dec = short ? readJson<{scenes: Parameters<typeof interruptGaps>[0]}>(inputs[1]) : undefined;
+  const gaps = dec?.scenes ? interruptGaps(dec.scenes).map(g => `pattern interrupt: nothing changes for ${g.len.toFixed(1)} s from ${g.at.toFixed(1)} s (Shorts: cut, punch-in or SFX every <= ${MAX_INTERRUPT_GAP} s): re-run direct`) : [];
+  return {problems: [...(older.length ? [`final render is older than ${older.join(', ')}: re-render`] : []), ...captionProblems(srt, short), ...gaps], inputs};
 }
 
 /** QA gate: build/qa.json from scripts/qa/qa.ts, measured on this final render after it was made, with every check passing. */
