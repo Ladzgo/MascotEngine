@@ -234,16 +234,23 @@ async function runJob(job: Job, engine: string) {
         ? spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'])
         : spawn(path.join(ROOT, 'node_modules/.bin/tsx'), args[0].endsWith('.ts') ? [`${ROOT}${args[0]}`, ...args.slice(1)] : [`${ROOT}src/pipeline/cli.ts`, ...args], {cwd: ROOT, env: process.env});
       job.child = child;
+      // a PC render is one blocking ssh call with no output: progress = the PC's frame count (render box poll) / the clip's frames
+      let remoteJob = '', totalFrames = 0;
+      const poll = stage === 'blender' ? setInterval(() => { if (remoteJob && totalFrames) void renderBoxStatus().then(s => { if (s.job === remoteJob && s.frames) { job.progress = Math.min(0.99, s.frames / totalFrames); emit(job); } }); }, 5000) : undefined;
       const onData = (buf: Buffer) => {
         for (const line of buf.toString().split('\n').filter(Boolean)) {
           job.log.push(line);
           const m = line.match(/render (\d+)%/);
           if (m) job.progress = Number(m[1]) / 100;
+          const sec = line.match(/\(Blender, ([\d.]+) s\)/), rj = line.match(/remote: rendering on \S+ \(job (\w+)\)/);
+          if (sec) totalFrames = Math.round(Number(sec[1]) * (readJson<{fps?: number}>(`${EPISODES}${job.episode}/blender/spec.json`)?.fps ?? 24));
+          if (rj) remoteJob = rj[1];
         }
         emit(job);
       };
       child.stdout.on('data', onData); child.stderr.on('data', onData);
       child.on('close', code => {
+        clearInterval(poll);
         if (job.status === 'cancelled') return ok();
         if (code !== 0 && stage !== 'check') { job.status = 'error'; // check: exit 1 = issues found, a result (the verdicts are in the files), not a crash
  const lines = job.log.filter(l => !l.startsWith('render ')); // a thrown Error ends in a stack + "Node.js vX": show the Error line, not the version
