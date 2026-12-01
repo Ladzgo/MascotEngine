@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {questionText, readability, thumbScore, thumbTexts} from './thumbnail.js';
+import {bestFrame, questionText, readability, thumbScore, thumbTexts} from './thumbnail.js';
 
 test('thumbTexts: 2-3 keywords, numbers first, filler dropped, distinct variants', () => {
   const t = thumbTexts('/nonexistent/', 'Why $500 a Month Can Make You a Millionaire', 2);
@@ -52,4 +52,11 @@ test('golden: all three variants stay legible at 150 px for short, long and acce
       }
     }
   } finally { fs.rmSync(dir, {recursive: true, force: true}); fs.rmSync(serveUrl, {recursive: true, force: true}); }
+});
+
+test('bestFrame: a well-exposed contrasty frame beats a black, a blown-out and a flat grey one', () => {
+  const fill = (f: (i: number) => number) => Uint8Array.from({length: 64}, (_, i) => f(i));
+  const black = fill(() => 5), white = fill(() => 250), flat = fill(() => 120), good = fill(i => (i % 2 ? 60 : 180));
+  const glow = fill(i => (i % 8 < 4 ? 250 : 8)); // a blown-out blob on black: contrasty but clipped
+  assert.equal(bestFrame([black, white, flat, glow, good], 8), 4);
 });

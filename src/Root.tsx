@@ -43,7 +43,8 @@ export const Root: React.FC = () => (
       return {durationInFrames: Math.max(1, shortFrames(p, FPS).reduce((a, b) => a + b, 0) + outroFrames(p.branding, FPS))};
     }}
   />
-  <Composition id="Thumbnail" component={Thumbnail} width={THUMB_W} height={THUMB_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as ThumbProps} />
+  <Composition id="Thumbnail" component={Thumbnail} width={THUMB_W} height={THUMB_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as ThumbProps}
+    calculateMetadata={({props}) => ({width: (props as ThumbProps).w ?? THUMB_W, height: (props as ThumbProps).h ?? THUMB_H})} />
   <Composition id="BrandLayer" component={BrandLayer} width={SHORT_W} height={SHORT_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as {b: Branding; layer: 'watermark' | 'cta'}} />
   <Composition id="StickerSheet" component={StickerSheet} width={SHEET_W} height={SHEET_H} fps={FPS} durationInFrames={FPS * 4} defaultProps={{files: [] as string[]}} />
   <Composition id="ClipHook"component={ClipHook} width={SHORT_W} height={SHORT_H} fps={FPS} durationInFrames={1} defaultProps={undefined as unknown as {text: string}} />
