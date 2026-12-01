@@ -107,7 +107,7 @@ test('blender: the world comes from the script words first (bunker in a mountain
   assert.ok(p.includes('FIXED by the script: put "world": "bunker"') && !p.includes('- mountain (stage'));
 });
 
-test('blender: repairPlan moves a prop placed on/in a prop of another set to that set (top re-plan error); mountain terrain counts as the mountain', () => {
+test('blender: repairPlan moves a prop placed on/in a prop of another set to that set (top re-plan error); no sand-heap mountain prop', () => {
   const raw = Plan.parse({world: 'mountain', sets: [{id: 'cut', stage: 'mountain'}, {id: 'cave', stage: 'mountain'}],
     props: [{id: 'rock', kind: 'rocks', set: 'cut'}, {id: 'bldg', kind: 'building', set: 'cave', place: 'in:rock'}, {id: 'spr', kind: 'spring', set: 'cave', place: 'under:bldg'}],
     beats: [{i: 1, focus: 'bldg', shot: 'wide', action: 'none'}, {i: 2, focus: 'spr', shot: 'close', action: 'squash'}]});
@@ -115,7 +115,9 @@ test('blender: repairPlan moves a prop placed on/in a prop of another set to tha
   assert.ok(lintPlan(raw, see).some(e => /in:rock must name a prop of its own set/.test(e)));
   const fixed = repairPlan(raw);
   assert.deepEqual([fixed.props.map(p => p.set), fixed.sets.map(s => s.id)], [['cut', 'cut', 'cut'], ['cut']]);
-  assert.deepEqual(lintPlan(fixed, see), []); // line 1 wide: the terrain is the mountain
+  assert.deepEqual(lintPlan(fixed, see), []); // "mountain" is no kit prop (the stage is the terrain): not a MUST SHOW thing
+  const heap = Plan.parse({...fixed, props: [...fixed.props, {id: 'peak', kind: 'mountain', set: 'cut'}]});
+  assert.ok(lintPlan(heap, see).some(e => /prop peak: kind mountain is not in the mountain kit/.test(e))); // the smooth prop read as a sand heap
 });
 
 test('blender: one world per video - lint rejects a second environment, props outside the kit, boxes for a named thing; compile keeps one mood', () => {

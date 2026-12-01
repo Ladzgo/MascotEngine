@@ -61,10 +61,12 @@ export const WORLDS = {
     kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring', 'welder', 'tool_cart', 'gas_tank', 'hand_truck', 'ladder']},
   street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
     kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier', 'helicopter', 'lamp_post', 'utility_box', 'trash_bag', 'tyre']},
-  mountain: {stage: 'mountain', about: 'rocky mountain terrain with a forest: cabins, smoke, bunker doors',
-    kit: ['mountain', 'tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall', 'boulder', 'log', 'rocks', 'stump', 'cliff']},
-  bunker: {stage: 'cave', about: 'a rock tunnel / bunker interior: blast doors, springs, pipes, crates',
-    kit: ['door', 'building', 'spring', 'pipe', 'box', 'crate', 'beam', 'barrel', 'person', 'arrow', 'wall', 'gauge', 'cylinder', 'ammo_box', 'generator', 'jerrycan', 'gas_tank']},
+  // no 'mountain' prop in any kit: the stage is the mountain, and the prop (a smooth ico massif) read as a tan sand heap next to a building
+  // (c5/bl-bunker-grid.png); rock on screen = cliff / rocks / boulder (CC0 scans)
+  mountain: {stage: 'mountain', about: 'rocky mountain terrain with a forest (the stage itself is the mountain): cabins, smoke, cliffs, boulders',
+    kit: ['tree', 'cabin', 'smoke', 'door', 'building', 'person', 'arrow', 'spring', 'pipe', 'wall', 'boulder', 'log', 'rocks', 'stump', 'cliff']},
+  bunker: {stage: 'cave', about: 'a rock tunnel / bunker interior: blast doors, springs, pipes, crates, rock (cliff, rocks, boulder)',
+    kit: ['door', 'building', 'spring', 'pipe', 'box', 'crate', 'beam', 'barrel', 'person', 'arrow', 'wall', 'gauge', 'cylinder', 'ammo_box', 'generator', 'jerrycan', 'gas_tank', 'cliff', 'rocks', 'boulder']},
   studio: {stage: 'studio', about: 'a clean product-shot studio: abstract demos of technical parts',
     kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
@@ -407,9 +409,7 @@ export function lintPlan(plan: Plan, lines: {text?: string; see?: string}[] = []
       const ids = [b.focus, b.target, b.hero?.near, ...(b.also ?? []).map(x => x.id)].filter((x): x is string => !!x && kindOf.has(x)); // hero.near: he is framed with the prop he is at
       // what stands on/in the shown props (or carries them) is in frame too (the shaft under its cover); a worker actor is a person on screen
       const linked = plan.props.filter(p => ids.some(i => p.place?.endsWith(`:${i}`) || plan.props.find(q => q.id === i)?.place?.endsWith(`:${p.id}`))).map(p => p.kind as string);
-      // the mountain world's stage is mountain terrain: a shot wider than close has the mountain in frame (bl-bunker: "a tunnel portal at the mountain foot")
-      const terrain = plan.world === 'mountain' && !['close', 'macro'].includes(b.shot) ? ['mountain'] : [];
-      const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...terrain, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
+      const shown = [...ids.map(x => kindOf.get(x)!), ...linked, ...(b.actor === 'person' || b.hero ? ['person'] : [])];
       const see = (lines[b.i - 1]?.see ?? '').toLowerCase(), named = see ? kit.filter(k => !PRIMITIVES.has(k) && noun(k).test(see)) : [];
       if (named.length && !shown.some(k => named.includes(k))) err.push(`line ${b.i}: MUST SHOW names ${named.join('/')} but the line shows ${shown.join(', ') || 'nothing'}: focus that prop`);
       const stage = plan.sets.find(s => s.id === set.get(b.focus))?.stage;

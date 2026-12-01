@@ -306,6 +306,9 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   forest/log cabin/wildfire; weak context word 1: mountain, shelter, rock, car, nail...). A strong winner is passed to the planner as
   FIXED (the prompt lists only that world) and `lintPlan` fails a plan whose world contradicts it. bl-bunker re-plan (groq): world
   bunker on the first answer, every beat in the cave (c6/w1-bunker-grid.png; was grass + mountain in c5/bl-bunker-grid.png).
+- The `mountain` prop (a smooth ico massif) read as a tan sand heap next to a building: it is in no kit any more (the mountain stage is
+  the terrain; the lint's "wide shot counts the terrain as the mountain" hack is gone with it). Rock on screen = cliff / rocks / boulder
+  (CC0 scans), now also in the bunker kit for "a mass of rock". Still c6/w2-rock-grid.png: cabin wide, cliff low, boulder medium.
 
 ## PBR variation per world kit (A4 #19, 2026-11-30)
 - `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the
