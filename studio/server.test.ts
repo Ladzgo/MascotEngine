@@ -284,6 +284,13 @@ test('assetfile: malformed percent-encoding is a 400, not a 500', async () => {
   assert.equal((await fetch(`${BASE}/api/assetfile/%E0%A4%A`)).status, 400);
 });
 
+test('body limit: POST /api/decks takes > 5 MB (base64 PDFs/XLSX), other JSON routes still 413', async () => {
+  const big = JSON.stringify({brief: {}, pad: 'x'.repeat(6e6)});
+  const d = await fetch(`${BASE}/api/decks`, {method: 'POST', headers: J, body: big});
+  assert.equal(d.status, 400); assert.match(((await d.json()) as {error: string}).error, /brief/);
+  assert.equal((await fetch(`${BASE}/api/make`, {method: 'POST', headers: J, body: big})).status, 413);
+});
+
 // Regression: reference measure and thumbnail /frames ran ffmpeg with spawnSync and froze every other request for up to a minute.
 test('slow ffmpeg (reference measure, thumbnail frames) does not block other requests', {timeout: 120000}, async () => {
   const port = 4188, base = `http://localhost:${port}`, bin = `${os.tmpdir()}/studio-slow-ffmpeg-${process.pid}/`, ep = `${ROOT}episodes/zz-slow-${process.pid}/`, file = `${os.tmpdir()}/studio-test-jobs-slow-${process.pid}.json`;

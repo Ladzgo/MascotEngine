@@ -57,14 +57,14 @@ const json = (res: http.ServerResponse, code: number, body: unknown) => {
   res.writeHead(code, {'Content-Type': 'application/json'});
   res.end(JSON.stringify(body));
 };
-const readBody = (req: http.IncomingMessage) => new Promise<string>((ok, bad) => {
+const readBody = (req: http.IncomingMessage, max = 5e6) => new Promise<string>((ok, bad) => {
   let s = '', over = false;
-  req.on('data', c => { if (over) return; s += c; if (s.length > 5e6) { over = true; bad(new HttpError(413, 'Request body too large.')); req.resume(); } });
+  req.on('data', c => { if (over) return; s += c; if (s.length > max) { over = true; bad(new HttpError(413, 'Request body too large.')); req.resume(); } });
   req.on('end', () => { if (!over) ok(s); }); req.on('error', bad);
 });
-const body = async <S extends z.ZodType = z.ZodType<Record<string, unknown>>>(req: http.IncomingMessage, schema?: S): Promise<z.infer<S>> => {
+const body = async <S extends z.ZodType = z.ZodType<Record<string, unknown>>>(req: http.IncomingMessage, schema?: S, max?: number): Promise<z.infer<S>> => {
   let v: unknown;
-  try { v = JSON.parse(await readBody(req)); if (v === null || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object'); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'Request body is not valid JSON.'); }
+  try { v = JSON.parse(await readBody(req, max)); if (v === null || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object'); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'Request body is not valid JSON.'); }
   if (!schema) return v as z.infer<S>;
   try { return parseBody(v, schema); } catch (e) { throw new HttpError(400, (e as Error).message); }
 };
@@ -1191,7 +1191,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const ask = (o: Parameters<typeof llmChat>[0]) => llmChat(o);
       if (!p[1] && m === 'GET') return json(res, 200, fs.existsSync(DECKS) ? fs.readdirSync(DECKS).flatMap(id => { const d = ID_RE.test(id) ? readJson<Deck>(`${DECKS}${id}/deck.json`) : null; return d ? [{id, title: d.title, slides: d.slides.length, theme: d.brief.theme, updatedAt: d.updatedAt}] : []; }).sort((a, b) => b.updatedAt - a.updatedAt) : []);
       if (!p[1] && m === 'POST') {
-        const b = await body(req);
+        const b = await body(req, undefined, 25e6); // uploaded PDFs/XLSX arrive base64 inside the JSON
         const brief = (() => { try { return Brief.parse(b.brief); } catch (e) { throw new HttpError(400, `brief: ${(e as Error).message.slice(0, 200)}`); } })();
         const files = Array.isArray(b.files) ? b.files.filter((f): f is {name: string; text: string} => !!f && typeof f.name === 'string' && typeof f.text === 'string' && !/\.(xlsx|pdf)$/i.test(f.name)).slice(0, 20) : [];
         const src = ingest(files);
