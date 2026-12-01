@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {contentWords} from '../fullbleed/assetPick.js';
 import {sceneQueries} from './sceneQueries.js';
 import {comfy} from './comfy.js';
+import {renderBoxStatus} from '../blender/renderbox.js';
 import {openverse, pexels, pixabay, setApiCacheDir, wikimedia, type Fetcher, type Query, type StockHit} from './providers.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -50,7 +51,7 @@ export const PROVIDERS: {name: string; needsKey?: string; search: (f: Fetcher, a
   {name: 'openverse', search: (f, a) => openverse(f, a)},
   {name: 'wikimedia', search: (f, a) => wikimedia(f, a)},
   {name: 'pexels', needsKey: 'PEXELS_API_KEY', search: pexels},
-  {name: 'comfy', needsKey: 'COMFY_URL', search: comfy}, // last: an AI photo only when no licensed source has one (src/stock/comfy.ts)
+  {name: 'comfy', needsKey: 'COMFY_URL', search: (f, a, env) => comfy(f, a, env, {busy: async () => (await renderBoxStatus(env as NodeJS.ProcessEnv)).busy === true})}, // last: an AI photo only when no licensed source has one (src/stock/comfy.ts)
 ];
 
 /** Muted, cropped to the frame, looped to 20 s: a beat never outlasts its clip and Remotion decodes a small file. Falls back to the raw download. */

@@ -13,4 +13,5 @@ test('comfy: workflow uses SDXL-Lightning settings; a queued prompt becomes a ph
   assert.equal(hit.provider, 'comfy');
   assert.deepEqual(await comfy(f, {query: 'x', kind: 'video', orientation: 'portrait'}, {COMFY_URL: 'http://pc:8188'}), []); // photos only
   assert.deepEqual(await comfy(f, {query: 'x', kind: 'photo', orientation: 'portrait'}, {}), []); // off without COMFY_URL
+  assert.deepEqual(await comfy(f, {query: 'x', kind: 'photo', orientation: 'portrait'}, {COMFY_URL: 'http://pc:8188'}, {busy: async () => true}), []); // PC GPU busy with Blender
 });

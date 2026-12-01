@@ -24,8 +24,9 @@ type Env = Record<string, string | undefined>;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** One generated photo for the query (portrait 768x1344 / landscape 1344x768), or [] when ComfyUI is down or slow. */
-export async function comfy(f: Fetcher, a: Query, env: Env, o: {pollMs?: number; timeoutMs?: number} = {}): Promise<StockHit[]> {
+export async function comfy(f: Fetcher, a: Query, env: Env, o: {pollMs?: number; timeoutMs?: number; busy?: () => Promise<boolean>} = {}): Promise<StockHit[]> {
   if (a.kind !== 'photo' || !env.COMFY_URL) return [];
+  if (await o.busy?.()) return []; // the PC GPU is rendering Blender (8 GB VRAM shared): no picture rather than an out-of-memory crash
   const base = env.COMFY_URL.replace(/\/+$/, ''), [w, h] = a.orientation === 'portrait' ? [768, 1344] : [1344, 768];
   const seed = [...a.query].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7); // same query = same picture (cache-friendly)
   const r = await f(`${base}/prompt`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt: comfyWorkflow(a.query, w, h, seed)})});
