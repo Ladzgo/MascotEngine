@@ -129,7 +129,7 @@ export const StyleProfile = z.object({
   /** target words per minute of speech (Shorts refs: 177-222) */
   wpm: z.number().min(120).max(280).optional(), // ref G comedy reads ~250
   /** word = one word per cue (refs B/D), phrase = 2-5 words (ref C), sentence = 2-line sentence (refs A/E) */
-  captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop']).optional(), // reveal = word-by-word build-up, earlier words grey (ref F); pop = one word mid-frame, emphasis nouns yellow (ref G)
+  captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop', 'pro']).optional(), // pro = top-Shorts style: 1-3 words build word by word, active word in the accent, key words bigger; reveal = word-by-word build-up, earlier words grey (ref F); pop = one word mid-frame, emphasis nouns yellow (ref G)
   /** seconds per hard cut; 0 = one continuous camera, cut only on a scene change (3d) */
   cutSec: z.number().min(0).max(10).optional(),
   /** footage beats: animated stickers + pops (src/director/graphics.ts); low = only on matching words */

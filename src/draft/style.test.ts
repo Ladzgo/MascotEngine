@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {autoStyle, paceFor} from './style.js';
 
 test('autoStyle: episode beats channel beats shape defaults', () => {
-  assert.deepEqual(autoStyle('fix_chain'), {format: '3d', wpm: 185, captions: 'sentence', cutSec: 0, shape: 'fix_chain'});
+  assert.deepEqual(autoStyle('fix_chain'), {format: '3d', wpm: 185, captions: 'pro', cutSec: 0, shape: 'fix_chain'});
   assert.equal(autoStyle('question_bust').format, 'commentary');
   assert.equal(autoStyle(undefined).format, 'footage');
   const s = autoStyle('fix_chain', {captions: 'word'}, {format: 'drawn', captions: 'phrase'});

@@ -14,7 +14,7 @@ import {Camera, Living, ProgressBar, Vignette} from './fx/life';
 import {FullBleedScene, is3d, topBusy} from './fullbleed/FullBleedScene';
 import {planEpisode} from './fullbleed/episodePlan';
 import {fbCuts} from './fullbleed/cuts';
-import {PopCaptions, PunchCaptions, RevealCaptions, SentenceCaptions, Stickers, episodeCaptions} from './fx/punch';
+import {PopCaptions, ProCaptions, PunchCaptions, RevealCaptions, SentenceCaptions, Stickers, episodeCaptions} from './fx/punch';
 import {stickerAt} from './fx/sticker';
 import {DISPLAY, INK, SANS, loadFonts, easeOut, spring, clamp} from './theme';
 
@@ -112,7 +112,7 @@ export const EpisodeVideo: React.FC<EpisodeProps> = ({episode, timings, decision
       {!fullbleed && <Vignette />}
       {!fullbleed && g < endStart && <ProgressBar index={sceneAt(L, g)} count={totalScenes} p={(g - base) / Math.max(1, L.ends[sceneAt(L, g)] - L.froms[sceneAt(L, g)])} accent={accent} />}
       {fullbleed && stickers.length > 0 && <Stickers items={stickers.map(s => ({...s, start: s.start - shift}))} t={(g - base) / fps} w={width} h={height} />}
-      {fullbleed && capMode === 'pop' ? <PopCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} keys={popKeys} /> : fullbleed && capMode === 'reveal' ? <RevealCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed && capMode === 'sentence' ? <SentenceCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed ? <PunchCaptions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} w={width} h={height} punch={!(decisions.scenes[sceneAt(L, g)]?.overlay && episode.scenes[sceneAt(L, g)].stockFile) && !topBusy(episode.scenes[sceneAt(L, g)], fbPlan[sceneAt(L, g)], sceneAt(L, g), episode.format === 'short' ? episode.hookOverlay : undefined)} /> : <Captions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} style={decisions.captionStyle} {...cap} bottom={cap.offset} highlight={decisions.captions?.highlight} />}
+      {fullbleed && capMode === 'pro' ? <ProCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} keys={popKeys} accent={accent} focusY={decisions.scenes[sceneAt(L, g)]?.focus?.y} /> : fullbleed && capMode === 'pop' ? <PopCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} keys={popKeys} /> :fullbleed && capMode === 'reveal' ? <RevealCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed && capMode === 'sentence' ? <SentenceCaptions phrases={phrasesLocal} t={(g - base) / fps} w={width} h={height} /> : fullbleed ? <PunchCaptions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} w={width} h={height} punch={!(decisions.scenes[sceneAt(L, g)]?.overlay && episode.scenes[sceneAt(L, g)].stockFile) && !topBusy(episode.scenes[sceneAt(L, g)], fbPlan[sceneAt(L, g)], sceneAt(L, g), episode.format === 'short' ? episode.hookOverlay : undefined)} /> : <Captions phrases={phrasesLocal} t={(g - base) / fps} accent={accent} style={decisions.captionStyle} {...cap} bottom={cap.offset} highlight={decisions.captions?.highlight} />}
       {episode.disclaimer && episode.format !== 'short' && (
         <Sequence from={endStart} durationInFrames={ENDCARD_FRAMES} layout="none">
           <EndCard episode={episode} accent={accent} />

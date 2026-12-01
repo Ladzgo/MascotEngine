@@ -9,7 +9,7 @@ export const FormatSettings = z.object({
   /** default speaking pace (words per minute) when the episode/channel style leaves it unset */
   wpm: z.number().min(120).max(280),
   /** default caption mode (StyleProfile.captions) */
-  captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop']),
+  captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop', 'pro']),
   /** seconds per hard cut; 0 = one continuous camera (3d). commentary: the visuals gate checks the average cut against it */
   cutSec: z.number().min(0).max(10),
   /** Shorts script gate: spoken words per second before TTS, [min, max] */

@@ -1,7 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {SHORTS_SAFE, captionLayout} from './captions.js';
-import {SHORTS_CUE_WORDS, episodeCaptions} from './punch.js';
+import {SHORTS_CUE_WORDS, episodeCaptions, proCaptionTop, proKey} from './punch.js';
+
+test("'pro' captions: default on a vertical full-bleed Short (wide keeps calm cues), below a low 3D subject, numbers/emphasis/long nouns are keys", () => {
+  const sw = [['Mints', 'added', 'ridges'].map((w, i) => ({w, start: i * 0.3, end: i * 0.3 + 0.25}))];
+  assert.equal(episodeCaptions({look: 'fullbleed', style: {format: '3d'}, scenes: [{}]} as never, sw, true).mode, 'pro');
+  assert.equal(episodeCaptions({look: 'fullbleed', style: {format: '3d'}, scenes: [{}]} as never, sw, false).mode, 'sentence');
+  assert.equal(episodeCaptions({look: 'fullbleed', style: {captions: 'pop'}, scenes: [{}]} as never, sw, true).mode, 'pop');
+  assert.equal(proCaptionTop(), 0.66); assert.equal(proCaptionTop(0.6), 0.75); assert.ok(proCaptionTop(0.6) < 0.8, 'above the Shorts title/handle');
+  const keys = new Set(['ridges']);
+  assert.ok(proKey('1,825', keys) && proKey('ridges,', keys) && proKey('detectable', keys)); assert.ok(!proKey('the', keys) && !proKey('coin', keys));
+});
 import {CaptionPrefs} from '../schema.js';
 import {Channel} from '../channel/channel.js';
 
@@ -22,7 +32,7 @@ test('shorts: captions never enter the Shorts UI zones, whatever the preset asks
 test('episodeCaptions: every mode keeps a vertical Short at <= 3 words per cue; wide keeps its longer cues', () => {
   const text = 'This tiny rivet holds the whole wing together, and nobody ever looks at it twice.';
   const sw = [text.split(' ').map((w, i) => ({w, start: i * 0.3, end: i * 0.3 + 0.25}))];
-  for (const captions of ['word', 'phrase', 'sentence', 'reveal', 'pop', undefined] as const) {
+  for (const captions of ['word', 'phrase', 'sentence', 'reveal', 'pop', 'pro', undefined] as const) {
     const ep = {look: 'fullbleed', style: {captions, format: captions ? 'footage' : '3d'}, scenes: [{}]} as never;
     const v = episodeCaptions(ep, sw, true).phrases;
     assert.ok(v.every(p => p.words.length <= SHORTS_CUE_WORDS), `${captions}: ${v.map(p => p.words.length)}`);

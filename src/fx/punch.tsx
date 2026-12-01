@@ -10,8 +10,9 @@ export const SHORTS_CUE_WORDS = 3;
 /** The cues an Episode shows (Episode.tsx) and render.ts writes to the .srt, so the assemble gate checks what is on screen.
  *  Mode: style.captions, else sentence on 3d, one word on a footage-led Short, phrases otherwise; a vertical video caps a cue at 3 words. */
 export function episodeCaptions(ep: Pick<Episode, 'look' | 'style' | 'scenes'>, sw: CaptionWord[][], vertical: boolean): {mode: string; phrases: Phrase[]} {
-  const mode: string = ep.style?.captions ?? (ep.style?.format === '3d' ? 'sentence' : undefined) ?? (vertical && isFootageLed(ep.scenes) ? 'word' : 'phrase');
-  const one = mode === 'word' || mode === 'pop', sentence = mode === 'sentence' || mode === 'reveal';
+  // a vertical full-bleed Short defaults to 'pro' (user 12-01: captions like top Shorts); long videos keep the calmer sentence/phrase cues
+  const mode: string = ep.style?.captions ?? (vertical && ep.look === 'fullbleed' ? 'pro' : undefined) ?? (ep.style?.format === '3d' ? 'sentence' : undefined) ?? (vertical && isFootageLed(ep.scenes) ? 'word' : 'phrase');
+  const one = mode === 'word' || mode === 'pop', sentence = mode === 'sentence' || mode === 'reveal'; // 'pro' chunks like punch (1-3 words per sense unit)
   if (vertical) return {mode, phrases: sentence ? buildSentencePhrases(sw, SHORTS_CUE_WORDS) : buildPunchPhrases(sw, one ? 1 : SHORTS_CUE_WORDS)};
   return {mode, phrases: ep.look !== 'fullbleed' ? buildPhrases(sw) : sentence ? buildSentencePhrases(sw) : buildPunchPhrases(sw, one ? 1 : 4)};
 }
@@ -153,6 +154,35 @@ export const PopCaptions: React.FC<{phrases: Phrase[]; t: number; w: number; h: 
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: h * 0.46, textAlign: 'center', transform: `scale(${0.8 + 0.2 * e})`}}>
       <span style={{fontFamily: DISPLAY, fontSize: size, lineHeight: 1, textTransform: 'uppercase', color: key ? '#ffd21f' : '#fff', WebkitTextStroke: `${size * 0.1}px #111`, paintOrder: 'stroke fill', textShadow: '0 6px 0 rgba(0,0,0,0.45)'}}>{word}</span>
+    </div>
+  );
+};
+
+/** Where 'pro' captions sit (top of the line, share of the height): above the Shorts UI (title/handle from ~80 %), moved below a
+ *  3D subject that reaches into the usual band (subject centre y > 0.56). Pure. */
+export const proCaptionTop = (focusY?: number) => (focusY !== undefined && focusY > 0.56 ? 0.75 : 0.66);
+/** Key word in a 'pro' cue: a number, an emphasis noun, or a content word of 7+ letters: shown bigger. */
+export const proKey = (w: string, keys: Set<string>) => { const b = w.toLowerCase().replace(/[^a-z0-9$%']/g, ''); return /\d/.test(b) || keys.has(b) || (b.length >= 7 && !isFunctionWord(b)); };
+
+/** 'pro' captions (top Shorts style): the cue's 1-3 words build up as they are spoken (each pops in on its start), the word being said
+ *  is in the accent colour and a little larger, key words (numbers, emphasis, long nouns) are bigger throughout; heavy white type with a
+ *  black outline, one line, inside the 9:16 safe zone (8-84 % of the width, clear of the right-hand buttons). */
+export const ProCaptions: React.FC<{phrases: Phrase[]; t: number; w: number; h: number; accent: string; keys: Set<string>; focusY?: number}> = ({phrases, t, w, h, accent, keys, focusY}) => {
+  const p = phrases.find(x => t >= x.start - 0.05 && t <= x.end + 0.25);
+  if (!p) return null;
+  const ws = p.words.map(x => ({...x, w: x.w.replace(/[.,;:!?]+$/, ''), key: proKey(x.w, keys)}));
+  // width in em: display caps run ~0.8 em per glyph, the active word scales 1.08 and the stroke paints outside: gaps of 0.55 em ("THEEDGES" touched at 0.3)
+  const emOf = (k: number) => ws.reduce((a, x) => a + x.w.length * (x.key ? k : 1) * 0.8 + 0.24, 0) + (ws.length - 1) * 0.55;
+  // a long cue ("CLIPPING DETECTABLE") drops the key-word bump instead of shrinking everything to a whisper
+  const kb = (w * 0.76) / Math.max(3, emOf(1.25)) >= w * 0.075 ? 1.25 : 1, size = Math.min(w * 0.11, (w * 0.76) / Math.max(3, emOf(kb))), stroke = `${size * 0.12}px #000`;
+  return (
+    <div style={{position: 'absolute', left: w * 0.08, width: w * 0.76, top: h * proCaptionTop(focusY), display: 'flex', justifyContent: 'center', alignItems: 'baseline', columnGap: size * 0.55, whiteSpace: 'nowrap'}}>
+      {ws.map((x, i) => {
+        const shown = t >= x.start - 0.05, active = t >= x.start - 0.02 && t < x.end + 0.08, e = spring(clamp((t - x.start + 0.05) / 0.12));
+        return <span key={i} style={{fontFamily: DISPLAY, fontSize: size * (x.key ? kb : 1), lineHeight: 1.05, textTransform: 'uppercase', color: active ? accent : x.key ? '#ffe033' : '#fff',
+          WebkitTextStroke: stroke, paintOrder: 'stroke fill', textShadow: '0 6px 0 rgba(0,0,0,0.5)', display: 'inline-block', opacity: shown ? 1 : 0, padding: `0 ${size * 0.12}px`, // the stroke paints outside the glyph box: own padding, flex gap alone let long key words touch
+          transform: `scale(${shown ? (0.7 + 0.3 * e) * (active ? 1.08 : 1) : 0.7}) translateY(${shown ? (1 - e) * size * 0.25 : 0}px)`}}>{x.w}</span>;
+      })}
     </div>
   );
 };

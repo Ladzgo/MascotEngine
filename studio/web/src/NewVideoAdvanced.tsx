@@ -28,7 +28,7 @@ export function AdvancedFields({v, set, angle, setAngle}: {v: Adv; set: (v: Adv)
         {sel('shape', 'Story shape', SHAPES)}
         <label className="field"><span>Exact voice</span><input value={v.voice ?? ''} placeholder="auto (e.g. am_fenrir, qwen:storyteller)" onChange={e => up('voice', e.target.value.trim())} /><small className="hint">A voice id of the chosen engine.</small></label>
         {num('wpm', 'Speaking pace (words/min)', 140, 260, 5, 'Shorts usually 180-220.')}
-        {sel('captions', 'Caption style', [['', 'Auto'], ['word', 'One word'], ['phrase', 'Short phrase'], ['sentence', 'Sentence'], ['reveal', 'Word-by-word reveal'], ['pop', 'Pop word']])}
+        {sel('captions', 'Caption style', [['', 'Auto'], ['pro', 'Pro Shorts: word by word, active word in colour'], ['word', 'One word'], ['phrase', 'Short phrase'], ['sentence', 'Sentence'], ['reveal', 'Word-by-word reveal'], ['pop', 'Pop word']])}
         {num('cutSec', 'Cut length (s)', 0, 10, 0.1, '0 = one continuous camera (3D).')}
         {sel('transitions', 'Transitions', [['', 'Mixed (default)'], ['cuts', 'Hard cuts'], ['mixed', 'Mixed: a move every 2nd cut'], ['dynamic', 'Dynamic: a move on every cut']])}
         {sel('graphics', 'Graphics density', [['', 'Normal (default)'], ['low', 'Low: only on key words'], ['normal', 'Normal: something moves every ~3 s'], ['high', 'High: every ~2 s']])}

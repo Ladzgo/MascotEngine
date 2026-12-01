@@ -8,7 +8,7 @@ export const Advanced = z.object({
   final: z.boolean().optional(),
   voice: z.string().regex(/^[\w:.-]{2,60}$/).optional(),
   wpm: z.number().min(140).max(260).optional(),
-  captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop']).optional(),
+  captions: z.enum(['word', 'phrase', 'sentence', 'reveal', 'pop', 'pro']).optional(),
   cutSec: z.number().min(0).max(10).optional(),
   shape: z.enum(SHAPES).optional(),
   musicMood: z.enum(['calm', 'curious', 'tense', 'upbeat', 'warm', 'serious']).optional(),
