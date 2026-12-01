@@ -309,6 +309,10 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - The `mountain` prop (a smooth ico massif) read as a tan sand heap next to a building: it is in no kit any more (the mountain stage is
   the terrain; the lint's "wide shot counts the terrain as the mountain" hack is gone with it). Rock on screen = cliff / rocks / boulder
   (CC0 scans), now also in the bunker kit for "a mass of rock". Still c6/w2-rock-grid.png: cabin wide, cliff low, boulder medium.
+- The c5 "dark section beat" was beat 4, a macro on an arrow whose camera sat inside the 400 m mountain prop (re-render of that plan:
+  c6/w3-oldsection-grid.png); it is gone with the prop. Still, every section beat now gets its own key light (compilePlan: a point light
+  up-left of the camera, energy 80 x distance^2, hidden, shown on the beat's first frame, hidden on its last): c6/w3-cut80-grid.png vs
+  c6/w3-cut-nokey-grid.png (the cutaway beat lifts, the beats around it are unchanged).
 
 ## PBR variation per world kit (A4 #19, 2026-11-30)
 - `WORLD_MATS` (plan.ts): each world's palette for its generic kit props, picked by prop id like `MAT_VARIANTS` (which stays the

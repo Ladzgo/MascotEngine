@@ -107,6 +107,16 @@ test('blender: the world comes from the script words first (bunker in a mountain
   assert.ok(p.includes('FIXED by the script: put "world": "bunker"') && !p.includes('- mountain (stage'));
 });
 
+test('blender: every section beat gets its own key light, on for that beat only', () => {
+  const plan = Plan.parse({world: 'bunker', sets: [{id: 'h', stage: 'cave'}], props: [{id: 'b', kind: 'building', set: 'h'}, {id: 's', kind: 'spring', set: 'h', place: 'under:b'}],
+    beats: [{i: 1, focus: 'b', shot: 'wide', action: 'still'}, {i: 2, focus: 'b', shot: 'section', action: 'still'}, {i: 3, focus: 's', shot: 'close', action: 'squash'}]});
+  const s = compilePlan(plan, [0, 1, 2].map(k => ({start: k * 3, end: k * 3 + 3, text: `line ${k + 1}`})), MATERIALS);
+  const keys = s.objects.filter(o => o.part === 'light' && o.id.startsWith('key_section'));
+  assert.deepEqual(keys.map(o => [o.id, o.hidden]), [['key_section2', true]]);
+  assert.ok(keys[0].energy! > 0 && keys[0].loc![2] > 0);
+  assert.deepEqual(s.beats.map(b => (b.actions ?? []).filter(a => a.id === 'key_section2').map(a => a.do)), [[], ['show', 'hide'], []]);
+});
+
 test('blender: repairPlan moves a prop placed on/in a prop of another set to that set (top re-plan error); no sand-heap mountain prop', () => {
   const raw = Plan.parse({world: 'mountain', sets: [{id: 'cut', stage: 'mountain'}, {id: 'cave', stage: 'mountain'}],
     props: [{id: 'rock', kind: 'rocks', set: 'cut'}, {id: 'bldg', kind: 'building', set: 'cave', place: 'in:rock'}, {id: 'spr', kind: 'spring', set: 'cave', place: 'under:bldg'}],

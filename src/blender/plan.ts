@@ -887,6 +887,15 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     for (let t = 0; t < 4 && !inside() && sh.dist * 1.3 <= caps[k]; t++) sh.dist = r(sh.dist * 1.3);
     if (!inside()) throw new Error(`line ${k + 1}: the hero is outside the camera frame (${sh.preset ?? 'shot'} on ${plan.beats[k]?.focus}); put hero.near next to the focus or use focus "hero"`);
   }
+  // every cutaway gets its own key light (a section beat in the mountain set went near black: the cut face looks into the unlit inside),
+  // a point light up and left of the camera, on for that beat only; energy ~ distance^2 so it lights the same at any scale
+  out.forEach((b, k) => {
+    if (plan.beats.find(q => q.i === k + 1)?.shot !== 'section' && b.shot.preset !== 'section') return;
+    const sh = b.shot, D = sh.dist * 0.8, yaw = ((sh.yaw ?? 0) - 35) * Math.PI / 180, el = 35 * Math.PI / 180, kid = `key_section${k + 1}`;
+    objects.push({id: kid, part: 'light', kind: 'point', energy: r(80 * D * D), color: [1, 0.95, 0.88], hidden: true,
+      loc: [r(sh.target[0] + D * Math.sin(yaw) * Math.cos(el)), r(sh.target[1] - D * Math.cos(yaw) * Math.cos(el)), r(sh.target[2] + D * Math.sin(el))]});
+    (b.actions ??= []).push({id: kid, do: 'show', at: [0, 0.01]}, {id: kid, do: 'hide', at: [0.99, 1]});
+  });
   const sky = sets.some(s => s.stage === 'sky'), outdoor = sets.some(s => ['runway', 'street', 'mountain', 'sky'].includes(s.stage));
   // one light mood for the whole video (user, 2026-11-30: the per-beat light switch read as unrelated places); beats differ by camera only
   const sceneWorld = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
