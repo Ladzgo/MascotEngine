@@ -4,7 +4,7 @@ import {t} from './i18n';
 
 // Engine v2 (docs/ENGINE.md): each stage's gate + the storyboard approval grid. Read-only state; the run itself is the 'make' job.
 type Gate = {ok: boolean; at: string; forced?: boolean; problems: string[]; warnings?: string[]};
-type StageState = {name: string; run: boolean; gate: Gate | null; block: string | null};
+type StageState = {name: string; run: boolean; gate: Gate | null; block: string | null; older?: string | null};
 type Score = {total: number; scores: Record<string, number | null>; flag?: {median: number; drop: number} | null};
 type Card = {beat: number; still: string | null; approved: boolean | null; note: string};
 
@@ -43,8 +43,8 @@ export function EnginePanel({id, busy, onMake}: {id: string; busy: boolean; onMa
       )}
       <ol className="eng-stages">
         {st?.map(s => (
-          <li key={s.name} className={`eng-st ${label(s).replace(' ', '-')}`} title={s.block ?? s.gate?.problems.join('\n') ?? ''}>
-            <b>{s.name}</b><span>{label(s)}{s.run && s.gate ? ' · will rerun' : ''}</span>
+          <li key={s.name} className={`eng-st ${label(s).replace(' ', '-')}`} title={[s.block ?? s.gate?.problems.join('\n') ?? '', s.older ?? ''].filter(Boolean).join('\n')}>
+            <b>{s.name}</b><span>{label(s)}{s.run && s.gate ? ' · will rerun' : ''}{s.older ? ' · older engine' : ''}</span>
           </li>
         ))}
       </ol>
