@@ -1074,7 +1074,11 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const engine = String(b.engine ?? readEnv().STUDIO_ENGINE ?? process.env.STUDIO_ENGINE ?? 'auto');
       // a topic the 3D engine cannot show (history, people, nature) goes to commentary with real footage (src/draft/formatFit.ts)
       let format = b.format, routed = '';
-      if (format === '3d' && !process.env.STUDIO_TEST) { const f = await fit3d(topic); if (!f.ok) { format = 'commentary'; routed = `Made as Commentary instead of 3D: ${f.why}`; } }
+      // no filmed footage can exist (prehistory, "first person to ...") -> stock straight away, not minutes of failed CC BY discovery
+      if ((format === '3d' || format === 'commentary') && !process.env.STUDIO_TEST) {
+        const f = await fit3d(topic), was = format === '3d' ? '3D' : 'Commentary';
+        if (format === '3d' && f.ok) { /* keep 3D */ } else if (!f.footage) { format = 'short'; routed = `Made as a stock-footage Short instead of ${was}: ${f.why}`; } else if (format === '3d') { format = 'commentary'; routed = `Made as Commentary instead of 3D: ${f.why}`; }
+      }
       // 3d stops after the script: the line editor (see / source per line) comes before minutes of Blender, then "Make 3D video" queues make3d
       const j = startDraft({topic, angle, channel, commentary: format === 'commentary', script3d: format === '3d', short: b.format !== 'wide', model: typeof b.model === 'string' ? b.model.replace(/[^\w.:-]/g, '') : '', make: format === '3d' ? undefined : {stages: b.stopAtPreview === false ? ['voice', 'direct', 'final'] : ['voice', 'direct', 'preview'], engine}});
       if (routed) j.warning = j.warning ? `${routed} ${j.warning}` : routed;
