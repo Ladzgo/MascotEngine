@@ -562,6 +562,10 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
       if (!['macro', 'close'].includes(b.shot)) b.shot = prev === 'macro' ? 'close' : 'macro'; else if (b.shot === prev) b.shot = b.shot === 'macro' ? 'close' : 'macro';
     }
   }
+  // the bench engine is see-through (glass bore): a section only cut the bench away into a blue void under it (c9/pe-grid.png)
+  beats.forEach((b, k) => {
+    if (b.shot === 'section' && kind.get(b.focus) === 'engine') b.shot = (['close', 'medium', 'dutch', 'low'] as const).find(s => beats[k - 1]?.shot !== s && beats[k + 1]?.shot !== s)!;
+  });
   // exposure guard: an overhead on a metal prop in a dark interior mirrors the black ceiling (s3-coins 4: the gold stack as black blobs): medium
   if (plan.world === 'medieval_kitchen' || plan.world === 'bunker') beats.forEach((b, k) => {
     if (b.shot === 'overhead' && ['gold', 'brass', 'chrome', 'steel', 'copper'].includes(PROPS[(kind.get(b.focus) ?? 'box') as PropKind].mat))

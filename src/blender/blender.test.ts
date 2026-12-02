@@ -380,6 +380,13 @@ test('blender: the bench engine runs a 4-stroke cycle on its lines - the crank d
   const s = compilePlan(plan, lines, MATERIALS), c = s.beats[0].actions!.find(a => a.do === 'crank')!;
   assert.equal(c.id, 'engine_crank');
   for (const id of [c.link!.piston, c.link!.rod, c.link!.pin!, c.link!.intake!, c.link!.exhaust!, c.link!.fire!]) assert.ok(s.objects.some(o => o.id === id), id);
+  // a stroke line shows that half turn; a section on the see-through engine becomes a plain shot
+  const l2 = ['The spark plug fires.', 'Then the exhaust goes out.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  const p2 = repairPlan(Plan.parse({world: 'workshop', sets: [{id: 'b', stage: 'workshop'}], props: [{id: 'engine', kind: 'engine', set: 'b'}],
+    beats: [{i: 1, focus: 'engine', shot: 'section', action: 'glow'}, {i: 2, focus: 'engine', shot: 'close', action: 'spin'}]}), l2);
+  assert.notEqual(p2.beats[0].shot, 'section');
+  const s2 = compilePlan(p2, l2, MATERIALS);
+  assert.deepEqual(s2.beats.map(b => b.actions!.find(a => a.do === 'crank')!.phase), [1, 1.5]);
   const g = engineGeo(PROPS.engine.w, 0); // the piston stays inside the glass bore from bottom to top dead centre
   assert.ok(g.cz - g.rc + g.l + g.off > g.zc0 && g.tdcTop < g.zc1 && g.l > g.rc * 2);
 });
