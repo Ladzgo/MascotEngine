@@ -2,14 +2,17 @@
 
 Read docs/HANDOFF-PROMPT.md (rules), docs/ENGINE.md, docs/ROADMAP-V2.md (Status section) and docs/BLENDER.md, then continue. Answer in Hungarian, briefly; save tokens. Do not generate videos unless the user asks (the user tests video generation by hand on localhost:4177).
 
-## Continue
-- First ask the user what they saw when testing on localhost, and fix that in the engine (only forward: a change counts when a gate/QA shows it).
-- Done 12-01 (82bead1): commentary with no usable CC BY footage ("first person to discover alcohol": only 3 candidates, 2 static) now falls back to a stock draft in studio/server.ts startDraft. The Studio on 4177 needs a restart to load it (ask first, the user may be generating). Follow-up idea: commentary discovery finds too few candidates for history topics; fit3d could route those straight to stock.
-- Agents were stopped before doing anything (nothing committed); restart them (2 lanes: A = src/blender/*.ts camera grammar + recompiles, C = scripts/blender/*.py bunker beats) only when the user is not generating.
-- Known weak spots: bunker beats 3/9/11 weak (section is a striped wall, spring macro nearly empty, door low shot blurry); bl-window wide shots cut the plane tail, beats 8 and 12 identical; comedy bus too small overhead; focus check ignores absolute `move to`.
+## State (2026-12-02)
+- Workers: the user opens extra Claude Code sessions as workers (ListAgents + SendMessage). Current rule: ONE worker besides main. Worker ytautomation-73 owns src/blender/** + scripts/blender/** (action-delta vision check, file-rasp action, bus framing done).
+- Waiting on the user: voice A/B (~/Desktop/hang-AB: A current qwen magnetic, B qwen VoiceDesign storyteller, C chatterbox magnetic) -> make the winner the default.
+- Done today (main): Advanced > Tone (funny/dramatic/calm, DRAFT_TONE) for every writer + the Angle now reaches 3d/commentary (DRAFT_ANGLE, src/draft/tone.ts); voice pace self-heal (src/pipeline/pace.ts, re-voices once when the measured pace misses qa's range); shape drafts no longer ship sentence halves (question_bust had 9 slots for a 12-line minimum); script3d sends back camera-only `see` lines.
+- QA across recent finals: the mute test is the top failure (all 3d episodes 1-3/10): the 3d shots do not show the line's action. Pace failures (255/235 wpm) should be gone with the pace heal.
+- Stock Short drafts are weak when Wikipedia has no facts (e.g. "why cats knock things off tables": 0 facts, story judge 15); shapes skip improveStory on purpose (person rewrites).
+
+## Known weak spots
+- 3d: abstract lines with no physical verb (debasement, money supply) get only camera moves; perfume-type topics now route away from 3d (fit3d checks buildable objects).
 - Open decisions for the user: PBR instead of toon for comedy (ref G), 9-word hook limit, 3-word captions on 3d Shorts.
 - All old finals fail the new assemble gate; re-run them through `npm run make` only when the user agrees.
-- Up to 2 agents with disjoint lanes (e.g. A = engine/studio, C = src/blender + scripts/blender); stop them before any final render.
 
 ## Rules (short)
-Edit files only with Edit/Write (no sed -i / python / heredoc); no Grep/Glob tools (rtk grep/find); never git stash; commit each step with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>", then `git pull --rebase --autostash origin main` + push, no `git add -A`; CI = `npm test` + `npx tsc --noEmit -p .`; never touch data/history.json; free only, LLM_PROVIDER=groq, no ANTHROPIC key; Ollama only under withOllamaLock; never kill the Studio on 4177 (tests use 4188); Studio restart: `nohup npm run app > <scratchpad>/studio.log &`; remind about /compact after big tasks.
+Edit files only with Edit/Write (no sed -i / python / heredoc); no Grep/Glob tools (rtk grep/find); never git stash; commit each step with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>", then `git pull --rebase --autostash origin main` + push, no `git add -A`; CI = `npm test` + `npx tsc --noEmit -p .`; never touch data/history.json; free only, LLM_PROVIDER=groq, no ANTHROPIC key; Ollama only under withOllamaLock; never kill the Studio on 4177 while a job runs (tests use 4188); Studio restart: `nohup npm run app > <scratchpad>/studio.log &`; no renders while a worker runs Blender; remind about /compact after big tasks.
