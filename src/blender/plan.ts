@@ -305,7 +305,7 @@ export const EXAMPLE_COMEDY = {
     {i: 3, focus: 'hero', shot: 'dutch', action: 'none', hero: {pose: 'idle', near: 'bike', how: 'on', gag: 'tumble'}},
     {i: 4, focus: 'hydrant', shot: 'medium', action: 'splash', hero: {pose: 'idle', near: 'hydrant', gag: 'shiver', state: ['wet']}},
     {i: 5, focus: 'hero', shot: 'low', action: 'none', hero: {pose: 'jump', near: 'lid', gag: 'launch'}},
-    {i: 6, focus: 'bus', shot: 'overhead', action: 'drive', hero: {pose: 'run', near: 'stop'}, also: [{id: 'stop', action: 'none'}]},
+    {i: 6, focus: 'bus', shot: 'medium', action: 'drive', hero: {pose: 'run', near: 'stop'}, also: [{id: 'stop', action: 'none'}]},
     {i: 7, focus: 'hero', shot: 'close', action: 'none', hero: {pose: 'idle', near: 'fans', gag: 'dizzy', state: ['spiral_eyes']}, also: [{id: 'fans', action: 'none'}]}],
 };
 
@@ -886,7 +886,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const heroOn = !!hero && !!pb.hero && byId.has(pb.hero.near), heroFocus = heroOn && pb.focus === 'hero';
     const focus = heroFocus ? pb.hero!.near : byId.has(pb.focus) ? pb.focus : props[0].id, fp = byId.get(focus)!;
     const g = grow[focus] ?? 1; // giant springs under a building: frame them at their grown size
-    let w: number = P(focus).w * g, h: number = P(focus).h * g, [fx, fy, fz] = pos[focus], heroSplash = false;
+    let w: number = P(focus).w * g, h: number = P(focus).h * g, [fx, fy, fz] = pos[focus], heroSplash = false, pathOff = [0, 0, 0, 0];
     if (fp.kind === 'arrow' && byId.get(fp.place?.slice(3) ?? '')?.kind === 'shaft') w = PROPS.shaft.w * 1.7; // a measuring arrow: frame the whole hole + the diagonal
     if (fp.kind === 'gauge') fz = r(fz + 1 - h / 2); // the dial hangs at eye height (part loc z + 1): aimed at its foot a close showed bare floor
     const acts: NonNullable<SpecBeat['actions']> = [];
@@ -1000,7 +1000,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     add(focus, pb.action, pb.target);
     { // a focus that drives/flies away is framed on the middle of its path (the ferry left an empty sea at 60 %)
       const d = pos[focus].map((v, j) => v - pos0[focus][j]), len = Math.hypot(...d);
-      if (len > 0) { [fx, fy, fz] = [r(fx + d[0] / 2), r(fy + d[1] / 2), r(fz + d[2] / 2)]; w += len * 0.5; }
+      // the focus box stays on the vehicle (it rides with focus_id's move by; centred on the path it was counted twice: the comedy bus a dot)
+      if (len > 0) { [fx, fy, fz] = [r(fx + d[0] / 2), r(fy + d[1] / 2), r(fz + d[2] / 2)]; w += len * 0.5; pathOff = [d[0] / 2, d[1] / 2, d[2] / 2, len * 0.5]; }
     }
     for (const x of pb.also ?? []) if (byId.has(x.id)) add(x.id, x.action, pb.target);
     // the recurring character (comedy): teleports to this line's spot at its first frame (the camera whips between sets), plays the pose,
@@ -1063,7 +1064,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         const at = hb.gag === 'launch' ? [start] : [start, end], xs = [fx - w / 2, fx + w / 2, ...at.flatMap(p => [p[0] - 0.35, p[0] + 0.35])];
         const ys = [fy - w / 2, fy + w / 2, ...at.flatMap(p => [p[1] - 0.35, p[1] + 0.35])], zs = [fz, fz + h, ...at.flatMap(p => [p[2], p[2] + 1.8])];
         const [x0, x1, y0, y1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), Math.min(...zs), Math.max(...zs)];
-        [fx, fy, fz, w, h] = [r((x0 + x1) / 2), r((y0 + y1) / 2), r(z0), r(Math.max(x1 - x0, y1 - y0)), r(z1 - z0)];
+        [fx, fy, fz, w, h] = [r((x0 + x1) / 2), r((y0 + y1) / 2), r(z0), r(Math.max(x1 - x0, y1 - y0)), r(z1 - z0)]; pathOff = [0, 0, 0, 0]; // the union box is framed whole
       }
       if (fp.kind !== 'phone') heroPts[k] = (hb.gag === 'launch' ? [start] : [start, end]).flatMap(p => [p, [p[0], p[1], r(p[2] + 1.7)] as V3]); // feet + head
     }
@@ -1146,11 +1147,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     }
     // what the line is about, as a world box (focusErrors keeps it in frame and big enough): the worker, the struck target + tool head, or the focus
     // (in: a sheet = only the part above it)
-    const off3: V3 = fp.kind === 'mountain' ? [0, h, -h * 0.05] : fp.kind === 'smoke' ? [0, w * 3, 0] : [0, 0, 0], dy = THIN.has(fp.kind) ? 0.15 : w / 2;
+    const rd = heroFocus ? [0, 0, 0, 0] : pathOff, bw = w - rd[3];
+    const off3 = (fp.kind === 'mountain' ? [0, h, -h * 0.05] : fp.kind === 'smoke' ? [0, bw * 3, 0] : [0, 0, 0]).map((v, j) => v - rd[j]) as V3, dy = THIN.has(fp.kind) ? 0.15 : bw / 2;
     const tp = tool ? pos[pb.target!] : undefined;
     const focusBox: [V3, V3] = worker ? [[r(worker.loc![0] - 0.4), r(worker.loc![1] - 0.4), 0], [r(worker.loc![0] + 0.4), r(worker.loc![1] + 0.4), 1.8]]
       : tp ? [[r(tp[0] - P(focus).h * 0.5), r(tp[1] - P(pb.target!).w), tp[2]], [r(tp[0] + P(pb.target!).w), r(tp[1] + P(pb.target!).w), r(top(pb.target!) + P(focus).h * 0.2)]]
-        : [[r(fx - w / 2 + off3[0]), r(fy - dy + off3[1]), r(inBase && byId.has(inBase) && shot !== 'section' ? Math.min(Math.max(fz, top(inBase)), fz + h * 0.9) : fz + off3[2])], [r(fx + w / 2 + off3[0]), r(fy + dy + off3[1]), r(fz + h + off3[2])]];
+        : [[r(fx - bw / 2 + off3[0]), r(fy - dy + off3[1]), r(inBase && byId.has(inBase) && shot !== 'section' ? Math.min(Math.max(fz, top(inBase)), fz + h * 0.9) : fz + off3[2])], [r(fx + bw / 2 + off3[0]), r(fy + dy + off3[1]), r(fz + h + off3[2])]];
     out.push({start: r(beats[k].start), end: r(beats[k].end), text: beats[k].text, focus: focusBox, ...(worker || tp || (heroFocus && pb.hero!.gag === 'launch') ? {} : {focus_id: heroFocus ? 'hero' : focus}), // a launch leaves the frame on purpose
       // style.cutSec 0 = one gliding camera (ref C); a jump to another set is a hard cut (cg-flight's whips flew through empty sky: blank grey frames)
       // a gag line whips in (camera grammar: the whip sells the hit)
@@ -1307,6 +1309,17 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     const sh = out[0].shot;
     out[0].intro = {...sh, dist: r(Math.min(caps[0], sh.dist * 3.5)), pitch: r(Math.min(80, (sh.pitch ?? 10) + 14)), orbit: 0, drift: 0}; out[0].until = 0.45;
   }
+  // a vehicle that drives / flies off is shot down its path (it moves along +X): seen side-on the path is a wide strip and a 9:16 frame shows
+  // it as a dot on an empty road (comedy bus, c9/bus-grid3.png); from behind the start it drives away into the depth (c9/bus-grid4.png)
+  out.forEach((b, k) => {
+    const pb = plan.beats.find(q => q.i === k + 1), sh = b.shot;
+    if (!b.focus || !['drive', 'fly'].includes(pb?.action ?? '') || pb!.focus === 'hero' || ['overhead', 'section', 'macro'].includes(sh.preset ?? '')) return;
+    const path = [0, 0.5, 1].map(u => focusAt(b, u, locOf)), lo = [0, 1, 2].map(j => Math.min(...path.map(p => p[0][j]))), hi = [0, 1, 2].map(j => Math.max(...path.map(p => p[1][j])));
+    const was = {...sh}, pts = heroPts[k] ?? [], heroIn = () => [0, 1].every(u => pts.every(p => { const q = project(sh, p, u); return !!q && Math.abs(q[0]) <= 0.95 && Math.abs(q[1]) <= 0.95; }));
+    Object.assign(sh, {yaw: -78, target: [r(lo[0] + (hi[0] - lo[0]) * 0.4), r((lo[1] + hi[1]) / 2), r(lo[2] + (hi[2] - lo[2]) * 0.6)], dist: r(Math.max(hi[0] - lo[0], 3))});
+    for (let t = 0; t < 12 && (focusErrors(b, locOf).length || !heroIn()) && sh.dist * 1.2 <= caps[k]; t++) sh.dist = r(sh.dist * 1.2);
+    if (focusErrors(b, locOf).length || !heroIn()) Object.assign(sh, was);
+  });
   // a line that names the hero has him inside the frame at its start and end (compile error = the LLM retries with it)
   for (const [k, pts] of heroPts.entries()) if (pts) {
     const sh = out[k].shot, inside = () => [0, 1].every(u => pts.every(p => { const q = project(sh, p, u); return !!q && Math.abs(q[0]) <= 0.95 && Math.abs(q[1]) <= 0.95; }));

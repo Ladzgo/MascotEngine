@@ -337,6 +337,9 @@ test('blender: comedy prompt - every example is one world on one stage, the come
   const up = s.beats[4].actions!.find(a => a.id === 'hero' && a.do === 'move')!;
   assert.ok(up.at![0] > 0.5 && !s.beats[4].focus_id, JSON.stringify(up));
   assert.deepEqual(focusErrors(s.beats[4]).filter(e => /middle/.test(e)), []);
+  // the bus driving off is shot down its path, close enough that the bus box covers >= 4 % of the frame mid-beat (side-on from 63 m it was a dot)
+  assert.equal(s.beats[5].shot.yaw, -78);
+  assert.ok(screenCover(s.beats[5].shot, s.beats[5].focus!, 0.5).cover > 0.04, JSON.stringify(s.beats[5].shot));
 });
 
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {
