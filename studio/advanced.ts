@@ -3,7 +3,7 @@
 // extra Shorts, thumbnails) and per-run settings kept in episodes/<id>/make.json (Shorts count, thumbnail variants, Mac/PC render).
 import {z} from 'zod';
 
-export const SHAPES = ['fix_chain', 'question_bust', 'story_you_see', 'myth_reality', 'countdown', 'mistake_reveal', 'question_chain', 'backfire_chain'] as const;
+export const SHAPES = ['fix_chain', 'question_bust', 'story_you_see', 'myth_reality', 'countdown', 'mistake_reveal', 'question_chain', 'quiz_reveal', 'backfire_chain'] as const;
 export const Advanced = z.object({
   final: z.boolean().optional(),
   voice: z.string().regex(/^[\w:.-]{2,60}$/).optional(),

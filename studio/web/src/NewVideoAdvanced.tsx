@@ -6,7 +6,7 @@ export type Adv = {final?: boolean; voice?: string; wpm?: number; captions?: str
   shorts?: number; thumbnails?: number; renderOn?: string; graphics?: string; transitions?: string; sfx?: boolean; tone?: string};
 
 const SHAPES: [string, string][] = [['', 'Auto (picked from the topic)'], ['fix_chain', 'Fix chain: problem -> fix'], ['question_bust', 'Question myth-bust'], ['story_you_see', 'Story + "You see"'],
-  ['myth_reality', 'Myth vs reality'], ['countdown', 'Countdown / ranking'], ['mistake_reveal', 'The mistake you make'], ['question_chain', 'Question chain'], ['backfire_chain', 'Comedy: a fix that backfires (3D)']];
+  ['myth_reality', 'Myth vs reality'], ['countdown', 'Countdown / ranking'], ['mistake_reveal', 'The mistake you make'], ['question_chain', 'Question chain'], ['quiz_reveal', 'Quiz: guess it from clues, then the reveal'],['backfire_chain', 'Comedy: a fix that backfires (3D)']];
 
 export function AdvancedFields({v, set, angle, setAngle}: {v: Adv; set: (v: Adv) => void; angle: string; setAngle: (a: string) => void}) {
   const up = (k: keyof Adv, x: unknown) => set({...v, [k]: x === '' || (typeof x === 'number' && Number.isNaN(x)) ? undefined : x});

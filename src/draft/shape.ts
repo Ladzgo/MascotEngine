@@ -26,6 +26,10 @@ export const SLOTS: Record<string, Slots> = {
     json: '{"title": "4-8 words", "question": "Why do <people> <odd thing>?", "doubt": "Wouldn\'t that <obvious problem>?", "answer": "Surprisingly, <the real answer>.", "facts": [{"line": "a concrete fact", "detail": "what you would see because of it"}  (5 or 6 facts that each prove or explain THE ANSWER, never other trivia about the subject; each line and detail a whole sentence)], "closer": "a calm closing picture"}',
     assemble: j => [str(j.question), str(j.doubt), lead(str(j.answer), /^surprisingly\b/i, 'Surprisingly,'), ...arr(j.facts).flatMap((f: any) => [str(f?.line), str(f?.detail)]), str(j.closer)],
   },
+  quiz_reveal: {
+    json: '{"title": "4-8 words", "challenge": "Can you guess <what>?", "clues": ["Clue one: <vague but true detail>.", "3 or 4 clues in all, vague to obvious, each a whole sentence"], "reveal": "It is <the answer>.", "why": ["5 to 7 whole sentences: how each clue fits the answer, as pictures"], "closer": "How many clues did you need?"}',
+    assemble: j => [str(j.challenge), ...arr(j.clues).map(str), 'Got it?', lead(str(j.reveal), /^(it'?s|it is|this is|that'?s)\b/i, 'It is'), ...arr(j.why).map(str), str(j.closer)],
+  },
   story_you_see: {
     json: '{"title": "4-8 words", "odd": ["This man is <odd action>.", "2 or 3 more lines: the odd action step by step"], "reaction": ["1 or 2 lines: others laugh or stare"], "danger": ["2 or 3 lines: the danger arrives, as pictures"], "fact": "You see, <the real fact>.", "why": ["2 or 3 lines: the mechanism, each a picture"], "payoff": ["In the morning, <the payoff image>.", "the contrast next door"]}',
     assemble: j => [...arr(j.odd).map(str), ...arr(j.reaction).map(str), ...arr(j.danger).map(str), lead(str(j.fact), /^you see\b/i, 'You see,'), ...arr(j.why).map(str), ...arr(j.payoff).map(str)],
@@ -39,6 +43,7 @@ export function shapeErrors(lines: string[], allowed: number[]): string[] {
   const H = formatFor().hookMaxWords; // the engine script gate's cap (formats/footage.json)
   if (lines[0] && wc(lines[0]) > H) errs.push(`the first line "${lines[0]}" has ${wc(lines[0])} words; the hook is at most ${H}.`);
   lines.forEach(l => {
+    if (/<[^<>]{2,40}>/.test(l)) errs.push(`"${l}" still has a template slot <...>; write the real words.`);
     if (wc(l) > 16) errs.push(`"${l}" has ${wc(l)} words; 4 to 14 per line.`);
     // zz-tone 12-02: a 9-slot shape asked for 12+ lines came back as halves ("In winter, you might find" | "A toy mouse under the couch.")
     else if (!/[.?!]["')]?$/.test(l.trim()) || /^[a-z]/.test(l.trim())) errs.push(`"${l}" is not a whole sentence; every line is one complete sentence.`);
@@ -61,23 +66,22 @@ Every line is ONE spoken sentence of 4 to 14 words, plain spoken English, number
 Every line serves the one answer to the topic; a line about something else is cut, not padded in.
 Output ONLY this JSON: ${slots.json}`;
   const messages: {role: 'user' | 'assistant'; content: string}[] = [{role: 'user', content: `Topic: ${o.topic}\n${o.angle ? `Material:\n${o.angle}` : 'No sourced facts: say only well-known, certain things and no numbers.'}`}];
-  let best: {lines: string[]; title: string; n: number} | undefined;
+  let best: {ep: Episode; n: number} | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     let out = '', j: any;
     try { out = text(await o.client.messages.create({model: o.model ?? MODEL, max_tokens: 3000, system, messages})); j = extractJson(out); } catch (e) { o.log?.(`shape: call or JSON failed (${(e as Error).message.slice(0, 80)})`); if (out) messages.push({role: 'assistant', content: out.slice(0, 4000)}, {role: 'user', content: 'Output only the JSON object.'}); continue; }
     const lines = slots.assemble(j).map(l => l.replace(/\s+/g, ' ')).filter(Boolean).filter((l, i, a) => a.indexOf(l) === i);
-    const errs = shapeErrors(lines, allowed);
+    // a fallback version may keep lines with no end mark: TTS phrasing and captions need one
+    const scenes = lines.map((l, i) => ({type: i ? 'talk' : 'title', emotion: 'explaining', narration: /[.?!]["')]?$/.test(l) ? l : `${l.replace(/[,;:\s]+$/, '')}.`, ...(i ? {emphasis: []} : {})}));
+    const raw = {format: 'short', look: 'fullbleed', device: d.id, id: o.id, title: str(j.title) || o.topic, series: 'money-myths', seed: 0, disclaimer: true, sources: o.sources ?? [], scenes};
+    // zz-quiz 12-02: one style rule ("more than 2 similes") threw the whole draft away for the weak outline path: it is a retry note now
+    const v = validate(JSON.stringify(raw), o.id, o.channel), errs = [...shapeErrors(lines, allowed), ...(v.ep ? [] : v.errors)];
     // a line with an unsourced number or a name is never shipped; count/length issues are a usable fallback
-    if (!errs.some(e => /sourced facts|names a person/.test(e)) && lines.length >= 8 && (!best || errs.length < best.n)) best = {lines, title: str(j.title), n: errs.length};
+    if (v.ep && !errs.some(e => /sourced facts|names a person/.test(e)) && lines.length >= 8 && (!best || errs.length < best.n)) best = {ep: v.ep, n: errs.length};
     if (!errs.length) break;
     o.log?.(`shape: retry (${errs[0]})`);
     messages.push({role: 'assistant', content: out.slice(0, 4000)}, {role: 'user', content: `Fix and output the full JSON again:\n- ${errs.join('\n- ')}`});
   }
-  if (!best) throw new Error('shape draft failed: no version without unsourced numbers or names');
-  // a fallback version may keep lines with no end mark: TTS phrasing and captions need one
-  const scenes = best.lines.map((l, i) => ({type: i ? 'talk' : 'title', emotion: 'explaining', narration: /[.?!]["')]?$/.test(l) ? l : `${l.replace(/[,;:\s]+$/, '')}.`, ...(i ? {emphasis: []} : {})}));
-  const raw = {format: 'short', look: 'fullbleed', device: d.id, id: o.id, title: best.title || o.topic, series: 'money-myths', seed: 0, disclaimer: true, sources: o.sources ?? [], scenes};
-  const {ep, errors} = validate(JSON.stringify(raw), o.id, o.channel);
-  if (!ep) throw new Error(`shape draft failed validation:\n- ${errors.join('\n- ')}`);
-  return {ep, allowed};
+  if (!best) throw new Error('shape draft failed: no valid version without unsourced numbers or names');
+  return {ep: best.ep, allowed};
 }

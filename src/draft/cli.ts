@@ -122,13 +122,16 @@ try {
   // truth judge (replaces the old 20b stray-line drop): every line must be backed by facts.json, the user's own angle or common knowledge;
   // unsupported lines are rewritten from the facts or dropped, whatever the length (wr-lightning3: "costs thousands in damage", "500 other buildings", a real-sounding Anna)
   if (storyOn) for (let round = 0; round < 2; round++) {
-    const r = await truthJudge(client, ep, [...facts.map(f => f.text), ...(userAngle ? [userAngle] : [])], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)], {topic, model, log});
+    // the user's own topic is material like the angle (zz-quiz: "the blue whale tongue weighs as much as an elephant" was dropped as unsupported)
+    const r = await truthJudge(client, ep, [...facts.map(f => f.text), `The user's topic: ${topic}`, ...(userAngle ? [userAngle] : [])], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)], {topic, model, log});
     ep = r.ep;
     if (!r.kept.length) break; // an unsupported hook/closer gets one more rewrite round
     if (round) for (const k of r.kept) console.log(`DRAFT_WARN unsupported line kept (hook/closer): ${k}`);
   }
   const gated = truthGates(ep, [...facts.flatMap(f => f.numbers), ...allowedNums()], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)]); // deterministic: wrong/unsaid arithmetic, dangling She/He, unsourced "N times as fast" (sc-moon2)
   if (gated.dropped.length) { log(`truth gates: ${gated.dropped.length} beats dropped (${gated.dropped.join('; ').slice(0, 300)})`); ep = gated.ep; }
+  // zz-quiz 12-02: the outline copied a template slot verbatim ("It is the <answer>."): a placeholder line is never spoken
+  { const kept = ep.scenes.filter((s, i) => i === 0 || !/<[^<>]{2,40}>/.test(s.narration)); if (kept.length < ep.scenes.length) { log(`placeholders: ${ep.scenes.length - kept.length} template lines dropped`); ep = {...ep, scenes: kept}; } }
   if (values.short) ep = splitBeats(ep, {max: 11, clauses: true, est: estSec, maxSec: 4.4}); // last word: a beat over 4.4 s spoken splits at a sentence end even under 11 words (sc-honey compare beat read 5.0 s, QA max 5 s)
   if (!values['no-storyboard']) ep = await storyboard(client, ep, {model, log: m => console.log(`DRAFT_NOTE ${m}`)});
   if (storyOn) log(`story judge ${story.score}/100${story.score < 75 && story.fix ? ` (fix: ${story.fix})` : ''}`);

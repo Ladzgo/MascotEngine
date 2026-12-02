@@ -23,6 +23,8 @@ test('pickDevice routes topics to the measured shapes; money topics and --device
   assert.equal(pick('Why fire crews wrap cabins in foil'), 'story_you_see');
   assert.ok(!SHAPES.some(s => s.id === pick('Why is rent so expensive')));
   assert.equal(pickDevice('Why fire crews wrap cabins in foil', [], 'question_bust').id, 'question_bust');
+  assert.equal(pick('Guess the animal with the heaviest tongue'), 'quiz_reveal');
+  assert.equal(pickDevice('Blue whales', [], 'quiz_reveal').id, 'quiz_reveal');
 });
 test('extraNumbers reads numbers from fields and text', () => {
   assert.deepEqual(extraNumbers({name: 'Anna', age: 28, numbers: [4200], situation: 'owes $1,500 on a card'}).sort((a, b) => a - b), [28, 1500, 4200]);

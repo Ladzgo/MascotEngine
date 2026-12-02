@@ -14,6 +14,8 @@ test('shapeErrors: line count, long lines, unsourced numbers and full names', ()
 test('every shape can reach the 12-line minimum with its slots filled', () => {
   const q = SLOTS.question_bust.assemble({question: 'Why do cats push cups?', doubt: 'Is it clumsiness?', answer: 'It is hunting practice.', facts: Array.from({length: 5}, (_, i) => ({line: `Fact ${i}.`, detail: `Detail ${i}.`})), closer: 'The cup falls.'});
   assert.ok(q.length >= 12, `${q.length}`);
+  const z = SLOTS.quiz_reveal.assemble({challenge: 'Can you guess what weighs more than a car?', clues: ['Clue one: it lives in the sea.', 'Clue two: it eats shrimp.', 'Clue three: its heart is sofa-sized.'], reveal: "a blue whale's tongue.", why: Array.from({length: 5}, (_, i) => `Reason ${i}.`), closer: 'How many clues did you need?'});
+  assert.ok(z.length >= 12 && z[4] === 'Got it?' && z[5] === "It is a blue whale's tongue.", JSON.stringify(z));
 });
 test('every shape has slots; the fix chain assembles But/So in order', () => {
   for (const s of SHAPES) assert.ok(SLOTS[s.id], s.id);

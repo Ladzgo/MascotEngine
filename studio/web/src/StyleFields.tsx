@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import type {StyleProfile} from './api';
 
 const FORMATS = [['', 'Auto (from the topic)'], ['3d', '3D world'], ['commentary', 'Commentary on a video'], ['footage', 'Stock footage'], ['drawn', 'Drawn']] as const;
-const SHAPES = [['', 'Auto (from the topic)'], ['fix_chain', 'Fix chain'], ['question_bust', 'Question myth-bust'], ['story_you_see', 'Story + "You see"']] as const;
+const SHAPES = [['', 'Auto (from the topic)'], ['fix_chain', 'Fix chain'], ['question_bust', 'Question myth-bust'], ['story_you_see', 'Story + "You see"'], ['quiz_reveal', 'Quiz + reveal']] as const;
 const CAPTIONS = [['', 'Auto'], ['word', 'One word'], ['phrase', 'Short phrase'], ['sentence', 'Sentence']] as const;
 
 type Designed = {id: string; name: string; design: string};
