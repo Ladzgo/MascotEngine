@@ -20,8 +20,16 @@ export function splitBeats(ep: Episode, o: {max?: number; clauses?: boolean; /**
     let sents = real;
     // shorts-pro: a sentence longer than the cap is cut after a comma/semicolon near its middle
     if (o.clauses) sents = sents.flatMap(x => {
-      if (wc(x) <= MAX) return [x];
-      const parts = x.split(/(?<=[,;:])\s+/);
+      const slow = !!o.est && o.est({narration: x}) > (o.maxSec ?? 4.4);
+      if (wc(x) <= MAX && !slow) return [x];
+      let parts = x.split(/(?<=[,;:])\s+/);
+      // ep021 (real e2e 12-02): "A 3% fee leaves $97 from a $100 investment after one year." read 5.4 s (qa max 5) with no comma to cut at:
+      // a sentence that is too long to say cuts before a linking word near its middle instead
+      if (parts.length < 2 && slow) {
+        const ws = x.split(/\s+/), cands = ws.map((w, k) => (k >= 4 && ws.length - k >= 4 && /^(from|after|before|with|because|when|while|so|but|and|which|until|than|for|into)$/i.test(w) ? k : -1)).filter(k => k > 0);
+        const k = cands.sort((p, q) => Math.abs(p - ws.length / 2) - Math.abs(q - ws.length / 2))[0];
+        if (k) parts = [ws.slice(0, k).join(' '), ws.slice(k).join(' ')];
+      }
       if (parts.length < 2) return [x];
       let best = 1, bestD = Infinity, acc = 0;
       for (let k = 1; k < parts.length; k++) { acc += wc(parts[k - 1]); const d = Math.abs(acc - wc(x) / 2); if (d < bestD) { bestD = d; best = k; } }
