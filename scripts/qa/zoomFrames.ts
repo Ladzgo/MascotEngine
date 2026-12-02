@@ -13,7 +13,7 @@ import {loadCharacterAssets, withArt, withStock} from '../../src/pipeline/render
 import {chromiumTuning} from '../../src/pipeline/renderOpts.js';
 import {subShots} from '../../src/fullbleed/FullBleedScene.js';
 import {ZOOM_LIMITS} from './zoom.js';
-import {wideStockDrop} from '../../src/fullbleed/episodePlan.js';
+import {planEpisode, wideStockDrop} from '../../src/fullbleed/episodePlan.js';
 import {frameLayout} from '../../src/Episode.js';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -36,7 +36,7 @@ export function spreads(rgb: Uint8Array, w: number, h: number): Partial<Record<L
 }
 const lg = (a?: number, b?: number) => (a && b ? Math.abs(Math.log(b / a)) : 0);
 
-export type FrameZoomRow = {beat: number; kind: 'drawn' | 'photo' | 'video'; move: number; cut: number; layers: number; over: string[]};
+export type FrameZoomRow = {beat: number; kind: 'drawn' | 'photo' | 'video' | 'reuse'; move: number; cut: number; layers: number; over: string[]};
 export async function frameZoomRows(id: string, log: (m: string) => void = () => {}): Promise<FrameZoomRow[]> {
   const ep0 = loadEpisode(id), dir = episodeDir(ep0.id), tmp = `${dir}build/zoomframes/`;
   fs.mkdirSync(tmp, {recursive: true});
@@ -58,7 +58,11 @@ export async function frameZoomRows(id: string, log: (m: string) => void = () =>
       return sp;
     };
     const rows: FrameZoomRow[] = [];
+    // a footage beat without its own clip re-crops (and mirrors, scale(-1.35)) the nearest strong shot: the mirrored markers read as a 232 % move (ep022 beat 8, 12-02)
+    const plan = planEpisode(episode.scenes, decisions.scenes.map(() => []), decisions.scenes.map(d => d.durSec), {wide: comp.width > comp.height});
     for (const [i, d] of decisions.scenes.entries()) {
+      // shortcut: a re-crop beat is not measured (its frame is a fixed crop of footage, no camera layer); measure it once markers survive the mirror
+      if (!episode.scenes[i].stockFile && plan[i]?.reuse) { rows.push({beat: i + 1, kind: 'reuse', move: 0, cut: 0, layers: 0, over: []}); continue; }
       // a 16:9 clip scored <= 5 is not shown (drawn hero instead): measured as drawn (lf-inflation-fb beats 29, 53 failed as 'video moves')
       const file = wideStockDrop(episode.scenes[i], comp.width > comp.height) ? undefined : episode.scenes[i].stockFile, kind = !file ? 'drawn' : /\.mp4$/i.test(file) ? 'video' : 'photo';
       // the beat's own frames: after its transition-in (froms..starts) and before the next beat's transition starts (ends = next froms); scene time 0 = froms
