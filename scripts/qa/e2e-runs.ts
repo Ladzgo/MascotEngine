@@ -9,7 +9,7 @@ import {spawn, type ChildProcess} from 'node:child_process';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 type Format = '3d' | 'commentary' | 'short' | 'wide';
-export type Row = {topic: string; format: Format; id: string | null; stage: string; ok: boolean; error: string | null; kind: string | null; warnings: string[]; seconds: number};
+export type Row = {topic: string; format: Format; id: string | null; stage: string; ok: boolean; error: string | null; kind: string | null; warnings: string[]; seconds: number; /** failing qa checks of the final ([] = qa passed, null = no qa.json) */ qa?: string[] | null};
 
 export const RUNS: {topic: string; format: Format}[] = [
   {topic: 'Why airplane windows are round', format: '3d'},
@@ -76,6 +76,8 @@ export async function runOne(base: string, r: {topic: string; format: Format}, o
     const j = await waitJob(jobId);
     if (j.status !== 'done') throw new Error(j.error ?? `run ${j.status}`);
     row.ok = true; row.stage = 'done';
+    // finished is not good: every final runs qa (soft stage), its failing checks go into the report
+    try { const q = JSON.parse(fs.readFileSync(`${ROOT}episodes/${id}/build/qa.json`, 'utf8')) as {checks: {name: string; ok: boolean}[]}; row.qa = q.checks.filter(c => !c.ok).map(c => c.name); } catch { row.qa = null; }
   } catch (e) { row.error = (e as Error).message; row.kind = kindOf(row.error); }
   row.seconds = Math.round((Date.now() - t0) / 1000);
   return row;
@@ -106,7 +108,7 @@ export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   try {
     for (const r of list) { // one at a time: the Studio queue runs one Mac job anyway, and the report stays readable
       const row = await runOne(base, r, {poll: dry ? 200 : 3000, limitMs: dry ? 60_000 : undefined});
-      rows.push(row); console.log(`${row.ok ? 'OK  ' : 'FAIL'} ${row.format.padEnd(10)} ${row.topic} - ${row.ok ? `${row.seconds} s` : `${row.stage}: ${row.error} [${row.kind}]`}`);
+      rows.push(row); console.log(`${row.ok ? 'OK  ' : 'FAIL'} ${row.format.padEnd(10)} ${row.topic} - ${row.ok ? `${row.seconds} s, qa ${row.qa === null || row.qa === undefined ? 'missing' : row.qa.length ? `fails: ${row.qa.join(', ')}` : 'passed'}` :`${row.stage}: ${row.error} [${row.kind}]`}`);
     }
   } finally {
     child?.kill();
