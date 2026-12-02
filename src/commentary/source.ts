@@ -13,7 +13,7 @@ export const MEDIA = path.join(ROOT, 'assets/stock-cache/commentary');
 export const CC_LICENSE = 'CC BY 3.0 (YouTube Creative Commons)';
 
 /** cropX: hand-set subject centre (0-1) for the whole video in source.json, e.g. to keep a picture-in-picture inset out of the 9:16 window. */
-export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number; cropX?: number; definition?: string; /** channel upload count (channels.list), a reupload-mill signal */ channelVideos?: number};
+export type Source = {videoId: string; url: string; title: string; channel: string; channelUrl: string; license: string; durSec: number; views: number; score: number; cropX?: number; definition?: string; /** channel upload count (channels.list), a reupload-mill signal */ channelVideos?: number; /** the downloaded file's frame size (download() sets it) */ w?: number; h?: number; /** discovery's title judge, 0-10 */ stop?: number};
 
 /** ISO 8601 duration (PT1H2M3S) -> seconds. */
 export const isoSec = (d: string) => { const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d ?? '') ?? []; return (+(m[1] ?? 0)) * 3600 + (+(m[2] ?? 0)) * 60 + (+(m[3] ?? 0)); };
@@ -107,8 +107,11 @@ export type Peek = {real: boolean; stop: number; logo: string; what: string; mod
  *  one counts as `stop`), and the measured motion (median ffmpeg YDIF, capped at 30, up to +5); the title-based score only breaks ties. */
 export function strike(x: {src: Source; motion: number[]; peek: Peek}): number {
   const med = [...x.motion].sort((a, b) => a - b)[Math.floor(x.motion.length / 2)] ?? 0, p = x.peek;
-  return p.stop + 0.4 * ((p.action ?? p.stop) + (p.surprise ?? p.stop) + (p.scale ?? p.stop)) + Math.min(30, med) / 6 + x.src.score * 0.05;
+  return p.stop + 0.4 * ((p.action ?? p.stop) + (p.surprise ?? p.stop) + (p.scale ?? p.stop)) + Math.min(30, med) / 6 + x.src.score * 0.05 + framing(x.src);
 }
+/** Pure: the source's frame size: vertical footage fills a 9:16 Short whole (+2), a 1080p+ original survives the 9:16 crop sharp (+1),
+ *  under 720p is soft after the crop (-2); unknown size (not downloaded yet) 0. */
+export const framing = (s: Pick<Source, 'w' | 'h'>) => !s.w || !s.h ? 0 : (s.h > s.w ? 2 : 0) + (Math.min(s.w, s.h) >= 1080 ? 1 : Math.min(s.w, s.h) < 720 ? -2 : 0);
 /** Pure: the peeked candidates, rejects dropped (game/animation/slideshow, another channel's watermark, scroll-stop < 3), best first by
  *  `strike` (what the frames show): "Watch Hot Steel Transform" was a lathe, "lava in water" Minecraft.
  *  `approved` (Studio source browser) videoIds are never dropped: a human looked at the clip, the 3-frame peek did not (a claim topic scored every spice market 0). */
@@ -119,6 +122,18 @@ export function rankPeeked<T extends {src: Source; motion: number[]; peek: Peek}
     if (why) log?.(`peek: drop "${x.src.title.slice(0, 50)}": ${why}`);
     return !why;
   }).sort((a, b) => strike(b) - strike(a));
+}
+
+/** A peeked source this strong carries a Short alone (stop 8 with action / surprise / scale 8 and some motion is ~19). */
+export const STRONG_STRIKE = 16;
+/** Pure: how many of the ranked peeked sources to cut together (user 12-02: one strong single-subject source beats a weak mix). One when the
+ *  best is strong and clearly ahead (the next under 85 % of it); else up to `want`, counting only sources within 75 % of the best (a weak
+ *  third clip was the part of cm-wildweather nobody could tie in). */
+export function mixCount<T extends {src: Source; motion: number[]; peek: Peek}>(ranked: T[], want: number): number {
+  if (want <= 1 || ranked.length <= 1) return 1;
+  const s = ranked.map(strike), top = s[0];
+  if (top >= STRONG_STRIKE && (s[1] ?? 0) < top * 0.85) return 1;
+  return Math.max(1, Math.min(want, s.filter(x => x >= top * 0.75).length));
 }
 
 /** Pure, after the shot list: other channels' watermarks / handles in the vision `logo` field, or a pile of unrelated scenes = not original footage. */
@@ -150,12 +165,22 @@ export const QUERY_PROMPT = 'You find raw, visually stunning Creative Commons fo
 /** Many varied queries instead of one literal one (user, 2026-11-30: "I've never seen this" footage): an LLM turns the topic into 6 searches
  *  for spectacle (odd machines, extreme engineering, rare processes, nature oddities), every CC result is pooled, hard rejects dropped, and one
  *  more call scores each title 0-10 for "would a scroller stop for this?". ~6 x 101 quota units (of 10 000 a day), cached 30 days per query. */
-export async function discoverSources(key: string, topic: string, client: Client, o: {model?: string; log?: (m: string) => void; /** --query "a|b": these searches only, no query step (still title-scored) */ queries?: string[]} = {}): Promise<Source[]> {
+/** Pure: does a discovery result hold real footage for a Short? >= 3 candidates the title judge scored >= 6 (clearly the process / thing on
+ *  camera). Counting every survivor said yes to "Why the Pope is not infallible" (33 debate videos at 3-5). The router sends the rest to stock. */
+export const hasFootage = (cands: Source[]) => cands.filter(s => (s.stop ?? 0) >= 6).length >= 3;
+/** Fast verdict for the router (5f): the literal topic + 2 generated searches, no broader round (~3 searches, mostly cached, one title-score
+ *  call). "The first person to discover alcohol" found 1 talking head after 14 searches: decide in seconds, not minutes. */
+export async function footageVerdict(key: string, topic: string, client: Client, o: {log?: (m: string) => void} = {}): Promise<{ok: boolean; found: number; top: Source[]}> {
+  const c = await discoverSources(key, topic, client, {...o, quick: true});
+  return {ok: hasFootage(c), found: c.length, top: c.slice(0, 5)};
+}
+
+export async function discoverSources(key: string, topic: string, client: Client, o: {model?: string; log?: (m: string) => void; /** --query "a|b": these searches only, no query step (still title-scored) */ queries?: string[]; /** footageVerdict: 2 generated searches, no broader round */ quick?: boolean} = {}): Promise<Source[]> {
   const ask = async (system: string, user: string) => extractJson(String((await client.messages.create({model: o.model ?? STAGE_MODELS.check, max_tokens: 3000, system, messages: [{role: 'user', content: user}]})).content.map(c => c.text ?? '').join(''))) as any;
   let queries: string[] = o.queries ?? [];
   if (!o.queries) try {
     const j = await ask(QUERY_PROMPT, `Topic: ${topic}`);
-    queries = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2).slice(0, 8);
+    queries = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2).slice(0, o.quick ? 2 : 8);
   } catch (e) { o.log?.(`discover: query step failed (${(e as Error).message.slice(0, 80)})`); }
   const pool = new Map<string, Source>();
   const search = async (qs: string[]) => { for (const q of qs) for (const s of await searchSources(key, q, {log: o.log}).catch(e => { o.log?.(`discover: search "${q}" failed (${(e as Error).message.slice(0, 160)})`); return [] as Source[]; })) if (!pool.has(s.videoId)) pool.set(s.videoId, s); };
@@ -176,7 +201,7 @@ export async function discoverSources(key: string, topic: string, client: Client
   let cands = await scored();
   // too few that survive the score (history / people topics ended with 2-4 talking heads): one more round of broader searches - the thing,
   // the place, the craft or machine around the claim, archive film - before giving up
-  if (!o.queries && survivors(cands).length < MIN_CANDIDATES) try {
+  if (!o.queries && !o.quick && survivors(cands).length < MIN_CANDIDATES) try {
     const j = await ask(`${QUERY_PROMPT}\nThese searches found almost no usable footage: ${queries.join(' | ')}. Go BROADER: the physical thing, material, place, craft or machine the topic is about, as it looks today or in archive film. Different words from the ones above.`, `Topic: ${topic}`);
     const more = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2 && !queries.includes(q)).slice(0, 6);
     o.log?.(`discover: only ${survivors(cands).length} usable, broader round: ${more.join(' | ')}`);
@@ -185,7 +210,7 @@ export async function discoverSources(key: string, topic: string, client: Client
   } catch (e) { o.log?.(`discover: broader round failed (${(e as Error).message.slice(0, 80)})`); }
   o.log?.(`discover: ${queries.length} queries (${queries.join(' | ')}), ${pool.size} CC videos, ${cands.length} kept`);
   for (const s of cands) if (stop[s.videoId] < 3) o.log?.(`discover: drop "${s.title.slice(0, 60)}" (scroll-stop ${stop[s.videoId]}/10)`);
-  return survivors(cands).map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
+  return survivors(cands).map(s => ({...s, score: discoverRank(s, stop[s.videoId]), ...(s.videoId in stop ? {stop: stop[s.videoId]} : {})})).sort((a, b) => b.score - a.score);
 }
 /** The title judge: "would a scroller stop?" 0-10 for the topic, by title + channel + length. */
 export const STOP_PROMPT = (topic: string) => `You judge raw footage for a vertical Short about: "${topic}", by its YouTube title and channel. For each video: would a viewer scrolling past STOP for this ("I have never seen this")? 9-10 = rare real spectacle on this topic (giant or strange machine, molten metal, extreme scale, a process almost nobody has seen), 5 = on topic, ordinary but clear, 0 = not this topic (or not the same kind of real-world process), and 0 for video games, Minecraft, LEGO, animation/CGI, movies, music, talking heads, slideshows, product ads, static camera on nothing. 1-2 for lessons / tool reviews / comparisons, kids' channels, shop adverts, drug paraphernalia, and compilations or reuploads of other people's clips (many unrelated scenes, "caught on camera" mixes). 0 for fake or CGI spectacle dressed as real (physically impossible events: cars flying out of a tornado, a crusher "experiment" on indestructible things) and for content farms that animate machines; loud capitals alone are not fake (storm chasers shout too). One continuous real event filmed by the uploader (a pour, a crash, a storm, a machine at work) scores highest. Output ONLY JSON: {"scores": {"<id>": 0-10}}`;
@@ -207,7 +232,12 @@ export function download(src: Source, maxSec = 300): string {
   const have = fs.existsSync(dir) && fs.readdirSync(dir).find(f => /^src\.(mp4|webm|mkv)$/.test(f));
   // checks passed -> `checked` marker; a file downloaded before the thirdParty check (2026-11-30) has none and is checked once more
   const ok = path.join(dir, 'checked');
-  if (have && fs.existsSync(ok)) return path.join(dir, have);
+  const sized = (file: string) => { // the frame size for `framing` (vertical / 1080p+ originals rank higher)
+    const [w, h] = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', file], {encoding: 'utf8'}).stdout.trim().split('x').map(Number);
+    if (w > 0 && h > 0) Object.assign(src, {w, h});
+    return file;
+  };
+  if (have && fs.existsSync(ok)) return sized(path.join(dir, have));
   const meta = spawnSync('yt-dlp', ['-J', '--no-playlist', '--', src.videoId], {encoding: 'utf8', timeout: 120000, maxBuffer: 64 << 20});
   const license = (() => { try { return String(JSON.parse(meta.stdout).license ?? ''); } catch { return ''; } })();
   if (!/creative commons/i.test(license)) throw new Error(`${src.videoId}: the video page says licence "${license || 'none'}", not Creative Commons: not downloaded`);
@@ -215,9 +245,11 @@ export function download(src: Source, maxSec = 300): string {
   if (credit) throw new Error(`${src.videoId}: the description credits someone else's footage ("${credit}"): the CC licence is not the channel's to give, not downloaded`);
   fs.mkdirSync(dir, {recursive: true});
   fs.writeFileSync(ok, `${license}\n`);
-  if (have) return path.join(dir, have);
-  const r = spawnSync('yt-dlp', ['--no-playlist', '-q', '-f', 'bv*[height<=1080][ext=mp4]/bv*[height<=1080]/b[height<=1080]', '--download-sections', `*0-${maxSec}`, '-o', path.join(dir, 'src.%(ext)s'), '--', src.videoId], {encoding: 'utf8', timeout: 600000});
+  if (have) return sized(path.join(dir, have));
+  // up to 1080p on the long side for landscape, a whole 1080x1920 for vertical footage (height<=1080 picked a 608x1080 vertical)
+  const fmt = '[height<=1920][width<=1920]';
+  const r = spawnSync('yt-dlp', ['--no-playlist', '-q', '-f', `bv*${fmt}[ext=mp4]/bv*${fmt}/b${fmt}`, '--download-sections', `*0-${maxSec}`, '-o', path.join(dir, 'src.%(ext)s'), '--', src.videoId], {encoding: 'utf8', timeout: 600000});
   const f = fs.readdirSync(dir).find(x => /^src\.(mp4|webm|mkv)$/.test(x));
   if (r.status !== 0 || !f) throw new Error(`yt-dlp failed for ${src.videoId}: ${(r.stderr || '').slice(-300)}`);
-  return path.join(dir, f);
+  return sized(path.join(dir, f));
 }

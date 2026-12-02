@@ -64,6 +64,16 @@ export const WEAK_STOP = 3;
 /** Pure: the strongest usable-looking shot of a list (highest stop, then motion). */
 export const strongest = (shots: Shot[]): Shot | undefined => [...shots].sort((a, b) => (b.stop ?? 0) - (a.stop ?? 0) || (b.motion ?? 0) - (a.motion ?? 0))[0];
 export type ShotList = {videoId: string; file: string; w: number; h: number; shots: Shot[]};
+/** Pure: a source's best moments for the hook (5f): the top `n` usable shots (no burned-in text, quality >= 4) by scroll-stop, then motion,
+ *  never two neighbours (one moment, not one moment cut in two), each list's own (`v`) in a mix. */
+export function bestMoments(shots: Shot[], n = 3): Shot[] {
+  const out: Shot[] = [];
+  for (const s of [...shots].filter(x => !x.text && x.quality >= 4).sort((a, b) => (b.stop ?? 0) - (a.stop ?? 0) || (b.motion ?? 0) - (a.motion ?? 0))) {
+    if (out.some(o => o.v === s.v && Math.abs(o.n - s.n) <= 1)) continue;
+    out.push(s); if (out.length >= n) break;
+  }
+  return out;
+}
 
 /** Pure: several sources' shot lists -> one list (videoId "mix"), shots renumbered 1..n in source-then-time order and tagged with their videoId. */
 export function mixLists(lists: ShotList[]): ShotList {

@@ -92,6 +92,18 @@ Lesson: free writers cannot yet tie 3 unrelated clips into one takeaway; mix cli
   "orange glowing metal is pressed by the metal press", "worker moves the glowing metal into the machine". Giving the previous shot's
   words made the model repeat them (dropped).
 
+## Helpers for the router and the cutter (2026-12-02, wired by 5f)
+- `footageVerdict(key, topic, client)`: the literal topic plus 2 generated searches, no broader round, one title-score call (5-25 s with
+  the search cache warm, ~110 s for a fresh topic). `ok` = `hasFootage`: >= 3 candidates the title judge scored >= 6. Live results: "first
+  person to discover alcohol" false, "Why the Pope is not infallible" false (33 debate videos survive at 3-5), "How gold is mined" /
+  "glassblowing" / "car crushing machine" true. Discovery results now carry the judge's `stop`.
+- `framing(src)` in `strike`: vertical +2, 1080p+ +1, under 720p -2. `download()` records the file's `w` / `h`, and now fetches vertical
+  originals whole (`[height<=1920][width<=1920]`; `height<=1080` had picked a 608x1080 vertical). Upscale detection is not done
+  (the cheap signal would be sharpness per pixel; open).
+- `mixCount(ranked, want)`: one source when the best peek's strike >= `STRONG_STRIKE` (16) and the next is under 85 % of it; else up to
+  `want` sources within 75 % of the best.
+- `bestMoments(shots, 3)` (shots.ts): the top usable shots (no text, quality >= 4) by scroll-stop then motion, never neighbours, per source in a mix: hook candidates.
+
 ## Rules
 - Only YouTube CC BY sources; credit on screen and in the description. Never a standard-licence video, never another platform's repost.
 - The source audio is never used.

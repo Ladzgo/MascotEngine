@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {flatItems, isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
-import {describePrompt, mixLists, parseDescribe, pieces, peekVideo, statsOf, stopScore, strongest, subjectX, type Shot} from './shots.js';
+import {flatItems, framing, hasFootage, isoSec, mixCount, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
+import {bestMoments, describePrompt, mixLists, parseDescribe, pieces, peekVideo, statsOf, stopScore, strongest, subjectX, type Shot} from './shots.js';
 
 test('A5.21 stopScore on ffmpeg fixtures: a moving colourful clip beats a static grey one; strongest + the hook shot check', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-stop-')), gen = (src: string, f: string) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', src, '-t', '2', '-pix_fmt', 'yuv420p', path.join(tmp, f)]);
@@ -82,6 +82,14 @@ test('shot descriptions: subject + concrete action + the other objects; vague ve
     'orange glowing metal is squashed flat by the press; also large green press, black pipes');
   assert.equal(parseDescribe({shot: 'Worker operates press.', x: 0.3, quality: 7}).desc, 'Worker operates press');
   assert.equal(parseDescribe({subject: 'crucible', action: 'tips over', text: true}).text, true);
+});
+
+test('bestMoments: top usable shots by scroll-stop, never neighbours; framing: vertical / 1080p+ sources rank higher; hasFootage', () => {
+  const sh = (n: number, stop: number, o: Partial<Shot> = {}): Shot => ({n, start: n, end: n + 1, desc: '', x: 0.5, text: false, quality: 7, stop, motion: stop, ...o});
+  assert.deepEqual(bestMoments([sh(1, 2), sh(2, 9), sh(3, 8.5), sh(4, 7, {text: true}), sh(5, 6), sh(6, 5, {quality: 2}), sh(7, 4)]).map(s => s.n), [2, 5, 7]);
+  assert.deepEqual([framing({w: 1080, h: 1920}), framing({w: 1920, h: 1080}), framing({w: 854, h: 480}), framing({})], [3, 1, -2, 0]);
+  const c = (id: string, stop: number) => ({videoId: id, url: '', title: id, channel: '', channelUrl: '', license: '', durSec: 60, views: 1, score: 5, stop});
+  assert.deepEqual([hasFootage([c('a', 9)]), hasFootage([c('a', 9), c('b', 7), c('c', 6)]), hasFootage([c('a', 5), c('b', 5), c('c', 4), c('d', 5)])], [false, true, false]); // debates at 5 are no footage
 });
 
 test('pieces merges short shots and splits long ones', () => {
@@ -181,6 +189,11 @@ test('vision peek: scroll-stop strength (action, surprise, scale, measured motio
   assert.ok(strike(moving) > strike(calm), 'measured motion counts');
   assert.equal(strike({...calm, peek: pk({})}), strike({...calm, peek: pk({action: 6, surprise: 6, scale: 6})}), 'an old peek without the parts counts them as stop');
   assert.deepEqual(rankPeeked([calm, moving, storm]).map(x => x.src.title), ['supercell', 'same peek, moving', 'calm drizzle, viral title']);
+  // one strong source clearly ahead plays alone; close ones mix, a weak tail is left out
+  const strong = {src: src('supercell 2', 2), motion: [28, 28, 28], peek: pk({stop: 9, action: 9, surprise: 9, scale: 10})};
+  assert.equal(mixCount(rankPeeked([strong, calm, moving]), 3), 1);
+  assert.equal(mixCount(rankPeeked([strong, {...strong, src: src('twin', 2)}, calm]), 3), 2);
+  assert.equal(mixCount([storm], 3), 1);
 });
 
 test('peekVideo: stubbed vision, parsed and cached per model + topic', {skip: spawnSync('ffprobe', ['-version']).status !== 0}, async () => {
