@@ -211,7 +211,7 @@ Each step happens BECAUSE of the step before ("so...", "but then...", "that mean
 export const parseLines = (j: any): Line3d[] => (Array.isArray(j?.lines) ? j.lines : []).map((l: any) => ({say: str(l?.say), see: str(l?.see).replace(/^(see:\s*)+/i, ''), fact: str(l?.fact).toUpperCase() || '-', quote: str(l?.quote).replace(/^["“]|["”]$/g, '') || '-'})).filter((l: Line3d) => l.say);
 
 /** Pure checks: line count and length, the hook is the question, fact ids exist, every spoken number is in the cited fact. */
-export function localErrors(lines: Line3d[], facts: Fact[]): string[] {
+export function localErrors(lines: Line3d[], facts: Fact[], o: {action?: boolean} = {}): string[] {
   const e: string[] = [];
   if (lines.length < 9 || lines.length > 15) e.push(`${lines.length} lines; write 11 to 13 (split the problem and the fix into more steps, each its own picture).`);
   if (lines[0] && !/\?\s*$/.test(lines[0].say)) e.push('line 1 must be the question.');
@@ -219,12 +219,19 @@ export function localErrors(lines: Line3d[], facts: Fact[]): string[] {
   const words = totalWords(lines);
   if (words < MIN_WORDS || words > MAX_WORDS) e.push(`${words} words in total; the Short needs ${MIN_WORDS} to 130 (30-45 s): ${words < MIN_WORDS ? 'show the problem in more steps' : 'cut tangents'}.`);
   lines.forEach((l, i) => e.push(...lineErrors(l, i + 1, facts)));
+  // a rewrite note, not an expand reject; line 1 establishes and the last pulls back (SEE_RULES), the lines between must show a change
+  if (o.action !== false) lines.forEach((l, i) => { if (i > 0 && i < lines.length - 1 && wc(l.see) >= 5 && !physicalChange(l.see)) e.push(`line ${i + 1}: "see" only moves the camera or shows objects standing there; an object must visibly change (cracks, slides, fills, scrapes, bends...) or the mute test cannot see the line.`); });
   return e;
 }
 export const MIN_WORDS = 90, MAX_WORDS = 140;
 export const totalWords = (lines: Line3d[]) => lines.reduce((s, l) => s + wc(l.say), 0);
 
 /** Pure: the per-line part of localErrors (length, see, fact id, filler, numbers only from the cited fact). */
+// s3-coins mute test 1/10: "stack of coins, camera pushes in", "a wand hovers above coins, no visible change" - camera moves are not actions
+const CHANGE = /\b(crack|split|snap|break|bend|buckl|warp|tear|rip|shatter|crumbl|slid|slip|roll|fall|fell|drop|tip|topple|sink|rise|rose|lift|float|spin|turn|twist|rotat|swing|swung|open|close|shut|push|pull|press|squeez|crush|flatten|stretch|swell|expand|shrink|contract|grow|fill|drain|pour|flow|spill|leak|drip|melt|freez|boil|burn|glow|heat|cool|light|flash|spark|scrap|shav|fil(e|ing)s?\b|grind|cut|slic|carv|drill|stamp|strik|hit|smash|bounc|stack|pile|slam|blow|inflat|deflat|vibrat|shak|wobbl|clip|chip|wear|rust|corrod|peel|appear|vanish|morph|join|lock|unlock|seal|pump|cross|race|shoot|fly|flies|flew|land|collid|unroll|unfold|fold|rain|sway|crawl|hammer|weld|bolt|screw|tighten|loosen|drive|drove|move)\w*/i;
+/** Pure: does `see` name a physical change of an object (camera phrases removed first)? */
+export const physicalChange = (see: string) => CHANGE.test(see.replace(/\b(the )?camera\b[^,.;]*(?=[,.;]|$)/gi, ' '));
+
 export function lineErrors(l: Line3d, n: number, facts: Fact[]): string[] {
   const e: string[] = [], f = /^F(\d+)$/.exec(l.fact), fact = f ? facts[+f[1] - 1] : undefined;
   if (wc(l.say) > 15 || wc(l.say) < 3) e.push(`line ${n} has ${wc(l.say)} words; 3 to 14.`);

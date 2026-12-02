@@ -157,3 +157,15 @@ test('toFiles writes the bl-window format with sources from cited facts', () => 
   const withHooks = toFiles('s3-x', {...d, punch: {event: '', quote: '', hook: 'Why round?', hookSee: '', formula: '', hooks: ['Why round?', 'Not a question.', 'Why did 1954 change windows?']}}, 'm').lines.hooks;
   assert.deepEqual(withHooks, ok[0].say.endsWith('?') ? [ok[0].say, 'Why round?', 'Why did 1954 change windows?'] : ['Why round?', 'Why did 1954 change windows?']);
 });
+
+test('physicalChange: camera-only / static "see" fails, a visible object change passes; localErrors notes middle lines only', async () => {
+  const {physicalChange, localErrors} = await import('./script3d.js');
+  assert.equal(physicalChange('camera pushes in on a stack of coins'), false);
+  assert.equal(physicalChange('a wand hovers above the coins'), false);
+  assert.equal(physicalChange('camera orbits; a file scrapes silver off the rim and dust piles up'), true);
+  const l = (see: string) => ({say: 'A short spoken line here.', see, fact: '-', quote: '-'});
+  const lines = [l('establishing: the whole coin on a table, camera glides in'), l('camera pushes in on a stack of coins'), l('the coin cracks in half on the anvil'), l('camera pulls back to the whole table')];
+  const notes = localErrors(lines, []).filter(e => /visibly change/.test(e));
+  assert.deepEqual(notes.map(e => e.slice(0, 6)), ['line 2']);
+  assert.equal(localErrors(lines, [], {action: false}).filter(e => /visibly change/.test(e)).length, 0);
+});

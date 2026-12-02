@@ -81,7 +81,7 @@ Output ONLY JSON: {"title": "4-8 words", "hooks": ["...", "...", "..."], "lines"
 /** All gates on one script (the writer's rounds, and `npm run commentary -- --check <id>` on a hand-edited one). */
 /** `fallback`: a local judge used when Groq's daily quota is spent (sentence and mute then name its model, see `provisional`). */
 export async function checkLines(client: Client, lines: LineCm[], shots: Shot[], facts: Fact[], pages: Page[], o: {judge?: string; runs?: number; log?: (m: string) => void; fallback?: {client: Client; model: string}} = {}): Promise<{issues: string[]; sentence: SentenceVerdict & {model?: string}; mute: MuteVerdict & {model?: string}}> {
-  const judge = o.judge ?? STAGE_MODELS.judge, l3 = lines.map(as3d), issues = [...localErrors(l3, facts), ...quoteErrors(l3, pages, MAX_BARE), ...claimErrors(l3, pages), ...shotErrors(lines, shots)];
+  const judge = o.judge ?? STAGE_MODELS.judge, l3 = lines.map(as3d), issues = [...localErrors(l3, facts, {action: false}), ...quoteErrors(l3, pages, MAX_BARE), ...claimErrors(l3, pages), ...shotErrors(lines, shots)];
   let sentence: SentenceVerdict & {model?: string} = {ok: false, summary: '', hookQuestion: '', answersHook: false, oneTakeaway: false, why: 'not checked', hash: ''}, mute: MuteVerdict & {model?: string} = {score: 0, ok: false, story: '', invisible: [], why: 'not checked'};
   try {
     const say = lines.map(l => l.say), fb = o.fallback;
