@@ -538,7 +538,7 @@ def stage_mesh(mb, o, s):
         mb.box(mat('paint_white', (0.25, 0.25, 0.26)), [w * 8, d * 8, t], T(0, 0, -w * 0.95 - t))  # floor far below
     elif kind == 'office':  # a home-office desk by a window (props stand on its top at z = 0): walnut top, warm plaster wall, a window of soft
         # evening sky with a cross frame, a wall shelf of book spines and a framed picture (money / savings / paperwork topics get a real place)
-        t = w * 0.04; by = d * 0.75; H = w * 1.3; W4 = w * 4
+        t = w * 0.04; by = d * 0.75; H = w * 2.5; W4 = w * 4  # tall: a wide shot never sees over the wall into the sky
         floor(mat('dark_wood', c or (0.3, 0.18, 0.1)), [W4, d * 1.4 + by, t], T(0, (by - d * 0.7) / 2, -t / 2))
         mb.box(mat('dark_wood', (0.18, 0.1, 0.06)), [W4, t, w * 0.9], T(0, -d * 0.7 + t * 0.6, -t - w * 0.45))  # desk front
         wall = mat('plaster', (0.78, 0.7, 0.6)); wx, ww, wh, wz = -w * 0.55, w * 0.7, w * 0.6, w * 0.25

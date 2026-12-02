@@ -974,6 +974,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // ---- beats
   const out: SpecBeat[] = [], refs: Set<string>[] = [], caps: number[] = [], heroPts: V3[][] = [], hidden = new Set<string>(), seen = new Set<string>(), off = new Set<string>(), actors = new Map<string, string>();
   let sectionOn = false, prevFocus = '', prevShot = '';
+  const stackH: Record<string, number> = {}; // a coin stack's height factor so far (it keeps growing line after line)
   const hotOf: Record<string, string[]> = {}; // live stress hot spots per sheet / panel (a later 'cool' fades them)
   const struck = new Set<string>(); // tools a hit lifted above their target: they float there, so they are on screen only in their lines
   const firstUse = (oid: string, a: Action) => { if (['appear', 'drop', 'grow'].includes(a) && !seen.has(oid)) hidden.add(oid); seen.add(oid); };
@@ -1006,6 +1007,17 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         if (oid === focus) { [fx, fy, fz] = [c[0], c[1], r(c[2] - PROPS.earth.w / 2)]; w = r(2 * R); h = r(PROPS.earth.w); }
         return;
       }
+      const firstGrow = op?.kind === 'coins' && stackH[oid] === undefined && ['grow', 'appear'].includes(a);
+      if (op?.kind === 'coins') stackH[oid] ??= 1;
+      if (op?.kind === 'coins' && !firstGrow && ['grow', 'swell', 'pulse', 'appear'].includes(a)) { // money grows: the stack gets taller and
+        // stays taller (a seen stack's grow became a pulse: "coins slightly shift" in the mute test)
+        const s0 = stackH[oid], s1 = r(s0 * 1.4); stackH[oid] = s1;
+        acts.push({id: oid, do: 'scale', to: [1, 1, s1], at: [0.12, 0.7], ease: 'weight'});
+        if (oid === focus) h = h * s1;
+        return;
+      }
+      // these play their own change for an appear / grow / drop: they stay on screen (firstUse hid them for a pop-in that never came: the pig was gone)
+      if (['chart', 'piggy_bank'].includes(op?.kind ?? '') && ['appear', 'grow', 'drop'].includes(a)) hidden.delete(oid);
       if (op?.kind === 'chart' && !['still', 'hide', 'vanish', 'swap', 'fall', 'crack'].includes(a)) { // the bars rise one after another
         CHART_BARS.forEach((_, j) => acts.push({id: `${oid}_bar${j}`, do: 'scale', to: [1, 1, 0.001], at: [0, 0.01]},
           {id: `${oid}_bar${j}`, do: 'scale', to: [1, 1, 1], at: [r(0.08 + j * 0.16), r(0.3 + j * 0.16)], ease: 'weight'}));
@@ -1055,7 +1067,14 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'cool': if (hotOf[oid]?.length) { for (const hid of hotOf[oid].splice(0)) acts.push({id: hid, do: 'vanish', at: [0.15, 0.6]}, {id: hid, do: 'hide', at: [0.6, 0.62]}); break; }
           acts.push({id: oid, do: 'cool', at: [0.1, 0.8]}); break;
         case 'open': acts.push({id: oid, do: 'open', amount: -100, at: [0.15, 0.85], ease: 'weight'}); break;
-        case 'tilt': if (op && ['sheet', 'panel'].includes(op.kind)) { // a flat sheet flexes and settles back (tilted 70 deg it stood on edge for the rest of bl-window)
+        case 'tilt': if (op?.kind === 'balance' && obj(oid)) { // the beam tips (its tilt is baked into the mesh: twins at 6 / 12 / 18 deg take turns);
+            // rotating the whole balance knocked it over (c9/pm-grid3.png). The next line finds it as it was.
+            const b0 = obj(oid)!, t0 = b0.tilt ?? 0; let prev = oid;
+            [6, 12, 18].forEach((d, j) => { const tid = `${oid}_tilt${k + 1}_${j}`, at0 = r(0.3 + j * 0.08); objects.push({...b0, id: tid, tilt: t0 + d, hidden: true});
+              acts.push({id: tid, do: 'show', at: [at0, r(at0 + 0.01)]}, {id: prev, do: 'hide', at: [at0, r(at0 + 0.01)]}); prev = tid; });
+            acts.push({id: prev, do: 'hide', at: [0.999, 1]}, {id: oid, do: 'show', at: [0.999, 1]}); break;
+          }
+          if (op && ['sheet', 'panel'].includes(op.kind)) { // a flat sheet flexes and settles back (tilted 70 deg it stood on edge for the rest of bl-window)
             acts.push({id: oid, do: 'rotate', by: [0, 12, 0], at: [0.15, 0.45], ease: 'weight'}, {id: oid, do: 'rotate', by: [0, -12, 0], at: [0.55, 0.85], ease: 'weight'}); break;
           }
           acts.push({id: oid, do: 'rotate', by: [0, op && ['pipe', 'beam'].includes(op.kind) ? -30 : 70, 0], at: [0.15, 0.7], ease: 'weight'}); break; // a lying pipe lifts its far end (+70 swung it into the floor)
@@ -1438,7 +1457,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (!min || !fp || pb!.hero) return; // the comedy hero has his own framing (whole body in frame)
     // a wide shot is the place: the rule holds only for a focus that sets the wide framing itself (>= 0.25 of the set width: the airliner, not a nail)
     if (sh.preset === 'wide' && Math.max(b.focus![1][0] - b.focus![0][0], b.focus![1][1] - b.focus![0][1]) < stageW[fp.set] * 0.25) return;
-    const fc = [0, 1, 2].map(j => (b.focus![0][j] + b.focus![1][j]) / 2), [lo, hi] = b.focus!, flat = hi[2] - lo[2] <= 0.1 * Math.max(hi[0] - lo[0], hi[1] - lo[1]);
+    const fc = [0, 1, 2].map(j => (b.focus![0][j] + b.focus![1][j]) / 2), [lo, hi] = b.focus!, flat = hi[2] - lo[2] <= 0.25 * Math.max(hi[0] - lo[0], hi[1] - lo[1]) /* a 3 cm stack of 16 cm bills counts as flat: by its height alone the camera sat in it */;
     // its height on screen = the vertical through its centre (the box's 38 m depth made a 12 m tall airliner count as 21 % at 9 %); a flat thing: its whole box
     const tall = (u: number) => { const [a, c] = focusAt(b, u, locOf), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], p = project(sh, [m[0], m[1], a[2]], u), q = project(sh, [m[0], m[1], c[2]], u), cl = (v: number) => Math.max(-1, Math.min(1, v)); return p && q ? Math.abs(cl(p[1]) - cl(q[1])) / 2 : 0; };
     const hAt = () => Math.min(...[0, 0.5, 1].map(u => flat || sh.preset === 'overhead' ? screenCover(sh, focusAt(b, u, locOf), u).h : tall(u)));
@@ -1465,7 +1484,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     for (let n = 0; n !== chain.size; ) { n = chain.size; for (const p of props) if ([...chain].some(c => p.place?.endsWith(`:${c}`))) chain.add(p.id); }
     for (let p: typeof f | undefined = f; p?.place; ) { const b: string | undefined = p.place.match(/^(?:on|in|under):(.+)$/)?.[1]; p = b ? byId.get(b) : undefined; if (!p || chain.has(p.id)) break; chain.add(p.id); }
     if (f.place?.startsWith('in:')) for (const p of props) if (p.place === f.place) chain.add(p.id); // one hole, one thing: they take turns
-    return props.filter(p => p.set === f.set && !chain.has(p.id) && !obj(p.id)?.hidden && Math.max(PROPS[p.kind].w, PROPS[p.kind].h) <= 3.5 && !['arrow', 'smoke', 'sign', 'crowd'].includes(p.kind)).map(p => {
+    return props.filter(p => p.set === f.set && !chain.has(p.id) && !obj(p.id)?.hidden && Math.max(PROPS[p.kind].w, PROPS[p.kind].h) <= 3.5 && !['smoke', 'sign', 'crowd'].includes(p.kind)).map(p => { // an arrow prop counts: a blue one covered a pocket-watch close (c9/pm-grid2.png)
       const g = grow[p.id] ?? 1, {w, h} = PROPS[p.kind], [x, y, z] = pos[p.id], dy = THIN.has(p.kind) ? 0.15 : w * g / 2, z0 = p.kind === 'gauge' ? z + 1 - w / 2 : z;
       const box: [V3, V3] = [[x - w * g * 0.45, y - dy * 0.9, z0 + h * g * 0.05], [x + w * g * 0.45, y + dy * 0.9, z0 + h * g * 0.95]];
       return {id: p.id, box};

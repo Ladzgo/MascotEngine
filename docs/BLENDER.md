@@ -320,6 +320,11 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   paper, envelope, plus `chart` (four bars on a card) and the CC0 laptop / desk lamp. Actions: a chart's line raises its bars one after another
   (weighted overshoot); a piggy-bank line drops a gold coin into the slot and the pig swells; a pencil close / macro frames its graphite tip.
   Stills c9/money-grid2.png, office-wide.png.
+- Office planner run (groq, compound-interest script, c9/pm-grid3.png): world office on the first answer, lint 0, grammar 0. Fixes from its stills:
+  a coin stack that grows again gets taller and stays taller (x 1.4 per line; a seen stack's grow was a pulse). A chart / piggy bank on an
+  appear / grow line is never hidden (the pig was gone all video). Things up to 1/4 as tall as wide count as flat for the framing (the camera sat
+  inside a 3 cm stack of bills). An arrow prop counts as an occluder (one covered a pocket-watch close). A balance's `tilt` tips its beam
+  (twins at +6 / 12 / 18 deg) instead of knocking the whole stand over. The office wall is 2.5 w tall, so no sky shows above it.
 - World `space` (stage `space`: no floor, a sphere of 2700 tinted stars with a denser band, one hard white key from the side). It is for moon /
   sun / planet / orbit topics; strong words: moon, the sun, planet, orbit, solar, lunar, galaxy, astronaut, "in space". Props are not to scale:
   a 1 m `earth` (procedural oceans, green / tan continents, polar caps), a 0.3 m `moon` (cratered), a 1.6 m white `sun` (emissive + bloom, white

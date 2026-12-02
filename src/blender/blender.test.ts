@@ -394,6 +394,14 @@ test('blender: office world for money topics - picked by the words; savings drop
   assert.ok(s.beats[0].actions!.some(a => a.id === 'pig_coin1' && a.do === 'move'));
   const starts = CHART_BARS.map((_, j) => s.beats[1].actions!.find(a => a.id === `growth_bar${j}` && a.do === 'scale' && (a.to as number[])[2] === 1)!.at![0]);
   assert.ok(starts.every((t, j) => !j || t > starts[j - 1]), `${starts}`); // left to right, one after another
+  assert.ok(!s.objects.find(o => o.id === 'pig')?.hidden && !s.objects.find(o => o.id === 'growth')?.hidden); // a grow on them never hides them
+  // a stack that grows again gets taller and stays taller; a balance tips its beam (twins), never falls over
+  const l3 = ['Money grows.', 'It grows more.', 'The scale tips.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  const p3 = Plan.parse({world: 'office', sets: [{id: 'd', stage: 'office'}], props: [{id: 'stack', kind: 'coins', set: 'd'}, {id: 'scale', kind: 'balance', set: 'd'}],
+    beats: [{i: 1, focus: 'stack', shot: 'close', action: 'grow'}, {i: 2, focus: 'stack', shot: 'macro', action: 'grow'}, {i: 3, focus: 'scale', shot: 'medium', action: 'tilt'}]});
+  const s3 = compilePlan(p3, l3, MATERIALS);
+  assert.deepEqual(s3.beats[1].actions!.find(a => a.id === 'stack' && a.do === 'scale')?.to, [1, 1, 1.4]);
+  assert.ok(!s3.beats[2].actions!.some(a => a.id === 'scale' && a.do === 'rotate') && s3.objects.filter(o => /^scale_tilt3_/.test(o.id)).length === 3);
 });
 
 test('blender: space world - the Moon rides a pivot at the Earth\'s centre and an orbit line turns it; stars stay sharp', () => {
