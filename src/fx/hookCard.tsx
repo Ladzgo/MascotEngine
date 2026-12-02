@@ -18,6 +18,7 @@ export const hookBand = (focus?: {x: number; y: number}): [number, number] => (f
 
 export const HookCard: React.FC<{text: string; t: number; w: number; h: number; accent: string; focus?: {x: number; y: number}}> = ({text, t, w, h, accent, focus}) => {
   if (!text || t > HOOK_SEC + 0.3) return null;
+  text = text.replace(/\s*[—–]\s*/g, ', '); // "breakups—why?" was one highlighted word
   const [b0, b1] = hookBand(focus), out = clamp((HOOK_SEC + 0.3 - t) / 0.3), top = h * b0;
   const {fs, lines} = fitText(text.toUpperCase(), w * 0.84, h * (b1 - b0), Math.min(150, w * 0.13)), key = keyWord(text).toUpperCase();
   let k = 0;
