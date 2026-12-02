@@ -1,0 +1,135 @@
+diff --git a/src/clipper/cli.ts b/src/clipper/cli.ts
+index 325f983..f9afc0a 100644
+--- a/src/clipper/cli.ts
++++ b/src/clipper/cli.ts
+@@ -13,6 +13,7 @@ import {statsOf, stopScore} from '../commentary/shots.js';
+ import {lufs} from '../pipeline/audio.js';
+ import {clipGate} from './gate.js';
+ import {TimelineSchema, WordSchema, type Timeline} from './timeline.js';
++import {fetchUrl, isUrl} from './fetch.js';
+ 
+ function arg(name: string, def: string) { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; }
+ 
+@@ -34,8 +35,9 @@ function batchDir(dir: string) {
+ 
+ async function main() {
+   if (arg('dir', '')) return batchDir(path.resolve(arg('dir', '')));
+-  const file = process.argv.slice(2).find(a => !a.startsWith('--') && !/^\d+(\.\d+)?$/.test(a));
+-  if (!file || !fs.existsSync(file)) throw new Error('usage: npm run clip -- <file> [--min 20 --max 60 --count 5] [--lang auto|hu|en] [--channel <id>] [--words words.json] [--no-render] [--no-captions] [--no-hook]');
++  let file = process.argv.slice(2).find(a => !a.startsWith('--') && !/^\d+(\.\d+)?$/.test(a));
++  if (file && isUrl(file)) { console.log('CLIP_STAGE download 0/1'); file = fetchUrl(file, {log: m => console.log(m)}); }
++  if (!file || !fs.existsSync(file)) throw new Error('usage: npm run clip -- <file or link> [--min 20 --max 60 --count 5] [--lang auto|hu|en] [--channel <id>] [--words words.json] [--no-render] [--no-captions] [--no-hook]');
+   const min = +arg('min', '20'), max = +arg('max', '60'), count = +arg('count', '5');
+   const dir = path.resolve(arg('out', `out/clips/${path.basename(file, path.extname(file))}`));
+   fs.mkdirSync(dir, {recursive: true});
+diff --git a/studio/schemas.ts b/studio/schemas.ts
+index 51c313c..4cd3baf 100644
+--- a/studio/schemas.ts
++++ b/studio/schemas.ts
+@@ -17,7 +17,7 @@ export const QueueBody = z.looseObject({episode: str.optional(), stages: z.array
+ export const IdeaStatusBody = z.looseObject({status: str.optional()});
+ export const NewEpisodeBody = z.looseObject({id: str.optional(), channel: str.optional()});
+ export const ThumbBody = z.looseObject({text: str.optional()});
+-export const ClipStartBody = z.looseObject({path: str.optional(), upload: str.optional(), min: z.coerce.number().optional(), max: z.coerce.number().optional(), count: z.coerce.number().optional()});
++export const ClipStartBody = z.looseObject({path: str.optional(), upload: str.optional(), url: str.optional(), min: z.coerce.number().optional(), max: z.coerce.number().optional(), count: z.coerce.number().optional()});
+ export const SettingsBody = z.looseObject({apiKey: str.optional(), llmModel: str.optional(), voiceId: str.optional(), model: str.optional(), engine: str.optional()});
+ export const StatusBody = z.looseObject({});
+ 
+diff --git a/studio/server.ts b/studio/server.ts
+index 6121202..40cae82 100644
+--- a/studio/server.ts
++++ b/studio/server.ts
+@@ -24,6 +24,7 @@ import {withFormatStages} from '../src/pipeline/make3d.js';
+ import {acquire, etaMs, laneOf, overallProgress, release} from './lanes.js';
+ import {engineState} from '../src/engine/make.js';
+ import {failReason, healFor, makeMessage, SOFT_STAGES} from '../src/engine/heal.js';
++import {isUrl, urlName} from '../src/clipper/fetch.js';
+ import {pickVoice} from '../src/pipeline/voicePick.js';
+ import {makeOptsOf, parseAdvanced, stagesFor, styleOf, type Advanced, type MakeOpts} from './advanced.js';
+ import {ledgerFor, readLedger, scoreCard} from '../src/engine/ledger.js';
+@@ -1228,15 +1229,16 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
+       if (clipJob.status === 'running') throw new HttpError(409, 'A clip run is already in progress.');
+       if (!scriptInstalled('clip')) throw new HttpError(501, 'npm run clip is not installed.');
+       const b = await body(req, ClipStartBody);
+-      const up = clipSafe(b.upload);
+-      const src = up ? `${ROOT}data/uploads/${up}` : typeof b.path === 'string' ? b.path.trim() : '';
+-      if (!src) throw new HttpError(400, 'Choose an uploaded video or enter the path of a video file on this computer.');
+-      if (!VIDEO_RE.test(src) || !fs.existsSync(src) || !fs.statSync(src).isFile()) throw new HttpError(400, `No video file found at ${src}.`);
++      const up = clipSafe(b.upload), link = typeof b.url === 'string' ? b.url.trim() : '';
++      if (link && !isUrl(link)) throw new HttpError(400, 'The link must start with http:// or https://.');
++      const src = link ? link : up ? `${ROOT}data/uploads/${up}` : typeof b.path === 'string' ? b.path.trim() : '';
++      if (!src) throw new HttpError(400, 'Paste a video link, choose an uploaded video or enter the path of a video file on this computer.');
++      if (!link && (!VIDEO_RE.test(src) || !fs.existsSync(src) || !fs.statSync(src).isFile())) throw new HttpError(400, `No video file found at ${src}.`);
+       const roots = [`${ROOT}data/uploads`, ...['Movies', 'Videos', 'Downloads', 'Desktop'].map(d => path.join(os.homedir(), d)), ...(process.env.CLIP_MEDIA_DIR ? process.env.CLIP_MEDIA_DIR.split(path.delimiter) : [])];
+-      if (!underRoots(src, roots)) throw new HttpError(403, 'For safety the Clipper only reads videos from your Movies, Videos, Downloads or Desktop folder, the Studio uploads, or a folder listed in CLIP_MEDIA_DIR. Move the file there or upload it.');
++      if (!link && !underRoots(src, roots)) throw new HttpError(403, 'For safety the Clipper only reads videos from your Movies, Videos, Downloads or Desktop folder, the Studio uploads, or a folder listed in CLIP_MEDIA_DIR. Move the file there or upload it.');
+       const num = (v: unknown, d: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) && v !== '' && v !== undefined ? Number(v) : d));
+       const min = num(b.min, 20, 5, 120), max = Math.max(min + 5, num(b.max, 60, 10, 180)), count = Math.round(num(b.count, 5, 1, 10));
+-      const name = path.basename(src, path.extname(src));
++      const name = link ? urlName(link) : path.basename(src, path.extname(src)); // a link lands in data/uploads/<urlName>.mp4 (src/clipper/fetch.ts)
+       clipJob = {status: 'running', name, log: []};
+       void runNpm(['clip', '--', src, '--min', String(min), '--max', String(max), '--count', String(count)]).then(({code, out}) => {
+         clipJob = code === 0 ? {status: 'done', name, log: out.slice(-30)} : {status: 'error', name, log: out.slice(-30), error: out.filter(l => !l.startsWith('>')).slice(-1)[0] ?? 'Clipper failed.'};
+diff --git a/studio/web/src/Clipper.tsx b/studio/web/src/Clipper.tsx
+index 7be2bd2..90bf72f 100644
+--- a/studio/web/src/Clipper.tsx
++++ b/studio/web/src/Clipper.tsx
+@@ -8,7 +8,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
+ /** Long video in, 9:16 clips out (npm run clip, free and local). */
+ export function Clipper() {
+   const [d, setD] = useState<ClipsData | null>(null), [err, setErr] = useState<string | null>(null);
+-  const [path, setPath] = useState(''), [upload, setUpload] = useState(''), [min, setMin] = useState(20), [max, setMax] = useState(60), [count, setCount] = useState(5);
++  const [url, setUrl] = useState(''), [path, setPath] = useState(''), [upload, setUpload] = useState(''), [min, setMin] = useState(20), [max, setMax] = useState(60), [count, setCount] = useState(5);
+   const [busy, setBusy] = useState(false);
+   const file = useRef<HTMLInputElement>(null);
+   const load = () => api.clips().then(x => { setD(x); setErr(null); }).catch(e => setErr((e as Error).message));
+@@ -23,7 +23,7 @@ export function Clipper() {
+   };
+   const start = async (e: React.FormEvent) => {
+     e.preventDefault(); setBusy(true); setErr(null);
+-    try { await api.startClip({path: upload ? undefined : path, upload: upload || undefined, min, max, count}); await load(); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
++    try { await api.startClip({url: url.trim() || undefined, path: url.trim() || upload ? undefined : path, upload: url.trim() ? undefined : upload || undefined, min, max, count}); await load(); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+   };
+   return (
+     <div className="page">
+diff --git a/src/clipper/fetch.ts b/src/clipper/fetch.ts
+new file mode 100644
+index 0000000..2c9dfb9
+--- /dev/null
++++ b/src/clipper/fetch.ts
+@@ -0,0 +1,35 @@
++// Clipper from a link (user 12-02: "I send a link and you cut the most engaging parts and edit the Short"): yt-dlp downloads the video
++// (<= 1080p mp4) into data/uploads/<name>.mp4, then the normal clipper runs on the file. Cached: the same link is downloaded once.
++import fs from 'node:fs';
++import path from 'node:path';
++import crypto from 'node:crypto';
++import {spawnSync} from 'node:child_process';
++
++const ROOT = new URL('../../', import.meta.url).pathname;
++export const isUrl = (s: string) => /^https?:\/\/[^\s]+$/i.test(s.trim());
++
++/** Pure: a stable file name for a link - the YouTube id when there is one, else a hash of the URL. */
++export function urlName(url: string): string {
++  const yt = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/.exec(url);
++  return `link-${yt ? yt[1] : crypto.createHash('sha1').update(url.trim()).digest('hex').slice(0, 12)}`;
++}
++
++/** Download once into data/uploads; returns the local mp4. Throws a plain-language error (private video, geo-block, no yt-dlp). */
++export function fetchUrl(url: string, o: {dir?: string; maxMin?: number; log?: (m: string) => void} = {}): string {
++  const dir = o.dir ?? path.join(ROOT, 'data/uploads'), out = path.join(dir, `${urlName(url)}.mp4`);
++  if (fs.existsSync(out) && fs.statSync(out).size > 0) { o.log?.(`link: already downloaded (${path.basename(out)})`); return out; }
++  fs.mkdirSync(dir, {recursive: true});
++  if (spawnSync('yt-dlp', ['--version']).status !== 0) throw new Error('yt-dlp is not installed: run `brew install yt-dlp`, then try the link again.');
++  const meta = spawnSync('yt-dlp', ['-J', '--no-playlist', '--', url], {encoding: 'utf8', timeout: 120000, maxBuffer: 64 << 20});
++  if (meta.status !== 0) throw new Error(`This link could not be opened (private, removed, age- or region-locked?): ${(meta.stderr || '').trim().split('\n').pop()?.slice(0, 200)}`);
++  let dur = 0, title = '';
++  try { const j = JSON.parse(meta.stdout); dur = Number(j.duration) || 0; title = String(j.title ?? ''); } catch { /* unknown length */ }
++  const maxMin = o.maxMin ?? 180;
++  if (dur > maxMin * 60) throw new Error(`The video is ${Math.round(dur / 60)} min long; the Clipper takes up to ${maxMin} min (transcribing takes about a minute per 5 min of video).`);
++  o.log?.(`link: downloading "${title.slice(0, 80)}" (${Math.round(dur / 60)} min)`);
++  const tmp = `${out}.part.mp4`;
++  const r = spawnSync('yt-dlp', ['--no-playlist', '-q', '-f', 'bv*[height<=1080]+ba/b[height<=1080]/b', '--merge-output-format', 'mp4', '-o', tmp, '--', url], {encoding: 'utf8', timeout: 3600000});
++  if (r.status !== 0 || !fs.existsSync(tmp)) throw new Error(`Download failed: ${(r.stderr || '').trim().split('\n').pop()?.slice(0, 200)}`);
++  fs.renameSync(tmp, out);
++  return out;
++}

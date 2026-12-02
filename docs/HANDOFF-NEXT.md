@@ -17,7 +17,10 @@ Read docs/HANDOFF-PROMPT.md (rules), docs/ENGINE.md, docs/ROADMAP-V2.md (Status 
 4. Stock script quality: flat lines (rhythm 1.4-1.9/15). A "talk to the viewer" prompt raised the score but wrote nonsense (reverted): fix with better facts/writer, not by chasing the score.
 5. Camera zoom (frames) on photo beats: ep024 beat 9 photo move 6.6 % (limit 4.5 %).
 6. Waiting on the user: voice A/B choice (~/Desktop/hang-AB); open decisions (PBR comedy, 9-word hook, 3-word captions); YouTube OAuth setup.
-7. Clean up test episodes ep021-ep025, cm-how-gold-is-mined, s3-why-airplane-windows-are when the user has seen them.
+7. Planned, NOT now (user 12-02: "keep these plans in mind", start only when asked):
+   - Clipper from a link: user pastes a URL -> download (yt-dlp) -> pick the most engaging parts -> edited 9:16 Shorts. Half-done code saved in docs/patches/clipper-link-input.patch (fetch.ts with urlName/fetchUrl, cli + server `url` field, Clipper.tsx link input; api.ts startClip type still needs `url`).
+   - Top 5: (1) real e2e for every kind (Clipper, decks, deck->video, quiz); (2) 3d shots show the line's action (mute test); (3) stock Shorts on the 3d writer pipeline (research + punch + judge); (4) results screen after one click (video + qa in plain words + fix buttons + progress/ETA); (5) Clipper face tracking instead of motion centroid.
+8. Clean up test episodes ep021-ep025, cm-how-gold-is-mined, s3-why-airplane-windows-are when the user has seen them.
 
 ## Known weak spots
 - 3d: abstract lines with no physical verb (debasement, money supply) get only camera moves; perfume-type topics now route away from 3d (fit3d checks buildable objects).
