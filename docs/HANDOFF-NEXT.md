@@ -12,10 +12,10 @@ Read docs/HANDOFF-PROMPT.md (rules), docs/ENGINE.md, docs/ROADMAP-V2.md (Status 
 
 ## To do (ranked, 12-02 evening)
 1. Re-measure with today's fixes: `npm run e2e:runs -- --only short --limit 3` (Eiffel was sent to Blender, fixed f097b6a), then 3d and commentary; the report now lists failing qa checks per run.
-2. ep023 finished without qa.json although qa is queued after final: find why the qa stage did not write it.
+2. DONE (3752861): ep023 had no qa.json - the loop-end frame probe crashed qa when the audio ran past the last video frame.
 3. Mute test (3d 4/10): apply lane C's airplane fixes (`blender/cli.ts s3-why-airplane-windows-are --recompile` + re-render, ask the user) and re-measure; lines with no physical verb still get only camera moves.
 4. Stock script quality: flat lines (rhythm 1.4-1.9/15). A "talk to the viewer" prompt raised the score but wrote nonsense (reverted): fix with better facts/writer, not by chasing the score.
-5. Camera zoom (frames) on photo beats: ep024 beat 9 photo move 6.6 % (limit 4.5 %).
+5. Camera zoom (frames) on photo beats: ep024 beat 9 reads 6.6 % (limit 4.5 %) but the real frames show a gentle push; punch-ins are now excluded (ef6a9a8); suspect the arrow overlay on the stage layer. Low priority.
 6. Waiting on the user: voice A/B choice (~/Desktop/hang-AB); open decisions (PBR comedy, 9-word hook, 3-word captions); YouTube OAuth setup.
 7. Planned, NOT now (user 12-02: "keep these plans in mind", start only when asked):
    - Clipper from a link: user pastes a URL -> download (yt-dlp) -> pick the most engaging parts -> edited 9:16 Shorts. Half-done code saved in docs/patches/clipper-link-input.patch (fetch.ts with urlName/fetchUrl, cli + server `url` field, Clipper.tsx link input; api.ts startClip type still needs `url`).
