@@ -10,17 +10,22 @@ Read docs/HANDOFF-PROMPT.md (rules), docs/ENGINE.md, docs/ROADMAP-V2.md (Status 
 - QA across recent finals: the mute test is the top failure (all 3d episodes 1-3/10): the 3d shots do not show the line's action. Pace failures (255/235 wpm) should be gone with the pace heal.
 - Stock Short drafts are weak when Wikipedia has no facts (e.g. "why cats knock things off tables": 0 facts, story judge 15); shapes skip improveStory on purpose (person rewrites).
 
-## To do (ranked, 12-02 evening)
-1. Re-measure with today's fixes: `npm run e2e:runs -- --only short --limit 3` (Eiffel was sent to Blender, fixed f097b6a), then 3d and commentary; the report now lists failing qa checks per run.
-2. DONE (3752861): ep023 had no qa.json - the loop-end frame probe crashed qa when the audio ran past the last video frame.
-3. Mute test (3d 4/10): apply lane C's airplane fixes (`blender/cli.ts s3-why-airplane-windows-are --recompile` + re-render, ask the user) and re-measure; lines with no physical verb still get only camera moves.
-4. Stock script quality: flat lines (rhythm 1.4-1.9/15). A "talk to the viewer" prompt raised the score but wrote nonsense (reverted): fix with better facts/writer, not by chasing the score.
-5. Camera zoom (frames) on photo beats: ep024 beat 9 reads 6.6 % (limit 4.5 %) but the real frames show a gentle push; punch-ins are now excluded (ef6a9a8); suspect the arrow overlay on the stage layer. Low priority.
-6. Waiting on the user: voice A/B choice (~/Desktop/hang-AB); open decisions (PBR comedy, 9-word hook, 3-word captions); YouTube OAuth setup.
-7. Planned, NOT now (user 12-02: "keep these plans in mind", start only when asked):
+## To do (12-02 night) - FOCUS: COMMENTARY (user: "3D took too much time")
+Commentary (now):
+1. Real commentary e2e running (`npm run e2e:runs -- --only commentary`, port 4190, 4 topics: gold, glassblowing, car crusher, tornado): read data/e2e-report.json, fix what stops runs (first run died on the full disk).
+2. Script voice: commentary scripts read like a manual ("First... Then... Finally"); make them a reacting narrator (hook on the most striking shot, "watch this", payoff/twist) WITHOUT losing truth - test on real drafts, judge by reading, not by the score (a score-chasing prompt made stock scripts nonsense).
+3. Sound: event SFX are in (f70ea85); next = music bed matched to the footage energy, a riser before the payoff, bigger hit on the reveal; listen-check by the user.
+4. Edit: hook = lane C's bestMoments (strongest shot first, already partly), zoom punch / freeze on the key moment, cut rhythm ~1.1 s like ref B.
+5. Source: lane C's work is in (8 queries, hard rejects, subject x, concrete shot verbs, footageVerdict, mixCount); upscaled/compilation detection still missing. Worker 73's session is closed: start a new worker only if the user wants.
+Other:
+6. Stock script quality: flat lines (rhythm 1.4-1.9/15); fix with better facts/writer, not by chasing the score.
+7. 3d (parked): apply lane C's airplane fixes only when the user asks (`blender/cli.ts s3-why-airplane-windows-are --recompile` + re-render).
+8. qa frame-zoom: ep024 beat 9 reads 6.6 % on a gentle push (low priority).
+9. Waiting on the user: voice A/B choice (~/Desktop/hang-AB); open decisions (PBR comedy, 9-word hook, 3-word captions); YouTube OAuth setup.
+10. Planned, NOT now (user 12-02: "keep these plans in mind", start only when asked):
    - Clipper from a link: user pastes a URL -> download (yt-dlp) -> pick the most engaging parts -> edited 9:16 Shorts. Half-done code saved in docs/patches/clipper-link-input.patch (fetch.ts with urlName/fetchUrl, cli + server `url` field, Clipper.tsx link input; api.ts startClip type still needs `url`).
    - Top 5: (1) real e2e for every kind (Clipper, decks, deck->video, quiz); (2) 3d shots show the line's action (mute test); (3) stock Shorts on the 3d writer pipeline (research + punch + judge); (4) results screen after one click (video + qa in plain words + fix buttons + progress/ETA); (5) Clipper face tracking instead of motion centroid.
-8. Clean up test episodes ep021-ep025, cm-how-gold-is-mined, s3-why-airplane-windows-are when the user has seen them.
+11. Clean up test episodes (disk cleanup 12-02 already removed old renders and unused stock) ep021-ep025, cm-how-gold-is-mined, s3-why-airplane-windows-are when the user has seen them.
 
 ## Known weak spots
 - 3d: abstract lines with no physical verb (debasement, money supply) get only camera moves; perfume-type topics now route away from 3d (fit3d checks buildable objects).
