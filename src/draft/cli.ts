@@ -38,7 +38,13 @@ if (!/^[a-z0-9-]+$/.test(id)) die('Episode id must match [a-z0-9-]+');
 const channelId = values.channel ?? DEFAULT_CHANNEL_ID;
 let ctx: string, lang = 'en', chanName = '', fits = true, chanStyle: StyleProfile | undefined;
 try { const chan = loadChannel(channelId); ctx = channelContext(chan); lang = chan.language; chanName = chan.name; fits = topicFitsChannel(topic, chan); chanStyle = chan.style; } catch (e) { die((e as Error).message); }
-const voice = loadVoice(path.join(root, 'docs/VOICE.md'));
+let voice = loadVoice(path.join(root, 'docs/VOICE.md'));
+// zz-quiz 12-02: a whale topic on the Money Myths channel wrote "it's not about you buying a bigger wallet": off-niche topics keep the
+// channel's tone and language but lose its finance niche (voice guide line 1, niche/audience/description/banned lines)
+if (!fits) {
+  voice = voice.replace(/about personal finance myths/i, 'about surprising everyday topics');
+  ctx = ctx!.split('\n').filter(l => !/^(Niche|Audience|Description|Banned topics):/.test(l)).join('\n');
+}
 if (values.dry) {
   console.log(buildSystem(voice, ctx, lang) + '\n\n---\n' + buildUser(topic, id, values.angle));
   process.exit(0);

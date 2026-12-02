@@ -121,7 +121,7 @@ export function repairDraft(raw: any): any {
 }
 
 export type DraftStats = {attempts: number; failures: string[][]; demoted: number};
-export function validate(text: string, id: string, channel?: string, stats?: DraftStats): {ep?: Episode; errors: string[]} {
+export function validate(text: string, id: string, channel?: string, stats?: DraftStats, ignore?: RegExp): {ep?: Episode; errors: string[]} {
   let raw: any;
   try { raw = extractJson(text); } catch (e) { return {errors: [`Output is not valid JSON: ${(e as Error).message}`]}; }
   if (raw && typeof raw === 'object') { raw.id = id; if (channel) raw.channel = channel; repairDraft(raw); }
@@ -129,7 +129,7 @@ export function validate(text: string, id: string, channel?: string, stats?: Dra
   if (!r.success) return {errors: r.error.issues.map(i => `${i.path.join('.')}: ${i.message}`)};
   const fixed = autoFixEpisode(r.data);
   if (stats) stats.demoted += r.data.scenes.filter(x => x.type === 'big_number').length - fixed.scenes.filter(x => x.type === 'big_number').length;
-  const errors = lintEpisode(fixed);
+  const errors = lintEpisode(fixed).filter(e => !ignore?.test(e));
   return errors.length ? {errors} : {ep: fixed, errors: []};
 }
 

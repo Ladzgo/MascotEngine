@@ -27,7 +27,7 @@ export const SLOTS: Record<string, Slots> = {
     assemble: j => [str(j.question), str(j.doubt), lead(str(j.answer), /^surprisingly\b/i, 'Surprisingly,'), ...arr(j.facts).flatMap((f: any) => [str(f?.line), str(f?.detail)]), str(j.closer)],
   },
   quiz_reveal: {
-    json: '{"title": "4-8 words", "challenge": "Can you guess <what>?", "clues": ["Clue one: <vague but true detail>.", "3 or 4 clues in all, vague to obvious, each a whole sentence"], "reveal": "It is <the answer>.", "why": ["5 to 7 whole sentences: how each clue fits the answer, as pictures"], "closer": "How many clues did you need?"}',
+    json: '{"title": "4-8 words", "challenge": "Guess <what>? (max 8 words)", "clues": ["Clue one: <vague but true detail>.", "3 or 4 clues in all, vague to obvious, each a whole sentence"], "reveal": "It is <the answer>.", "why": ["5 to 7 whole sentences: how each clue fits the answer, as pictures"], "closer": "How many clues did you need?"}',
     assemble: j => [str(j.challenge), ...arr(j.clues).map(str), 'Got it?', lead(str(j.reveal), /^(it'?s|it is|this is|that'?s)\b/i, 'It is'), ...arr(j.why).map(str), str(j.closer)],
   },
   story_you_see: {
@@ -75,11 +75,12 @@ Output ONLY this JSON: ${slots.json}`;
     const scenes = lines.map((l, i) => ({type: i ? 'talk' : 'title', emotion: 'explaining', narration: /[.?!]["')]?$/.test(l) ? l : `${l.replace(/[,;:\s]+$/, '')}.`, ...(i ? {emphasis: []} : {})}));
     const raw = {format: 'short', look: 'fullbleed', device: d.id, id: o.id, title: str(j.title) || o.topic, series: 'money-myths', seed: 0, disclaimer: true, sources: o.sources ?? [], scenes};
     // zz-quiz 12-02: one style rule ("more than 2 similes") threw the whole draft away for the weak outline path: it is a retry note now
-    const v = validate(JSON.stringify(raw), o.id, o.channel), errs = [...shapeErrors(lines, allowed), ...(v.ep ? [] : v.errors)];
+    // a shape is one picture per line, all talk beats by design: the paper-look talk-run rule does not apply
+    const v = validate(JSON.stringify(raw), o.id, o.channel, undefined, /short talk scenes in a row/), errs = [...shapeErrors(lines, allowed), ...(v.ep ? [] : v.errors)];
     // a line with an unsourced number or a name is never shipped; count/length issues are a usable fallback
     if (v.ep && !errs.some(e => /sourced facts|names a person/.test(e)) && lines.length >= 8 && (!best || errs.length < best.n)) best = {ep: v.ep, n: errs.length};
     if (!errs.length) break;
-    o.log?.(`shape: retry (${errs[0]})`);
+    o.log?.(`shape: retry (${errs[0]})${v.ep ? '' : ` [invalid: ${v.errors[0]}]`}`);
     messages.push({role: 'assistant', content: out.slice(0, 4000)}, {role: 'user', content: `Fix and output the full JSON again:\n- ${errs.join('\n- ')}`});
   }
   if (!best) throw new Error('shape draft failed: no valid version without unsourced numbers or names');
