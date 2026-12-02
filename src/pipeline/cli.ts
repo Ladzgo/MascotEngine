@@ -63,7 +63,19 @@ async function main() {
     case 'tts': {
       const ep0 = loadEpisode(id), voice = episodeVoice(ep0), ep = voice ? {...ep0, style: {...ep0.style, voice}} : ep0;
       const lang = episodeLang(ep);
-      const {engine, timings} = await synthesizeWithFallback(getEngine(engineFor(flag('engine') === undefined ? undefined : String(flag('engine')), voice), lang), ep, episodeDir(ep.id), () => getEngine('auto', lang));
+      const {engine, timings: t0} = await synthesizeWithFallback(getEngine(engineFor(flag('engine') === undefined ? undefined : String(flag('engine')), voice), lang), ep, episodeDir(ep.id), () => getEngine('auto', lang));
+      let timings = t0;
+      // self-heal: a neural voice whose real pace misses qa's range is voiced once more at a corrected pace (src/pipeline/pace.ts)
+      const {NeuralTTS} = await import('./neural.js'), {speechWpm, paceRetry, wpmOfPace} = await import('./pace.js'), {paceWpm} = await import('../engine/formats.js'), {SHORT_PACE} = await import('./speech.js');
+      if (engine instanceof NeuralTTS) {
+        const short = ep.format === 'short', range = paceWpm(ep.style, short), got = speechWpm(timings);
+        const wpm = paceRetry(got, range, ep.style?.wpm ?? wpmOfPace(short ? SHORT_PACE : 1));
+        if (wpm) {
+          console.warn(`voice: speaking pace ${got.toFixed(0)} wpm is outside ${range[0]}-${range[1]}: voicing it again at ${wpm} wpm`);
+          timings = await engine.synthesize({...ep, style: {...ep.style, wpm}}, episodeDir(ep.id));
+          console.log(`voice: pace now ${speechWpm(timings).toFixed(0)} wpm`);
+        }
+      }
       writeTimings(episodeDir(ep.id), timings);
       console.log(`${ep.id}: ${timings.scenes.length} scenes, ${timings.total.toFixed(1)}s (${engine.name})`);
       break;
