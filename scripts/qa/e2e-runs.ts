@@ -1,6 +1,6 @@
 // Reliability harness: drives the Studio HTTP API exactly like the UI (New video -> Make video, then the episode's
 // "Generate full video") over varied topics x formats and writes a report of how far each run got and why it stopped.
-//   npm run e2e:runs                 real runs (drafts, voice, Blender, renders: hours) against a Studio on :4190
+//   npm run e2e:runs                 real runs (drafts, voice, Blender, renders: hours) against a Studio on :4189
 //   npm run e2e:runs -- --dry        CI: own Studio on :4188 with STUDIO_TEST_FAKE_JOBS (no LLM, no render), fake episodes removed after
 //   --port N, --only <format>, --limit N
 // Never point it at 4177 (the user's Studio). Report: data/e2e-report.json (--dry: data/e2e-report.dry.json).
@@ -91,15 +91,19 @@ async function up(base: string) { try { return (await fetch(`${base}/api/readine
 export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   const flag = (k: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined; };
   // real runs take hours on their own port: on 4188 a running real run made every `npm test` --dry run time out (12-02)
-  const dry = argv.includes('--dry'), port = Number(flag('port') ?? (dry ? 4188 : 4190));
+  // not 4190: it is on the Fetch spec's blocked-port list (sieve), Node's fetch throws "bad port" and the harness saw no Studio (12-02)
+  const dry = argv.includes('--dry'), port = Number(flag('port') ?? (dry ? 4188 : 4189));
   if (port === 4177) throw new Error('never run the harness against the user\'s Studio on 4177');
-  const base = `http://localhost:${port}`, tmp = `${ROOT}data/e2e-${dry ? 'dry-' : ''}${process.pid}`;
+  // 127.0.0.1, not localhost: the Studio listens on IPv4 only and Node's fetch may try ::1 first ("did not start" while it was up, 12-02)
+  const base = `http://127.0.0.1:${port}`, tmp = `${ROOT}data/e2e-${dry ? 'dry-' : ''}${process.pid}`;
   let child: ChildProcess | undefined;
   if (dry || !await up(base)) {
-    child = spawn(`${ROOT}node_modules/.bin/tsx`, [`${ROOT}studio/server.ts`], {cwd: ROOT, stdio: 'ignore', env: {...process.env, STUDIO_PORT: String(port), STUDIO_JOBS_FILE: `${tmp}.jobs.json`, STUDIO_DRAFTS_FILE: `${tmp}.drafts.json`, STUDIO_PID_FILE: `${tmp}.pids.json`,
+    // the harness Studio's own output goes to a log: "Studio did not start" with stdio ignored said nothing about why (12-02)
+    const out = fs.openSync(`${tmp}.studio.log`, 'w');
+    child = spawn(`${ROOT}node_modules/.bin/tsx`, [`${ROOT}studio/server.ts`], {cwd: ROOT, stdio: ['ignore', out, out], env: {...process.env, STUDIO_PORT: String(port), STUDIO_JOBS_FILE: `${tmp}.jobs.json`, STUDIO_DRAFTS_FILE: `${tmp}.drafts.json`, STUDIO_PID_FILE: `${tmp}.pids.json`,
       ...(dry ? {STUDIO_TEST: '1', STUDIO_TEST_FAKE_JOBS: '1', STUDIO_FAKE_STAGE_MS: '150'} : {})}});
     for (let i = 0; i < 200 && !await up(base); i++) await sleep(300); // 60 s: a cold vite start under load took > 30 s (12-02)
-    if (!await up(base)) { child.kill(); throw new Error(`Studio did not start on ${port}`); }
+    if (!await up(base)) { child.kill(); throw new Error(`Studio did not start on ${port}: ${fs.readFileSync(`${tmp}.studio.log`, 'utf8').trim().split('\n').slice(-5).join(' | ').slice(0, 600)}`); }
   }
   const runs = RUNS.filter(r => !flag('only') || r.format === flag('only')).slice(0, Number(flag('limit') ?? RUNS.length));
   // dry: a topic with "fail" makes the fake draft fail, so the error path is covered too
