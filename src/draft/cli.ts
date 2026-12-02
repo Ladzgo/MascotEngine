@@ -150,7 +150,9 @@ try {
   const flags = sourceFlags(ep);
   // style profile: --format, then the channel default (channel.json "style"), then shape -> format defaults (style.ts)
   const fmt = VIDEO_FORMATS.find(f => f === values.format);
-  const style = values.short ? autoStyle(ep.device ?? device, fmt ? {format: fmt} : undefined, chanStyle) : undefined;
+  // this drafter writes stock/footage Shorts: a fix_chain shape's 3D default sent "Why the Eiffel Tower grows in summer" (picked as a stock
+  // Short) to Blender with no lines.json (real e2e 12-02); only an explicit --format or the channel's own format overrides footage
+  const style = values.short ? autoStyle(ep.device ?? device, fmt ? {format: fmt} : undefined, chanStyle, {format: 'footage'}) : undefined;
   if (style) log(`style: ${style.format}, ${style.wpm} wpm, ${style.captions} captions, cut ${style.cutSec || 'continuous'}`);
   const file = writeDraft(path.join(root, 'episodes'), {...ep, ...(style ? {style} : {}), sources: flags.vetted, ...(lastHookPick?.overlay ? {hookOverlay: lastHookPick.overlay} : {})}); // 5-7 word on-screen line for muted viewers (renderer: beat 1)
   fs.writeFileSync(path.join(path.dirname(file), 'facts.json'), JSON.stringify({topic, ...(userAngle ? {angle: userAngle} : {}), facts}, null, 2)); // also with no facts: the truth measure needs the topic
