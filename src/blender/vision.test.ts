@@ -43,4 +43,6 @@ test('vision: a line with a verb or a planned action must visibly change (start 
   assert.doesNotMatch(QUESTION('a nut'), /changes/);
   const healed = healPlan(plan, [{beat: 1, ok: false, why: 'no visible change', asked: ''}], lines, 0);
   assert.equal(healed.beats[0].action, 'roll');
+  // no verb in the line: the nut's own change (it unscrews), not just a closer camera
+  assert.equal(healPlan(plan, [{beat: 4, ok: false, why: 'no visible change', asked: ''}], lines, 0).beats[3].action, 'unscrew');
 });

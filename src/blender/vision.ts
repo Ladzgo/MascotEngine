@@ -105,6 +105,12 @@ export function changeLine(plan: Plan, k: number, l?: Line): string {
   if (!b || !text || /\?\s*$/.test(text) || b.action === 'still') return '';
   return verbAction(`${text} ${l?.see ?? ''}`) || (b.action !== 'none' || b.hero) ? text : '';
 }
+/** each kind's most readable change of state (vision heal for a line with no verb whose shot showed nothing happen) */
+export const KIND_CHANGE: Record<string, Plan['beats'][number]['action']> = {
+  coins: 'grow', chart: 'grow', piggy_bank: 'drop', beaker: 'drip', perfume: 'evaporate', engine: 'spin', earth: 'spin', moon: 'orbit', balance: 'tilt',
+  door: 'open', spring: 'squash', nut: 'unscrew', screw: 'unscrew', bolt: 'unscrew', nail: 'slide_out', sheet: 'crack', panel: 'crack', beam: 'crack',
+  building: 'shake', barrel: 'roll', tyre: 'roll', gauge: 'needle', jar: 'lift', sack: 'tilt', map: 'grow', coin: 'spin', candle: 'glow', fire: 'swell',
+};
 const CLOSER: Record<string, Plan['beats'][number]['shot']> = {wide: 'medium', medium: 'close', dutch: 'close', low: 'close', overhead: 'close', close: 'macro', section: 'close', macro: 'macro'};
 /** a real alternative for each failing beat: round 0 = the named kit prop as focus when the plan has it, else one shot closer; round 1 = the
  *  opposite side; a blurred frame steps back instead (a macro's depth of field is millimetres); no visible change = round 0 the narration
@@ -117,6 +123,9 @@ export function healPlan(plan: Plan, bad: Verdict[], lines: {text?: string; see?
     if (v.why === 'blurred') return {...b, shot: b.shot === 'macro' ? 'close' : 'medium', camera: 'pull'};
     const verb = verbAction(`${lines[b.i - 1]?.text ?? ''} ${lines[b.i - 1]?.see ?? ''}`);
     if (v.why === 'no visible change' && round === 0 && b.focus !== 'hero' && verb && verb !== b.action) return {...b, action: verb};
+    // no verb to go by: the focus's own natural change (a stack grows, a door opens, a spring squashes) beats a camera move on a still thing
+    const own = KIND_CHANGE[plan.props.find(q => q.id === b.focus)?.kind ?? ''];
+    if (v.why === 'no visible change' && round === 0 && b.focus !== 'hero' && !verb && own && own !== b.action) return {...b, action: own};
     const named = mustShow(lines[b.i - 1]?.see, kit), p = plan.props.find(q => named.includes(q.kind) && q.id !== b.focus);
     if (round === 0 && p && !named.includes(plan.props.find(q => q.id === b.focus)?.kind ?? '')) return {...b, focus: p.id};
     if (round === 0) return {...b, shot: CLOSER[b.shot], camera: 'push'};
