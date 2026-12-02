@@ -63,6 +63,35 @@ Lesson: free writers cannot yet tie 3 unrelated clips into one takeaway; mix cli
 - Vision is the bottleneck while Blender renders (2.5 min a shot): describe only the top ~20 motion pieces.
 - Studio: done 2026-11-30. New video -> "Commentary 9:16" runs `npm run commentary -- "<topic>" --id cm-<slug> --script-only` (source -> shot list -> script, DRAFT_PROGRESS lines), then the queue runs voice -> direct -> `clips` (`src/pipeline/cli.ts clips` = `clipsStep`) -> preview; "Make final" adds clips -> final -> qa (`withFormatStages`). Script step: line editor (say / see / quote / shots, local checks from `src/commentary/lineChecks.ts`; `--check` still needed for quotes vs the article and mute). Queue part run end to end on cm-sandcasting (2026-11-30); the Studio draft step itself not yet on a real topic.
 
+## Discovery + shot list upgrade (2026-12-02, lane C; dry runs with `discoverSources`, no download)
+- Query step: 8 searches. A history / person topic gets at least 3 for archive film, re-enactments and the place or object today
+  (`QUERY_PROMPT`). If fewer than `MIN_CANDIDATES` (8) survive the title score, one broader round runs (the thing, material, place, craft
+  or machine around the claim) and its new titles are scored too.
+- New hard rejects (`rejectReason`), each from a real top pick:
+  - drug paraphernalia: Smoke Cartel's "Hand Pipes" topped glassblowing;
+  - kids / cartoon / "doodle" channels: CGI car crushers;
+  - lessons / 101 / comparisons / vlogs / livestreams;
+  - adverts, investor pitches and law firms: Business Television's gold-stock pitches, a law firm's tornado advert;
+  - TV broadcast / street-cam reposts ("Weatherman ... caught a tornado on the street cam");
+  - "Videos Caught On Camera" listicles.
+- The title judge (`STOP_PROMPT`) gives 1-2 to lessons, adverts, kids channels and reuploads / compilations, and 0 to fake or CGI spectacle
+  (physically impossible events, content farms that animate machines). One continuous real event filmed by the uploader scores highest;
+  loud capitals alone are not fake.
+- Results (top 3 after the fixes):
+  - "How gold is mined": a gold-grain find, Ghana's diggers, a 24K refinery;
+  - "glassblowing": a bottle factory, a two-twist drinking glass, a Murano horse;
+  - "tornado chasing": Tick Creek Ranch direct hit, El Reno (refused at download: a credited repost), Jonesboro direct hit;
+  - "car crushing machine": a junkyard car crush, a crusher experiment, a car press.
+- Honest gap: claim / history topics ("the first person to discover alcohol") find almost no CC footage, even with the broader round:
+  1 candidate, a talking head. Those should go to stock (5f: fit3d / router).
+- Shot list: subject `x` for the 9:16 crop is measured (`subjectX`). It is the crop window holding the most local motion (a pan does not
+  count) plus highlights below the top quarter (glowing metal, flames; capped, no ceiling lamps), else the most detail. Old all-0.5 lists are
+  re-measured on load. On cm-forge the window sits on the glowing bar / worker in most shots.
+- Shot descriptions: qwen3-vl names up to 4 objects (colour/state + material + thing), the subject the eye goes to, and a concrete action
+  into / onto what ("operates", "works on", "handles", "moves forward" banned). cm-forge before: "worker operates forging press" x 14. After:
+  "orange glowing metal is pressed by the metal press", "worker moves the glowing metal into the machine". Giving the previous shot's
+  words made the model repeat them (dropped).
+
 ## Rules
 - Only YouTube CC BY sources; credit on screen and in the description. Never a standard-licence video, never another platform's repost.
 - The source audio is never used.

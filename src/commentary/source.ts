@@ -86,10 +86,18 @@ export const rejectReason = (s: Source, blocked = BLOCKED): string => /podcast|i
   : s.definition === 'sd' ? 'below HD'
   // cm-rollingmill: a 28 s source gave 8 near-identical shots for 10 lines (each shot once) -> reused shots, 88 words
   : s.durSec < 40 ? 'under 40 s (too little footage for a 30 s Short)'
+  // glassblowing 12-02: a bong shop's "How it's Made: Hand Pipes" topped the list, a kids' cartoon, a "101" lesson and a torch comparison came next
+  : /\b(bongs?|weed|cannabis|marijuana|420|dab rigs?|vapes?|smoke shop|hand pipes?|glass pipes?|hookah)\b/i.test(`${s.title} ${s.channel}`) ? 'drug paraphernalia (not channel-safe)'
+  : /\bfor kids\b|\bkids? (learning|video|science)\b|\bcartoon|\banimat(ed|ion)\b|\bnursery\b|\bpreschool|\bdoodles?\b/i.test(`${s.title} ${s.channel}`) ? 'kids / cartoon / animation title'
+  // a TV station's broadcast posted by a viewer (tornado chasing 12-02: "Weatherman ... caught a tornado on the street cam"): not theirs to licence
+  : /\bweatherman\b|\bmeteorologist\b|\bnews (anchor|station|broadcast|channel)\b|\btv station\b|\blive (on )?tv\b|\bon air\b|\bstreet cam\b|\btraffic cam\b/i.test(s.title) ? 'TV broadcast / public camera footage (not the uploader\'s to licence)'
+  // "How gold is mined" 12-02: Business Television investor pitches, a law firm's tornado advert
+  : /\binvestors?\b|\bstocks?\b|\bshares\b|\bticker\b|\b(TSX|NYSE|NASDAQ)\b|\bnext big\b|\bopportunity\?|\blaw firm\b|\battorneys?\b|\blawyers?\b|\bbusiness television\b|\binsurance\b/i.test(`${s.title} ${s.channel}`) ? 'advert / investor pitch / law firm'
+  : /\b101\b|\btutorial\b|\bbeginners?\b|\blessons?\b|\bcompar(ing|ison)\b|\bvs\.?\s|\bunboxing\b|\bday in (the|my) life\b|\bvlog\b|\blive ?stream\b|\bwebcam\b|\basmr\b/i.test(s.title) ? 'lesson / comparison / vlog / livestream title (talking, not the process)'
   : blocked.some(b => b.toLowerCase() === s.channel.trim().toLowerCase()) ? 'blocklisted channel (reuploads other people\'s footage as CC)'
   : /\b(amazing|incredible|ingenious|genius|unbelievable|crazy|clever|coolest|smartest|best|satisfying|oddly)\b.{0,30}\b(inventions|gadgets|machines|tools|workers|ideas|tricks|moments|people|videos|clips)\b/i.test(s.title)
     // cm-wildweather: "5 Terrifying Natural Disasters Caught on Camera", "Most Horrific Weather Moments Caught On Security Cameras #trending"
-    || /\b\d+\s+(?:\S+\s+){0,3}(?:disasters|moments|times|things|storms|tornadoes|accidents|fails)\b|\bmoments caught\b|caught on (?:security )?cameras\b|#(?:trending|mustwatch|viral)\b/i.test(s.title) ? 'listicle title (clips gathered from other channels)'
+    || /\b\d+\s+(?:\S+\s+){0,3}(?:disasters|moments|times|things|storms|tornadoes|accidents|fails)\b|\bmoments caught\b|(?:videos?|clips?|moments?) caught on (?:security )?cameras?\b|caught on (?:security )?cameras\b|#(?:trending|mustwatch|viral)\b/i.test(s.title) ? 'listicle title (clips gathered from other channels)'
   // a mill reposts several clips a day; shortcut: 5000 is a guess from the two known mills, tune when a real footage channel trips it
   : (s.channelVideos ?? 0) > 5000 ? `channel has ${s.channelVideos} uploads (reupload mill?)` : '';
 
@@ -135,6 +143,10 @@ const STOP = new Set(['with', 'from', 'into', 'onto', 'that', 'this', 'their', '
 /** Pure: final rank = YouTube rank (views, outlier, raw-footage words) + the LLM's "would a scroller stop?" 0-10, weighted like 2 orders of views. */
 export const discoverRank = (s: Source, stop: number | undefined) => Math.round((s.score + ((stop ?? 5) - 5) * 0.6) * 100) / 100;
 
+/** fewer usable candidates than this after the first searches: one broader round */
+export const MIN_CANDIDATES = 8;
+/** The query step: 8 searches; a history / person topic gets archive film, re-enactments and the place or object today (it found 2-3). */
+export const QUERY_PROMPT = 'You find raw, visually stunning Creative Commons footage on YouTube for a 30 s "look what happens here" Short. Turn the topic into 8 short YouTube searches (2-5 words each), each a different angle: the process in action, the biggest/most extreme version, a rare or old-school way of doing it, a close-up/slow-motion view, a surprising place it happens, the machine that does it. If the topic is about history, a person or a past event, at least 3 searches look for what a camera can still show: archive film or newsreel, a historical re-enactment or living-history demo, the place, tool or object as it is today. Words people put in titles of raw footage ("in action", "close up", "time lapse", "process", "archive footage", "reenactment"), never "explained", "documentary" or "how to". Output ONLY JSON: {"queries": ["..."]}';
 /** Many varied queries instead of one literal one (user, 2026-11-30: "I've never seen this" footage): an LLM turns the topic into 6 searches
  *  for spectacle (odd machines, extreme engineering, rare processes, nature oddities), every CC result is pooled, hard rejects dropped, and one
  *  more call scores each title 0-10 for "would a scroller stop for this?". ~6 x 101 quota units (of 10 000 a day), cached 30 days per query. */
@@ -142,21 +154,41 @@ export async function discoverSources(key: string, topic: string, client: Client
   const ask = async (system: string, user: string) => extractJson(String((await client.messages.create({model: o.model ?? STAGE_MODELS.check, max_tokens: 3000, system, messages: [{role: 'user', content: user}]})).content.map(c => c.text ?? '').join(''))) as any;
   let queries: string[] = o.queries ?? [];
   if (!o.queries) try {
-    const j = await ask('You find raw, visually stunning Creative Commons footage on YouTube for a 30 s "look what happens here" Short. Turn the topic into 6 short YouTube searches (2-5 words each), each a different angle: the process in action, the biggest/most extreme version, a rare or old-school way of doing it, a close-up/slow-motion view, a surprising place it happens, the machine that does it. Words people put in titles of raw footage ("in action", "close up", "time lapse", "process"), never "explained", "documentary" or "how to". Output ONLY JSON: {"queries": ["..."]}', `Topic: ${topic}`);
-    queries = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2).slice(0, 6);
+    const j = await ask(QUERY_PROMPT, `Topic: ${topic}`);
+    queries = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2).slice(0, 8);
   } catch (e) { o.log?.(`discover: query step failed (${(e as Error).message.slice(0, 80)})`); }
   const pool = new Map<string, Source>();
-  for (const q of o.queries ? queries : [topic, ...queries]) for (const s of await searchSources(key, q, {log: o.log}).catch(e => { o.log?.(`discover: search "${q}" failed (${(e as Error).message.slice(0, 160)})`); return [] as Source[]; })) if (!pool.has(s.videoId)) pool.set(s.videoId, s);
-  const cands = [...pool.values()].filter(s => { const r = rejectReason(s); if (r) o.log?.(`discover: reject "${s.title.slice(0, 60)}" (${r})`); return !r; }).sort((a, b) => b.score - a.score).slice(0, 30);
-  let stop: Record<string, number> = {};
-  try {
-    const j = await ask(`You judge raw footage for a vertical Short about: "${topic}", by its YouTube title and channel. For each video: would a viewer scrolling past STOP for this ("I have never seen this")? 9-10 = rare real spectacle on this topic (giant or strange machine, molten metal, extreme scale, a process almost nobody has seen), 5 = on topic, ordinary but clear, 0 = not this topic (or not the same kind of real-world process), and 0 for video games, Minecraft, LEGO, animation/CGI, movies, music, talking heads, slideshows, product ads, static camera on nothing. Output ONLY JSON: {"scores": {"<id>": 0-10}}`, cands.map(s => `${s.videoId}: ${s.title} | ${s.channel} | ${Math.round(s.durSec)} s`).join('\n'));
-    stop = Object.fromEntries(Object.entries(j?.scores ?? {}).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number))) as Record<string, number>;
-  } catch (e) { o.log?.(`discover: stop score failed (${(e as Error).message.slice(0, 80)})`); }
-  o.log?.(`discover: ${queries.length} queries (${queries.join(' | ')}), ${pool.size} CC videos, ${cands.length} kept`);
+  const search = async (qs: string[]) => { for (const q of qs) for (const s of await searchSources(key, q, {log: o.log}).catch(e => { o.log?.(`discover: search "${q}" failed (${(e as Error).message.slice(0, 160)})`); return [] as Source[]; })) if (!pool.has(s.videoId)) pool.set(s.videoId, s); };
+  const stop: Record<string, number> = {}, logged = new Set<string>();
+  // the hard rejects, then one LLM call scores the titles not scored yet: "would a scroller stop?" 0-10
+  const scored = async () => {
+    const cands = [...pool.values()].filter(s => { const r = rejectReason(s); if (r && !logged.has(s.videoId)) { logged.add(s.videoId); o.log?.(`discover: reject "${s.title.slice(0, 60)}" (${r})`); } return !r; }).sort((a, b) => b.score - a.score).slice(0, 40);
+    const fresh = cands.filter(s => !(s.videoId in stop));
+    if (fresh.length) try {
+      const j = await ask(STOP_PROMPT(topic), fresh.map(s => `${s.videoId}: ${s.title} | ${s.channel} | ${Math.round(s.durSec)} s`).join('\n'));
+      for (const [k, v] of Object.entries(j?.scores ?? {})) if (Number.isFinite(Number(v))) stop[k] = Number(v);
+    } catch (e) { o.log?.(`discover: stop score failed (${(e as Error).message.slice(0, 80)})`); }
+    return cands;
+  };
   // off topic / games / talking heads (stop < 3) are dropped outright: views alone put a 67M-view Chaplin clip on top of "building movers"
-  return cands.filter(s => { const off = stop[s.videoId] < 3; if (off) o.log?.(`discover: drop "${s.title.slice(0, 60)}" (scroll-stop ${stop[s.videoId]}/10)`); return !off; }).map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
+  const survivors = (cands: Source[]) => cands.filter(s => !(stop[s.videoId] < 3));
+  await search(o.queries ? queries : [topic, ...queries]);
+  let cands = await scored();
+  // too few that survive the score (history / people topics ended with 2-4 talking heads): one more round of broader searches - the thing,
+  // the place, the craft or machine around the claim, archive film - before giving up
+  if (!o.queries && survivors(cands).length < MIN_CANDIDATES) try {
+    const j = await ask(`${QUERY_PROMPT}\nThese searches found almost no usable footage: ${queries.join(' | ')}. Go BROADER: the physical thing, material, place, craft or machine the topic is about, as it looks today or in archive film. Different words from the ones above.`, `Topic: ${topic}`);
+    const more = (Array.isArray(j?.queries) ? j.queries : []).map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 2 && !queries.includes(q)).slice(0, 6);
+    o.log?.(`discover: only ${survivors(cands).length} usable, broader round: ${more.join(' | ')}`);
+    await search(more); queries.push(...more);
+    cands = await scored();
+  } catch (e) { o.log?.(`discover: broader round failed (${(e as Error).message.slice(0, 80)})`); }
+  o.log?.(`discover: ${queries.length} queries (${queries.join(' | ')}), ${pool.size} CC videos, ${cands.length} kept`);
+  for (const s of cands) if (stop[s.videoId] < 3) o.log?.(`discover: drop "${s.title.slice(0, 60)}" (scroll-stop ${stop[s.videoId]}/10)`);
+  return survivors(cands).map(s => ({...s, score: discoverRank(s, stop[s.videoId])})).sort((a, b) => b.score - a.score);
 }
+/** The title judge: "would a scroller stop?" 0-10 for the topic, by title + channel + length. */
+export const STOP_PROMPT = (topic: string) => `You judge raw footage for a vertical Short about: "${topic}", by its YouTube title and channel. For each video: would a viewer scrolling past STOP for this ("I have never seen this")? 9-10 = rare real spectacle on this topic (giant or strange machine, molten metal, extreme scale, a process almost nobody has seen), 5 = on topic, ordinary but clear, 0 = not this topic (or not the same kind of real-world process), and 0 for video games, Minecraft, LEGO, animation/CGI, movies, music, talking heads, slideshows, product ads, static camera on nothing. 1-2 for lessons / tool reviews / comparisons, kids' channels, shop adverts, drug paraphernalia, and compilations or reuploads of other people's clips (many unrelated scenes, "caught on camera" mixes). 0 for fake or CGI spectacle dressed as real (physically impossible events: cars flying out of a tornado, a crusher "experiment" on indestructible things) and for content farms that animate machines; loud capitals alone are not fake (storm chasers shout too). One continuous real event filmed by the uploader (a pour, a crash, a storm, a machine at work) scores highest. Output ONLY JSON: {"scores": {"<id>": 0-10}}`;
 
 /** Pure: after the shot list, a static tripod / slideshow source is dropped: median motion of the shots under 6 (ffmpeg YDIF, a static wide ~6, a pour ~25). */
 export const tooStatic = (motions: number[]) => { const m = [...motions].sort((a, b) => a - b)[Math.floor(motions.length / 2)] ?? 0; return motions.length > 0 && m < 6; };

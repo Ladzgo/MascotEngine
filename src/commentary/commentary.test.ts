@@ -130,12 +130,23 @@ test('bestStarts cuts on motion: the busiest non-overlapping windows, in time or
   assert.deepEqual(cutMotion(p, 10, 11, 0.5), {motion: 0, peak: 9}, 'a dead moment');
 });
 
-import {rejectReason, discoverRank, tooStatic, notOriginal, BLOCKED} from './source.js';
+import {rejectReason, discoverRank, tooStatic, notOriginal, BLOCKED, QUERY_PROMPT, STOP_PROMPT} from './source.js';
 test('discovery: hard rejects, the scroll-stop score, static sources', () => {
   const s = {videoId: 'a', url: '', title: 'Molten aluminium pour', channel: 'c', channelUrl: '', license: '', durSec: 60, views: 1, score: 5, definition: 'hd'};
   assert.equal(rejectReason(s), '');
   assert.match(rejectReason({...s, title: 'Foundry podcast ep 3'}), /talking head/);
   assert.equal(rejectReason({...s, definition: 'sd'}), 'below HD');
+  // 12-02 discovery runs (glassblowing, gold, tornado, car crusher): what topped the lists and must not
+  assert.match(rejectReason({...s, title: "How it's Made: Hand Pipes", channel: 'Smoke Cartel'}), /paraphernalia/);
+  assert.match(rejectReason({...s, title: 'How Is Glass Made? Fun Science Video for Kids'}), /kids/);
+  assert.match(rejectReason({...s, title: 'Extreme Doodles Car Crusher Machine'}), /cartoon|animation/);
+  assert.match(rejectReason({...s, title: 'Glassblowing 101: The slide.'}), /lesson/);
+  assert.match(rejectReason({...s, title: 'Is Arizona Eagle Mining The Next Big Gold Play?', channel: 'Business Television'}), /investor/);
+  assert.match(rejectReason({...s, title: 'Weatherman Nate caught a tornado on the street cam of Tupelo'}), /broadcast/);
+  assert.match(rejectReason({...s, title: 'Rare Fire Tornado Videos Caught On Camera 2021'}), /listicle/);
+  assert.equal(rejectReason({...s, title: 'DIRECT HIT!! MASSIVE TORNADO IN JONESBORO, AR. 2020'}), ''); // loud is not fake
+  assert.equal(rejectReason({...s, title: 'World-class glass furnace pour'}), '');
+  assert.match(QUERY_PROMPT, /archive film/); assert.match(STOP_PROMPT('x'), /physically impossible/);
   assert.equal(discoverRank(s, 10), 8);
   assert.equal(discoverRank(s, undefined), 5);
   assert.equal(tooStatic([2, 3, 4, 30]), true);
