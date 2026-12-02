@@ -78,17 +78,20 @@ export function visualsCheck(epDir: string, o: {track: string; assetsDir?: strin
   if (!durs) problems.push('no beat timing (build/decisions.json or timings.json with one entry per scene): run the voice stage');
   const items = readJson<{items: ({scene: number; file: string; kind?: string} & Parameters<typeof commentaryProblems>[1][number])[]}>(stockFile)?.items ?? [];
   const all = o.track !== 'stock';
+  let warnings: string[] = [];
   for (let i = 0; i < n; i++) {
     if (!all && !ep.scenes[i].stock) continue;
     const it = items.find(x => x.scene === i), file = it && path.join(assets, it.file);
+    // e2e 12-02 (0/2 stock Shorts): no licensed match for a beat stopped the one-click run, but the renderer re-crops the nearest strong
+    // shot there (src/fullbleed/episodePlan.ts) - a picture, not a hole. A record whose file is gone, blank or frozen is still a problem.
+    if (!all && !it) { warnings.push(`beat ${i + 1}: no licensed clip matched its query; it re-uses the nearest strong shot`); continue; }
     if (file) inputs.push(file);
     if (it && it.kind && it.kind !== 'video') { if (!fs.existsSync(file!)) problems.push(`beat ${i + 1}: image missing (${it.file})`); continue; }
     problems.push(...clipProblems(i + 1, file, durs?.[i] ?? 0, {exact: all && !!durs, stats: o.stats}));
   }
-  let warnings: string[] = [];
   if (o.track === 'commentary') {
     const c = commentaryProblems(epDir, items, {mediaDir: o.mediaDir, cutSec: formatFor(ep.style).cutSec});
-    problems.push(...c.problems); warnings = c.warnings; inputs.push(...c.inputs);
+    problems.push(...c.problems); warnings.push(...c.warnings); inputs.push(...c.inputs);
   }
   if (o.track === '3d') {
     const planFile = path.join(epDir, 'blender', 'plan.json'), linesFile = path.join(epDir, 'lines.json');

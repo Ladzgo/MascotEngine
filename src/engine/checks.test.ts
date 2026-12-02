@@ -56,6 +56,11 @@ test('visualsCheck: every beat clip from stock.json; stock track only beats with
   assert.ok(c.inputs.includes(path.join(assets, 'stock-cache/a.mp4')));
   assert.deepEqual(visualsCheck(ep, {track: 'stock', assetsDir: assets}).problems.map(p => p.split(':')[0]), ['beat 2']);
   assert.match(visualsCheck(ep, {track: '3d', assetsDir: assets}).problems.join(), /plan\.json missing/);
+  // stock: a beat with no licensed match re-crops the nearest shot (warning); commentary still needs every beat
+  fs.writeFileSync(path.join(ep, 'episode.json'), JSON.stringify({scenes: [{narration: 'one'}, {narration: 'two'}, {narration: 'three', stock: 'y'}]}));
+  const s = visualsCheck(ep, {track: 'stock', assetsDir: assets});
+  assert.deepEqual(s.problems, []);
+  assert.match(s.warnings!.join(), /beat 3: no licensed clip matched/);
 });
 
 test('commentaryProblems: shot/footage reuse, licence + credit, average cut vs cutSec, motion peaks, checked source', () => {
