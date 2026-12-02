@@ -330,6 +330,10 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   a 1 m `earth` (procedural oceans, green / tan continents, polar caps), a 0.3 m `moon` (cratered), a 1.6 m white `sun` (emissive + bloom, white
   on purpose). The Moon rides a hidden pivot at the Earth's centre, so `orbit` (orbits / circles / revolves) turns the pivot a third of a circle and
   the shot frames the orbit. Space shots keep f/11+ so the stars stay points. No wear pass on planets. Still c9/space-grid2.png.
+  Planner run on sc-moon2 (12 lines, groq, c9/pmo-grid4.png): the kit is only sun / earth / moon (arrows were the focus of 5 lines, a gold ball sat
+  on the Earth). The Moon orbits on the side away from the Sun (in its glow every moon close was a white disc). One orbit is one whole turn, so the
+  Moon is back where the next close-up looks. Its loc stays world while compiling and becomes pivot-local at the end. In space, a `none` Moon orbits
+  and a `none` Earth spins.
 - Lightning (`strike`: lightning / thunderbolt / struck by): a jagged blue-white emissive bolt (crack part, rot [90, 90, 0]) drops onto the
   focus's top, with a point-light flash, at 30-40 % and again at 78-90 %, so the 15 % / 85 % check stills differ. An outdoor video with storm words
   (`STORMY`) gets the `STORM` mood: a dark cool sky, sun x 0.1, exposure -0.4 (never near-black between bolts: mean luma 37-46). Still c9/storm-grid2.png.

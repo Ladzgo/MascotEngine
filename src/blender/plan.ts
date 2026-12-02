@@ -92,7 +92,7 @@ export const WORLDS = {
   office: {stage: 'office', about: 'a home-office desk by a window (walnut top, plaster wall, book shelf): money, savings, interest, bills, cards, budgets, paperwork, pencils, time',
     kit: ['piggy_bank', 'banknotes', 'coins', 'coin', 'calculator', 'chart', 'pencil', 'paper', 'envelope', 'laptop', 'phone', 'pocket_watch', 'books', 'book', 'jar', 'desk_lamp', 'arrow', 'box', 'balance', 'card']},
   space: {stage: 'space', about: 'outer space: black sky full of stars, the glowing Sun, the Earth with oceans and continents, the cratered Moon (it orbits the Earth)',
-    kit: ['sun', 'earth', 'moon', 'arrow', 'sphere']},
+    kit: ['sun', 'earth', 'moon']}, // no arrows / spheres: the planner made arrows the focus of 5 of 12 moon lines and parked a gold ball on the Earth
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
 /** topic words -> world, deterministic first (2026-12-01: the planner put the Cheyenne Mountain bunker on grass in world mountain).
@@ -906,9 +906,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       case 'moon': { // on its orbit round the set's Earth: parented to a pivot at the Earth's centre (the 'orbit' action turns the pivot)
         const e = props.find(q => q.kind === 'earth' && q.set === p.set);
         if (!e) { objects.push({...base, part: 'sphere', radius: r(w / 2), loc: at(w / 2), material: 'moon'}); break; }
-        const er = PROPS.earth.w / 2, c: V3 = [pos[e.id][0], pos[e.id][1], r(pos[e.id][2] + er)], R = r(er * 2);
-        objects.push({id: `${p.id}_pivot`, part: 'sphere', radius: 0.001, loc: c, hidden: true}, {...base, part: 'sphere', radius: r(w / 2), loc: [R, 0, 0], parent: `${p.id}_pivot`, material: 'moon'});
-        pos[p.id] = [r(c[0] + R), c[1], r(c[2] - w / 2)]; // world base point for the framing (its local loc rides on the pivot)
+        // on the side away from the Sun (on the Sun's side the Moon sat in its glow and every moon close-up was a white disc, c9/pmo-grid2.png)
+        const sun = props.find(q => q.kind === 'sun' && q.set === p.set), side = sun && pos[sun.id][0] < pos[e.id][0] ? 1 : -1;
+        const er = PROPS.earth.w / 2, c: V3 = [pos[e.id][0], pos[e.id][1], r(pos[e.id][2] + er)], R = r(er * 2 * side);
+        // loc stays in world coordinates while compiling (the framing reads it); the space return makes it local to the pivot
+        objects.push({id: `${p.id}_pivot`, part: 'sphere', radius: 0.001, loc: c, hidden: true}, {...base, part: 'sphere', radius: r(w / 2), loc: [r(c[0] + R), c[1], c[2]], parent: `${p.id}_pivot`, material: 'moon'});
+        pos[p.id] = [r(c[0] + R), c[1], r(c[2] - w / 2)];
         break;
       }
       case 'piggy_bank': objects.push({...base, part: 'piggy_bank', radius: r(w / 2), length: h, material: 'plastic_yellow', ...(p.color ? {color: p.color} : {})}); break;
@@ -999,11 +1002,14 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const op = byId.get(oid), ph = op ? PROPS[op.kind].h : h, loc = obj(oid)?.loc ?? [fx, fy, fz], fxId = `${oid}_fx${k + 1}`;
       const size = op ? Math.max(PROPS[op.kind].w, PROPS[op.kind].h) : w;
       const tz = op ? top(oid) : fz + h;
+      if (a === 'none' && op?.kind === 'moon' && obj(`${oid}_pivot`)) a = 'orbit'; // a body in space is never parked: the Moon orbits,
+      if (a === 'none' && op?.kind === 'earth') a = 'spin'; // the Earth turns (a 'still' line stays still)
       if (a === 'orbit') { // the Moon goes round the Earth (its pivot turns a third of a circle); the shot frames the whole orbit
         const moon = obj(`${oid}_pivot`) ? oid : props.find(q => q.kind === 'moon' && obj(`${q.id}_pivot`))?.id;
         if (!moon) { acts.push({id: oid, do: 'spin', turns: 0.5, axis: 'z', at: [0.08, 0.92]}); return; }
-        const c = obj(`${moon}_pivot`)!.loc!, R = (obj(moon)!.loc as number[])[0] + PROPS.moon.w / 2;
-        acts.push({id: `${moon}_pivot`, do: 'spin', turns: 0.35, axis: 'z', at: [0.06, 0.94]});
+        const c = obj(`${moon}_pivot`)!.loc!, R = Math.abs((obj(moon)!.loc as number[])[0] - c[0]) + PROPS.moon.w / 2;
+        // one whole orbit per line: the Moon is back where the next line's camera looks for it (a third of a turn left every later moon close-up empty)
+        acts.push({id: `${moon}_pivot`, do: 'spin', turns: 1, axis: 'z', at: [0.06, 0.94]});
         if (oid === focus) { [fx, fy, fz] = [c[0], c[1], r(c[2] - PROPS.earth.w / 2)]; w = r(2 * R); h = r(PROPS.earth.w); }
         return;
       }
@@ -1576,6 +1582,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,
       gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
   if (world === 'space') out.forEach(b => { b.shot.fstop = Math.max(b.shot.fstop ?? 8, 11); }); // stars stay pin points (f/2.5 blew them into big discs)
+  if (world === 'space') for (const o of objects) { // a body on a pivot: its world loc becomes local to the pivot (build.py parents without an inverse)
+    const pv = o.parent?.endsWith('_pivot') ? obj(o.parent) : undefined;
+    if (pv?.loc && o.loc) o.loc = o.loc.map((v, j) => r(v - pv.loc![j])) as V3;
+  }
   if (world === 'space') return Spec.parse({fps: 24, size: [1080, 1920], fstop: 8, wear: 0, // black space, one hard white sun from the side, glowing sun
     world: {look: 'AgX - High Contrast', ...MOOD[world], sun_angle: 0.5, ground: 'none', sky_strength: 0, gradient: [[0.002, 0.002, 0.004], [0.006, 0.007, 0.014]] as [V3, V3], bloom: true, reflect: 'studio_small', reflect_strength: 0.05},
     objects, beats: out});
