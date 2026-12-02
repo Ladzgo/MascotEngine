@@ -122,6 +122,8 @@ export const SpecAction = z.object({
   /** crank: the slider-crank parts this crank web drives (build.py bakes the 4-stroke cycle; radius = crank throw, rod_len = rod length) */
   link: z.object({piston: z.string(), rod: z.string(), pin: z.string().optional(), radius: z.number().positive(), rod_len: z.number().positive(), off: z.number().optional(),
     intake: z.string().optional(), exhaust: z.string().optional(), lift: z.number().optional(), fire: z.string().optional()}).optional(),
+  /** crank: where the cycle starts, in turns (0 intake, 0.5 compression, 1 power, 1.5 exhaust) */
+  phase: z.number().optional(),
   /** move/rotate/scale/squash/appear/grow/open: "weight" = anticipation (back off by `antic`) -> action -> overshoot (`over`) -> settle */
   ease: z.enum(['weight']).optional(),
   antic: z.number().nonnegative().optional(),

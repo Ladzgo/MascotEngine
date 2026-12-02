@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, project, screenCover} from './spec.js';
+import {Spec, MATERIALS, MIN_CLOSE_COVER, STAGE_PRESETS, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, project, screenCover} from './spec.js';
 import {CHART_BARS, compilePlan, engineGeo, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, rayHitsBox, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
@@ -414,6 +414,12 @@ test('blender: space world - the Moon rides a pivot at the Earth\'s centre and a
   assert.ok(s.objects.indexOf(pivot) < s.objects.indexOf(moon)); // the parent exists first in build.py
   assert.ok(s.beats[0].actions!.some(a => a.id === 'moon_pivot' && a.do === 'spin'));
   assert.ok(s.beats[0].shot.fstop! >= 11);
+});
+
+test('blender: every stage preset has its light rig in build.py (a comment swallowed workshop and runway: KeyError at render)', () => {
+  const src = fs.readFileSync(new URL('../../scripts/blender/build.py', import.meta.url), 'utf8');
+  const block = src.slice(src.indexOf('STAGE_LIGHT = {'), src.indexOf('\ndef stage_lights')).split('\n').map(l => l.replace(/#.*$/, '')).join('\n');
+  for (const p of STAGE_PRESETS) assert.match(block, new RegExp(`'${p}': \\(`), p);
 });
 
 test('blender: a lightning line strikes the focus (bolt + flash, visible at 85 %) and a storm video gets a dark sky', () => {

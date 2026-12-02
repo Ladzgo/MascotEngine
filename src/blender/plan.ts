@@ -669,6 +669,9 @@ const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cyli
 const STORMY = /\blightning\b|\bthunder(storm)?s?\b|\bstorms?\b|\bstorm-prone\b/;
 const STORM = {sun_strength: 1.2, sun_color: [0.6, 0.7, 1] as V3, sun_elevation: 30, exposure: -0.4, // not near-black between bolts (the exposure guard) haze: 0.5, sky_strength: 0.15,
   gradient: [[0.02, 0.025, 0.03], [0.09, 0.1, 0.12]] as [V3, V3], look: 'AgX - High Contrast', bloom: true};
+/** the four strokes' words, in cycle order (a line naming one shows that half turn of the bench engine) */
+export const STROKES = [/\bsucks?\b|\bintake\b|\bdraws? in\b|\binhales?\b/, /\bsqueez|\bcompress/, /\bspark\b|\bfires?\b|\bexplod|\bignit|\bblast|\bcombust|\bpower stroke/,
+  /\bexhaust\b|\bpushes (the )?(burnt |spent )?gas(es)? out\b/];
 /** chart bar heights as a share of the chart height, left to right */
 export const CHART_BARS = [0.3, 0.48, 0.7, 1] as const;
 /** the bench engine's geometry for width w on a floor at z0: crank throw rc, rod l, bore R, piston height pH, crank centre cz, piston origin
@@ -1039,8 +1042,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       }
       if (op?.kind === 'engine' && !['still', 'hide', 'vanish', 'appear', 'grow', 'drop', 'swap', 'hit'].includes(a)) { // the engine runs: one full
         // 4-stroke cycle (2 turns: intake, compression, power with the flash, exhaust) over the line; a 'spin' / 'shake' / none line runs it too
-        const g = engineGeo(PROPS.engine.w, pos[oid][2]);
-        acts.push({id: `${oid}_crank`, do: 'crank', turns: 2, at: [0.04, 0.96], link: {piston: `${oid}_piston`, rod: `${oid}_rod`, pin: `${oid}_pin`, radius: r(g.rc), rod_len: r(g.l),
+        // a line that names one stroke shows just that half turn, slowly (sucks in = intake, squeezes = compression, fires = power, exhaust)
+        const g = engineGeo(PROPS.engine.w, pos[oid][2]), st = STROKES.findIndex(re => re.test(beats[k].text.toLowerCase()));
+        acts.push({id: `${oid}_crank`, do: 'crank', ...(st >= 0 ? {turns: 0.5, phase: st / 2, at: [0.1, 0.9] as [number, number]} : {turns: 2, at: [0.04, 0.96] as [number, number]}), link: {piston: `${oid}_piston`, rod: `${oid}_rod`, pin: `${oid}_pin`, radius: r(g.rc), rod_len: r(g.l),
           off: r(g.off), intake: `${oid}_intake`, exhaust: `${oid}_exhaust`, lift: r(g.R * 0.25), fire: `${oid}_fire`}});
         return;
       }

@@ -707,8 +707,10 @@ def stage_mesh(mb, o, s):
 STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that gets holes
 STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
 STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'lab': (50, 70, 14, (1, 0.93, 0.84), (0.7, 0.82, 1)),
-               'office': (45, 50, 10, (1, 0.82, 0.6), (0.65, 0.75, 1)),  # warm desk-lamp key, cool window rim'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
-               'hangar': (18, 30, 5, (0.8, 0.88, 1), (0.62, 0.74, 1)),  # cold: the light is the high windows' daylight 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
+               'office': (45, 50, 10, (1, 0.82, 0.6), (0.65, 0.75, 1)),  # warm desk-lamp key, cool window rim
+               'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
+               'hangar': (18, 30, 5, (0.8, 0.88, 1), (0.62, 0.74, 1)),  # cold: the light is the high windows' daylight
+               'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),  # (was swallowed by the comment above: a runway stage threw KeyError)
                'street': (5, 20, 10, (1, 0.8, 0.6), (0.55, 0.68, 1)),  # weak key: the low sun casts the shadows, a cool sky fill lifts them
                'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
                'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1)), 'room': (45, 40, 14, (1, 0.9, 0.75), (0.7, 0.8, 1)),
@@ -1787,7 +1789,7 @@ for b in spec['beats']:
             L_ = a['link']; rc, l = L_['radius'], L_['rod_len']; c = Vector(st['loc']); r0 = Vector(st['rot']); n = f1 - f0
             base = {k: Vector(STATE[L_[k]]['loc']) for k in ('intake', 'exhaust') if L_.get(k)}; fire_on = None
             for f in range(f0, f1 + 1):
-                th = 2 * math.pi * a.get('turns', 2) * (f - f0) / max(1, n); s, co_ = math.sin(th), math.cos(th)
+                th = 2 * math.pi * (a.get('phase', 0) + a.get('turns', 2) * (f - f0) / max(1, n)); s, co_ = math.sin(th), math.cos(th)  # phase: start, in turns
                 pin = c + Vector((rc * s, 0, rc * co_)); zp = c.z + rc * co_ + math.sqrt(max(1e-9, l * l - (rc * s) ** 2))
                 st['rot'] = r0 + Vector((0, th, 0)); key_state(oid, f)
                 ps = STATE[L_['piston']]; ps['loc'] = Vector((c.x, ps['loc'][1], zp + L_.get('off', 0))); key_state(L_['piston'], f)
