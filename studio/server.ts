@@ -420,7 +420,11 @@ function applyAdvanced(id: string, a: Advanced) {
 }
 function startDraft(o: DraftOpts) {
   needAi(o.commentary ? 'commentary' : o.comedy ? 'backfire' : o.script3d ? 'script3d' : 'draft');
-  const id = o.commentary ? `cm-${slugOf(o.topic) || 'video'}` : o.comedy ? `cg-${slugOf(o.topic) || 'video'}` : o.script3d ? `s3-${slugOf(o.topic) || 'video'}` : nextId(o.topic);
+  const base = o.commentary ? `cm-${slugOf(o.topic) || 'video'}` : o.comedy ? `cg-${slugOf(o.topic) || 'video'}` : o.script3d ? `s3-${slugOf(o.topic) || 'video'}` : nextId(o.topic);
+  // a topic made before gets -2, -3... instead of a dead end ("Episode cm-how-gold-is-mined already exists", real e2e 12-02)
+  const taken = (x: string) => fs.existsSync(epDir(x)) || drafts.get(x)?.state === 'running';
+  let id = base;
+  for (let k = 2; taken(id) && k < 100; k++) id = `${base}-${k}`;
   if (!ID_RE.test(id)) throw new HttpError(400, 'Invalid episode id.');
   if (fs.existsSync(epDir(id)) || drafts.get(id)?.state === 'running') throw new HttpError(409, `Episode ${id} already exists.`);
   const release = lockAi();
