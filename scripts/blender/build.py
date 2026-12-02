@@ -875,11 +875,14 @@ def part_mesh(o):
         ox = L / 2 if o.get('anchor') == 'start' else 0  # start: the crack runs from the origin along +X, so "grow" creeps out of a corner
         pts = [(x * L / 24 - L / 2 + ox, rnd.uniform(-r, r) * 0.6, 0) for x in range(25)]
         if ox: pts[0] = (0, 0, 0)
+        glow = mat('hot', (1.0, 0.22, 0.04)) if o.get('glow') else None  # a red-hot core on top: the crack reads at phone size
         mb.sweep(M(), pts, th, D, rsegs=4, r1=th * 0.3 if ox else None)
+        if glow: mb.sweep(glow, [(x, y, th * 0.7) for x, y, _ in pts], th * 0.4, D, rsegs=4, r1=th * 0.1 if ox else None)
         for _ in range(o.get('branches', 0)):  # side cracks forking off the main line, thinning to a point
             i = rnd.randrange(3, 22); x0, y0, _z = pts[i]; sy = rnd.choice((-1, 1)); bl = L * rnd.uniform(0.08, 0.2)
             bp = [(x0 + bl * t * rnd.uniform(0.6, 1.0), y0 + sy * bl * t * 0.8 + rnd.uniform(-r, r) * 0.2, 0) for t in [k / 5 for k in range(6)]]
             mb.sweep(M(), bp, th * 0.8, D, rsegs=4, r1=th * 0.15)
+            if glow: mb.sweep(glow, [(x, y, th * 0.6) for x, y, _ in bp], th * 0.3, D, rsegs=4, r1=th * 0.05)
     elif p == 'spring':
         turns = o.get('turns', 6); wire = o.get('thickness', r * 0.12); n = int(turns * 32)
         pts = [(r * math.cos(2 * math.pi * turns * i / n), r * math.sin(2 * math.pi * turns * i / n), L * i / n) for i in range(n + 1)]

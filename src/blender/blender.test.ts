@@ -148,7 +148,7 @@ test('blender: repairPlan puts a person in frame for a line about one and drops 
   const before = lintPlan(raw, lines);
   assert.ok(before.some(e => /line 1: MUST SHOW names .*person/.test(e)) && before.some(e => /line 2: MUST SHOW names .*person/.test(e)) && before.some(e => /set far is never the focus/.test(e)));
   const fixed = repairPlan(raw, lines);
-  assert.deepEqual(fixed.beats.map(b => [b.actor ?? 'none', b.shot]), [['person', 'medium'], ['person', 'low'], ['none', 'medium']]); // opened up, no shot twice in a row
+  assert.deepEqual(fixed.beats.map(b => [b.actor ?? 'none', b.shot]), [['person', 'medium'], ['person', 'dutch'], ['none', 'medium']]); // opened up, no shot twice in a row, never low on the flat cover
   assert.deepEqual([fixed.sets.map(s => s.id), fixed.props.map(p => p.id)], [['s'], ['hole', 'lid']]);
   assert.deepEqual(lintPlan(fixed, lines), []);
   const comedy = repairPlan(Plan.parse({...raw, hero: {}}), lines); // comedy: the hero stands at the focus
@@ -433,6 +433,21 @@ test('blender: nothing ends up floating or sunk - a lifted thing is set down, a 
   const jug = s.objects.find(o => o.id === 'jug')!, jx = s.beats[1].actions!.filter(a => a.id === 'jug' && a.do === 'move').reduce((x, a) => x + (a.by?.[0] ?? 0), 0);
   assert.ok(Math.abs(jug.loc![2] + dz(1, 'jug')) < 0.05 && jx > PROPS.table.w / 2); // on the floor, beside the table
   assert.equal(dz(2, 'bucket'), 0); // set down again
+});
+
+test('blender: s3-why-airplane-windows fixes - glowing panel crack framed, rivet-hole cracks, the jet splits, panels swap in place, no arrow focus', () => {
+  const lines = ['Cracks grew from the corner.', 'Cracks grew from rivet holes.', 'Three jets broke apart.', 'So they rounded the corners.', 'The cabin pumps full of air.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  const plan = repairPlan(Plan.parse({world: 'hangar', sets: [{id: 'bay', stage: 'hangar'}], props: [{id: 'sq', kind: 'panel', set: 'bay', shape: 'square'}, {id: 'rd', kind: 'panel', set: 'bay', shape: 'round'},
+    {id: 'rivet', kind: 'rivet', set: 'bay', place: 'in:sq'}, {id: 'jet', kind: 'airplane', set: 'bay'}, {id: 'arrow', kind: 'arrow', set: 'bay'}],
+    beats: [{i: 1, focus: 'sq', shot: 'close', action: 'crack'}, {i: 2, focus: 'rivet', shot: 'macro', action: 'crack'}, {i: 3, focus: 'jet', shot: 'wide', action: 'crack'},
+      {i: 4, focus: 'sq', shot: 'medium', action: 'swap', target: 'rd'}, {i: 5, focus: 'arrow', shot: 'section', action: 'swell'}]}), lines);
+  assert.ok(plan.beats[4].focus === 'sq' && plan.beats[4].action === 'arrows'); // the arrows act on the panel (a panel section is a real cutaway)
+  const s = compilePlan(plan, lines, MATERIALS), crack = s.objects.find(o => o.id === 'sq_fx1')!;
+  assert.ok(crack.glow && crack.rot![2] === -45 && crack.loc![1] < s.objects.find(o => o.id === 'sq')!.loc![1]); // from the front hole corner, towards the camera
+  assert.equal(s.objects.filter(o => /^rivet_fx2_\d$/.test(o.id) && o.part === 'crack').length, 3);
+  assert.deepEqual(s.objects.filter(o => /^jet_(front|back)3$/.test(o.id)).map(o => o.split), ['front', 'back']);
+  assert.deepEqual(s.objects.find(o => o.id === 'rd')!.loc, s.objects.find(o => o.id === 'sq')!.loc);
+  assert.ok(!s.objects.some(o => o.id.startsWith('dress_sq_') || o.id.startsWith('dress_rd_')));
 });
 
 test('blender: a "check / you see" line glides a magnifying glass over the focus (lying on its side, lens on the thing)', () => {

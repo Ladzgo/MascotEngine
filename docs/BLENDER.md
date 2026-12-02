@@ -313,6 +313,22 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - Nothing ends up floating or sunk: a `lift` of anything up to 2 m tall is set down again at 90-99 % of its line. A `fall` drops down a
   shaft / manhole only; off something it slides past the base's edge and lands on the floor (straight down it went through the table); on the
   floor it topples away from the camera (before, a crate on the floor sank 1.5 m into the ground). Stills c9/fall-grid.png.
+- s3-why-airplane-windows (first real one-click 3D run, mute 4/10), fixes checked on its plan.json with stills (c9/win0.png -> win6.png):
+  - cracks: thick dark line with a red-hot emissive core (crack `glow`), grown over 12-75 % of the line, from the panel's FRONT hole corner
+    towards the camera (-45 deg); a panel close / macro on a crack line frames the hole corner and the whole crack (before: a thin black line
+    off the panel's edge out of a tiny dark hole);
+  - a crack on a rivet / nail / screw `in:` a sheet = three glowing cracks radiating across the sheet from it (before: a crack bar floated
+    over a giant rivet head);
+  - a crack on an airliner = it breaks apart behind the wing (`split` front / back halves drift apart nose- / tail-down), then is whole again;
+  - stress `arrows` on a panel / sheet: four big orange arrows push in from its corners onto the hole's corners; `flow` lines are 2x
+    thicker and bright blue;
+  - a swap between two of one kind (square -> round panel) happens in place (shown at its own spot it was off screen: an empty floor);
+  - an arrow is never a line's focus (repairPlan moves the line to the neighbouring subject with action arrows); no section of things
+    with no inside (arrow, sign, coin, paper...); no low shot of flat things (FLAT_KINDS: panel, sheet, map, paper, cover...);
+  - no set dressing behind flat things (a green cart filled every overhead of the panel); a panel's focus box is its real 0.7 w depth
+    (the square box kept the camera far);
+  - an airliner on a wide: 3/4 front view (yaw +-62), no pull-back, fills >= 32 % of the frame height (side-on it was a toy in the hangar);
+  - crack effects radiating from a rivet (`_fxN_j`) leave with their prop like the other cracks.
 - After any build.py edit, render one still per stage preset (smoke test; a comment once swallowed the workshop and runway light rigs).
   blender.test.ts now asserts every preset has its rig.
 - Shaving = a file rasping (repairPlan `SHAVE`: shave / scrape / rasp / clip off / file down, active voice; "was shaved" stays a state). The file

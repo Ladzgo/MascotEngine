@@ -564,9 +564,23 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
       if (!['macro', 'close'].includes(b.shot)) b.shot = prev === 'macro' ? 'close' : 'macro'; else if (b.shot === prev) b.shot = b.shot === 'macro' ? 'close' : 'macro';
     }
   }
+  // an arrow is a sign, never the subject: its line looks at the thing next to it (the line before / after) and the arrows act on that
+  // (a lone blue arrow lying on the hangar floor read as nothing, s3-why-airplane-windows 2)
+  beats.forEach((b, k) => {
+    if (kind.get(b.focus) !== 'arrow' || b.hero) return;
+    const near = [beats[k - 1], beats[k + 1], ...beats].find(q => q && kind.has(q.focus) && kind.get(q.focus) !== 'arrow');
+    if (!near) return;
+    b.focus = near.focus; b.also = b.also?.filter(x => kind.get(x.id) !== 'arrow');
+    if (['none', 'swell', 'pulse', 'still'].includes(b.action)) b.action = 'arrows';
+  });
   // the bench engine is see-through (glass bore): a section only cut the bench away into a blue void under it (c9/pe-grid.png)
   beats.forEach((b, k) => {
-    if (b.shot === 'section' && kind.get(b.focus) === 'engine') b.shot = (['close', 'medium', 'dutch', 'low'] as const).find(s => beats[k - 1]?.shot !== s && beats[k + 1]?.shot !== s)!;
+    // a section of a thing with no inside (an arrow) cut the hangar wall away into a blue void; a low shot of a flat sheet sees its edge only
+    const k0 = kind.get(b.focus) ?? '';
+    const person = !!b.hero || b.actor === 'person'; // a person in the line: no close-up (it crops him out)
+    const alts = (b.shot === 'low' ? ['dutch', 'medium', 'overhead', 'close'] : ['close', 'medium', 'dutch', 'low']).filter(s => !(person && s === 'close')) as Shot[];
+    if ((b.shot === 'section' && ['engine', 'arrow', 'sign', 'card', 'phone', 'crowd', 'smoke', 'splash', 'person', 'coin', 'pencil', 'paper'].includes(k0)) || (b.shot === 'low' && FLAT_KINDS.has(k0)))
+      b.shot = alts.find(s => beats[k - 1]?.shot !== s && beats[k + 1]?.shot !== s) ?? alts[0];
   });
   // exposure guard: an overhead on a metal prop in a dark interior mirrors the black ceiling (s3-coins 4: the gold stack as black blobs): medium
   if (plan.world === 'medieval_kitchen' || plan.world === 'bunker') beats.forEach((b, k) => {
@@ -669,6 +683,8 @@ type V3 = [number, number, number];
 const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_SwordSlash'], lift: ['person', 'PickUp'], walk: ['man', 'Man_Walk'], roll: ['man', 'Man_Walk'], shake: ['person', 'RecieveHit'], tilt: ['person', 'PickUp']};
 /** kinds that are long or wide but thin front to back (their framing box is 0.3 m deep, not w) */
 const THIN = new Set<string>(['pipe', 'beam', 'wall', 'door', 'gauge', 'sign', 'phone', 'card']);
+/** flat things: read from above, never from a low angle (their edge is all a low camera sees) */
+const FLAT_KINDS = new Set<string>(['panel', 'sheet', 'map', 'paper', 'envelope', 'manhole', 'banknotes', 'book', 'card', 'chart']);
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
 /** storm words (an outdoor world turns dark and cool, the lightning bolts light it) and that mood */
@@ -949,7 +965,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const taken: [number, number, number, number][] = props.filter(p => pos[p.id]).map(p => { const {w} = PROPS[p.kind], g = grow[p.id] ?? 1, [x, y] = pos[p.id], dy = THIN.has(p.kind) ? 0.15 : w * g / 2; return [x - w * g / 2, x + w * g / 2, y - dy, y + dy]; });
   for (const s of dressKinds.length ? sets : []) {
     const d = stageW[s.id] * 0.7, back = setY[s.id] + (DRESS_BACK[s.stage] ?? 1) * d;
-    for (const p of props.filter(q => q.set === s.id && !q.place && pos[q.id] && !['arrow', 'smoke', 'sign', 'card', 'splash', 'crowd'].includes(q.kind))) {
+    // none behind a flat thing: it is seen from above, and a green cart behind the skin panel filled every overhead (s3-why-airplane-windows)
+    for (const p of props.filter(q => q.set === s.id && !q.place && pos[q.id] && !['arrow', 'smoke', 'sign', 'card', 'splash', 'crowd'].includes(q.kind) && !FLAT_KINDS.has(q.kind))) {
       const hsh = [...p.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7), {w: pw} = PROPS[p.kind], [px, py] = pos[p.id];
       const kinds = dressKinds.filter(k => !props.some(q => q.kind === k)), dpy = THIN.has(p.kind) ? 0.15 : pw / 2;
       let placed = 0;
@@ -1158,16 +1175,52 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           break;
         }
         case 'crack': {
-          const len = r(size * 0.45), hole = op?.kind === 'panel' ? size * 0.12 : 0; // a panel cracks out of its hole's corner
-          objects.push({id: fxId, part: 'crack', material: 'crack', radius: r(len * 0.06), length: len, thickness: r(len * 0.03), branches: 2, anchor: 'start', depth: 1, loc: [r(loc[0] + (hole || -size * 0.1)), r(loc[1] + (hole || -size * 0.05)), r(tz + 0.001)], rot: [0, 0, hole ? 40 : 25], hidden: true});
-          acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'grow', axis: 'x', at: [0.12, 0.6]}); break;
+          if (op?.kind === 'airplane' && obj(oid)) { // "broke apart": the jet splits behind the wing, the halves drift apart nose-down / tail-down
+            const L = PROPS.airplane.w, o0 = obj(oid)!, fr = `${oid}_front${k + 1}`, bk = `${oid}_back${k + 1}`;
+            objects.push({...o0, id: fr, split: 'front', split_x: -3, hidden: true}, {...o0, id: bk, split: 'back', split_x: -3, hidden: true});
+            acts.push({id: oid, do: 'hide', at: [0.22, 0.23]}, {id: fr, do: 'show', at: [0.22, 0.23]}, {id: bk, do: 'show', at: [0.22, 0.23]},
+              {id: fr, do: 'move', by: [r(L * 0.12), 0, r(-L * 0.04)], at: [0.25, 0.85], ease: 'weight'}, {id: fr, do: 'rotate', by: [0, 10, 0], at: [0.25, 0.85]},
+              {id: bk, do: 'move', by: [r(-L * 0.1), 0, r(-L * 0.03)], at: [0.25, 0.85], ease: 'weight'}, {id: bk, do: 'rotate', by: [0, -8, 0], at: [0.25, 0.85]},
+              {id: fr, do: 'hide', at: [0.999, 1]}, {id: bk, do: 'hide', at: [0.999, 1]}, {id: oid, do: 'show', at: [0.999, 1]});
+            break;
+          }
+          // fatigue cracks from a rivet / nail / screw hole: three short cracks radiate across the sheet it sits in, from the fastener
+          // (on the fastener itself a crack bar floated over a giant rivet head, s3-why-airplane-windows 4)
+          const base = /^in:/.test(op?.place ?? '') ? op!.place!.slice(3) : '', fastener = ['rivet', 'nail', 'screw', 'bolt'].includes(op?.kind ?? '') && byId.has(base);
+          if (fastener) {
+            const bs = Math.max(PROPS[byId.get(base)!.kind].w, 0.2), cl = r(bs * 0.22), bz = r(top(base) + 0.001);
+            [20, 145, 265].forEach((deg, j) => { objects.push({id: `${fxId}_${j}`, part: 'crack', material: 'crack', glow: true, radius: r(cl * 0.08), length: cl, thickness: r(cl * 0.06), branches: 1, anchor: 'start', depth: 1,
+              loc: [loc[0], loc[1], bz], rot: [0, 0, deg], hidden: true});
+              acts.push({id: `${fxId}_${j}`, do: 'show', at: [r(0.1 + j * 0.06), r(0.11 + j * 0.06)]}, {id: `${fxId}_${j}`, do: 'grow', axis: 'x', at: [r(0.11 + j * 0.06), r(0.6 + j * 0.06)]}); });
+            if (oid === focus) { [fx, fy, fz] = [loc[0], loc[1], r(bz - 0.01)]; w = r(cl * 2.6); h = r(Math.max(ph, cl * 0.4)); }
+            break;
+          }
+          // a panel cracks out of its hole's corner towards its own corner, thick, dark with a red-hot core, growing over the line; the shot
+          // frames the hole and the whole crack path (a thin black line ran off the panel's edge out of a tiny dark hole)
+          // (from the FRONT hole corner, -45 deg towards the camera: the close / macro framing below looks there)
+          const len = r(size * 0.42), hole = op?.kind === 'panel' ? size * 0.12 : 0, ang = hole ? -45 : 25;
+          const sx = r(loc[0] + (hole || -size * 0.1)), sy = r(loc[1] + (hole ? -hole : -size * 0.05));
+          objects.push({id: fxId, part: 'crack', material: 'crack', glow: true, radius: r(len * 0.07), length: len, thickness: r(len * 0.045), branches: 3, anchor: 'start', depth: 1, loc: [sx, sy, r(tz + 0.001)], rot: [0, 0, ang], hidden: true});
+          acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'grow', axis: 'x', at: [0.12, 0.75]});
+          break;
         }
         case 'flow': {
           const sq = op?.shape === 'square';
-          objects.push({id: fxId, part: 'flowlines', material: 'paint_blue', color: [0.1, 0.3, 0.85], radius: r(size * 0.12), length: r(size * 0.95), thickness: r(size * 0.005), count: 12, spacing: r(size * 0.05), shape: sq ? 'square' : 'round', loc: [loc[0], loc[1], r(tz + 0.002)], hidden: true, ...(pb.shot === 'section' ? {cut: true} : {})}); // a cutaway cuts its stress lines too
+          // bold bright lines (0.5 % thick dark blue ones vanished at phone size, s3-why-airplane-windows 10)
+          objects.push({id: fxId, part: 'flowlines', material: 'paint_blue', color: [0.05, 0.45, 1], radius: r(size * 0.12), length: r(size * 0.95), thickness: r(size * 0.011), count: 10, spacing: r(size * 0.06), shape: sq ? 'square' : 'round', loc: [loc[0], loc[1], r(tz + 0.002)], hidden: true, ...(pb.shot === 'section' ? {cut: true} : {})}); // a cutaway cuts its stress lines too
           acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'grow', axis: 'x', at: [0.12, 0.6]}, {id: fxId, do: 'hide', at: [0.97, 0.99]}); break;
         }
         case 'arrows': {
+          if (op && ['panel', 'sheet'].includes(op.kind)) { // stress on a sheet with a window: four big bright arrows push in from its corners onto the
+            // hole's corners (the blue side arrows read as nothing at phone size, s3-why-airplane-windows 5)
+            for (const [j, deg] of [45, 135, 225, 315].entries()) {
+              const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), d0 = size * 0.62, aid = `${fxId}_${j}`;
+              objects.push({id: aid, part: 'arrow', material: 'plastic_yellow', color: [1, 0.42, 0.05], radius: r(size * 0.1), length: r(size * 0.28), thickness: r(size * 0.03),
+                rot: [0, 0, deg + 180], loc: [r(loc[0] + c * d0), r(loc[1] + s * d0), r(tz + size * 0.02)], hidden: true});
+              acts.push({id: aid, do: 'show', at: [0.08, 0.1]}, {id: aid, do: 'move', by: [r(-c * size * 0.22), r(-s * size * 0.22), 0], at: [0.1, 0.7], ease: 'weight'}, {id: aid, do: 'hide', at: [0.97, 0.99]});
+            }
+            break;
+          }
           for (const [j, deg] of [0, 90, 180, 270].entries()) {
             const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), d0 = size * 0.6;
             objects.push({id: `${fxId}_${j}`, part: 'arrow', radius: r(size * 0.12), length: r(size * 0.35), thickness: r(size * 0.04), rot: [0, 0, deg], loc: [r(loc[0] + c * d0), r(loc[1] + s * d0), r(loc[2] + ph / 2)], hidden: true});
@@ -1175,7 +1228,12 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           }
           break;
         }
-        case 'swap': if (tgt && byId.has(tgt)) { if (!seen.has(tgt)) hidden.add(tgt); seen.add(tgt); off.add(oid); off.delete(tgt); acts.push({id: oid, do: 'hide', at: [0.3, 0.32]}, {id: tgt, do: 'show', at: [0.3, 0.32]}); } break;
+        case 'swap': if (tgt && byId.has(tgt)) {
+          // a swap between two of one kind (square panel -> round panel) happens in place: the new one takes the old one's spot (shown at its own
+          // spot it was off screen and the shot was an empty floor, s3-why-airplane-windows 9); later lines find it there
+          const to = obj(tgt);
+          if (byId.get(tgt)!.kind === op?.kind && to && obj(oid)?.loc && !seen.has(tgt)) { to.loc = [...obj(oid)!.loc!] as V3; pos[tgt] = [...pos[oid]] as V3; }
+          if (!seen.has(tgt)) hidden.add(tgt); seen.add(tgt); off.add(oid); off.delete(tgt); acts.push({id: oid, do: 'hide', at: [0.3, 0.32]}, {id: tgt, do: 'show', at: [0.3, 0.32]}); } break;
         case 'walk': acts.push({id: oid, do: 'move', by: [r(size * 2), 0, 0], at: [0.1, 0.9]}); break;
         case 'drive': case 'fly': { // vehicles: along +X (fly also climbs); a hero on/in/under it rides along; later lines find it where it stopped
           const by: V3 = a === 'fly' ? [r(size * 1.2), 0, r(size * 0.3)] : [r(size * 1.5), 0, 0];
@@ -1354,7 +1412,9 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // a close on a panel = its hole and the corners round it, a macro = one front corner (the hand-made bl-window filled the 9:16 frame with
     // the hole / the cracked corner; the whole 1.4 m panel lay as a thin strip across a dark floor)
     else if (fp.kind === 'panel' && !heroOn && (shot === 'close' || shot === 'macro')) {
-      const hole = w * 0.12; [fx, fy, w] = shot === 'macro' ? [r(fx + hole), r(fy - hole), r(w * 0.3)] : [fx, fy, r(w * 0.55)];
+      const hole = w * 0.12, cl = w * 0.42 * Math.SQRT1_2; // a crack line: the front hole corner and the whole crack (it runs -45 deg, towards the camera)
+      if (pb.action === 'crack') [fx, fy, w] = [r(fx + hole + cl * 0.45), r(fy - hole - cl * 0.45), r(w * (shot === 'macro' ? 0.42 : 0.6))];
+      else [fx, fy, w] = shot === 'macro' ? [r(fx + hole), r(fy - hole), r(w * 0.3)] : [fx, fy, r(w * 0.55)];
     }
     // a cutaway of a building = the cut and what is around / above it (bl-bunker 3: a 10 m building cut square-on filled the frame with its
     // floor slabs, a striped wall); an opening door = its whole swing round the hinge at x - h / 2 (bl-bunker 11 framed the opening: bare rock)
@@ -1411,7 +1471,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // what the line is about, as a world box (focusErrors keeps it in frame and big enough): the worker, the struck target + tool head, or the focus
     // (in: a sheet = only the part above it)
     const rd = heroFocus ? [0, 0, 0, 0] : pathOff, bw = w - rd[3];
-    const off3 = (fp.kind === 'mountain' ? [0, h, -h * 0.05] : fp.kind === 'smoke' ? [0, bw * 3, 0] : [0, 0, 0]).map((v, j) => v - rd[j]) as V3, dy = THIN.has(fp.kind) ? 0.15 : bw / 2;
+    const off3 = (fp.kind === 'mountain' ? [0, h, -h * 0.05] : fp.kind === 'smoke' ? [0, bw * 3, 0] : [0, 0, 0]).map((v, j) => v - rd[j]) as V3, dy = THIN.has(fp.kind) ? 0.15 : fp.kind === 'airplane' ? bw * 0.1 : ['panel', 'sheet'].includes(fp.kind) ? bw * 0.35 : bw / 2; /* a panel is 0.7 w deep: its square box over-counted its size, the shot stayed far */ // an airliner's box is its fuselage: framed by its 36 m wingspan box it was a toy in the hangar
     const tp = tool ? pos[pb.target!] : undefined;
     const focusBox: [V3, V3] = worker ? [[r(worker.loc![0] - 0.4), r(worker.loc![1] - 0.4), 0], [r(worker.loc![0] + 0.4), r(worker.loc![1] + 0.4), 1.8]]
       : tp ? [[r(tp[0] - P(focus).h * 0.5), r(tp[1] - P(pb.target!).w), tp[2]], [r(tp[0] + P(pb.target!).w), r(tp[1] + P(pb.target!).w), r(top(pb.target!) + P(focus).h * 0.2)]]
@@ -1452,8 +1512,8 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // shows only in the lines that use it
   for (const t of struck) if (!objects.some(x => x.holds === t)) visibleIn(t, toolOn(t));
   // a crack stays while its prop is on screen, then goes: left on the sheet it lay as a black log in front of the next macros (bl-rivet 7, 9, 10)
-  for (const x of objects.filter(o => o.part === 'crack' && /_fx\d+$/.test(o.id))) {
-    const k = Number(x.id.match(/_fx(\d+)$/)![1]) - 1, pid = x.id.replace(/_fx\d+$/, ''), j = out.findIndex((_, i) => i > k && !refs[i].has(pid));
+  for (const x of objects.filter(o => o.part === 'crack' && /_fx\d+(_\d+)?$/.test(o.id))) { // _fxN_j: the cracks radiating from a rivet hole
+    const k = Number(x.id.match(/_fx(\d+)(_\d+)?$/)![1]) - 1, pid = x.id.replace(/_fx\d+(_\d+)?$/, ''), j = out.findIndex((_, i) => i > k && !refs[i].has(pid));
     if (j > 0) (out[j].actions ??= []).unshift({id: x.id, do: 'hide', at: [0, 0.01]});
   }
   // one hole holds one thing: props placed in: the same base at the same spot (bl-rivet nail -> bolt -> rivet) take turns, the one the
@@ -1497,10 +1557,16 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   // hero-object framing (user): the subject fills >= HERO_FILL of the frame height over the whole beat; the camera moves in along its ray and the
   // aim point slides towards the focus by the same ratio, so the focus keeps its place in the frame (bl-window: the airliner a sliver in the hangar)
   out.forEach((b, k) => {
-    const min = b.focus && HERO_FILL[b.shot.preset as Shot], sh = b.shot, pb = plan.beats.find(q => q.i === k + 1), fp = byId.get(pb?.focus ?? '');
+    const pb = plan.beats.find(q => q.i === k + 1), fp = byId.get(pb?.focus ?? ''), sh = b.shot;
+    // an airliner on a wide fills a third of the frame height (at 20 % it was a toy in the hangar, s3-why-airplane-windows 12); it may still pull back
+    const min = b.focus && (fp?.kind === 'airplane' && sh.preset === 'wide' ? 0.32 : HERO_FILL[b.shot.preset as Shot]);
+    if (fp?.kind === 'airplane' && sh.preset === 'wide') { // a 38 m jet side-on fits a 9:16 frame only small: a 3/4 front view foreshortens it, no pull-back
+      if ((sh.drift ?? 0) < 0) sh.drift = 0;
+      sh.yaw = (sh.yaw ?? 0) < 0 ? -62 : 62;
+    }
     if (!min || !fp || pb!.hero) return; // the comedy hero has his own framing (whole body in frame)
     // a wide shot is the place: the rule holds only for a focus that sets the wide framing itself (>= 0.25 of the set width: the airliner, not a nail)
-    if (sh.preset === 'wide' && Math.max(b.focus![1][0] - b.focus![0][0], b.focus![1][1] - b.focus![0][1]) < stageW[fp.set] * 0.25) return;
+    if (sh.preset === 'wide' && fp.kind !== 'airplane' && Math.max(b.focus![1][0] - b.focus![0][0], b.focus![1][1] - b.focus![0][1]) < stageW[fp.set] * 0.25) return;
     const fc = [0, 1, 2].map(j => (b.focus![0][j] + b.focus![1][j]) / 2), [lo, hi] = b.focus!, flat = hi[2] - lo[2] <= 0.25 * Math.max(hi[0] - lo[0], hi[1] - lo[1]) /* a 3 cm stack of 16 cm bills counts as flat: by its height alone the camera sat in it */;
     // its height on screen = the vertical through its centre (the box's 38 m depth made a 12 m tall airliner count as 21 % at 9 %); a flat thing: its whole box
     const tall = (u: number) => { const [a, c] = focusAt(b, u, locOf), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], p = project(sh, [m[0], m[1], a[2]], u), q = project(sh, [m[0], m[1], c[2]], u), cl = (v: number) => Math.max(-1, Math.min(1, v)); return p && q ? Math.abs(cl(p[1]) - cl(q[1])) / 2 : 0; };

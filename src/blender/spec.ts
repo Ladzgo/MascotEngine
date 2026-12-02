@@ -51,6 +51,8 @@ export const SpecObject = z.object({
   /** airplane: keep only the part in front of / behind x = split_x (metres of a 38 m airliner) */
   split: z.enum(['front', 'back']).optional(),
   split_x: z.number().optional(),
+  /** crack: a red-hot emissive core on top of the dark line (reads at phone size) */
+  glow: z.boolean().optional(),
   segments: z.number().int().min(3).optional(),
   head: z.enum(['round', 'flush']).optional(),
   loc: v3.optional(),
