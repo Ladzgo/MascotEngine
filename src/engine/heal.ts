@@ -15,7 +15,9 @@ export function healFor(stage: string, log: string, id: string, threeD = false):
   }
   if (stage === 'blender' && /Blender failed \(/.test(log)) return {why: 'Blender crashed: trying once more (frames already rendered are kept)'};
   if (stage === 'final' && /render --final refused: visuals gate failed/.test(log)) {
-    if (!threeD) return null; // stock / commentary clips are picked by hand: the refusal names the beats to swap
+    // commentary: two beats on the same source moment - the cutter now steps around moments already used, so one re-cut fixes it (e2e 12-02)
+    if (!threeD && /reuses source footage/.test(log)) return {why: 'two beats played the same moment of the source video: cutting the clips again', pre: ['clips', id]};
+    if (!threeD) return null; // other stock / commentary problems: the refusal names the beats to swap
     const probs = log.split('\n').filter(l => /^\s+- /.test(l));
     // only missing / short clips: render them again; a blank, frozen or rule-breaking beat needs a new plan
     const replan = !probs.length || probs.some(p => !/clip missing|cover/.test(p));

@@ -64,22 +64,42 @@ function motionProfile(file: string, a: number, b: number): number[] {
 export type Feed = {src: Source; file: string; w: number; h: number};
 export const feedOf = (src: Source): Feed => { const file = download(src), {w, h} = probe(file); return {src, file, w, h}; };
 
+type Span = {start: number; len: number; v?: string};
+/** Pure: a cut that overlaps a source moment an earlier beat already plays (> 0.3 s, the visuals gate's rule) moves just before or just
+ *  after that moment, whichever is nearer (e2e 12-02 "How gold is mined": a cut ran past its short shot into beat 1's hook footage). */
+export function avoidUsed<T extends Span>(segs: T[], used: Span[]): T[] {
+  const hit = (s: Span) => used.find(u => u.v === s.v && Math.min(u.start + u.len, s.start + s.len) - Math.max(u.start, s.start) > 0.3);
+  return segs.map(s => {
+    let cur = s;
+    for (let k = 0; k < 4; k++) {
+      const u = hit(cur);
+      if (!u) return cur;
+      const back = u.start - cur.len - 0.05, fwd = u.start + u.len + 0.05;
+      const opts = [back, fwd].filter(x => x >= 0 && !hit({...cur, start: x})).sort((a, b) => Math.abs(a - cur.start) - Math.abs(b - cur.start));
+      cur = {...cur, start: Math.round((opts[0] ?? fwd) * 100) / 100};
+    }
+    return cur;
+  });
+}
+
 /** A mix (several sources, shots tagged `v`) plays each shot from its own file; a beat's credit names every channel it shows. */
 export function cutClips(id: string, list: ShotList, feeds: Feed[]): void {
   const dir = path.join(ROOT, 'episodes', id), dec = JSON.parse(fs.readFileSync(path.join(dir, 'build/decisions.json'), 'utf8'));
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'lines.json'), 'utf8')), items: object[] = [];
   const cut = Number(JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')).style?.cutSec) || FORMATS.commentary.cutSec;
   const feed = (v?: string) => feeds.find(f => f.src.videoId === v) ?? feeds[0];
+  const taken: Span[] = []; // source moments earlier beats play
   dec.scenes.forEach((d: {durSec: number}, i: number) => {
     const shots = (meta.lines[i]?.shots ?? []).map((n: number) => list.shots.find(s => s.n === n)).filter(Boolean) as Shot[];
     if (!shots.length) throw new Error(`${id}: line ${i + 1} has no shot`);
     if (i === 0) { const top = strongest(shots); if (top) shots.unshift(...shots.splice(shots.indexOf(top), 1)); } // A5.21: the hook opens on its strongest shot
     const prof: {v?: string; t0: number; p: number[]}[] = [];
-    const segs = segmentsFor(shots.map(s => ({...s, x: feed(s.v).src.cropX ?? s.x})), d.durSec + 0.25, cut, (s, len, m) => {
+    const segs = avoidUsed(segmentsFor(shots.map(s => ({...s, x: feed(s.v).src.cropX ?? s.x})), d.durSec + 0.25, cut, (s, len, m) => {
       const t0 = s.start + 1 / 6, p = motionProfile(feed(s.v).file, s.start, Math.max(s.end, s.start + len * m));
       prof.push({v: s.v, t0, p});
       return bestStarts(p, t0, len, m);
-    }), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    }), taken), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    taken.push(...segs.map(g => ({start: g.start, len: g.len, v: g.v})));
     const cuts = segs.map(g => {
       const pr = prof.find(q => q.v === g.v && g.start >= q.t0 - 0.01 && g.start <= q.t0 + q.p.length / 6);
       return {start: g.start, len: Math.round(g.len * 100) / 100, ...(g.v ? {v: g.v} : {}), ...(pr ? cutMotion(pr.p, pr.t0, g.start, g.len) : {})};

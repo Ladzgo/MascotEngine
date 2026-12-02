@@ -49,3 +49,9 @@ test('makeMessage: storyboard stop = wait for approval; other gates list their p
   assert.equal(makeMessage('Error: [make] voice gate failed (x)\n  - voice is 70 s, must be 20-60 s'), 'voice gate failed: voice is 70 s, must be 20-60 s. Fix that and press Make video again (it resumes at voice).');
   assert.equal(makeMessage('Error: other'), null);
 });
+
+test('healFor: commentary footage reuse re-cuts the clips once', () => {
+  const h = healFor('final', 'render --final refused: visuals gate failed (build/gates.json):\n  - beat 8: cut at 46.3 s reuses source footage of beat 1 (46.4 s)', 'cm-x');
+  assert.deepEqual(h?.pre, ['clips', 'cm-x']);
+  assert.equal(healFor('final', 'render --final refused: visuals gate failed (build/gates.json):\n  - beat 3: licence not CC BY', 'cm-x'), null);
+});

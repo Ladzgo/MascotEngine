@@ -227,3 +227,11 @@ test('lineChecks: length, one sentence, see, numbers need a source (3d) or their
   assert.match(c.lines[1].join('|'), /claim \("because"\) without a quote/);
   assert.doesNotMatch(c.lines[2].join('|'), /claim/, 'hook and payoff may explain');
 });
+
+test('avoidUsed: a cut overlapping footage an earlier beat plays moves to the nearer free side; other videos and free cuts untouched', async () => {
+  const {avoidUsed} = await import('./cli.js');
+  const used = [{start: 46.4, len: 1.5, v: 'a'}];
+  assert.deepEqual(avoidUsed([{start: 46.3, len: 1.4, v: 'a'}], used).map(s => s.start), [44.95]); // back: 46.4 - 1.4 - 0.05
+  assert.deepEqual(avoidUsed([{start: 47.5, len: 1.4, v: 'a'}], used).map(s => s.start), [47.95]); // forward: 46.4 + 1.5 + 0.05
+  assert.deepEqual(avoidUsed([{start: 46.3, len: 1.4, v: 'b'}, {start: 10, len: 1, v: 'a'}], used).map(s => s.start), [46.3, 10]);
+});
