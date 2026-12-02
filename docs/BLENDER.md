@@ -306,6 +306,10 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   unscrews, the Moon orbits, a beaker drips...).
 - Engine lines that name a stroke (`STROKES`: sucks in / squeezes / fires / exhaust) show only that half turn, slowly (crank `phase`). A
   section on the see-through engine becomes a plain shot.
+- `inspect` (check / examine / look closely / "you see"): the CC0 magnifying glass lies on its side (rot Y 90, handle to -X), and its lens
+  glides in from the left and holds on the thing's centre, so the rim frames the detail. Upright, its black handle stood in front of the coin.
+  s3-coins replan check (groq): every line with a verb passes ("coin tipped over, metal shavings scattered", "right pan of scale rises",
+  "stack tipped over, coins scattered"). Stills c9/lens-grid3.png.
 - Nothing ends up floating or sunk: a `lift` of anything up to 2 m tall is set down again at 90-99 % of its line. A `fall` drops down a
   shaft / manhole only; off something it slides past the base's edge and lands on the floor (straight down it went through the table); on the
   floor it topples away from the camera (before, a crate on the floor sank 1.5 m into the ground). Stills c9/fall-grid.png.

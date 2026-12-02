@@ -219,7 +219,7 @@ export function matVariant(kind: PropKind, pid: string, world?: World): string {
 }
 export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab', 'office', 'space'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
-  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'orbit', 'strike', 'still'] as const; // still = deliberately static: the verb table does not fill it
+  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'orbit', 'strike', 'inspect', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
 export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working', sit: 'Sitting', clap: 'Clapping'} as const;
 /** the comedy hero (ref G: stylised, blue t-shirt): Quaternius 'man' recoloured in assets.json (face, hair, clothes); the plain 'human' mannequin read as a test dummy */
@@ -358,7 +358,7 @@ Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Histori
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
-Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; drip = drops fall from the dropper into the beaker and a tinted layer rises in it (mixing, adding oils, concentration); evaporate = a vapour wisp rises off the focus (scent released, evaporation, fading); orbit = the moon goes round the earth; strike = a lightning bolt hits the focus (storms); crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
+Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; drip = drops fall from the dropper into the beaker and a tinted layer rises in it (mixing, adding oils, concentration); evaporate = a vapour wisp rises off the focus (scent released, evaporation, fading); orbit = the moon goes round the earth; strike = a lightning bolt hits the focus (storms); inspect = a magnifying glass glides over the focus (check, examine, you see); crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
@@ -380,6 +380,7 @@ export const VERB_ACTIONS: [RegExp, Action][] = [
   [/\b(slides?|slid|backs?|works?|worked|creeps?|shakes?) (out|loose)|\bpops? out|\bloosen|\bpulls? out/, 'slide_out'],
   [/\bcrack|\bsplit|\bfractur|\bbreaks?\b|\bsnaps?\b|\btears?\b/, 'crack'],
   [/\bsplash/, 'splash'],
+  [/\bcheck(s|ed|ing)?\b|\binspect|\bexamin|\blooks? closely\b|\bmagnif|\byou (can )?see\b|\bspot(s|ted)? (it|the|a)\b/, 'inspect'],
   [/\blightning\b|\bthunderbolts?\b|\bstruck by\b|\bbolts? (hit|strike)/, 'strike'],
   [/\borbit(s|ing)?\b|\bcircles? (the|around)\b|\bgoes (a)?round the\b|\brevolv/, 'orbit'],
   [/\bevaporat|\bvapou?rs?\b|\b(is|are|gets?) released\b|\breleases?\b|\bdiffus|\bwafts?\b/, 'evaporate'],
@@ -1205,6 +1206,15 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           const lid = `${c}_layer${k + 1}`; // the new layer on top of the 55 % liquid
           objects.push({id: lid, part: 'cylinder', radius: r(cr * 0.955), length: r(cL * 0.25), material: 'glass', color: tint, loc: [cl[0], cl[1], r(cl[2] + cL * 0.58)], hidden: true});
           acts.push({id: lid, do: 'show', at: [0.27, 0.28]}, {id: lid, do: 'grow', axis: 'z', at: [0.28, 0.82]});
+          break;
+        }
+        case 'inspect': { // "check / you see / examine": a magnifying glass glides in front of the thing and holds over it (the CC0 model
+          // stands upright: lens on top); a still coin under a camera push read "no visible change"
+          // lying on its side (rot Y 90: the handle points to -X, the lens disc still faces the camera), lens centre on the thing's centre;
+          // upright, its black handle stood in front of the coin (c9/lens-grid.png)
+          const mh = r(Math.max(size * 1.4, 0.08)), lid = `${oid}_lens${k + 1}`, /* its ring inside a close-up frame (2.2x was all lens) */ cy = loc[1] - Math.max(PROPS[op?.kind ?? 'box'].w * 0.6, 0.02), cz = tz - ph / 2;
+          objects.push({id: lid, part: 'asset', asset: 'magnifier', height: mh, rot: [0, 90, 0], loc: [r(loc[0] - mh * 0.75 - size * 1.6), r(cy), r(cz)], hidden: true});
+          acts.push({id: lid, do: 'show', at: [0.08, 0.09]}, {id: lid, do: 'move', by: [r(size * 1.6), 0, 0], at: [0.1, 0.55], ease: 'weight'}, {id: lid, do: 'hide', at: [0.999, 1]});
           break;
         }
         case 'strike': { // lightning: a jagged blue-white bolt from the sky onto the thing's top, twice (a flicker), with a flash of light

@@ -435,6 +435,15 @@ test('blender: nothing ends up floating or sunk - a lifted thing is set down, a 
   assert.equal(dz(2, 'bucket'), 0); // set down again
 });
 
+test('blender: a "check / you see" line glides a magnifying glass over the focus (lying on its side, lens on the thing)', () => {
+  const lines = ['Now the edge has a pattern you can check.'].map(text => ({start: 0, end: 3, text}));
+  assert.equal(verbAction(lines[0].text), 'inspect');
+  const plan = Plan.parse({world: 'medieval_kitchen', sets: [{id: 'k', stage: 'kitchen'}], props: [{id: 'coin', kind: 'coin', set: 'k'}], beats: [{i: 1, focus: 'coin', shot: 'close', action: 'none'}]});
+  const s = compilePlan(plan, lines, MATERIALS), lens = s.objects.find(o => o.id === 'coin_lens1')!;
+  assert.deepEqual([lens.asset, lens.rot], ['magnifier', [0, 90, 0]]);
+  assert.ok(s.beats[0].actions!.some(a => a.id === 'coin_lens1' && a.do === 'move'));
+});
+
 test('blender: every stage preset has its light rig in build.py (a comment swallowed workshop and runway: KeyError at render)', () => {
   const src = fs.readFileSync(new URL('../../scripts/blender/build.py', import.meta.url), 'utf8');
   const block = src.slice(src.indexOf('STAGE_LIGHT = {'), src.indexOf('\ndef stage_lights')).split('\n').map(l => l.replace(/#.*$/, '')).join('\n');
