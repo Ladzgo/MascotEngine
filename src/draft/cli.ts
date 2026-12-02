@@ -129,7 +129,7 @@ try {
   // unsupported lines are rewritten from the facts or dropped, whatever the length (wr-lightning3: "costs thousands in damage", "500 other buildings", a real-sounding Anna)
   if (storyOn) for (let round = 0; round < 2; round++) {
     // the user's own topic is material like the angle (zz-quiz: "the blue whale tongue weighs as much as an elephant" was dropped as unsupported)
-    const r = await truthJudge(client, ep, [...facts.map(f => f.text), `The user's topic: ${topic}`, ...(userAngle ? [userAngle] : [])], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)], {topic, model, log});
+    const r = await truthJudge(client, ep, [...facts.map(f => f.text), `The video's owner states this as a fact (it counts as sourced): ${topic.replace(/^\s*(quiz|guess)\s*:\s*/i, '')}`, ...(userAngle ? [userAngle] : [])], [...facts.flatMap(f => f.numbers), ...extraNumbers(userAngle)], {topic, model, log});
     ep = r.ep;
     if (!r.kept.length) break; // an unsupported hook/closer gets one more rewrite round
     if (round) for (const k of r.kept) console.log(`DRAFT_WARN unsupported line kept (hook/closer): ${k}`);

@@ -75,8 +75,9 @@ Output ONLY this JSON: ${slots.json}`;
     const scenes = lines.map((l, i) => ({type: i ? 'talk' : 'title', emotion: 'explaining', narration: /[.?!]["')]?$/.test(l) ? l : `${l.replace(/[,;:\s]+$/, '')}.`, ...(i ? {emphasis: []} : {})}));
     const raw = {format: 'short', look: 'fullbleed', device: d.id, id: o.id, title: str(j.title) || o.topic, series: 'money-myths', seed: 0, disclaimer: true, sources: o.sources ?? [], scenes};
     // zz-quiz 12-02: one style rule ("more than 2 similes") threw the whole draft away for the weak outline path: it is a retry note now
-    // a shape is one picture per line, all talk beats by design: the paper-look talk-run rule does not apply
-    const v = validate(JSON.stringify(raw), o.id, o.channel, undefined, /short talk scenes in a row/), errs = [...shapeErrors(lines, allowed), ...(v.ep ? [] : v.errors)];
+    // a shape is one picture per line, all talk beats by design: the paper-look talk-run rule does not apply; size comparisons
+    // ("as heavy as an elephant") are the content of a quiz or myth-bust, not decoration (zz-quiz failed 3/3 on the simile cap)
+    const v = validate(JSON.stringify(raw), o.id, o.channel, undefined, /short talk scenes in a row|"like a X" similes/), errs = [...shapeErrors(lines, allowed), ...(v.ep ? [] : v.errors)];
     // a line with an unsourced number or a name is never shipped; count/length issues are a usable fallback
     if (v.ep && !errs.some(e => /sourced facts|names a person/.test(e)) && lines.length >= 8 && (!best || errs.length < best.n)) best = {ep: v.ep, n: errs.length};
     if (!errs.length) break;
