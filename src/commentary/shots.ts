@@ -20,6 +20,36 @@ export function statsOf(file: string, a: number, b: number): ShotStats {
   const mean = (d: number[]) => (d.length ? Math.round((d.reduce((s, x) => s + x, 0) / d.length) * 10) / 10 : 0), lo = all('YLOW');
   return {motion: mean(all('YDIF').slice(1)), contrast: mean(all('YHIGH').map((h, i) => h - (lo[i] ?? h))), colour: mean(all('SATAVG'))}; // YDIF: the first frame has no previous one
 }
+/** Pure: where the subject is (0 left - 1 right) from two small grey frames of a shot: the centre of the crop window (`win` = its width as a
+ *  share of the frame, 0.316 for 9:16 out of 16:9) that holds the most of what moves (|f2 - f1| per column above the column median, so a
+ *  camera pan does not count), else, in a still shot, the most detail (horizontal luma gradient). qwen3-vl said x = 0.5 for every shot. */
+export function subjectX(f1: Uint8Array, f2: Uint8Array, w: number, h: number, win = 0.316): number {
+  const motion = new Float64Array(w), edge = new Float64Array(w), glow = new Float64Array(w);
+  let mean = 0; for (let i = 0; i < w * h; i++) mean += f2[i] / (w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; motion[x] += Math.abs(f2[i] - f1[i]);
+    if (x > 0) edge[x] += Math.abs(f2[i] - f2[i - 1]);
+    // a highlight well above the scene (glowing metal, a flame, a lit subject in a dark place); not in the top quarter, where ceiling lamps
+    // are (cm-forge 10: the window went to a lamp), capped so one blown-out spot does not outweigh a glowing bar
+    if (y > h * 0.25) glow[x] += Math.min(60, Math.max(0, f2[i] - mean - 40));
+  }
+  const med = [...motion].sort((a, b) => a - b)[Math.floor(w / 2)], moving = motion.map(m => Math.max(0, m - med * 1.2));
+  const strong = moving.reduce((s, m) => s + m, 0) / (w * h) > 1.5; // enough local motion to trust (mean luma 1.5 / px above the pan level)
+  // what moves, plus the highlights (in cm-forge the window sat on a pillar beside the glowing bar); a still shot: detail + highlights
+  const norm = (a: Float64Array) => { const m = Math.max(...a); return m > 0 ? a.map(v => v / m) : a; }, [nm, ne, ng] = [norm(moving), norm(edge), norm(glow)];
+  const wt = nm.map((_, x) => (strong ? nm[x] : 0.5 * ne[x]) + 1.2 * ng[x]), k = Math.max(1, Math.round(w * Math.min(1, win)));
+  let best = 0, at = 0, sum = 0;
+  for (let x = 0; x < w; x++) { sum += wt[x] - (x >= k ? wt[x - k] : 0); if (x >= k - 1 && sum > best) { best = sum; at = x - k + 1; } }
+  return best > 0 ? Math.round(((at + k / 2) / w) * 100) / 100 : 0.5;
+}
+/** subjectX of a time range of a file (2 frames at 30 / 70 %, 96 px wide, grey); win from the source's aspect (9:16 window). */
+export function subjectXOf(file: string, a: number, b: number, srcW: number, srcH: number): number {
+  const W = 96, H = Math.max(2, Math.round((W * srcH) / Math.max(1, srcW) / 2) * 2);
+  const grab = (t: number) => spawnSync('ffmpeg', ['-v', 'error', '-ss', t.toFixed(2), '-i', file, '-frames:v', '1', '-vf', `scale=${W}:${H},format=gray`, '-f', 'rawvideo', '-'], {maxBuffer: 1 << 24, timeout: 60000}).stdout as Buffer;
+  const f1 = grab(a + (b - a) * 0.3), f2 = grab(a + (b - a) * 0.7);
+  if (!f1?.length || f1.length !== W * H || f2?.length !== W * H) return 0.5;
+  return subjectX(f1, f2, W, H, (srcH * 9) / 16 / Math.max(1, srcW));
+}
 /** Deterministic motion score of a time range (qwen3-vl's quality was 7 on every shot of two videos, so the hook shot is picked with this). */
 export const motionOf = (file: string, a: number, b: number): number => statsOf(file, a, b).motion;
 
@@ -114,6 +144,7 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
   const ps = pieces(cutsOf(file), dur, o.max);
   if (list.shots.length >= ps.length) { // older lists: add the motion + scroll-stop scores (ffmpeg only, ~1 s a shot)
     if (list.shots.some(s => s.motion === undefined || s.stop === undefined)) { list.shots = list.shots.map(s => { if (s.motion !== undefined && s.stop !== undefined) return s; const st = statsOf(file, s.start, s.end); return {...s, motion: s.motion ?? st.motion, stop: stopScore(st)}; }); fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`); }
+    if (list.shots.length > 2 && list.shots.every(s => s.x === 0.5)) { list.shots = list.shots.map(s => ({...s, x: subjectXOf(file, s.start, s.end, w, h)})); fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`); } // the model's x, always 0.5: measure it
     return list;
   }
   const model = await resolveVlm();
@@ -126,7 +157,7 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
       let d: Omit<Shot, 'n' | 'start' | 'end'> = {desc: '(not described)', x: 0.5, text: false, quality: 0};
       for (let k = 0; k < 2; k++) try { d = await describe(model, pngs); break; } catch (e) { o.log?.(`shot ${i + 1}: ${(e as Error).message.slice(0, 80)}`); }
       const st = statsOf(file, a, b);
-      list.shots.push({n: i + 1, start: a, end: b, ...d, motion: st.motion, stop: stopScore(st)});
+      list.shots.push({n: i + 1, start: a, end: b, ...d, x: subjectXOf(file, a, b, w, h), motion: st.motion, stop: stopScore(st)}); // x measured, not the model's 0.5
       o.log?.(`shot ${i + 1}/${ps.length} ${a.toFixed(1)}-${b.toFixed(1)} s q${d.quality}${d.text ? ' TEXT' : ''}: ${d.desc}`);
       fs.writeFileSync(out, `${JSON.stringify(list, null, 1)}\n`);
     }

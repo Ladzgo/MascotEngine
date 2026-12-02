@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {flatItems, isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
-import {mixLists, pieces, peekVideo, statsOf, stopScore, strongest, type Shot} from './shots.js';
+import {mixLists, pieces, peekVideo, statsOf, stopScore, strongest, subjectX, type Shot} from './shots.js';
 
 test('A5.21 stopScore on ffmpeg fixtures: a moving colourful clip beats a static grey one; strongest + the hook shot check', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-stop-')), gen = (src: string, f: string) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', src, '-t', '2', '-pix_fmt', 'yuv420p', path.join(tmp, f)]);
@@ -64,6 +64,16 @@ test('rankSources keeps only CC, flat, 20 s - 15 min videos and prefers raw foot
   const r = rankSources([v('a', 'Canal lock explained #shorts'), v('b', 'Canal lock time lapse'), v('c', 'Lock', {lic: 'youtube'}), v('d', 'Lock 360', {}), v('e', 'Long', {cd: {duration: 'PT1H'}}), v('f', 'VR tour', {cd: {projection: '360'}})]);
   assert.deepEqual(r.map(s => s.videoId), ['b', 'a']);
   assert.match(r[0].license, /CC BY/);
+});
+
+test('subjectX: the 9:16 window goes where things move (a pan does not count), in a still shot where the detail is', () => {
+  const W = 96, H = 54, frame = (f: (x: number, y: number) => number) => Uint8Array.from({length: W * H}, (_, i) => f(i % W, Math.floor(i / W)));
+  const blob = (cx: number) => frame((x, y) => (Math.hypot(x - cx, y - 27) < 8 ? 220 : 40));
+  assert.ok(Math.abs(subjectX(blob(70), blob(76), W, H) - 0.76) < 0.1); // something moving on the right
+  const pan = (o: number) => frame((x, y) => ((x + o) * 7 + y * 3) % 256), still = frame((x, y) => (x < 30 ? ((x * 37 + y * 11) % 2) * 200 : 90));
+  assert.ok(subjectX(still, still, W, H) < 0.35); // no motion: the textured left third
+  assert.ok(Math.abs(subjectX(pan(0), pan(3), W, H) - 0.5) < 0.35); // a pan everywhere: no runaway to an edge
+  assert.equal(subjectX(new Uint8Array(W * H), new Uint8Array(W * H), W, H), 0.5); // a flat grey frame: the middle
 });
 
 test('pieces merges short shots and splits long ones', () => {
