@@ -14,7 +14,7 @@ export const MATERIALS = ['aluminium', 'steel', 'chrome', 'dark_metal', 'brass',
   'rock', 'concrete', 'dirt', 'wood', 'dark_wood', 'grass', 'glass', 'dark_glass', 'water', 'hot', 'lamp', 'crack', 'facade', 'velvet', 'foil', 'pastry', 'hickory', 'forged', 'matte_alu', 'asphalt',
   'rust', 'brick', 'corrugated', 'painted_steel', 'galvanized', 'cast_iron',
   'meat', 'fat', 'gold', 'parchment', 'burlap', 'terracotta', 'leather', 'stone', 'flagstone', 'plaster', 'paving', 'worn_paint', 'puddle'] as const;
-export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'loosen', 'place', 'glow', 'cool', 'color', 'play'] as const;
+export const ACTIONS = ['show', 'hide', 'move', 'rotate', 'scale', 'spin', 'squash', 'grow', 'appear', 'vanish', 'open', 'shake', 'loosen', 'place', 'glow', 'cool', 'color', 'play', 'crank'] as const;
 
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
 const rgb = v3;
@@ -117,6 +117,9 @@ export const SpecAction = z.object({
   /** loosen: max tilt in degrees of the precessing wobble (default 4) */
   wobble: z.number().nonnegative().optional(),
   anim: z.string().optional(),
+  /** crank: the slider-crank parts this crank web drives (build.py bakes the 4-stroke cycle; radius = crank throw, rod_len = rod length) */
+  link: z.object({piston: z.string(), rod: z.string(), pin: z.string().optional(), radius: z.number().positive(), rod_len: z.number().positive(), off: z.number().optional(),
+    intake: z.string().optional(), exhaust: z.string().optional(), lift: z.number().optional(), fire: z.string().optional()}).optional(),
   /** move/rotate/scale/squash/appear/grow/open: "weight" = anticipation (back off by `antic`) -> action -> overshoot (`over`) -> settle */
   ease: z.enum(['weight']).optional(),
   antic: z.number().nonnegative().optional(),

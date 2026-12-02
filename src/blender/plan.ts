@@ -51,6 +51,8 @@ export const PROPS = {
   // a key object with its key detail (s3-coins: the reeded edge was never on screen, only a stack): one coin, reeded edge, a clipped one
   // (id with clip/shav/smooth/bitten) has a shaved smooth sector; a metal file (the hatchet stood in for it)
   coin: {w: 0.04, h: 0.04, mat: 'chrome'}, file: {w: 0.03, h: 0.3, mat: 'steel', tool: true},
+  // a bench model of a one-cylinder 4-stroke engine: glass bore, piston, rod, crank, two valves, spark plug, combustion flash (how-it-works topics)
+  engine: {w: 0.24, h: 0.3, mat: 'dark_metal'},
   // world lab (perfume, chemistry, cosmetics): procedural glass parts (build.py; color = the liquid) and CC0 Poly Haven models
   perfume: {w: 0.09, h: 0.15, mat: 'glass'}, beaker: {w: 0.1, h: 0.14, mat: 'glass'}, dropper: {w: 0.02, h: 0.09, mat: 'glass'} /* a 9 cm pipette: at 13 cm it out-sized the bottle */,
   chemistry_set: {w: 1.08, h: 0.43, mat: 'glass', asset: 'chemistry_set'}, bunsen_burner: {w: 0.14, h: 0.17, mat: 'brass', asset: 'bunsen_burner'},
@@ -65,9 +67,9 @@ export const WORLDS = {
     kit: ['meat', 'ham', 'bread', 'coins', 'coin', 'file', 'pile', 'sack', 'jar', 'map', 'balance', 'book', 'fire', 'pot', 'table', 'long_table', 'crate', 'goblet', 'candle', 'candelabra', 'lantern',
       'chest', 'cask', 'basket', 'bowl', 'plate', 'board', 'jug', 'bucket', 'stool', 'apple', 'onion', 'ship', 'books', 'pomegranate', 'spinning_wheel', 'hatchet', 'ceramic_pot']},
   workshop: {stage: 'workshop', about: 'a wooden workbench: small mechanical parts and hand tools',
-    kit: ['nail', 'screw', 'nut', 'rivet', 'hammer', 'torch', 'rivet_gun', 'wrench', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'drawer', 'arrow', 'barrel', 'beam', 'gauge', 'crate', 'smoke', 'vice', 'hand_plane', 'saw', 'oil_can', 'hand_drill', 'coin', 'file']},
+    kit: ['nail', 'screw', 'nut', 'rivet', 'hammer', 'torch', 'rivet_gun', 'wrench', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'drawer', 'arrow', 'barrel', 'beam', 'gauge', 'crate', 'smoke', 'vice', 'hand_plane', 'saw', 'oil_can', 'hand_drill', 'coin', 'file', 'engine']},
   hangar: {stage: 'hangar', about: 'an aircraft hangar: airliners, skin panels, rivets, tools',
-    kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring', 'welder', 'tool_cart', 'gas_tank', 'hand_truck', 'ladder']},
+    kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring', 'welder', 'tool_cart', 'gas_tank', 'hand_truck', 'ladder', 'engine']},
   street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
     kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier', 'helicopter', 'lamp_post', 'utility_box', 'trash_bag', 'tyre']},
   // no 'mountain' prop in any kit: the stage is the mountain, and the prop (a smooth ico massif) read as a tan sand heap next to a building
@@ -80,7 +82,7 @@ export const WORLDS = {
     kit: ['perfume', 'beaker', 'dropper', 'jar', 'chemistry_set', 'bunsen_burner', 'microscope', 'magnifier', 'lemon', 'vase', 'bust', 'apple', 'pomegranate',
       'bowl', 'book', 'books', 'candle', 'pocket_watch', 'bulb', 'arrow']},
   studio: {stage: 'studio', about: 'a product-shot set (coloured sweep, white display plinth): technical parts and gadgets',
-    kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch', 'coin']},
+    kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch', 'coin', 'engine']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
 /** topic words -> world, deterministic first (2026-12-01: the planner put the Cheyenne Mountain bunker on grass in world mountain).
@@ -129,6 +131,7 @@ export const LOOK: Partial<Record<World, {look?: string; reflect?: string; refle
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
 const NOUNS: Partial<Record<string, RegExp>> = {
   meat: /\bmeat\b|\bcuts?\b|\bsteak|\bbeef\b|\bpork\b/, ham: /\bham\b|\bhams\b/, bread: /\bbread\b|\bloaf|\bloaves/, coins: /\bcoins\b|\bmoney\b|\bgold\b/, coin: /\bcoin\b|\bcoin's\b|\bdollar\b|\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b/,
+  engine: /\bengines?\b|\bpistons?\b|\bcylinders? head|\bcrank(shaft)?s?\b|\bfour.stroke|\b4.stroke|\bcombustion\b|\bspark plugs?\b|\bvalves? (open|close)/,
   file: /\bfiles?\b|\bfiling\b|\brasps?\b|\bscrap(e|es|ed|ing)\b|\bshav(e|es|ed|ing)\b/,
   pile: /\bpeppercorns?\b|\bsalt\b|\bcloves?\b|\bcinnamon\b|\bspices?\b/, sack: /\bsacks?\b|\bbags?\b/, jar: /\bjars?\b|\bspices?\b/, map: /\bmaps?\b|\broute\b/,
   balance: /\bscales?\b|\bbalance\b|\bweighs?\b/, book: /\bbooks?\b/, books: /\bbooks\b|\blibrary\b/, fire: /\bfire\b|\bhearth\b|\bflames?\b|\bsmok/, pot: /\bpots?\b|\bcauldron/,
@@ -638,6 +641,13 @@ const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_
 const THIN = new Set<string>(['pipe', 'beam', 'wall', 'door', 'gauge', 'sign', 'phone', 'card']);
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
+/** the bench engine's geometry for width w on a floor at z0: crank throw rc, rod l, bore R, piston height pH, crank centre cz, piston origin
+ *  offset below its pin, glass bore from zc0 to zc1, piston top at top dead centre */
+export function engineGeo(w: number, z0: number) {
+  const rc = w * 0.14, l = w * 0.42, R = w * 0.2, pH = R * 1.1, cz = z0 + w * 0.06 + rc + w * 0.08, off = -pH * 0.35;
+  const tdcTop = cz + rc + l + off + pH;
+  return {rc, l, R, pH, cz, off, tdcTop, zc0: cz - rc + l + off - w * 0.02, zc1: tdcTop + R * 0.35};
+}
 /** the f-stop whose depth of field (~ 2 N c d^2 / f^2, circle of confusion 0.03 mm) covers half the subject's depth around the focus point, max
  *  f/22 (a 14 cm beaker close at f/5.4 from 0.5 m had 1 cm in focus: the whole frame read blurred) */
 export const dofStop = (subjM: number, lensMm: number, distM: number) => Math.min(22, (subjM * 1000 / 2) * lensMm ** 2 / (2 * 0.03 * (distM * 1000) ** 2));
@@ -844,6 +854,23 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       case 'coin': objects.push({...base, part: 'coin', material: coinMetal(), ...(coinMetal() === 'aluminium' ? {color: [0.9, 0.9, 0.92] as V3} : {}), radius: w / 2, length: r(w * 0.11), count: 120,
         ...(/clip|shav|smooth|bitten|cut/.test(p.id) ? {clip: true} : {}), loc: at(w / 2), rot: [90, 0, 55]}); break;
       case 'file': objects.push({...base, part: 'file', radius: w / 2, length: h, loc: at(w * 0.3), rot: [0, 90, 0]}); break; // lies on the table
+      case 'engine': { // the bench engine model; ENGINE_GEO has the numbers the 'crank' action needs; the crank web is <id>_crank
+        const g = engineGeo(w, pz), id = p.id, dm = 'dark_metal' as const;
+        objects.push({...base, part: 'box', size: [r(w * 1.1), r(w * 0.6), r(w * 0.06)], loc: at(w * 0.03), material: dm},
+          {id: `${id}_bearing`, part: 'box', size: [r(w * 0.3), r(w * 0.06), r(g.cz - pz)], loc: [px, r(py + w * 0.11), r((g.cz + pz) / 2)], material: dm},
+          ...[-1, 1].map(s => ({id: `${id}_post${s > 0 ? 'r' : 'l'}`, part: 'box' as const, size: [r(w * 0.04), r(w * 0.04), r(g.zc1 - pz)] as V3, loc: [r(px + s * g.R * 1.7), py, r((g.zc1 + pz) / 2)] as V3, material: dm})),
+          {id: `${id}_crank`, part: 'box', size: [r(g.rc * 0.8), r(w * 0.05), r(g.rc * 2.4)], loc: [px, r(py + w * 0.05), r(g.cz)], material: 'forged'},
+          {id: `${id}_pin`, part: 'cylinder', radius: r(g.rc * 0.25), length: r(w * 0.09), rot: [90, 0, 0], loc: [px, r(py + w * 0.06), r(g.cz + g.rc)], material: 'chrome'},
+          {id: `${id}_rod`, part: 'box', size: [r(w * 0.045), r(w * 0.03), r(g.l)], loc: [px, py, r(g.cz + g.rc + g.l / 2)], material: 'steel'},
+          {id: `${id}_piston`, part: 'cylinder', radius: r(g.R * 0.94), length: r(g.pH), loc: [px, py, r(g.cz + g.rc + g.l + g.off)], material: 'chrome'},
+          {id: `${id}_bore`, part: 'cylinder', radius: r(g.R), length: r(g.zc1 - g.zc0), loc: [px, py, r(g.zc0)], material: 'glass'},
+          {id: `${id}_head`, part: 'box', size: [r(g.R * 2.8), r(g.R * 2.8), r(w * 0.07)], loc: [px, py, r(g.zc1 + w * 0.035)], material: dm},
+          {id: `${id}_intake`, part: 'cylinder', radius: r(g.R * 0.28), length: r(g.R * 0.12), loc: [r(px - g.R * 0.45), py, r(g.zc1 - g.R * 0.12)], material: 'paint_blue', color: [0.15, 0.35, 0.9]},
+          {id: `${id}_exhaust`, part: 'cylinder', radius: r(g.R * 0.28), length: r(g.R * 0.12), loc: [r(px + g.R * 0.45), py, r(g.zc1 - g.R * 0.12)], material: 'paint_blue', color: [0.85, 0.15, 0.1]},
+          {id: `${id}_plug`, part: 'cylinder', radius: r(g.R * 0.12), length: r(w * 0.09), loc: [px, py, r(g.zc1 + w * 0.07)], material: 'paint_white'},
+          {id: `${id}_fire`, part: 'cylinder', radius: r(g.R * 0.92), length: r(g.R * 0.33), loc: [px, py, r(g.tdcTop)], material: 'hot', hidden: true});
+        break;
+      }
       case 'perfume': case 'beaker': objects.push({...base, part: p.kind, material: 'glass', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'dropper': objects.push({...base, part: 'dropper', material: 'glass', radius: r(w / 3), length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'map': objects.push({...base, part: 'map', material: 'parchment', size: [w, r(w * 0.68)]}); break;
@@ -922,6 +949,13 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const op = byId.get(oid), ph = op ? PROPS[op.kind].h : h, loc = obj(oid)?.loc ?? [fx, fy, fz], fxId = `${oid}_fx${k + 1}`;
       const size = op ? Math.max(PROPS[op.kind].w, PROPS[op.kind].h) : w;
       const tz = op ? top(oid) : fz + h;
+      if (op?.kind === 'engine' && !['still', 'hide', 'vanish', 'appear', 'grow', 'drop', 'swap', 'hit'].includes(a)) { // the engine runs: one full
+        // 4-stroke cycle (2 turns: intake, compression, power with the flash, exhaust) over the line; a 'spin' / 'shake' / none line runs it too
+        const g = engineGeo(PROPS.engine.w, pos[oid][2]);
+        acts.push({id: `${oid}_crank`, do: 'crank', turns: 2, at: [0.04, 0.96], link: {piston: `${oid}_piston`, rod: `${oid}_rod`, pin: `${oid}_pin`, radius: r(g.rc), rod_len: r(g.l),
+          off: r(g.off), intake: `${oid}_intake`, exhaust: `${oid}_exhaust`, lift: r(g.R * 0.25), fire: `${oid}_fire`}});
+        return;
+      }
       switch (a) {
         case 'appear': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'appear', at: [0.12, 0.45], ease: 'weight'}); break;
         case 'grow': acts.push({id: oid, do: 'show', at: [0.1, 0.12]}, {id: oid, do: 'grow', axis: op?.kind === 'map' || op?.kind === 'arrow' ? 'x' : 'z', at: [0.12, 0.6]}); break; // a map unrolls sideways, an arrow extends

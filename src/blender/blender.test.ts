@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, project, screenCover} from './spec.js';
-import {compilePlan, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, rayHitsBox, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
+import {compilePlan, engineGeo, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, rayHitsBox, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
@@ -371,6 +371,17 @@ test('blender: lab verbs happen in the shot - mixing drips from the dropper and 
   const wisp = s.objects.find(o => o.part === 'flowlines' && o.id.startsWith('bottle'));
   assert.ok(wisp?.wave && a2.some(a => a.id === wisp.id && a.do === 'grow'));
   assert.equal(s.beats[0].shot.fstop, 22); // a 14 cm beaker close is sharp front to back (f/5.4 blurred it)
+});
+
+test('blender: the bench engine runs a 4-stroke cycle on its lines - the crank drives piston, rod, pin, valves and the flash; the rod fits', () => {
+  const lines = ['A four-stroke engine turns fuel into motion.'].map(text => ({start: 0, end: 3, text}));
+  assert.ok(worldFor(lines) === undefined || ['workshop', 'hangar', 'studio'].includes(worldFor(lines)!.world));
+  const plan = Plan.parse({world: 'workshop', sets: [{id: 'b', stage: 'workshop'}], props: [{id: 'engine', kind: 'engine', set: 'b'}], beats: [{i: 1, focus: 'engine', shot: 'medium', action: 'none'}]});
+  const s = compilePlan(plan, lines, MATERIALS), c = s.beats[0].actions!.find(a => a.do === 'crank')!;
+  assert.equal(c.id, 'engine_crank');
+  for (const id of [c.link!.piston, c.link!.rod, c.link!.pin!, c.link!.intake!, c.link!.exhaust!, c.link!.fire!]) assert.ok(s.objects.some(o => o.id === id), id);
+  const g = engineGeo(PROPS.engine.w, 0); // the piston stays inside the glass bore from bottom to top dead centre
+  assert.ok(g.cz - g.rc + g.l + g.off > g.zc0 && g.tdcTop < g.zc1 && g.l > g.rc * 2);
 });
 
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {

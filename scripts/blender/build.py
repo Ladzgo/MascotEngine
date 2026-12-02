@@ -1684,6 +1684,25 @@ for b in spec['beats']:
                 if ax: d = Vector([d[i] if i == AXIS[ax] else 0 for i in range(3)]) * 2
                 st['loc'] = base + (d if f < f1 else Vector()); key_state(oid, f)
             st['loc'] = base; continue
+        if do == 'crank':  # slider-crank engine cycle baked per frame: this object (the crank web) turns `turns` times about Y round its loc;
+            # `link`: piston (origin `off` below its pin) slides on the bore axis, rod spans pin -> piston pin, pin rides the crank radius,
+            # intake / exhaust valves dip by `lift` in strokes 1 / 4 of every 2 turns, `fire` shows for the first half of the power stroke
+            L_ = a['link']; rc, l = L_['radius'], L_['rod_len']; c = Vector(st['loc']); r0 = Vector(st['rot']); n = f1 - f0
+            base = {k: Vector(STATE[L_[k]]['loc']) for k in ('intake', 'exhaust') if L_.get(k)}; fire_on = None
+            for f in range(f0, f1 + 1):
+                th = 2 * math.pi * a.get('turns', 2) * (f - f0) / max(1, n); s, co_ = math.sin(th), math.cos(th)
+                pin = c + Vector((rc * s, 0, rc * co_)); zp = c.z + rc * co_ + math.sqrt(max(1e-9, l * l - (rc * s) ** 2))
+                st['rot'] = r0 + Vector((0, th, 0)); key_state(oid, f)
+                ps = STATE[L_['piston']]; ps['loc'] = Vector((c.x, ps['loc'][1], zp + L_.get('off', 0))); key_state(L_['piston'], f)
+                rs = STATE[L_['rod']]; rs['loc'] = Vector(((pin.x + c.x) / 2, rs['loc'][1], (pin.z + zp) / 2)); rs['rot'] = Vector((0, math.asin(-rc * s / l), 0)); key_state(L_['rod'], f)
+                if L_.get('pin'): pn = STATE[L_['pin']]; pn['loc'] = Vector((pin.x, pn['loc'][1], pin.z)); key_state(L_['pin'], f)
+                stroke, ph = int(th // math.pi) % 4, (th % math.pi) / math.pi
+                for k, sk in (('intake', 0), ('exhaust', 3)):
+                    if k in base: vs = STATE[L_[k]]; vs['loc'] = base[k] - Vector((0, 0, L_.get('lift', 0) * (math.sin(math.pi * ph) if stroke == sk else 0))); key_state(L_[k], f)
+                on = stroke == 2 and ph < 0.5
+                if L_.get('fire') and on != fire_on: key_visible(L_['fire'], f, on); fire_on = on
+            if L_.get('fire') and fire_on: key_visible(L_['fire'], f1 + 1, False)
+            continue
         if do == 'play':  # switch a character's clip (Walk, Idle, Punch, PickUp...) at the window start; keys no transform
             if oid in ARMS: nla_play(ARMS[oid], a.get('anim', 'Idle'), f0)
             continue
