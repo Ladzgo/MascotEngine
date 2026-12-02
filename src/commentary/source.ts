@@ -8,6 +8,10 @@ import {extractJson, STAGE_MODELS, type Client} from '../llm/llm.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const CACHE = path.join(ROOT, 'data/commentary-search.json');
+// 12-02: a write during a full disk left the cache at 0 bytes and every search after it threw "Unexpected end of JSON input", which the
+// footage verdict read as "no footage" (gold went to a stock Short). A broken cache is an empty one; writes are atomic (tmp + rename).
+const readCache = (): Record<string, {at: number; items: any[]}> => { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { return {}; } };
+const writeCache = (c: object) => { fs.mkdirSync(path.dirname(CACHE), {recursive: true}); fs.writeFileSync(`${CACHE}.tmp`, `${JSON.stringify(c, null, 1)}\n`); fs.renameSync(`${CACHE}.tmp`, CACHE); };
 /** Downloaded sources: untrusted media, one empty dir per video, never in git (assets/stock-cache is ignored). */
 export const MEDIA = path.join(ROOT, 'assets/stock-cache/commentary');
 export const CC_LICENSE = 'CC BY 3.0 (YouTube Creative Commons)';
@@ -38,17 +42,17 @@ export function rankSources(items: any[]): Source[] {
 }
 
 export async function searchSources(key: string, query: string, o: {refresh?: boolean; log?: (m: string) => void} = {}): Promise<Source[]> {
-  const cache: Record<string, {at: number; items: any[]}> = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
+  const cache = readCache();
   if (!o.refresh && cache[query] && Date.now() - cache[query].at < 30 * 86400e3) return rankSources(cache[query].items);
   const get = async (p: string) => { const r = await fetch(`https://www.googleapis.com/youtube/v3/${p}&key=${encodeURIComponent(key)}`, {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(`YouTube HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`); return r.json() as Promise<any>; };
   let s: any;
   try { s = await get(`search?part=snippet&type=video&videoLicense=creativeCommon&videoEmbeddable=true&maxResults=25&relevanceLanguage=en&q=${encodeURIComponent(query)}`); }
   catch (e) {
-    if (!/HTTP (403|429)/.test((e as Error).message)) throw e;
+    // 400 "API key not valid" (12-02) / 401 too: the free yt-dlp web search needs no key
+    if (!/HTTP (400|401|403|429)/.test((e as Error).message)) throw e;
     // search quota spent (100 units a search, 10 000 a day): the web search's Creative Commons filter via yt-dlp costs none; download() re-checks the licence
     cache[query] = {at: Date.now(), items: ytdlpSearch(query)};
-    fs.mkdirSync(path.dirname(CACHE), {recursive: true});
-    fs.writeFileSync(CACHE, `${JSON.stringify(cache, null, 1)}\n`);
+    writeCache(cache);
     o.log?.(`source: ${cache[query].items.length} CC results for "${query}" (yt-dlp web search, API quota spent)`);
     return rankSources(cache[query].items);
   }
@@ -61,8 +65,7 @@ export async function searchSources(key: string, query: string, o: {refresh?: bo
   for (const x of v.items ?? []) if (subs.has(x.snippet?.channelId)) { x._subs = subs.get(x.snippet.channelId); x._videos = vids.get(x.snippet.channelId); }
   const byId = new Map((v.items ?? []).map((x: any) => [x.id, x]));
   cache[query] = {at: Date.now(), items: ids.map((id: string) => byId.get(id)).filter(Boolean)}; // search order kept: relevance is part of the rank
-  fs.mkdirSync(path.dirname(CACHE), {recursive: true});
-  fs.writeFileSync(CACHE, `${JSON.stringify(cache, null, 1)}\n`);
+  writeCache(cache);
   o.log?.(`source: ${ids.length} CC results for "${query}"`);
   return rankSources(cache[query].items);
 }
@@ -167,7 +170,9 @@ export const QUERY_PROMPT = 'You find raw, visually stunning Creative Commons fo
  *  more call scores each title 0-10 for "would a scroller stop for this?". ~6 x 101 quota units (of 10 000 a day), cached 30 days per query. */
 /** Pure: does a discovery result hold real footage for a Short? >= 3 candidates the title judge scored >= 6 (clearly the process / thing on
  *  camera). Counting every survivor said yes to "Why the Pope is not infallible" (33 debate videos at 3-5). The router sends the rest to stock. */
-export const hasFootage = (cands: Source[]) => cands.filter(s => (s.stop ?? 0) >= 6).length >= 3;
+// 12-02 live: the title judge gives 5 to most real clips (glassblowing 24 candidates, car crusher 15: both judged "no footage"); the
+// candidate count separates better (alcohol 4, gold 22, tornado 28): >= 10 survivors, or 3 strong ones
+export const hasFootage = (cands: Source[]) => cands.length >= 10 || cands.filter(s => (s.stop ?? 0) >= 6).length >= 3;
 /** Fast verdict for the router (5f): the literal topic + 2 generated searches, no broader round (~3 searches, mostly cached, one title-score
  *  call). "The first person to discover alcohol" found 1 talking head after 14 searches: decide in seconds, not minutes. */
 export async function footageVerdict(key: string, topic: string, client: Client, o: {log?: (m: string) => void} = {}): Promise<{ok: boolean; found: number; top: Source[]}> {

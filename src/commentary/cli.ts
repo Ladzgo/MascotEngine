@@ -192,7 +192,8 @@ export async function commentary(topic: string, id: string, o: {query?: string; 
     // and found one talking head; no footage -> the same error the Studio already reroutes to a stock Short
     if (!cands.length && !o.query) {
       const v = await footageVerdict(key, subject, (await import('../llm/llm.js')).providerClient(), {log});
-      if (!v.ok) throw new Error(`no CC BY source with real footage for "${topic}" (${v.found} candidates, fewer than 3 strong ones)`);
+      // 0 found = the searches themselves failed (broken cache, network): no verdict, the full search runs and names the real error
+      if (!v.ok && v.found > 0) throw new Error(`no CC BY source with real footage for "${topic}" (${v.found} candidates, fewer than 3 strong ones)`);
     }
     if (!cands.length) cands = await discoverSources(key, subject, (await import('../llm/llm.js')).providerClient(), {log, queries: o.query?.split('|').map(q => q.trim()).filter(Boolean)});
     const rv = reviews(dir); // Studio source browser: approved clips are tried first, a rejected one is never picked

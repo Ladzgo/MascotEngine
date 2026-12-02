@@ -89,7 +89,7 @@ test('bestMoments: top usable shots by scroll-stop, never neighbours; framing: v
   assert.deepEqual(bestMoments([sh(1, 2), sh(2, 9), sh(3, 8.5), sh(4, 7, {text: true}), sh(5, 6), sh(6, 5, {quality: 2}), sh(7, 4)]).map(s => s.n), [2, 5, 7]);
   assert.deepEqual([framing({w: 1080, h: 1920}), framing({w: 1920, h: 1080}), framing({w: 854, h: 480}), framing({})], [3, 1, -2, 0]);
   const c = (id: string, stop: number) => ({videoId: id, url: '', title: id, channel: '', channelUrl: '', license: '', durSec: 60, views: 1, score: 5, stop});
-  assert.deepEqual([hasFootage([c('a', 9)]), hasFootage([c('a', 9), c('b', 7), c('c', 6)]), hasFootage([c('a', 5), c('b', 5), c('c', 4), c('d', 5)])], [false, true, false]); // debates at 5 are no footage
+  assert.deepEqual([hasFootage([c('a', 9)]), hasFootage([c('a', 9), c('b', 7), c('c', 6)]), hasFootage([c('a', 5), c('b', 5), c('c', 4), c('d', 5)]), hasFootage(Array.from({length: 12}, (_, i) => c(`x${i}`, 5)))], [false, true, false, true]); // 4 debates at 5: none; 12 real clips the judge left at 5: footage
 });
 
 test('pieces merges short shots and splits long ones', () => {
