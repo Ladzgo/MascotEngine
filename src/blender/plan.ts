@@ -18,7 +18,7 @@ export const PROPS = {
   arrow: {w: 0.5, h: 0.06, mat: 'paint_blue'}, asset: {w: 0.6, h: 0.6, mat: 'steel'},
   barrel: {w: 0.6, h: 0.9, mat: 'painted_steel'}, beam: {w: 4, h: 0.3, mat: 'rust'}, wall: {w: 4, h: 2.5, mat: 'brick'},
   // comedy track (ref G, shape backfire_chain): CC0 models (scripts/blender/assets.json) and stylised inserts
-  car: {w: 4.2, h: 1.5, mat: 'paint_white', asset: 'car'}, boat: {w: 4, h: 1.6, mat: 'paint_white', asset: 'boat'}, ferry: {w: 40, h: 14, mat: 'paint_white', asset: 'ferry'},
+  car: {w: 4.2, h: 1.5, mat: 'paint_white', asset: 'car'}, bus: {w: 11, h: 3, mat: 'paint_blue'}, boat: {w: 4, h: 1.6, mat: 'paint_white', asset: 'boat'}, ferry: {w: 40, h: 14, mat: 'paint_white', asset: 'ferry'},
   port: {w: 40, h: 20, mat: 'paint_white', asset: 'port'}, bed: {w: 2.1, h: 0.9, mat: 'paint_white', asset: 'bed'}, helicopter: {w: 10, h: 3.5, mat: 'paint_white', asset: 'helicopter'},
   suitcase: {w: 0.5, h: 0.6, mat: 'paint_white', asset: 'suitcase'}, bike: {w: 1.2, h: 0.75, mat: 'paint_white'}, splash: {w: 3, h: 3, mat: 'paint_white'}, crowd: {w: 6, h: 1.8, mat: 'paint_white'},
   gauge: {w: 0.5, h: 0.5, mat: 'chrome'}, sign: {w: 3, h: 0.6, mat: 'paint_white'}, phone: {w: 0.08, h: 0.16, mat: 'dark_metal'}, card: {w: 0.14, h: 0.2, mat: 'paint_white'},
@@ -77,7 +77,7 @@ export const WORLDS = {
   hangar: {stage: 'hangar', about: 'an aircraft hangar: airliners, skin panels, rivets, tools',
     kit: ['airplane', 'panel', 'sheet', 'rivet', 'nail', 'screw', 'hammer', 'rivet_gun', 'wrench', 'torch', 'person', 'arrow', 'door', 'box', 'cylinder', 'barrel', 'beam', 'gauge', 'pipe', 'spring', 'welder', 'tool_cart', 'gas_tank', 'hand_truck', 'ladder', 'engine']},
   street: {stage: 'street', about: 'a city street: road, manholes, buildings, cars, people',
-    kit: ['manhole', 'shaft', 'building', 'car', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier', 'helicopter', 'lamp_post', 'utility_box', 'trash_bag', 'tyre']},
+    kit: ['manhole', 'shaft', 'building', 'car', 'bus', 'person', 'sign', 'tree', 'wall', 'barrel', 'arrow', 'crowd', 'bike', 'phone', 'pipe', 'beam', 'door', 'hydrant', 'barrier', 'helicopter', 'lamp_post', 'utility_box', 'trash_bag', 'tyre']},
   // no 'mountain' prop in any kit: the stage is the mountain, and the prop (a smooth ico massif) read as a tan sand heap next to a building
   // (c5/bl-bunker-grid.png); rock on screen = cliff / rocks / boulder (CC0 scans)
   mountain: {stage: 'mountain', about: 'rocky mountain terrain with a forest (the stage itself is the mountain): cabins, smoke, cliffs, boulders',
@@ -477,6 +477,7 @@ const TEXT_PROPS = new Set(['card', 'sign']);
 const NEAR_SHOT: Record<(typeof SHOTS)[number], (typeof SHOTS)[number][]> = {macro: ['close', 'dutch', 'low'], close: ['macro', 'dutch', 'medium', 'low'], medium: ['low', 'dutch', 'close', 'wide'], wide: ['overhead', 'low', 'medium'], overhead: ['wide', 'medium'], low: ['medium', 'dutch', 'close'], dutch: ['medium', 'low', 'close'], section: []};
 export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = []): Plan {
   const props = plan.props.map(p => ({...p}));
+  for (const p of props) if (p.kind === 'car' && /\bbus|^bus/.test(p.id)) p.kind = 'bus'; // a car with id "bus" is the procedural 11 m bus, not a sedan
   for (let pass = 0; pass < props.length; pass++) for (const p of props) { // passes: a chain (springs in a building in the rock) follows its root
     const base = props.find(q => q.id === p.place?.match(/^(on|in|under):(.+)$/)?.[2] && q.id !== p.id);
     if (base && base.set !== p.set) p.set = base.set;
@@ -909,6 +910,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           {id: `${id}_fire`, part: 'cylinder', radius: r(g.R * 0.92), length: r(g.R * 0.33), loc: [px, py, r(g.tdcTop)], material: 'hot', hidden: true});
         break;
       }
+      case 'bus': objects.push({...base, part: 'bus', radius: 1.25, length: w, material: 'paint_blue', ...(p.color ? {color: p.color} : {})}); break;
       case 'sun': case 'earth': objects.push({...base, part: 'sphere', radius: r(w / 2), loc: at(w / 2), material: PROPS[p.kind].mat}); break;
       case 'moon': { // on its orbit round the set's Earth: parented to a pivot at the Earth's centre (the 'orbit' action turns the pivot)
         const e = props.find(q => q.kind === 'earth' && q.set === p.set);

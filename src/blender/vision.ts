@@ -39,30 +39,33 @@ export function askAbout(plan: Plan, l?: {text?: string; see?: string}): string 
 
 /** thing = what must be on screen ('' = not asked); line = the narration whose action must visibly happen between the start and end frame
  *  ('' = one frame, no change asked) - the QA mute test describes the clips the same way ("coins slightly shift" = the verb never happened) */
-export const QUESTION = (thing: string, line = '') => `${line ? 'Two frames of ONE shot of a 3D explainer Short: left = its start, right = its end.' : 'One frame of a 3D explainer Short.'}${thing ? ` Does the picture clearly show ${thing}, readable (sharp enough, not black, not blown out) and not a different object?` : ''}${line ? ` The narration says: "${line}". Does an object in the scene visibly change between the two frames the way the narration says (moves, changes shape or state, appears, grows) - not only the camera moving?` : ''} Ignore text.
-Reply JSON only: {${thing ? '"shows": true|false, ' : ''}${line ? '"changes": true|false, ' : ''}"seen": "what the picture shows in 8 words"}`;
+// two separate images, START then END: side by side in one picture the model read them as two objects ("two scales, one balanced one
+// tipped" -> changes: false, c9/heal.log)
+export const QUESTION = (thing: string, line = '') => `${line ? 'Image 1 and image 2 are the START and the END of the SAME camera shot of a 3D explainer Short (the same scene a few seconds apart, not two different objects).' : 'One frame of a 3D explainer Short.'}${thing ? ` Does ${line ? 'the end image' : 'the picture'} clearly show ${thing}, readable (sharp enough, not black, not blown out) and not a different object?` : ''}${line ? ` The narration says: "${line}". Compare the two images: did an object change from image 1 to image 2 (moved, tipped, grew, appeared, changed shape or state) - not only the camera angle?` : ''} Ignore text.
+Reply JSON only: {${thing ? '"shows": true|false, ' : ''}${line ? '"changes": true|false, ' : ''}"seen": "${line ? 'what changes from image 1 to image 2' : 'what the picture shows'} in 8 words"}`;
 type Answer = {shows: boolean; changes: boolean; seen: string};
 const answer = (j: any): Answer => ({shows: j.shows !== false, changes: j.changes !== false, seen: String(j.seen ?? '').slice(0, 80)});
-async function askGroq(jpg: string, q: string): Promise<Answer> {
+const b64 = (f: string) => fs.readFileSync(f).toString('base64');
+async function askGroq(jpgs: string[], q: string): Promise<Answer> {
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {method: 'POST', signal: AbortSignal.timeout(60000),
     headers: {Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json'},
     body: JSON.stringify({model: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct', temperature: 0.1, response_format: {type: 'json_object'},
-      messages: [{role: 'user', content: [{type: 'text', text: q}, {type: 'image_url', image_url: {url: `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`}}]}]})});
+      messages: [{role: 'user', content: [{type: 'text', text: q}, ...jpgs.map(j => ({type: 'image_url', image_url: {url: `data:image/jpeg;base64,${b64(j)}`}}))]}]})});
   if (!r.ok) throw new Error(`Groq vision HTTP ${r.status}`);
   return answer(JSON.parse(((await r.json()) as any).choices?.[0]?.message?.content ?? '{}'));
 }
-async function askOllama(jpg: string, q: string, model: string): Promise<Answer> {
+async function askOllama(jpgs: string[], q: string, model: string): Promise<Answer> {
   const host = (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   const r = await withOllamaLock('blender-vision', () => fetch(`${host}/api/chat`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(180000),
-    body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: q, images: [fs.readFileSync(jpg).toString('base64')]}]})}));
+    body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: q, images: jpgs.map(b64)}]})}));
   if (!r.ok) throw new Error(`Ollama vision HTTP ${r.status}`);
   return answer(JSON.parse(((await r.json()) as any).message?.content ?? '{}'));
 }
-/** the vision verdict for one image (one frame, or start | end side by side when line is given); undefined = no free vision model / an error (never a failure) */
-export async function askVision(jpg: string, thing: string, line = ''): Promise<Answer | undefined> {
-  const q = QUESTION(thing, line);
-  try { if (process.env.GROQ_API_KEY) return await askGroq(jpg, q); } catch { /* fall through to the local model */ }
-  try { const m = await resolveVlm(); if (m) return await askOllama(jpg, q, m); } catch { /* no verdict */ }
+/** the vision verdict for one frame, or for the start + end frames of a shot when line is given; undefined = no free vision model / an error (never a failure) */
+export async function askVision(jpgs: string | string[], thing: string, line = ''): Promise<Answer | undefined> {
+  const q = QUESTION(thing, line), js = typeof jpgs === 'string' ? [jpgs] : jpgs;
+  try { if (process.env.GROQ_API_KEY) return await askGroq(js, q); } catch { /* fall through to the local model */ }
+  try { const m = await resolveVlm(); if (m) return await askOllama(js, q, m); } catch { /* no verdict */ }
   return undefined;
 }
 
@@ -87,9 +90,9 @@ export async function checkBeats(spec: Spec, blender: string, ask: (k: number) =
       const fault = pngs.map(p => { const l = luma(p); return l ? exposureFault(l) : ''; }).find(Boolean);
       if (fault) { out.push({beat: k + 1, ok: false, why: fault, asked}); continue; }
       if (!asked && !line) { out.push({beat: k + 1, ok: true, why: 'exposure ok; nothing the engine builds to ask about', asked}); continue; }
-      const jpg = path.join(dir, `beat-${k + 1}.jpg`);
-      spawnSync('ffmpeg', ['-v', 'error', '-y', ...pngs.flatMap(p => ['-i', p]), '-filter_complex', `${pngs.map((_, j) => `[${j}]scale=360:-1[s${j}]`).join(';')};${pngs.map((_, j) => `[s${j}]`).join('')}hstack=${pngs.length}`, '-q:v', '4', jpg]);
-      const v = fs.existsSync(jpg) ? await askVision(jpg, asked, line) : undefined;
+      const use = line ? pngs : pngs.slice(-1); // a change: start + end as two images; else the end frame alone
+      const jpgs = use.map((p, j) => { const f = path.join(dir, `beat-${k + 1}-${j}.jpg`); spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', p, '-vf', 'scale=360:-1', '-q:v', '4', f]); return f; });
+      const v = jpgs.every(f => fs.existsSync(f)) ? await askVision(jpgs, asked, line) : undefined;
       const why = !v ? 'no vision verdict' : !v.shows ? (/\bblur/i.test(v.seen) ? 'blurred' : 'does not show it') : line && !v.changes ? 'no visible change' : 'shows it';
       out.push({beat: k + 1, ok: !v || why === 'shows it', why, asked: [asked, line && `change: ${line}`].filter(Boolean).join('; '), ...(v ? {seen: v.seen} : {})});
     }

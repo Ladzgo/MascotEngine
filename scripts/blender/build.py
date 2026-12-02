@@ -1249,6 +1249,17 @@ def part_mesh(o):
         mb.cyl(gl, r * 0.25, L * 0.2, T(0, 0, L * 0.1), r2=r, segs=24); mb.cyl(gl, r, L * 0.58, T(0, 0, L * 0.2 + L * 0.29), segs=24)
         mb.cyl(mat('glass', o.get('color') or (1.0, 0.62, 0.15)), r * 0.8, L * 0.28, T(0, 0, L * 0.16 + L * 0.14), segs=24)
         mb.cyl(rub, r * 1.25, L * 0.05, T(0, 0, L * 0.8), segs=24); mb.sphere(rub, 1.0, T(0, 0, L * 0.9) @ Matrix.Diagonal((r * 1.5, r * 1.5, L * 0.12, 1)), segs=24)
+    elif p == 'bus':  # city bus along X (L = length, r = half width): red body, dark window band both sides + windscreen, a door, six wheels,
+        # a lit destination sign (the comedy "bus" was a white sedan from the car asset)
+        W_ = 2 * r; H_ = L * 0.27; body = mat('paint_blue', o.get('color') or (0.75, 0.08, 0.06)); gl = mat('dark_glass'); rub = mat('rubber', (0.03, 0.03, 0.03))
+        mb.box(body, [L, W_, H_ * 0.82], T(0, 0, H_ * 0.18 + H_ * 0.41))
+        mb.box(mat('paint_white', (0.92, 0.92, 0.9)), [L * 1.002, W_ * 1.002, H_ * 0.06], T(0, 0, H_ * 0.62))  # white stripe under the windows
+        for sy in (-1, 1): mb.box(gl, [L * 0.86, W_ * 0.02, H_ * 0.3], T(-L * 0.02, sy * W_ * 0.505, H_ * 0.8))
+        mb.box(gl, [W_ * 0.02, W_ * 0.9, H_ * 0.4], T(L * 0.505, 0, H_ * 0.72))  # windscreen
+        mb.box(mat('lamp', (1, 0.75, 0.2)), [W_ * 0.02, W_ * 0.6, H_ * 0.08], T(L * 0.507, 0, H_ * 0.95))  # destination sign
+        mb.box(gl, [L * 0.07, W_ * 0.02, H_ * 0.6], T(L * 0.38, -W_ * 0.507, H_ * 0.5))  # front door
+        for x in (-0.33, -0.22, 0.33):
+            for sy in (-1, 1): mb.cyl(rub, H_ * 0.16, W_ * 0.12, T(x * L, sy * W_ * 0.47, H_ * 0.16) @ RX(90), segs=24)
     # office world (money / paperwork topics): every part stands on z = 0, the long side along X so a yaw-0 camera sees it side-on
     elif p == 'piggy_bank':  # glossy pink piggy bank (r = half its body length, L = height): egg body, snout with nostrils, ears, legs, tail, coin slot
         pk = mat('plastic_yellow', o.get('color') or (0.98, 0.36, 0.5)); dk = mat('rubber', (0.05, 0.03, 0.03)); bz = L * 0.5; ry = r * 0.78

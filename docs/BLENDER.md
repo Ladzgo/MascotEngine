@@ -298,6 +298,16 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   with a narration verb or a planned action (`changeLine`: not a hook question, not `still`) is asked "does an object visibly change the way
   the narration says, not only the camera?". A no = `no visible change`. Round 0 gives the beat the verb's action when the plan has another one,
   else one shot closer. Round 1 shoots from the other side. vision.json `asked` shows "...; change: <line>". Twice the stills per beat (~20 s per round on preview).
+  The two stills go to the VLM as two images ("image 1 = START, image 2 = END of the SAME shot"). Side by side in one picture, llama-4-scout read
+  them as two objects ("two scales, one balanced one tipped" -> changes: false). Office plan re-check: 5/8 pass with correct reasons ("blocks
+  grew taller in sequence", "scale tipped right side down", "bundle of money appears on piggy bank"); the 3 failures really are static
+  (a calculator glow, a pocket-watch pulse, a tiny paper). selfHeal over 3 rounds took 521 s on the old single-image version (c9/heal.log).
+  A line with no verb gets its focus kind's natural change first (`KIND_CHANGE`: a stack grows, a door opens, a spring squashes, a nut
+  unscrews, the Moon orbits, a beaker drips...).
+- Engine lines that name a stroke (`STROKES`: sucks in / squeezes / fires / exhaust) show only that half turn, slowly (crank `phase`). A
+  section on the see-through engine becomes a plain shot.
+- After any build.py edit, render one still per stage preset (smoke test; a comment once swallowed the workshop and runway light rigs).
+  blender.test.ts now asserts every preset has its rig.
 - Shaving = a file rasping (repairPlan `SHAVE`: shave / scrape / rasp / clip off / file down, active voice; "was shaved" stays a state). The file
   (added from the kit) lies flat across the coin's top rim, makes 3 strokes along it, then pulls back and up. Silver (or gold) filings grow below,
   and at 60 % the coin swaps to its clipped twin (shaved flat on top). The next line finds the whole coin again. Stills: scratchpad c9/rasp-grid3.png, co-grid.png.
