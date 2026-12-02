@@ -1,6 +1,6 @@
 // Reliability harness: drives the Studio HTTP API exactly like the UI (New video -> Make video, then the episode's
 // "Generate full video") over varied topics x formats and writes a report of how far each run got and why it stopped.
-//   npm run e2e:runs                 real runs (drafts, voice, Blender, renders: hours) against a Studio on :4188
+//   npm run e2e:runs                 real runs (drafts, voice, Blender, renders: hours) against a Studio on :4190
 //   npm run e2e:runs -- --dry        CI: own Studio on :4188 with STUDIO_TEST_FAKE_JOBS (no LLM, no render), fake episodes removed after
 //   --port N, --only <format>, --limit N
 // Never point it at 4177 (the user's Studio). Report: data/e2e-report.json (--dry: data/e2e-report.dry.json).
@@ -90,7 +90,8 @@ async function up(base: string) { try { return (await fetch(`${base}/api/readine
 
 export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   const flag = (k: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined; };
-  const dry = argv.includes('--dry'), port = Number(flag('port') ?? 4188);
+  // real runs take hours on their own port: on 4188 a running real run made every `npm test` --dry run time out (12-02)
+  const dry = argv.includes('--dry'), port = Number(flag('port') ?? (dry ? 4188 : 4190));
   if (port === 4177) throw new Error('never run the harness against the user\'s Studio on 4177');
   const base = `http://localhost:${port}`, tmp = `${ROOT}data/e2e-${dry ? 'dry-' : ''}${process.pid}`;
   let child: ChildProcess | undefined;
