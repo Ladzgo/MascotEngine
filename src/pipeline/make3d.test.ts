@@ -7,7 +7,8 @@ test('withFormatStages: 3d inserts blender, commentary clips, before the first r
   assert.deepEqual(withFormatStages(['voice', 'direct', 'preview'], '3d'), ['voice', 'direct', 'blender', 'preview']);
   assert.deepEqual(withFormatStages(['voice', 'direct', 'final', 'shorts'], '3d'), ['voice', 'direct', 'blender', 'final', 'qa', 'shorts']);
   assert.deepEqual(withFormatStages(['voice', 'direct', 'final'], 'commentary'), ['voice', 'direct', 'clips', 'final', 'qa']);
-  assert.deepEqual(withFormatStages(['voice', 'direct', 'final'], undefined), ['voice', 'direct', 'final']);
+  assert.deepEqual(withFormatStages(['voice', 'direct', 'final'], undefined), ['voice', 'direct', 'final', 'qa']);
+  assert.deepEqual(withFormatStages(['voice', 'direct', 'preview'], 'footage'), ['voice', 'direct', 'preview']);
   assert.deepEqual(withFormatStages(['voice'], '3d'), ['voice']);
 });
 

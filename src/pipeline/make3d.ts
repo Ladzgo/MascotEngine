@@ -12,10 +12,10 @@ export const STEPS = Object.keys(STEP_ALIAS);
 /** Studio stages by style.format: 3d gets the Blender render, commentary the source clip cut, before the first Remotion render; QA after the final one. */
 export function withFormatStages<S extends string>(stages: S[], format?: string): S[] {
   const clip = format === '3d' ? 'blender' as S : format === 'commentary' ? 'clips' as S : null;
-  if (!clip) return stages;
   const out = [...stages];
   const r = out.findIndex(s => s === 'preview' || s === 'final');
-  if (r >= 0 && !out.includes(clip)) out.splice(r, 0, clip);
+  if (clip && r >= 0 && !out.includes(clip)) out.splice(r, 0, clip);
+  // every final gets qa (a soft stage: a warning, the video stays) - stock Shorts skipped it, so a one-click run never showed its score (e2e 12-02)
   const f = out.indexOf('final' as S);
   if (f >= 0 && !out.includes('qa' as S)) out.splice(f + 1, 0, 'qa' as S);
   return out;

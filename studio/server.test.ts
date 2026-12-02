@@ -242,7 +242,7 @@ test('make with Advanced options: style lands in episode.json, run picks in make
     assert.deepEqual(JSON.parse(fs.readFileSync(`${ROOT}episodes/${id}/make.json`, 'utf8')), {shorts: 2, thumbnails: 1, renderOn: 'mac'});
     const j = await (await fetch(`${BASE}/api/jobs/${st.jobId}`)).json() as {id: string};
     const q = await (await fetch(`${BASE}/api/queue`)).json() as {active: {jobId: string; stages: string[]}[]; queued: {jobId: string; stages: string[]}[]};
-    assert.deepEqual([...q.active, ...q.queued].find(x => x.jobId === j.id)?.stages, ['voice', 'direct', 'final', 'shorts', 'thumbnail']);
+    assert.deepEqual([...q.active, ...q.queued].find(x => x.jobId === j.id)?.stages, ['voice', 'direct', 'final', 'qa', 'shorts', 'thumbnail']);
     await fetch(`${BASE}/api/jobs/${j.id}/cancel`, {method: 'POST', headers: J, body: '{}'}).catch(() => {});
   } finally { await new Promise(r => setTimeout(r, 300)); if (id) fs.rmSync(`${ROOT}episodes/${id}`, {recursive: true, force: true}); }
 });
