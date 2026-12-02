@@ -127,6 +127,18 @@ mood one of: ${MOODS.join(', ')}. camera one of: ${CAMERAS.join(', ')}.
 stock: about half of the beats should have one (always English, even if the script is not). It is a REAL camera shot of the situation in that sentence: a person doing something, a place, an object in use (e.g. "tired woman rubbing eyes at desk", "runner on forest trail", "hands counting banknotes"). Never charts, arrows, numbers, symbols or icons (those are drawn); null for such beats.
 Rules: money objects (coins, cash, wallet, bank, price tags, cards, bills) only when the sentence is about money; a named place gets its landscape or a map; never reuse a subject within 5 beats; use at least 4 different actions across the video; the picture must make sense for what is said right then; a number may only be one that is spoken in that beat.`;
 
+/** Pure: the model numbers its shots itself and was off by one (e2e 12-02: "Her contributions double by 65" got beat 8's bed + "sleep").
+ *  A shot whose anchor word `at` is not in its line moves to the free line that has the word, else it is dropped (keyword shot instead). */
+export function realignShots<T extends {at?: unknown}>(lines: string[], raw: Record<number, T>): {raw: Record<number, T>; moved: number; dropped: number} {
+  const word = (x: T) => (typeof x.at === 'string' ? x.at.trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{N}'-]/gu, '') : '') ?? '';
+  const has = (i: number, w: string) => !w || new RegExp(`(^|[^\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu').test(lines[i] ?? '');
+  const out: Record<number, T> = {}, off: T[] = [];
+  for (const [k, x] of Object.entries(raw)) { if (has(+k, word(x))) out[+k] = x; else off.push(x); }
+  let moved = 0, dropped = 0;
+  for (const x of off) { const j = lines.findIndex((_, n) => !(n in out) && has(n, word(x))); if (j >= 0) { out[j] = x; moved++; } else dropped++; }
+  return {raw: out, moved, dropped};
+}
+
 export async function storyboard(client: Client, ep: Episode, o: {model?: string; log?: (m: string) => void} = {}): Promise<Episode> {
   const raw: Record<number, Partial<Shot> & {stock?: unknown}> = {};
   for (let from = 0; from < ep.scenes.length; from += 8) {
@@ -139,7 +151,9 @@ export async function storyboard(client: Client, ep: Episode, o: {model?: string
       break;
     } catch (e) { o.log?.(`storyboard batch ${from / 8 + 1} failed (${(e as Error).message.slice(0, 60)}); ${attempt < 2 ? 'retrying' : 'using keyword shots'}`); }
   }
-  const fixed = repairShots(ep, raw), errs = checkShots(fixed);
+  const al = realignShots(ep.scenes.map(s => s.narration), raw);
+  if (al.moved || al.dropped) o.log?.(`storyboard: ${al.moved} shots moved to the line that says their word, ${al.dropped} dropped (keyword shots)`);
+  const fixed = repairShots(ep, al.raw), errs = checkShots(fixed);
   if (errs.length) o.log?.(`storyboard notes: ${errs.slice(0, 3).join('; ')}`);
   return fixed;
 }
