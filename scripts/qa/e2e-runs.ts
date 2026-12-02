@@ -98,7 +98,7 @@ export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   if (dry || !await up(base)) {
     child = spawn(`${ROOT}node_modules/.bin/tsx`, [`${ROOT}studio/server.ts`], {cwd: ROOT, stdio: 'ignore', env: {...process.env, STUDIO_PORT: String(port), STUDIO_JOBS_FILE: `${tmp}.jobs.json`, STUDIO_DRAFTS_FILE: `${tmp}.drafts.json`, STUDIO_PID_FILE: `${tmp}.pids.json`,
       ...(dry ? {STUDIO_TEST: '1', STUDIO_TEST_FAKE_JOBS: '1', STUDIO_FAKE_STAGE_MS: '150'} : {})}});
-    for (let i = 0; i < 100 && !await up(base); i++) await sleep(300);
+    for (let i = 0; i < 200 && !await up(base); i++) await sleep(300); // 60 s: a cold vite start under load took > 30 s (12-02)
     if (!await up(base)) { child.kill(); throw new Error(`Studio did not start on ${port}`); }
   }
   const runs = RUNS.filter(r => !flag('only') || r.format === flag('only')).slice(0, Number(flag('limit') ?? RUNS.length));
