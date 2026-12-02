@@ -182,7 +182,8 @@ export const SceneDecisionSchema = z.object({
   index: z.number().int().min(0), type: z.string(), layout: z.string(), charSide: z.enum(['left', 'right', 'center']), pose: z.string(), camera: z.string(), transition: z.string(),
   startSec: sec.min(0), durSec: sec.positive(), speechStart: sec, speechEnd: sec,
   punchIns: z.array(z.object({t: sec, scale: sec.positive(), dur: sec.positive()})),
-  sfx: z.array(z.object({t: sec, kind: z.enum(['pop', 'whoosh', 'tick', 'ding', 'chime', 'coin', 'click', 'thud', 'hit']), variant: z.number().int().min(0)})),
+  // every kind src/pipeline/audio.ts synthesizes (SfxKind): commentary event cues use clank/hiss/crack/... (src/director/eventSfx.ts)
+  sfx: z.array(z.object({t: sec, kind: z.enum(['pop', 'whoosh', 'tick', 'ding', 'chime', 'coin', 'click', 'thud', 'clank', 'clink', 'rattle', 'ratchet', 'hiss', 'crack', 'hit']), variant: z.number().int().min(0)})),
   hook: Hook.optional(), elements: z.array(sec),
   stickers: z.array(z.object({file: z.string().regex(/^lottie\/[\w-]+\.json$/), tag: z.string(), at: sec, x: z.number().min(0).max(1), y: z.number().min(0).max(1), size: z.number().positive().max(1), dur: sec.positive()})).optional(),
   cut: z.string().optional(),

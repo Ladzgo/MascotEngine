@@ -9,6 +9,7 @@ import {byReview, reviews} from './review.js';
 import {discoverSources, download, notOriginal, rankPeeked, tooStatic, type Source} from './source.js';
 import {mixLists, motionOf, peekVideo, probe, shotList, strongest, type Shot, type ShotList} from './shots.js';
 import {FORMATS} from '../engine/formats.js';
+import {eventCues} from '../director/eventSfx.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const CACHE = path.join(ROOT, 'assets/stock-cache');
@@ -119,6 +120,19 @@ export function cutClips(id: string, list: ShotList, feeds: Feed[]): void {
   });
   const credits = feeds.map(({src}) => `"${src.title.slice(0, 60)}" by ${src.channel} (${src.license}) ${src.url}`);
   fs.writeFileSync(path.join(dir, 'stock.json'), `${JSON.stringify({items, credits}, null, 2)}\n`);
+  // event sound effects on what each cut shows (src/director/eventSfx.ts): the cuts exist only now, after the director ran; a re-cut replaces them
+  const EVENT = new Set(['crack', 'clank', 'hiss', 'clink', 'ratchet', 'rattle', 'thud', 'click']);
+  let n = 0;
+  const per = new Map<string, number>(); // max 4 of one sound per video: the gold run had 7 hisses (furnace, pour, melt...)
+  dec.scenes.forEach((d: {durSec: number; sfx?: {t: number; kind: string; variant: number}[]}, i: number) => {
+    const it = items[i] as {cuts?: {start: number; len: number; v?: string}[]} | undefined;
+    const own = (d.sfx ?? []).filter(c => !EVENT.has(c.kind));
+    const cues = eventCues(it?.cuts ?? [], list.shots.map(s => ({start: s.start, end: s.end, desc: s.desc ?? '', v: s.v})), d.durSec, {seed: i, startTaken: own.some(c => c.t < 0.25)})
+      .filter(c => { const k = per.get(c.kind) ?? 0; per.set(c.kind, k + 1); return k < 4; });
+    d.sfx = [...own, ...cues].sort((a, b) => a.t - b.t); n += cues.length;
+  });
+  fs.writeFileSync(path.join(dir, 'build/decisions.json'), `${JSON.stringify(dec, null, 2)}\n`);
+  console.log(`[commentary] sound effects: ${n} event cues from the shot descriptions`);
   console.log(`[commentary] clips: ${items.length} beats cut from ${feeds.map(f => f.src.videoId).join(', ')}`);
 }
 
