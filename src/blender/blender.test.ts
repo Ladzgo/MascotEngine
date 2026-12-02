@@ -423,6 +423,18 @@ test('blender: space world - the Moon rides a pivot at the Earth\'s centre and a
   assert.ok(s.beats[0].shot.fstop! >= 11);
 });
 
+test('blender: nothing ends up floating or sunk - a lifted thing is set down, a fall off a table lands beside it, a fall on the floor topples', () => {
+  const lines = ['The crate falls over.', 'The jug falls off the table.', 'You lift the bucket.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  const plan = Plan.parse({world: 'medieval_kitchen', sets: [{id: 'k', stage: 'kitchen'}], props: [{id: 'crate', kind: 'crate', set: 'k'}, {id: 'table', kind: 'table', set: 'k'},
+    {id: 'jug', kind: 'jug', set: 'k', place: 'on:table'}, {id: 'bucket', kind: 'bucket', set: 'k'}],
+    beats: [{i: 1, focus: 'crate', shot: 'medium', action: 'fall'}, {i: 2, focus: 'jug', shot: 'low', action: 'fall'}, {i: 3, focus: 'bucket', shot: 'medium', action: 'lift'}]});
+  const s = compilePlan(plan, lines, MATERIALS), dz = (k: number, id: string) => s.beats[k].actions!.filter(a => a.id === id && a.do === 'move').reduce((z, a) => z + (a.by?.[2] ?? 0), 0);
+  assert.ok(dz(0, 'crate') >= 0 && s.beats[0].actions!.some(a => a.id === 'crate' && a.do === 'rotate')); // topples, never sinks
+  const jug = s.objects.find(o => o.id === 'jug')!, jx = s.beats[1].actions!.filter(a => a.id === 'jug' && a.do === 'move').reduce((x, a) => x + (a.by?.[0] ?? 0), 0);
+  assert.ok(Math.abs(jug.loc![2] + dz(1, 'jug')) < 0.05 && jx > PROPS.table.w / 2); // on the floor, beside the table
+  assert.equal(dz(2, 'bucket'), 0); // set down again
+});
+
 test('blender: every stage preset has its light rig in build.py (a comment swallowed workshop and runway: KeyError at render)', () => {
   const src = fs.readFileSync(new URL('../../scripts/blender/build.py', import.meta.url), 'utf8');
   const block = src.slice(src.indexOf('STAGE_LIGHT = {'), src.indexOf('\ndef stage_lights')).split('\n').map(l => l.replace(/#.*$/, '')).join('\n');

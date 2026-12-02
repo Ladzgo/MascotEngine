@@ -1060,8 +1060,26 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
         case 'drop': acts.push({id: oid, do: 'show', at: [0.08, 0.1]}, {id: oid, do: 'move', to: loc, at: [0.1, 0.4]}); break;
         case 'vanish': acts.push({id: oid, do: 'vanish', at: [0.15, 0.5]}, {id: oid, do: 'hide', at: [0.5, 0.52]}); break;
         case 'hide': acts.push({id: oid, do: 'hide', at: [0.8, 0.85]}); break;
-        case 'fall': acts.push({id: oid, do: 'move', by: [0, 0, r(-Math.max(ph * 6, 1.5))], at: [0.2, 0.8]}, {id: oid, do: 'rotate', by: [35, 0, 0], at: [0.2, 0.8]}); break;
-        case 'lift': acts.push({id: oid, do: 'move', by: [0, 0, r(ph > 2 ? ph * 0.3 : Math.max(ph, size * 0.6))], at: [0.15, 0.7], ease: 'weight'}); break; // a 10 m building lifted by its own height left the frame (bl-bunker 6)
+        case 'fall': { // down a shaft / hole: the long drop; off something: down onto the floor; on the floor already: it topples onto its side
+          // (a crate on the floor "fell" 1.5 m into the ground and was gone - user: nothing floating / sinking)
+          const z0 = pos[oid]?.[2] ?? 0, hole = op?.kind === 'manhole' || /^(on|in):/.test(op?.place ?? '') && ['shaft', 'manhole'].includes(byId.get(op!.place!.slice(3))?.kind ?? '');
+          if (hole || !op) acts.push({id: oid, do: 'move', by: [0, 0, r(-Math.max(ph * 6, 1.5))], at: [0.2, 0.8]}, {id: oid, do: 'rotate', by: [35, 0, 0], at: [0.2, 0.8]});
+          else if (z0 > 0.05) { // off the edge of what it stands on (straight down it fell through the table), then onto the floor
+            const bw = op.place?.startsWith('on:') && byId.has(op.place.slice(3)) ? PROPS[byId.get(op.place.slice(3))!.kind].w : 0, dx = r(bw * 0.5 + PROPS[op.kind].w * 0.6);
+            acts.push({id: oid, do: 'move', by: [dx, 0, 0], at: [0.15, 0.3]}, {id: oid, do: 'move', by: [0, 0, r(-z0)], at: [0.3, 0.55]}, {id: oid, do: 'rotate', by: [20, 0, 0], at: [0.3, 0.55]});
+            pos[oid] = [r(pos[oid][0] + dx), pos[oid][1], 0];
+          }
+          // topples away from the camera (towards it, the crate filled the frame)
+          else acts.push({id: oid, do: 'rotate', by: [85, 0, 0], at: [0.2, 0.55], ease: 'weight', antic: 0.05}, {id: oid, do: 'move', by: [0, 0, r(PROPS[op.kind].w * 0.45)], at: [0.2, 0.55]});
+          break;
+        }
+        case 'lift': { // a 10 m building lifted by its own height left the frame (bl-bunker 6)
+          const up = r(ph > 2 ? ph * 0.3 : Math.max(ph, size * 0.6));
+          acts.push({id: oid, do: 'move', by: [0, 0, up], at: [0.15, 0.7], ease: 'weight'});
+          // ... and a lifted thing is set down again at the line's end, so no later line shows it floating in the air (user: "nothing floating")
+          if (ph <= 2) acts.push({id: oid, do: 'move', by: [0, 0, -up], at: [0.9, 0.99]});
+          break;
+        }
         case 'slide_out': acts.push({id: oid, do: 'loosen', by: [0, 0, r(ph * 0.7)], turns: 0.4, wobble: 6, amount: r(ph * 0.03), at: [0.1, 0.9]}); break;
         case 'spin': acts.push({id: oid, do: 'spin', turns: 2, at: [0.1, 0.9]}); break;
         case 'unscrew': acts.push({id: oid, do: 'loosen', turns: -3, by: [0, 0, r(ph * 0.5)], wobble: 3, amount: r(ph * 0.015), at: [0.1, 0.9]}); break;

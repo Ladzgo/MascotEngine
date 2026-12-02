@@ -306,6 +306,9 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   unscrews, the Moon orbits, a beaker drips...).
 - Engine lines that name a stroke (`STROKES`: sucks in / squeezes / fires / exhaust) show only that half turn, slowly (crank `phase`). A
   section on the see-through engine becomes a plain shot.
+- Nothing ends up floating or sunk: a `lift` of anything up to 2 m tall is set down again at 90-99 % of its line. A `fall` drops down a
+  shaft / manhole only; off something it slides past the base's edge and lands on the floor (straight down it went through the table); on the
+  floor it topples away from the camera (before, a crate on the floor sank 1.5 m into the ground). Stills c9/fall-grid.png.
 - After any build.py edit, render one still per stage preset (smoke test; a comment once swallowed the workshop and runway light rigs).
   blender.test.ts now asserts every preset has its rig.
 - Shaving = a file rasping (repairPlan `SHAVE`: shave / scrape / rasp / clip off / file down, active voice; "was shaved" stays a state). The file
