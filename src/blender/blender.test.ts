@@ -361,6 +361,18 @@ test('blender: a line that shaves metal off is a file rasping the coin - strokes
   assert.ok(whole && !whole.clip && s2.beats[1].actions!.some(a => a.id === whole.id && a.do === 'hide'));
 });
 
+test('blender: lab verbs happen in the shot - mixing drips from the dropper and a layer rises in the beaker, a released scent rises as wisps', () => {
+  const lines = ['Perfume mixes essential oils and solvents.', 'Scents are released over the day.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  assert.deepEqual(lines.map(l => verbAction(l.text)), ['drip', 'evaporate']);
+  const plan = Plan.parse({world: 'lab', sets: [{id: 'b', stage: 'lab'}], props: [{id: 'beaker', kind: 'beaker', set: 'b'}, {id: 'dropper', kind: 'dropper', set: 'b'}, {id: 'bottle', kind: 'perfume', set: 'b'}],
+    beats: [{i: 1, focus: 'beaker', shot: 'close', action: 'none'}, {i: 2, focus: 'bottle', shot: 'medium', action: 'none'}]});
+  const s = compilePlan(plan, lines, MATERIALS), a1 = s.beats[0].actions!, a2 = s.beats[1].actions!;
+  assert.ok(a1.some(a => a.id === 'dropper' && a.do === 'move') && a1.some(a => a.id === 'beaker_layer1' && a.do === 'grow') && a1.filter(a => /_drop1_/.test(a.id) && a.do === 'move').length === 3);
+  const wisp = s.objects.find(o => o.part === 'flowlines' && o.id.startsWith('bottle'));
+  assert.ok(wisp?.wave && a2.some(a => a.id === wisp.id && a.do === 'grow'));
+  assert.equal(s.beats[0].shot.fstop, 22); // a 14 cm beaker close is sharp front to back (f/5.4 blurred it)
+});
+
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {
   const plan = Plan.parse({world: 'bunker', sets: [{id: 'vault', stage: 'cave'}],
     props: [{id: 'door', kind: 'door', set: 'vault'}, {id: 'crate', kind: 'crate', set: 'vault'}, {id: 'pipe', kind: 'pipe', set: 'vault'}, {id: 'barrel', kind: 'barrel', set: 'vault'}, {id: 'beam', kind: 'beam', set: 'vault'}],

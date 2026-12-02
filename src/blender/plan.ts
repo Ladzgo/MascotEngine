@@ -194,7 +194,7 @@ export function matVariant(kind: PropKind, pid: string, world?: World): string {
 }
 export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
-  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'still'] as const; // still = deliberately static: the verb table does not fill it
+  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
 export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working', sit: 'Sitting', clap: 'Clapping'} as const;
 /** the comedy hero (ref G: stylised, blue t-shirt): Quaternius 'man' recoloured in assets.json (face, hair, clothes); the plain 'human' mannequin read as a test dummy */
@@ -333,7 +333,7 @@ Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Histori
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
-Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
+Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; drip = drops fall from the dropper into the beaker and a tinted layer rises in it (mixing, adding oils, concentration); evaporate = a vapour wisp rises off the focus (scent released, evaporation, fading); crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
@@ -355,6 +355,8 @@ export const VERB_ACTIONS: [RegExp, Action][] = [
   [/\b(slides?|slid|backs?|works?|worked|creeps?|shakes?) (out|loose)|\bpops? out|\bloosen|\bpulls? out/, 'slide_out'],
   [/\bcrack|\bsplit|\bfractur|\bbreaks?\b|\bsnaps?\b|\btears?\b/, 'crack'],
   [/\bsplash/, 'splash'],
+  [/\bevaporat|\bvapou?rs?\b|\b(is|are|gets?) released\b|\breleases?\b|\bdiffus|\bwafts?\b/, 'evaporate'],
+  [/\bdrips?\b|\bdripping\b|\bdrops? (in|into)\b|\bpours?\b|\bmix(es|ed|ing)?\b|\bblends?\b|\bdilut|\badds? (a few|more|drops|oil)/, 'drip'],
   [/\bweld|\bsparks?\b|\bgrind/, 'sparks'],
   [/\bglow|\bred.hot|\bheats? up|\bmelts?\b|\bburns?\b|\bsizzl/, 'glow'],
   [/\bcool(s|ed)? (down|off)|\bfreez|\bquench/, 'cool'],
@@ -636,6 +638,9 @@ const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_
 const THIN = new Set<string>(['pipe', 'beam', 'wall', 'door', 'gauge', 'sign', 'phone', 'card']);
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
+/** the f-stop whose depth of field (~ 2 N c d^2 / f^2, circle of confusion 0.03 mm) covers half the subject's depth around the focus point, max
+ *  f/22 (a 14 cm beaker close at f/5.4 from 0.5 m had 1 cm in focus: the whole frame read blurred) */
+export const dofStop = (subjM: number, lensMm: number, distM: number) => Math.min(22, (subjM * 1000 / 2) * lensMm ** 2 / (2 * 0.03 * (distM * 1000) ** 2));
 const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number; fstop: number}> = { // fstop: shallow focus on close/macro, deep on wide
   wide: {lens: 28, frac: 0.35, yaw: -38, pitch: 12, fstop: 8}, medium: {lens: 50, frac: 0.6, yaw: -28, pitch: 12, fstop: 4}, close: {lens: 85, frac: 0.85, yaw: -18, pitch: 10, fstop: 1.8},
   macro: {lens: 100, frac: 1.4, yaw: -10, pitch: 6, fstop: 2}, overhead: {lens: 35, frac: 0.6, yaw: -10, pitch: 70, fstop: 8}, low: {lens: 35, frac: 0.5, yaw: -30, pitch: -10, fstop: 5.6},
@@ -1024,6 +1029,37 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           objects.push({id: fxId, part: 'splash', radius: r(sz * 0.4), length: r(sz), loc: [loc[0], loc[1], loc[2]], hidden: true});
           acts.push({id: fxId, do: 'show', at: [0.1, 0.12]}, {id: fxId, do: 'appear', at: [0.12, 0.4]}, {id: fxId, do: 'hide', at: [0.95, 0.97]}); break;
         }
+        case 'drip': { // lab: drops fall from the dropper (moved over the beaker) into the beaker and a tinted layer rises on its liquid
+          // (s3-parfume mute test: "abstract shapes, no visible change"); without a beaker the thing just pulses
+          const setOf = byId.get(oid)?.set, c = [tgt, oid, ...props.filter(p => p.set === setOf).map(p => p.id)].find(id => id && byId.get(id)?.kind === 'beaker');
+          if (!c || !obj(c)?.loc) { acts.push({id: oid, do: 'scale', to: [1.12, 1.12, 1.12], at: [0.2, 0.5]}, {id: oid, do: 'scale', to: [1, 1, 1], at: [0.5, 0.8]}); break; }
+          const cl = obj(c)!.loc!, cr = PROPS.beaker.w / 2, cL = PROPS.beaker.h, dp = props.find(p => p.set === setOf && p.kind === 'dropper');
+          const tint: V3 = (dp?.color as V3 | undefined) ?? (byId.get(oid)?.color as V3 | undefined) ?? [1, 0.62, 0.15], tipZ = cl[2] + cL * 1.12;
+          if (oid === focus && dp) h = Math.max(h, tipZ + PROPS.dropper.h * 0.45 - fz); // frame the dropper's tip + glass over the beaker too
+          if (dp && obj(dp.id)?.loc) { // the dropper hangs over the beaker for this line, tip down, and goes back to its place at the end
+            const dl = obj(dp.id)!.loc!, by: V3 = [r(cl[0] - dl[0]), r(cl[1] - dl[1]), r(tipZ - dl[2])];
+            acts.push({id: dp.id, do: 'move', by, at: [0, 0.12]}, {id: dp.id, do: 'move', by: by.map(v => -v) as V3, at: [0.97, 1]});
+          }
+          for (let j = 0; j < 3; j++) { // three drops, one after the other
+            const did = `${c}_drop${k + 1}_${j}`, t0 = 0.16 + j * 0.2;
+            objects.push({id: did, part: 'sphere', radius: r(cr * 0.09), material: 'glass', color: tint, loc: [cl[0], cl[1], r(tipZ)], hidden: true});
+            acts.push({id: did, do: 'show', at: [r(t0), r(t0 + 0.01)]}, {id: did, do: 'move', by: [0, 0, r(cL * 0.58 - cL * 1.12)], at: [r(t0 + 0.02), r(t0 + 0.12)]}, {id: did, do: 'hide', at: [r(t0 + 0.12), r(t0 + 0.13)]});
+          }
+          const lid = `${c}_layer${k + 1}`; // the new layer on top of the 55 % liquid
+          objects.push({id: lid, part: 'cylinder', radius: r(cr * 0.955), length: r(cL * 0.25), material: 'glass', color: tint, loc: [cl[0], cl[1], r(cl[2] + cL * 0.58)], hidden: true});
+          acts.push({id: lid, do: 'show', at: [0.27, 0.28]}, {id: lid, do: 'grow', axis: 'z', at: [0.28, 0.82]});
+          break;
+        }
+        case 'evaporate': { // scent / vapour rises off the thing: three wavy tinted wisps with arrowheads grow up out of its top (a volumetric
+          // column on the white lab wall was invisible); flowlines lie along X in XY: rot [90, -90, 0] stands them up facing the camera
+          const tint: V3 = (byId.get(oid)?.color as V3 | undefined) ?? [0.95, 0.5, 0.2], len = r(size * 1.05);
+          objects.push({id: fxId, part: 'flowlines', radius: r(size * 0.01), length: len, count: 3, spacing: r(size * 0.22), thickness: r(size * 0.018), wave: r(size * 0.05),
+            material: 'paint_blue', color: tint, rot: [90, -90, 0], loc: [loc[0], loc[1], r(top(oid) + size * 0.03)], hidden: true});
+          // they grow about their centre: rising by half their length in the same window keeps the lower end on the thing
+          acts.push({id: fxId, do: 'show', at: [0.1, 0.11]}, {id: fxId, do: 'grow', axis: 'x', at: [0.11, 0.75]}, {id: fxId, do: 'move', by: [0, 0, r(len / 2)], at: [0.11, 0.75]}, {id: fxId, do: 'hide', at: [0.999, 1]});
+          if (oid === focus) h = Math.max(h, top(oid) + len + size * 0.1 - fz); // frame the wisps too
+          break;
+        }
         case 'needle': if (obj(`${oid}_needle`)) acts.push({id: `${oid}_needle`, do: 'rotate', to: [0, 110, 0], at: [0.15, 0.7], ease: 'weight', antic: 0.05}); break;
         default: break;
       }
@@ -1206,7 +1242,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       move: prevFocus && byId.get(prevFocus)!.set !== fp.set ? 'cut' : prevFocus && ((o.cutSec !== 0 && prevFocus !== focus) || (heroOn && pb.hero!.gag)) ? 'whip' : prevFocus && openingAction(acts, beats[k].end - beats[k].start) ? 'cut' : 'glide',
       // a hit frames the hand, the tool and the target; depth of field ~ fstop x size, so small subjects stop down (a 4 cm rivet at f/2:
       // 0.5 mm in focus, every macro a blur)
-      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(pb.target!).w * 0.5) : tx, ty, r(tz)], dist: r(dist), yaw: edgeOn ? COIN_EDGE_YAW : pb.flip ? -f.yaw : f.yaw, pitch: r(pitch), lens, fstop: edgeOn ? 32 : r(Math.max(tool ? 4 : 0, f.fstop * Math.min(8, Math.max(1, 0.3 / subj)))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
+      shot: {preset: shot, target: worker ? [worker.loc![0], worker.loc![1], r(cz)] : [tool ? r(pos[pb.target!][0] - P(pb.target!).w * 0.5) : tx, ty, r(tz)], dist: r(dist), yaw: edgeOn ? COIN_EDGE_YAW : pb.flip ? -f.yaw : f.yaw, pitch: r(pitch), lens, fstop: edgeOn ? 32 : r(Math.max(tool ? 4 : 0, f.fstop * Math.min(8, Math.max(1, 0.3 / subj)), dofStop(subj, lens, dist))), ...(pb.action === 'shake' ? {shake: 0.006} : {}),
         ...(REVEAL.includes(pb.action) || pb.also?.some(x => REVEAL.includes(x.action)) ? {drift: 0.25} : shot === 'wide' ? {orbit: 16} : {}),
         ...(pb.camera ? {push: {drift: 0.3}, pull: {drift: -0.3}, orbit: {orbit: 24}, rise: {rise: 10}}[pb.camera] : {})},
       ...(acts.length ? {actions: acts} : {})});

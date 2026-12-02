@@ -38,6 +38,8 @@ export const SpecObject = z.object({
   /** flowlines: hole outline + line spacing; crack: "start" = grows out of its origin along +X */
   shape: z.enum(['square', 'round']).optional(),
   spacing: z.number().positive().optional(),
+  /** flowlines: sine amplitude of each line (wavy rising wisps) */
+  wave: z.number().nonnegative().optional(),
   anchor: z.enum(['start', 'center']).optional(),
   /** crack: vertical stretch of its cross-section (default 4; 1 = a surface crack); flowlines: arrowheads (default true) */
   depth: z.number().positive().optional(),

@@ -802,7 +802,8 @@ def part_mesh(o):
             return math.sqrt(max(0.0, (r + g) ** 2 - x * x)) if abs(x) < r + g else 0.0
         for k in range(n):
             y0 = (k - (n - 1) / 2) * sp; d = abs(y0); s = 1 if y0 > 0 else -1
-            pts = [(x, s * (d + edge(x) * max(0.0, 1 - d / (r * 3))), 0) for x in [L * (i / 120 - 0.5) for i in range(121)]]
+            wv = o.get('wave', 0)  # wavy wisps (rising scent / vapour): a sine of this amplitude, two waves per line, each line out of phase
+            pts = [(x, s * (d + edge(x) * max(0.0, 1 - d / (r * 3))) + wv * math.sin(4 * math.pi * x / L + k * 2.1), 0) for x in [L * (i / 120 - 0.5) for i in range(121)]]
             mb.sweep(M(), pts, th, rsegs=6)
             if o.get('heads', True): mb.cyl(M(), th * 3, th * 8, T(pts[-1][0] + th * 4, pts[-1][1], 0) @ RY(90), r2=0.0, segs=12)  # arrowhead: a direction, not a neon tube
     elif p == 'torch':  # MIG welding torch pointing down -Z (tip at z = 0): contact tip, copper nozzle, chrome gooseneck bending to -X, ribbed grip, hose

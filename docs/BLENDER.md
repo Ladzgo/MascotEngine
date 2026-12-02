@@ -304,6 +304,12 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - State change inside the shot (coins): "mints added ridges" (`RIDGED`) = a smooth-rim twin (`count: 0`) until 45 %, then reeded. The first
   DAMAGE line on the clipped coin = whole until 45 %, then clipped. A clipped coin's macro frames the whole coin, not the edge-on rim (the flat is
   on top). The clipped face rims are shaved too, and the facet is exactly the flat's chord (c9/co2-grid.png, co2-top.png).
+- Lab verbs (s3-parfume mute test: "abstract shapes"): `drip` (mixes / pours / drips / blends / adds oil) moves the dropper over the beaker
+  for the line; three drops fall and a tinted layer grows on the beaker's liquid (the shot frames the dropper tip too). `evaporate` (released /
+  evaporates / vapour / diffuses / wafts) grows three wavy tinted wisps with arrowheads up out of the thing's top (flowlines `wave`, standing,
+  anchored while they grow). A volumetric column was invisible on the white lab wall. Stills c9/lab-grid3.png, lab-grid5.png.
+- Depth of field covers the subject: `dofStop` = the f-stop whose DOF (circle of confusion 0.03 mm) spans half the subject's depth, max f/22
+  (a 14 cm beaker close at f/5.4 from 0.5 m had 1 cm sharp, so the whole frame read blurred). Small-object closes now land near f/22.
 - Live check on the old s3-coins plan (Groq vision, 3 min for 11 beats): beat 2 (rasp) "knife shaving metal from coin edge" OK. Lines with no
   physical verb (debasement, money supply, Newton) still fail `no visible change`, as in the mute test (honest gap).
 - A vehicle that drives / flies off is shot down its path (yaw -78, distance grown until the moving box and the hero fit). Side-on, the comedy bus was a
