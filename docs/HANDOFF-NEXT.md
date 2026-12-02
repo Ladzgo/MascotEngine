@@ -10,6 +10,15 @@ Read docs/HANDOFF-PROMPT.md (rules), docs/ENGINE.md, docs/ROADMAP-V2.md (Status 
 - QA across recent finals: the mute test is the top failure (all 3d episodes 1-3/10): the 3d shots do not show the line's action. Pace failures (255/235 wpm) should be gone with the pace heal.
 - Stock Short drafts are weak when Wikipedia has no facts (e.g. "why cats knock things off tables": 0 facts, story judge 15); shapes skip improveStory on purpose (person rewrites).
 
+## To do (ranked, 12-02 evening)
+1. Re-measure with today's fixes: `npm run e2e:runs -- --only short --limit 3` (Eiffel was sent to Blender, fixed f097b6a), then 3d and commentary; the report now lists failing qa checks per run.
+2. ep023 finished without qa.json although qa is queued after final: find why the qa stage did not write it.
+3. Mute test (3d 4/10): apply lane C's airplane fixes (`blender/cli.ts s3-why-airplane-windows-are --recompile` + re-render, ask the user) and re-measure; lines with no physical verb still get only camera moves.
+4. Stock script quality: flat lines (rhythm 1.4-1.9/15). A "talk to the viewer" prompt raised the score but wrote nonsense (reverted): fix with better facts/writer, not by chasing the score.
+5. Camera zoom (frames) on photo beats: ep024 beat 9 photo move 6.6 % (limit 4.5 %).
+6. Waiting on the user: voice A/B choice (~/Desktop/hang-AB); open decisions (PBR comedy, 9-word hook, 3-word captions); YouTube OAuth setup.
+7. Clean up test episodes ep021-ep025, cm-how-gold-is-mined, s3-why-airplane-windows-are when the user has seen them.
+
 ## Known weak spots
 - 3d: abstract lines with no physical verb (debasement, money supply) get only camera moves; perfume-type topics now route away from 3d (fit3d checks buildable objects).
 - Open decisions for the user: PBR instead of toon for comedy (ref G), 9-word hook limit, 3-word captions on 3d Shorts.
