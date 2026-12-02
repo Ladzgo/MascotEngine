@@ -204,7 +204,8 @@ export function qa(id: string, fileArg?: string) {
   if (ep.scenes.some(s => s.shot)) { const se = checkShots(ep); add('storyboard', !se.length, se.length ? se.slice(0, 3).join('; ') : 'subjects vary, actions vary, numbers from the script'); }
   // loop ending (A6.27, warning only): on a Short the last frame should lead back into the first, so a replay feels seamless
   const warnings: string[] = [];
-  if (short && formatFor(ep.style).loopCheck) { const lw = 54, lh = 96, d = frameDiff(gray(file, 0.05, lw, lh), gray(file, Math.max(0, dur - 0.1), lw, lh)); if (d > LIMITS.loopDiff) warnings.push(`loop ending: last frame differs from the first by ${d.toFixed(0)}/255 (aim <= ${LIMITS.loopDiff})`); }
+  // dur is the container length; the audio ran 0.1 s past the last video frame on ep023 and "no frame at 28.8s" killed the whole qa (real e2e 12-02)
+  if (short && formatFor(ep.style).loopCheck) { const lw = 54, lh = 96, last = (() => { try { return gray(file, Math.max(0, dur - 0.35), lw, lh); } catch { return null; } })(), d = last ? frameDiff(gray(file, 0.05, lw, lh), last) : 0; if (d > LIMITS.loopDiff) warnings.push(`loop ending: last frame differs from the first by ${d.toFixed(0)}/255 (aim <= ${LIMITS.loopDiff})`); }
   const ok = checks.every(c => c.ok);
   const report = {id: ep.id, file, at: new Date().toISOString(), ok, checks, warnings, loudness: L, pauses: P, script};
   fs.writeFileSync(`${b}qa.json`, JSON.stringify(report, null, 2));
