@@ -16,6 +16,9 @@ export const RUNS: {topic: string; format: Format}[] = [
   {topic: 'How a mechanical watch keeps time', format: '3d'},
   {topic: 'How gold is mined', format: 'commentary'},
   {topic: 'How glassblowing works', format: 'commentary'},
+  // 12-02 focus on commentary: striking single-subject footage
+  {topic: 'How a car crusher flattens a car', format: 'commentary'},
+  {topic: 'Chasing a tornado up close', format: 'commentary'},
   {topic: 'Why compound interest beats saving harder', format: 'short'},
   {topic: 'The first person to discover alcohol', format: 'short'},
   {topic: 'Why the Eiffel Tower grows in summer', format: 'short'},
