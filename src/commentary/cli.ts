@@ -67,17 +67,21 @@ export const feedOf = (src: Source): Feed => { const file = download(src), {w, h
 type Span = {start: number; len: number; v?: string};
 /** Pure: a cut that overlaps a source moment an earlier beat already plays (> 0.3 s, the visuals gate's rule) moves just before or just
  *  after that moment, whichever is nearer (e2e 12-02 "How gold is mined": a cut ran past its short shot into beat 1's hook footage). */
-export function avoidUsed<T extends Span>(segs: T[], used: Span[]): T[] {
-  const hit = (s: Span) => used.find(u => u.v === s.v && Math.min(u.start + u.len, s.start + s.len) - Math.max(u.start, s.start) > 0.3);
+export function avoidUsed<T extends Span>(segs: T[], used: Span[], end: (v?: string) => number = () => Infinity): T[] {
+  const acc = [...used]; // the beat's own earlier segments count too (a shift must not land on its neighbour)
+  const hit = (s: Span) => acc.find(u => u.v === s.v && Math.min(u.start + u.len, s.start + s.len) - Math.max(u.start, s.start) > 0.3);
   return segs.map(s => {
     let cur = s;
     for (let k = 0; k < 4; k++) {
       const u = hit(cur);
-      if (!u) return cur;
-      const back = u.start - cur.len - 0.05, fwd = u.start + u.len + 0.05;
-      const opts = [back, fwd].filter(x => x >= 0 && !hit({...cur, start: x})).sort((a, b) => Math.abs(a - cur.start) - Math.abs(b - cur.start));
-      cur = {...cur, start: Math.round((opts[0] ?? fwd) * 100) / 100};
+      if (!u) break;
+      // just before / after the clash first, else the nearest free gap anywhere in the source (a short source fills up at its end)
+      const same = acc.filter(a => a.v === cur.v), cands = [u.start - cur.len - 0.05, u.start + u.len + 0.05, 0, ...same.flatMap(a => [a.start - cur.len - 0.05, a.start + a.len + 0.05])];
+      const opts = cands.filter(x => x >= 0 && x + cur.len <= end(cur.v) && !hit({...cur, start: x})).sort((a, b) => Math.abs(a - cur.start) - Math.abs(b - cur.start));
+      if (!opts.length) break; // no free room in the source: keep the cut (the gate names it) rather than a clip that runs off the end
+      cur = {...cur, start: Math.round(opts[0] * 100) / 100};
     }
+    acc.push(cur);
     return cur;
   });
 }
@@ -89,6 +93,8 @@ export function cutClips(id: string, list: ShotList, feeds: Feed[]): void {
   const cut = Number(JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')).style?.cutSec) || FORMATS.commentary.cutSec;
   const feed = (v?: string) => feeds.find(f => f.src.videoId === v) ?? feeds[0];
   const taken: Span[] = []; // source moments earlier beats play
+  const lens = new Map(feeds.map(f => [f.src.videoId, +String(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f.file]).stdout).trim() || Infinity]));
+  const endOf = (v?: string) => (lens.get(feed(v).src.videoId) ?? Infinity) - 0.1;
   dec.scenes.forEach((d: {durSec: number}, i: number) => {
     const shots = (meta.lines[i]?.shots ?? []).map((n: number) => list.shots.find(s => s.n === n)).filter(Boolean) as Shot[];
     if (!shots.length) throw new Error(`${id}: line ${i + 1} has no shot`);
@@ -98,7 +104,7 @@ export function cutClips(id: string, list: ShotList, feeds: Feed[]): void {
       const t0 = s.start + 1 / 6, p = motionProfile(feed(s.v).file, s.start, Math.max(s.end, s.start + len * m));
       prof.push({v: s.v, t0, p});
       return bestStarts(p, t0, len, m);
-    }), taken), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
+    }), taken, endOf), name = `cm-${id.replace(/^cm-/, '')}-${String(i + 1).padStart(2, '0')}.mp4`;
     taken.push(...segs.map(g => ({start: g.start, len: g.len, v: g.v})));
     const cuts = segs.map(g => {
       const pr = prof.find(q => q.v === g.v && g.start >= q.t0 - 0.01 && g.start <= q.t0 + q.p.length / 6);
