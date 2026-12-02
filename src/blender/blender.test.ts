@@ -427,6 +427,9 @@ test('blender: every stage preset has its light rig in build.py (a comment swall
   const src = fs.readFileSync(new URL('../../scripts/blender/build.py', import.meta.url), 'utf8');
   const block = src.slice(src.indexOf('STAGE_LIGHT = {'), src.indexOf('\ndef stage_lights')).split('\n').map(l => l.replace(/#.*$/, '')).join('\n');
   for (const p of STAGE_PRESETS) assert.match(block, new RegExp(`'${p}': \\(`), p);
+  // a comment typed into the middle of a line swallows the code after it (the bus lost its glass and tyre materials): no code in comments
+  const swallowed = src.split('\n').map((l, i) => [i + 1, l.match(/#(.*)$/)?.[1] ?? ''] as const).filter(([, c]) => /\s=\s*mat\(|\bmb\.\w+\(|'\w+': \(\d/.test(c));
+  assert.deepEqual(swallowed, []);
 });
 
 test('blender: a lightning line strikes the focus (bolt + flash, visible at 85 %) and a storm video gets a dark sky', () => {
