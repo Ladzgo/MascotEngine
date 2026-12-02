@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {askAbout, exposureFault, healPlan, luma, selfHeal} from './vision.js';
+import {QUESTION, askAbout, changeLine, exposureFault, healPlan, luma, selfHeal} from './vision.js';
 import {Plan, compilePlan} from './plan.js';
 import {MATERIALS} from './spec.js';
 
@@ -32,4 +32,15 @@ test('vision: asks only about buildable MUST SHOW props; a failing beat tries th
   const lines = [0, 1].map(k => ({start: k * 3, end: k * 3 + 3, text: 'x'})), spec = compilePlan(plan, lines, MATERIALS);
   const r = await selfHeal(plan, spec, lines, '/nonexistent/blender', {log: () => {}}); // no stills, no verdicts: everything passes
   assert.equal(r.spec, spec);
+});
+
+test('vision: a line with a verb or a planned action must visibly change (start | end frames); the heal gives it the verb\'s action', () => {
+  const plan = Plan.parse({world: 'workshop', sets: [{id: 'w', stage: 'workshop'}], props: [{id: 'n', kind: 'nut', set: 'w'}],
+    beats: [{i: 1, focus: 'n', shot: 'close', action: 'pulse'}, {i: 2, focus: 'n', shot: 'medium', action: 'still'}, {i: 3, focus: 'n', shot: 'close', action: 'none'}, {i: 4, focus: 'n', shot: 'macro', action: 'none'}]});
+  const lines = ['The nut rolls away.', 'It just sits there and rattles.', 'Why does it come loose?', 'That is the story.'].map((text, k) => ({start: k, end: k + 1, text}));
+  assert.deepEqual(lines.map((l, k) => changeLine(plan, k, l)), ['The nut rolls away.', '', '', '']); // still = on purpose, a question, no verb
+  assert.match(QUESTION('a nut', lines[0].text), /left = its start, right = its end[\s\S]*"changes"/);
+  assert.doesNotMatch(QUESTION('a nut'), /changes/);
+  const healed = healPlan(plan, [{beat: 1, ok: false, why: 'no visible change', asked: ''}], lines, 0);
+  assert.equal(healed.beats[0].action, 'roll');
 });

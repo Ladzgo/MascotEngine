@@ -411,6 +411,10 @@ function withVerbs(b: Plan['beats'][number], line: string, see = ''): Plan['beat
 /** key detail words per kind (repairPlan / lintPlan): a line using them is about that detail and must show it up close */
 export const DETAIL: Partial<Record<PropKind, RegExp>> = {coin: /\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b|\bgrooves?\b|\bpattern\b|\bsmooth spot\b/};
 /** words that the detail is damaged (show the damaged variant: a clipped coin) and the prop ids that are that variant */
+/** the act of shaving metal off (a file rasps it); the passive "was shaved" is a state (DAMAGE) */
+const SHAVE = /\bshav(e|es|ing)\b|\bshaved (off|away|metal|silver|gold|bits)|\bclip(s|ping)? (off|away|metal|silver|gold|bits)|\bscrap(e|es|ing)\b|\brasp|\bfil(e|es|ing) (off|down|away)\b/;
+/** ridges being put on a coin's edge (compilePlan: the rim turns from smooth to reeded in the shot) */
+const RIDGED = /\b(add(s|ed|ing)?|cut|put|press(es|ed)?|stamp(s|ed)?|gave|gives?|got)\b[^.]*\b(ridges|reeding|grooves|milled edges?)\b/;
 const DAMAGE = /\bsmooth\b|\bmissing\b|\bdestroyed\b|\bshaved\b|\bbitten\b|\bclipped\b|\bworn\b/, DAMAGED = /clip|shav|smooth|bitten|cut/;
 /** camera yaw on the rim of a coin compiled standing with rot [90, 0, 55] (face normal at (sin 55, -cos 55)): square to it is -35; 15 deg
  *  towards the face so the ridges catch highlights and the rim reads as the edge of a coin */
@@ -495,6 +499,17 @@ export function repairPlan(plan: Plan, lines: {text?: string; see?: string}[] = 
     if (k === 0 || b.shot !== beats[k - 1].shot || b.shot === 'section') return;
     const person = !!b.hero || b.actor === 'person';
     b.shot = [...NEAR_SHOT[b.shot], ...SHOTS].find(s => s !== 'section' && s !== beats[k - 1].shot && s !== beats[k + 1]?.shot && !(person && ['close', 'macro'].includes(s))) ?? b.shot;
+  });
+  // a line that shaves / files / scrapes something IS a file rasping it (s3-coins mute test: "a wand hovers above coins, no visible change"):
+  // the file (added when the kit has one and the plan not) strikes the line's thing, held by a hand, in close-up (compilePlan: strokes, filings)
+  if (!plan.hero && kitAll.includes('file')) beats.forEach((b, k) => {
+    if (/\?\s*$/.test(lines[b.i - 1]?.text?.trim() ?? '') || !SHAVE.test(asserted(lineOf(lines[b.i - 1]))) || (b.action === 'hit' && kind.get(b.focus) === 'file')) return;
+    const tgt = kind.get(b.focus) && !('tool' in PROPS[kind.get(b.focus) as PropKind]) ? b.focus : props.find(p => p.kind === 'coin')?.id ?? props.find(p => p.kind === 'coins')?.id;
+    if (!tgt) return;
+    let f = props.find(p => p.kind === 'file');
+    if (!f) { const set = props.find(p => p.id === tgt)!.set; f = {id: props.some(p => p.id === 'file') ? 'rasp' : 'file', kind: 'file', set, ...restOn(props, set, 'file')}; props.push(f); kind.set(f.id, 'file'); }
+    Object.assign(b, {focus: f.id, action: 'hit', target: tgt, actor: 'hand'});
+    if (!['close', 'medium'].includes(b.shot) || b.shot === beats[k - 1]?.shot) b.shot = beats[k - 1]?.shot === 'close' ? 'medium' : 'close';
   });
   // key detail (s3-coins: the reeded edge, the point of the video, was never on screen - only a stack): a line about a kind's key detail looks
   // at that prop (added when the plan has none) in macro / close; damage words show its damaged variant (a clipped coin beside it). A tool
@@ -949,7 +964,25 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           acts.push({id: fxId, do: 'show', at: [0.08, 0.1]}, {id: fxId, do: 'shake', amount: r(size * 0.03), at: [0.1, 0.9]}, {id: fxId, do: 'hide', at: [0.95, 0.97]}); break;
         }
         case 'sparks': case 'hit': {
-          if (a === 'hit' && tgt && byId.has(tgt) && op && 'tool' in PROPS[op.kind] && pb.actor !== 'person') {  // tool lies above the target and strikes it twice
+          if (a === 'hit' && tgt && byId.has(tgt) && op?.kind === 'file' && pb.actor !== 'person') {
+            // a file rasps: blade flat across the target's top edge, four strokes along the edge, filings pile up below, and a coin shows its
+            // shaved flat at the end (s3-coins mute test: a file swung like a hammer read "a wand hovers above coins, no visible change")
+            const tp = pos[tgt], tt = top(tgt), L = PROPS.file.h, coin = byId.get(tgt)!.kind === 'coin', ang = coin ? 55 : 0;
+            const t: V3 = [Math.cos(ang * Math.PI / 180), Math.sin(ang * Math.PI / 180), 0], n: V3 = [t[1], -t[0], 0], s = r(Math.max(P(tgt).w * 0.6, L * 0.12));
+            const o2 = obj(oid)!; struck.add(oid); o2.rot = [90, 0, ang + 90]; // length along the edge, flat face down
+            o2.loc = [r(tp[0] - t[0] * L * 0.68 - t[0] * s / 2), r(tp[1] - t[1] * L * 0.68 - t[1] * s / 2), r(tt + PROPS.file.w * 0.09)];
+            for (let j = 0; j < 3; j++) acts.push({id: oid, do: 'move', by: [r(t[0] * s * (j % 2 ? -1 : 1)), r(t[1] * s * (j % 2 ? -1 : 1)), 0], at: [r(0.08 + j * 0.2), r(0.28 + j * 0.2)]});
+            acts.push({id: oid, do: 'move', by: [r(-t[0] * L * 0.9), r(-t[1] * L * 0.9), r(P(tgt).h * 0.6)], at: [0.66, 0.8]}); // pulled back off: the 85 % frame shows the result
+            const dust = `${tgt}_filings${k + 1}`, tm = obj(tgt)?.material, gold = tm === 'gold' || tm === 'brass';
+            objects.push({id: dust, part: 'pile', radius: r(P(tgt).w * 0.35), length: r(P(tgt).w * 0.14), thickness: r(P(tgt).w * 0.03), material: gold ? 'brass' : 'matte_alu',
+              color: gold ? [0.85, 0.62, 0.25] : [0.78, 0.78, 0.8], loc: [r(tp[0] + n[0] * P(tgt).w * 0.45), r(tp[1] + n[1] * P(tgt).w * 0.45), tp[2]], hidden: true});
+            acts.push({id: dust, do: 'show', at: [0.1, 0.11]}, {id: dust, do: 'grow', axis: 'z', at: [0.11, 0.7]}, {id: dust, do: 'hide', at: [0.999, 1]});
+            const co = obj(tgt);
+            if (coin && co && !co.clip) { // the flat bite appears where the file worked; the next line finds the whole coin again
+              const sid = `${tgt}_shaved${k + 1}`; objects.push({...co, id: sid, clip: true, hidden: true});
+              acts.push({id: sid, do: 'show', at: [0.6, 0.61]}, {id: tgt, do: 'hide', at: [0.6, 0.61]}, {id: sid, do: 'hide', at: [0.999, 1]}, {id: tgt, do: 'show', at: [0.999, 1]});
+            }
+          } else if (a === 'hit' && tgt && byId.has(tgt) && op && 'tool' in PROPS[op.kind] && pb.actor !== 'person') {  // tool lies above the target and strikes it twice
             const tp = pos[tgt], tt = top(tgt), L = PROPS[op.kind].h, rr = L / 24;
             const o2 = obj(oid)!; struck.add(oid); o2.rot = [0, 90, 0]; o2.loc =[r(tp[0] - L - rr * 0.2), tp[1], r(tt + rr * 4.4 + rr * 0.3)];
             for (const [u0, u1, deg] of [[0.1, 0.3, 60], [0.3, 0.4, 90], [0.5, 0.7, 60], [0.7, 0.8, 90]] as const) acts.push({id: oid, do: 'rotate', to: [0, deg, 0], at: [u0, u1]});
@@ -998,6 +1031,19 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (section.has(fp.set) && (pb.shot === 'section') !== sectionOn) { sectionOn = !sectionOn; acts.push({id: 'section', do: 'move', to: [0, sectionOn ? fy : -1e6, 0], at: [0, 0.2]}); }
     const pos0 = {...pos}; // where things stand at the line's start (a drive moves pos)
     add(focus, pb.action, pb.target);
+    { // a damage line on the clipped coin shows the damage happen in the shot: the whole coin first, the shaved one from 45 % (a clipped coin
+      // that just sat there read "coin appears same in both frames" to the vision check)
+      const co = obj(focus);
+      if (fp.kind === 'coin' && co?.clip && prevFocus !== focus && DAMAGE.test(beats[k].text.toLowerCase()) && !/\?\s*$/.test(beats[k].text.trim())) {
+        const {clip: _c, ...whole} = co, wid = `${focus}_whole${k + 1}`;
+        objects.push({...whole, id: wid, hidden: true});
+        acts.push({id: wid, do: 'show', at: [0, 0.01]}, {id: focus, do: 'hide', at: [0, 0.01]}, {id: wid, do: 'hide', at: [0.45, 0.46]}, {id: focus, do: 'show', at: [0.45, 0.46]});
+      } else if (fp.kind === 'coin' && co && !co.clip && RIDGED.test(beats[k].text.toLowerCase())) { // "mints added ridges": a smooth rim, reeded from 45 %
+        const sid = `${focus}_smooth${k + 1}`;
+        objects.push({...co, id: sid, count: 0, hidden: true});
+        acts.push({id: sid, do: 'show', at: [0, 0.01]}, {id: focus, do: 'hide', at: [0, 0.01]}, {id: sid, do: 'hide', at: [0.45, 0.46]}, {id: focus, do: 'show', at: [0.45, 0.46]});
+      }
+    }
     { // a focus that drives/flies away is framed on the middle of its path (the ferry left an empty sea at 60 %)
       const d = pos[focus].map((v, j) => v - pos0[focus][j]), len = Math.hypot(...d);
       // the focus box stays on the vehicle (it rides with focus_id's move by; centred on the path it was counted twice: the comedy bus a dot)
@@ -1102,7 +1148,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     if (fp.kind === 'door' && pb.action === 'open' && !heroOn) [fx, w] = [r(fx - h * 0.4), r(h * 1.8)];
     // a coin macro = its reeded edge seen side-on (the camera square to the rim, COIN_EDGE_YAW for the coin's 55 deg turn): the middle half of the
     // rim band fills the 9:16 frame top to bottom (aimed at the upper rim from the front it showed the face)
-    const edgeOn = fp.kind === 'coin' && shot === 'macro' && !heroOn;
+    const edgeOn = fp.kind === 'coin' && shot === 'macro' && !heroOn && !obj(focus)?.clip; // a clipped coin: the whole coin, its shaved flat is on top
     if (edgeOn) w = r(w * 0.11 * 2.5); // the whole rim height: framed on its middle half from 4 cm the depth of field blurred it all
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     // a tool line = the tool head striking the target, filling the frame (the whole tool x 1.5 gave the sack under its far end half the frame: s3-coins 2)

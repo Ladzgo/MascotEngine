@@ -30,7 +30,7 @@ export const SpecObject = z.object({
   thickness: z.number().positive().optional(),
   turns: z.number().positive().optional(),
   /** sparks: streak count; crack: side branches; nut: hole radius */
-  count: z.number().int().positive().optional(),
+  count: z.number().int().nonnegative().optional(), // 0: a coin with a smooth rim (before the ridges)
   /** coin: a clipped one (a shaved smooth sector of the edge, no ridges) */
   clip: z.boolean().optional(),
   branches: z.number().int().nonnegative().optional(),

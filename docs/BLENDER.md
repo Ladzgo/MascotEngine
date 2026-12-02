@@ -293,6 +293,22 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   cuts on it (also with cutSec 0; a hero clip switch does not count). planSpec retries on the errors; `cli.ts --recompile` prints both.
   All recompilable episode plans pass (bl-rivet / bl-window plans no longer parse); stills c5/grammar-sheet.png, grammar.mp4-010.5.png.
 
+## The verb happens on screen (2026-12-02, QA mute test: s3-coins 1/10, "a wand hovers above coins, no visible change")
+- Vision self-heal (vision.ts) looks at each beat's 15 % and 85 % preview stills side by side. Besides "does it show <MUST SHOW prop>", a line
+  with a narration verb or a planned action (`changeLine`: not a hook question, not `still`) is asked "does an object visibly change the way
+  the narration says, not only the camera?". A no = `no visible change`. Round 0 gives the beat the verb's action when the plan has another one,
+  else one shot closer. Round 1 shoots from the other side. vision.json `asked` shows "...; change: <line>". Twice the stills per beat (~20 s per round on preview).
+- Shaving = a file rasping (repairPlan `SHAVE`: shave / scrape / rasp / clip off / file down, active voice; "was shaved" stays a state). The file
+  (added from the kit) lies flat across the coin's top rim, makes 3 strokes along it, then pulls back and up. Silver (or gold) filings grow below,
+  and at 60 % the coin swaps to its clipped twin (shaved flat on top). The next line finds the whole coin again. Stills: scratchpad c9/rasp-grid3.png, co-grid.png.
+- State change inside the shot (coins): "mints added ridges" (`RIDGED`) = a smooth-rim twin (`count: 0`) until 45 %, then reeded. The first
+  DAMAGE line on the clipped coin = whole until 45 %, then clipped. A clipped coin's macro frames the whole coin, not the edge-on rim (the flat is
+  on top). The clipped face rims are shaved too, and the facet is exactly the flat's chord (c9/co2-grid.png, co2-top.png).
+- Live check on the old s3-coins plan (Groq vision, 3 min for 11 beats): beat 2 (rasp) "knife shaving metal from coin edge" OK. Lines with no
+  physical verb (debasement, money supply, Newton) still fail `no visible change`, as in the mute test (honest gap).
+- A vehicle that drives / flies off is shot down its path (yaw -78, distance grown until the moving box and the hero fit). Side-on, the comedy bus was a
+  dot on an empty road from 63 m (c9/bus-grid3.png vs bus-grid5.png). Its focus box stays on the vehicle and rides with the move.
+
 ## What makes a good 3D beat (2026-12-01; `GOOD_BEAT` in plan.ts, the planner prompt carries the same list)
 1. **One subject.** The focus is what the line is about and fills the frame on close / macro, never bare floor or a wall.
    Enforced: every compiled beat carries its `focus` box; `cameraGrammar` errors when its centre leaves the frame or a lens >= 85 mm

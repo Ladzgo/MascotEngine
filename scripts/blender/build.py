@@ -1163,14 +1163,18 @@ def part_mesh(o):
             for v in {v for f in disc for v in f.verts}:
                 if v.co.y > flat: v.co.y = flat
         for sz in (-1, 1):
-            mb.torus(m_, r * 0.9, L * 0.14, T(0, 0, sz * L * 0.5), segs=96, rsegs=8)
+            rim = mb.torus(m_, r * 0.9, L * 0.14, T(0, 0, sz * L * 0.5), segs=96, rsegs=8)
+            if clip and rim:  # the raised face rim is shaved with the disc (it stood above the flat as an arc)
+                for v in {v for f in rim for v in f.verts}:
+                    if v.co.y > flat: v.co.y = flat
             mb.sphere(m_, 1.0, T(0, 0, sz * L * 0.5) @ Matrix.Diagonal((r * 0.42, r * 0.42, L * 0.22, 1)), segs=32)
         for k in range(n):
             a = 2 * math.pi * k / n
             if clip and math.radians(55) < a < math.radians(125): continue  # the shaved sector is at local +Y: the top once the coin stands up
             # real reeding: fine shallow grooves (~2.5 % of the radius proud) that read through the light, not depth (48 deep teeth read as a gear)
             mb.box(m_, [r * 0.05, 2 * math.pi * r / n * 0.5, L * 0.92], T(math.cos(a) * r * 0.975, math.sin(a) * r * 0.975, 0) @ RZ(math.degrees(a)))
-        if clip: mb.box(mat('section', (0.75, 0.75, 0.74)), [r * 0.02, 2 * r * math.sin(math.radians(35)) * 0.96, L * 0.96], T(0, flat, 0) @ RZ(90))  # the bright shaved facet
+        # the bright shaved facet: exactly the chord of the flat (sin 35 deg overhung the round rim like a blade on top)
+        if clip: mb.box(mat('section', (0.75, 0.75, 0.74)), [r * 0.02, 2 * math.sqrt(r * r * 0.975 ** 2 - flat * flat) * 0.96, L * 0.9], T(0, flat, 0) @ RZ(90))
     elif p == 'file':  # metal file along +Z (handle at the bottom, like the hammer, so a hand / strike holds it): wooden handle, ferrule, flat
         # tapered steel blade (`radius` = half its width) with diagonal cut teeth on both faces
         hw = r; blade = L * 0.64; hl = L - blade; st = M('steel'); dk = mat('dark_metal', (0.08, 0.08, 0.09))

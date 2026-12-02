@@ -342,6 +342,25 @@ test('blender: comedy prompt - every example is one world on one stage, the come
   assert.ok(screenCover(s.beats[5].shot, s.beats[5].focus!, 0.5).cover > 0.04, JSON.stringify(s.beats[5].shot));
 });
 
+test('blender: a line that shaves metal off is a file rasping the coin - strokes along the rim, filings grow, the shaved flat shows at the end', () => {
+  const lines = ['People used to shave silver from the edges.', 'The coin was shaved.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  const plan = repairPlan(Plan.parse({world: 'medieval_kitchen', sets: [{id: 't', stage: 'kitchen'}], props: [{id: 'coin', kind: 'coin', set: 't'}],
+    beats: [{i: 1, focus: 'coin', shot: 'macro', action: 'pulse'}, {i: 2, focus: 'coin', shot: 'close', action: 'none'}]}), lines);
+  assert.deepEqual([plan.beats[0].action, plan.beats[0].target, plan.beats[0].actor, plan.props.find(p => p.id === plan.beats[0].focus)?.kind], ['hit', 'coin', 'hand', 'file']);
+  assert.notEqual(plan.beats[1].action, 'hit'); // "was shaved" is a state, not the act
+  const s = compilePlan(plan, lines, MATERIALS), acts = s.beats[0].actions!;
+  assert.ok(acts.filter(a => a.id === plan.beats[0].focus && a.do === 'move').length >= 4, 'strokes + pull-off');
+  assert.ok(acts.some(a => a.id === 'coin_filings1' && a.do === 'grow') && acts.some(a => a.id === 'coin_shaved1' && a.do === 'show'));
+  assert.ok(s.objects.find(o => o.id === 'coin_shaved1')?.clip);
+  // the change happens in the shot: "added ridges" = smooth rim -> reeded; the first damage line = whole -> clipped (framed whole, not edge-on)
+  const l2 = ['Mints added ridges to the edge.', 'If metal is missing, the pattern is destroyed.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  const p2 = repairPlan(Plan.parse({world: 'medieval_kitchen', sets: [{id: 't', stage: 'kitchen'}], props: [{id: 'coin', kind: 'coin', set: 't'}],
+    beats: [{i: 1, focus: 'coin', shot: 'macro', action: 'none'}, {i: 2, focus: 'coin', shot: 'close', action: 'none'}]}), l2);
+  const s2 = compilePlan(p2, l2, MATERIALS), smooth = s2.objects.find(o => /_smooth1$/.test(o.id)), whole = s2.objects.find(o => /_whole2$/.test(o.id));
+  assert.equal(smooth?.count, 0);
+  assert.ok(whole && !whole.clip && s2.beats[1].actions!.some(a => a.id === whole.id && a.do === 'hide'));
+});
+
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {
   const plan = Plan.parse({world: 'bunker', sets: [{id: 'vault', stage: 'cave'}],
     props: [{id: 'door', kind: 'door', set: 'vault'}, {id: 'crate', kind: 'crate', set: 'vault'}, {id: 'pipe', kind: 'pipe', set: 'vault'}, {id: 'barrel', kind: 'barrel', set: 'vault'}, {id: 'beam', kind: 'beam', set: 'vault'}],

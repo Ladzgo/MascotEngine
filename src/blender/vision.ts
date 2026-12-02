@@ -11,7 +11,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {withOllamaLock} from '../llm/ollamaLock.js';
 import {resolveVlm} from '../stock/index.js';
-import {DETAIL, WORLDS, compilePlan, mustShow, repairPlan, type Plan} from './plan.js';
+import {DETAIL, WORLDS, compilePlan, mustShow, repairPlan, verbAction, type Plan} from './plan.js';
 import {MATERIALS, type Spec} from './spec.js';
 
 export type Line = {start: number; end: number; text: string; see?: string};
@@ -37,69 +37,86 @@ export function askAbout(plan: Plan, l?: {text?: string; see?: string}): string 
   return named.map(k => { const d = DETAIL[k as keyof typeof DETAIL], m = d && t.match(d)?.[0]; return `a ${k.replace(/_/g, ' ')}${m ? ` (its ${m})` : ''}`; }).join(' or ');
 }
 
-const QUESTION = (thing: string) => `One frame of a 3D explainer Short. Does the picture clearly show ${thing}, readable (sharp enough, not black, not blown out) and not a different object? Ignore text.
-Reply JSON only: {"shows": true|false, "seen": "what the picture shows in 8 words"}`;
-async function askGroq(jpg: string, thing: string): Promise<{shows: boolean; seen: string}> {
+/** thing = what must be on screen ('' = not asked); line = the narration whose action must visibly happen between the start and end frame
+ *  ('' = one frame, no change asked) - the QA mute test describes the clips the same way ("coins slightly shift" = the verb never happened) */
+export const QUESTION = (thing: string, line = '') => `${line ? 'Two frames of ONE shot of a 3D explainer Short: left = its start, right = its end.' : 'One frame of a 3D explainer Short.'}${thing ? ` Does the picture clearly show ${thing}, readable (sharp enough, not black, not blown out) and not a different object?` : ''}${line ? ` The narration says: "${line}". Does an object in the scene visibly change between the two frames the way the narration says (moves, changes shape or state, appears, grows) - not only the camera moving?` : ''} Ignore text.
+Reply JSON only: {${thing ? '"shows": true|false, ' : ''}${line ? '"changes": true|false, ' : ''}"seen": "what the picture shows in 8 words"}`;
+type Answer = {shows: boolean; changes: boolean; seen: string};
+const answer = (j: any): Answer => ({shows: j.shows !== false, changes: j.changes !== false, seen: String(j.seen ?? '').slice(0, 80)});
+async function askGroq(jpg: string, q: string): Promise<Answer> {
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {method: 'POST', signal: AbortSignal.timeout(60000),
     headers: {Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json'},
     body: JSON.stringify({model: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct', temperature: 0.1, response_format: {type: 'json_object'},
-      messages: [{role: 'user', content: [{type: 'text', text: QUESTION(thing)}, {type: 'image_url', image_url: {url: `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`}}]}]})});
+      messages: [{role: 'user', content: [{type: 'text', text: q}, {type: 'image_url', image_url: {url: `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`}}]}]})});
   if (!r.ok) throw new Error(`Groq vision HTTP ${r.status}`);
-  const j = JSON.parse(((await r.json()) as any).choices?.[0]?.message?.content ?? '{}');
-  return {shows: j.shows !== false, seen: String(j.seen ?? '').slice(0, 80)};
+  return answer(JSON.parse(((await r.json()) as any).choices?.[0]?.message?.content ?? '{}'));
 }
-async function askOllama(jpg: string, thing: string, model: string): Promise<{shows: boolean; seen: string}> {
+async function askOllama(jpg: string, q: string, model: string): Promise<Answer> {
   const host = (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   const r = await withOllamaLock('blender-vision', () => fetch(`${host}/api/chat`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(180000),
-    body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: QUESTION(thing), images: [fs.readFileSync(jpg).toString('base64')]}]})}));
+    body: JSON.stringify({model, stream: false, keep_alive: '30s', format: 'json', think: false, options: {temperature: 0.1}, messages: [{role: 'user', content: q, images: [fs.readFileSync(jpg).toString('base64')]}]})}));
   if (!r.ok) throw new Error(`Ollama vision HTTP ${r.status}`);
-  const j = JSON.parse(((await r.json()) as any).message?.content ?? '{}');
-  return {shows: j.shows !== false, seen: String(j.seen ?? '').slice(0, 80)};
+  return answer(JSON.parse(((await r.json()) as any).message?.content ?? '{}'));
 }
-/** the vision verdict for one frame; undefined = no free vision model / an error (never a failure) */
-export async function askVision(jpg: string, thing: string): Promise<{shows: boolean; seen: string} | undefined> {
-  try { if (process.env.GROQ_API_KEY) return await askGroq(jpg, thing); } catch { /* fall through to the local model */ }
-  try { const m = await resolveVlm(); if (m) return await askOllama(jpg, thing, m); } catch { /* no verdict */ }
+/** the vision verdict for one image (one frame, or start | end side by side when line is given); undefined = no free vision model / an error (never a failure) */
+export async function askVision(jpg: string, thing: string, line = ''): Promise<Answer | undefined> {
+  const q = QUESTION(thing, line);
+  try { if (process.env.GROQ_API_KEY) return await askGroq(jpg, q); } catch { /* fall through to the local model */ }
+  try { const m = await resolveVlm(); if (m) return await askOllama(jpg, q, m); } catch { /* no verdict */ }
   return undefined;
 }
 
-/** render one preview still per beat (mid-beat) of a spec with Blender into dir; returns the PNG per beat (undefined where it failed) */
-export function beatStills(spec: Spec, blender: string, dir: string): (string | undefined)[] {
-  const f = path.join(dir, 'spec.json'), out = path.join(dir, 'out.mp4'), mids = spec.beats.map(b => +((b.start + b.end) / 2).toFixed(1));
+/** beat fractions the check looks at: the mute test samples 15 / 50 / 85 %; the change must already show at 15 % and be done by 85 % */
+export const AT_FRAC = [0.15, 0.85] as const;
+/** render preview stills of a spec with Blender into dir at fractions `at` of every beat; returns the PNGs per beat (undefined where one failed) */
+export function beatStills(spec: Spec, blender: string, dir: string, at: readonly number[] = AT_FRAC): (string | undefined)[][] {
+  const f = path.join(dir, 'spec.json'), out = path.join(dir, 'out.mp4'), ts = spec.beats.map(b => at.map(u => +(b.start + (b.end - b.start) * u).toFixed(1)));
   fs.writeFileSync(f, JSON.stringify(spec));
-  spawnSync(blender, ['-b', '-P', new URL('../../scripts/blender/build.py', import.meta.url).pathname, '--', f, out, '--preview', '--still', mids.join(',')], {encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900000});
-  return mids.map(t => { const p = `${out}-${t.toFixed(1).padStart(5, '0')}.png`; return fs.existsSync(p) ? p : undefined; });
+  spawnSync(blender, ['-b', '-P', new URL('../../scripts/blender/build.py', import.meta.url).pathname, '--', f, out, '--preview', '--still', [...new Set(ts.flat())].join(',')], {encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900000});
+  return ts.map(row => row.map(t => { const p = `${out}-${t.toFixed(1).padStart(5, '0')}.png`; return fs.existsSync(p) ? p : undefined; }));
 }
 
-/** exposure + vision verdict per beat of a compiled spec; ask(k) = what to ask about beat k ('' = exposure only). The stills are deleted. */
-export async function checkBeats(spec: Spec, blender: string, ask: (k: number) => string, log: (m: string) => void = () => {}): Promise<Verdict[]> {
+/** exposure + vision verdict per beat of a compiled spec, on its start (15 %) and end (85 %) frames side by side; ask(k) = what must be on screen
+ *  in beat k ('' = nothing the engine builds), change(k) = the line whose action must visibly happen ('' = none). The stills are deleted. */
+export async function checkBeats(spec: Spec, blender: string, ask: (k: number) => string, log: (m: string) => void = () => {}, change: (k: number) => string = () => ''): Promise<Verdict[]> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-vis-')), out: Verdict[] = [];
   try {
-    for (const [k, png] of beatStills(spec, blender, dir).entries()) {
-      const asked = ask(k);
-      if (!png) { out.push({beat: k + 1, ok: true, why: 'no still', asked}); continue; }
-      const l = luma(png), fault = l ? exposureFault(l) : '';
+    for (const [k, row] of beatStills(spec, blender, dir).entries()) {
+      const asked = ask(k), line = change(k), pngs = row.filter((p): p is string => !!p);
+      if (pngs.length < row.length) { out.push({beat: k + 1, ok: true, why: 'no still', asked}); continue; }
+      const fault = pngs.map(p => { const l = luma(p); return l ? exposureFault(l) : ''; }).find(Boolean);
       if (fault) { out.push({beat: k + 1, ok: false, why: fault, asked}); continue; }
-      if (!asked) { out.push({beat: k + 1, ok: true, why: 'exposure ok; nothing the engine builds to ask about', asked}); continue; }
-      const jpg = png.replace(/\.png$/, '.jpg');
-      spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=360:-1', '-q:v', '4', jpg]);
-      const v = fs.existsSync(jpg) ? await askVision(jpg, asked) : undefined;
-      out.push({beat: k + 1, ok: !v || v.shows, why: !v ? 'no vision verdict' : v.shows ? 'shows it' : /\bblur/i.test(v.seen) ? 'blurred' : 'does not show it', asked, ...(v ? {seen: v.seen} : {})});
+      if (!asked && !line) { out.push({beat: k + 1, ok: true, why: 'exposure ok; nothing the engine builds to ask about', asked}); continue; }
+      const jpg = path.join(dir, `beat-${k + 1}.jpg`);
+      spawnSync('ffmpeg', ['-v', 'error', '-y', ...pngs.flatMap(p => ['-i', p]), '-filter_complex', `${pngs.map((_, j) => `[${j}]scale=360:-1[s${j}]`).join(';')};${pngs.map((_, j) => `[s${j}]`).join('')}hstack=${pngs.length}`, '-q:v', '4', jpg]);
+      const v = fs.existsSync(jpg) ? await askVision(jpg, asked, line) : undefined;
+      const why = !v ? 'no vision verdict' : !v.shows ? (/\bblur/i.test(v.seen) ? 'blurred' : 'does not show it') : line && !v.changes ? 'no visible change' : 'shows it';
+      out.push({beat: k + 1, ok: !v || why === 'shows it', why, asked: [asked, line && `change: ${line}`].filter(Boolean).join('; '), ...(v ? {seen: v.seen} : {})});
     }
   } finally { fs.rmSync(dir, {recursive: true, force: true}); } // stills never pile up (disk)
   for (const v of out.filter(x => !x.ok)) log(`vision: beat ${v.beat} fails (${v.why}${v.seen ? `: ${v.seen}` : ''})`);
   return out;
 }
 
+/** the line whose action must visibly happen in beat k (its text), '' = none: a hook question, a deliberately still line, or a line with no
+ *  verb and no planned action */
+export function changeLine(plan: Plan, k: number, l?: Line): string {
+  const b = plan.beats.find(x => x.i === k + 1), text = l?.text?.trim() ?? '';
+  if (!b || !text || /\?\s*$/.test(text) || b.action === 'still') return '';
+  return verbAction(`${text} ${l?.see ?? ''}`) || (b.action !== 'none' || b.hero) ? text : '';
+}
 const CLOSER: Record<string, Plan['beats'][number]['shot']> = {wide: 'medium', medium: 'close', dutch: 'close', low: 'close', overhead: 'close', close: 'macro', section: 'close', macro: 'macro'};
 /** a real alternative for each failing beat: round 0 = the named kit prop as focus when the plan has it, else one shot closer; round 1 = the
- *  opposite side; a blurred frame steps back instead (a macro's depth of field is millimetres) */
-export function healPlan(plan: Plan, bad: Verdict[], lines: {see?: string}[], round: number): Plan {
+ *  opposite side; a blurred frame steps back instead (a macro's depth of field is millimetres); no visible change = round 0 the narration
+ *  verb's action when the plan has another one, else one shot closer (the change bigger on screen) */
+export function healPlan(plan: Plan, bad: Verdict[], lines: {text?: string; see?: string}[], round: number): Plan {
   const kit = plan.world ? WORLDS[plan.world].kit as readonly string[] : [];
   return {...plan, beats: plan.beats.map(b => {
     const v = bad.find(x => x.beat === b.i);
     if (!v) return b;
     if (v.why === 'blurred') return {...b, shot: b.shot === 'macro' ? 'close' : 'medium', camera: 'pull'};
+    const verb = verbAction(`${lines[b.i - 1]?.text ?? ''} ${lines[b.i - 1]?.see ?? ''}`);
+    if (v.why === 'no visible change' && round === 0 && b.focus !== 'hero' && verb && verb !== b.action) return {...b, action: verb};
     const named = mustShow(lines[b.i - 1]?.see, kit), p = plan.props.find(q => named.includes(q.kind) && q.id !== b.focus);
     if (round === 0 && p && !named.includes(plan.props.find(q => q.id === b.focus)?.kind ?? '')) return {...b, focus: p.id};
     if (round === 0) return {...b, shot: CLOSER[b.shot], camera: 'push'};
@@ -113,7 +130,7 @@ export async function selfHeal(plan: Plan, spec: Spec, lines: Line[], blender: s
   let cur = {plan, spec}, best = {...cur, verdicts: [] as Verdict[]}, bestFails = Infinity;
   for (let round = 0; round <= (o.rounds ?? 2); round++) { // the last pass only checks the last heal: never worse - the fewest failures wins
     try {
-      const p0 = cur.plan, vs = (await checkBeats(cur.spec, blender, k => askAbout(p0, lines[k]), o.log)).map(v => ({...v, round}));
+      const p0 = cur.plan, vs = (await checkBeats(cur.spec, blender, k => askAbout(p0, lines[k]), o.log, k => changeLine(p0, k, lines[k]))).map(v => ({...v, round}));
       const bad = vs.filter(v => !v.ok);
       if (bad.length >= bestFails) { o.log?.(`vision: the re-shoot did not help (${bad.length} failing), keeping the better plan`); break; }
       best = {...cur, verdicts: vs}; bestFails = bad.length;
