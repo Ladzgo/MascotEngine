@@ -53,6 +53,10 @@ export const PROPS = {
   coin: {w: 0.04, h: 0.04, mat: 'chrome'}, file: {w: 0.03, h: 0.3, mat: 'steel', tool: true},
   // a bench model of a one-cylinder 4-stroke engine: glass bore, piston, rod, crank, two valves, spark plug, combustion flash (how-it-works topics)
   engine: {w: 0.24, h: 0.3, mat: 'dark_metal'},
+  // world office (money, savings, bills, paperwork): procedural desk things (build.py) + CC0 laptop / desk lamp; a chart = bars that grow
+  piggy_bank: {w: 0.2, h: 0.15, mat: 'plastic_yellow'}, banknotes: {w: 0.156, h: 0.03, mat: 'paint_white'}, calculator: {w: 0.08, h: 0.015, mat: 'plastic_yellow'},
+  pencil: {w: 0.18, h: 0.008, mat: 'plastic_yellow'}, paper: {w: 0.21, h: 0.003, mat: 'paint_white'}, envelope: {w: 0.22, h: 0.006, mat: 'paint_white'},
+  chart: {w: 0.3, h: 0.24, mat: 'paint_blue'}, laptop: {w: 0.33, h: 0.23, mat: 'dark_metal', asset: 'laptop'}, desk_lamp: {w: 0.25, h: 0.45, mat: 'dark_metal', asset: 'desk_lamp'},
   // world lab (perfume, chemistry, cosmetics): procedural glass parts (build.py; color = the liquid) and CC0 Poly Haven models
   perfume: {w: 0.09, h: 0.15, mat: 'glass'}, beaker: {w: 0.1, h: 0.14, mat: 'glass'}, dropper: {w: 0.02, h: 0.09, mat: 'glass'} /* a 9 cm pipette: at 13 cm it out-sized the bottle */,
   chemistry_set: {w: 1.08, h: 0.43, mat: 'glass', asset: 'chemistry_set'}, bunsen_burner: {w: 0.14, h: 0.17, mat: 'brass', asset: 'bunsen_burner'},
@@ -83,6 +87,8 @@ export const WORLDS = {
       'bowl', 'book', 'books', 'candle', 'pocket_watch', 'bulb', 'arrow']},
   studio: {stage: 'studio', about: 'a product-shot set (coloured sweep, white display plinth): technical parts and gadgets',
     kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch', 'coin', 'engine']},
+  office: {stage: 'office', about: 'a home-office desk by a window (walnut top, plaster wall, book shelf): money, savings, interest, bills, cards, budgets, paperwork, pencils, time',
+    kit: ['piggy_bank', 'banknotes', 'coins', 'coin', 'calculator', 'chart', 'pencil', 'paper', 'envelope', 'laptop', 'phone', 'pocket_watch', 'books', 'book', 'jar', 'desk_lamp', 'arrow', 'box', 'balance', 'card']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
 /** topic words -> world, deterministic first (2026-12-01: the planner put the Cheyenne Mountain bunker on grass in world mountain).
@@ -96,6 +102,8 @@ const WORLD_WORDS: Record<World, [RegExp, RegExp?]> = {
   lab: [/\bperfumes?\b|\bfragrances?\b|\bcolognes?\b|\bscents?\b|\blab(oratory|s)?\b|\bchemistry\b|\bchemicals?\b|\bexperiments?\b|\bcosmetics?\b|\bpotions?\b|\bessential oils?\b/g,
     /\bsmells?\b|\boils?\b|\bliquids?\b|\bbottles?\b|\bmolecules?\b/g],
   studio: [/\bstudio\b|\bcircuits?\b|\belectronics?\b/g],
+  office: [/\bsavings?\b|\binvest(ing|ment|ments|or|ors)?\b|\binterest rates?\b|\bcompound interest\b|\bloans?\b|\bdebts?\b|\bmortgages?\b|\bbudget(s|ing)?\b|\bbank accounts?\b|\bsalar(y|ies)\b|\btax(es)?\b|\bcredit cards?\b|\bpiggy banks?\b|\bretire(ment)?\b|\b401\(?k\)?|\broth\b|\bsubscriptions?\b|\bbills\b|\bpaychecks?\b|\bpencils?\b|\bdesks?\b|\boffices?\b|\bpaperwork\b|\binflation\b/g,
+    /\bmoney\b|\bdollars?\b|\bcash\b|\bprices?\b|\bcosts?\b|\bpay(s|ing)?\b|\bbanks?\b|\bwallets?\b/g],
   mountain: [/\bforests?\b|\blog cabins?\b|\bwildfires?\b|\bpines?\b|\bcliffs?\b|\bhik(e|ing)\b|\bsequoias?\b/g, /\bmountains?\b|\bcabins?\b|\btrees?\b/g],
 };
 /** the world the script's words ask for; strong = a strong word hit it, so the planner gets it fixed and the lint enforces it */
@@ -116,6 +124,7 @@ const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_stre
   street: {sun_elevation: 11, sun_rotation: 195, sun_strength: 16, sun_color: [1, 0.58, 0.3]} /* golden hour from the left, a little in front: long shadows across the road (from behind the camera it lit everything flat) */, mountain: {sun_elevation: 24, sun_rotation: 140, sun_strength: 5, sun_color: [1, 0.86, 0.68]},
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
   lab: {sun_elevation: 40, sun_rotation: 150, sun_strength: 2, sun_color: [1, 0.95, 0.88]},
+  office: {sun_elevation: 18, sun_rotation: 200, sun_strength: 2.5, sun_color: [1, 0.78, 0.55]}, // low warm evening sun through the window
 };
 /** light preset per world (A4.16): the CC0 HDRI that lights + reflects in materials (camera rays keep the art-directed sky), AgX look, exposure.
  *  The street's golden hour lives in compilePlan's sceneWorld, the firelit kitchen in its own branch; hangar (aircraft_workshop), mountain
@@ -124,6 +133,7 @@ export const LOOK: Partial<Record<World, {look?: string; reflect?: string; refle
   bunker: {look: 'AgX - High Contrast', reflect: 'foundry', reflect_strength: 0.5, exposure: -0.5}, // cave: darker, harder, industrial reflections
   studio: {look: 'AgX - Base Contrast', reflect: 'studio_small', reflect_strength: 1, exposure: 0.3}, // clean product shot: softbox reflections, bright
   lab: {look: 'AgX - Base Contrast', reflect: 'studio_small', reflect_strength: 1, exposure: 0.1}, // softbox highlights on the glass
+  office: {look: 'AgX - Base Contrast', reflect: 'interior_warm', reflect_strength: 0.8, exposure: 0}, // warm room light in the coins and the lacquered desk
   workshop: {reflect: 'workshop_warm', reflect_strength: 0.6}, // warm workshop light in the metal
   hangar: {look: 'AgX - High Contrast', reflect: 'aircraft_workshop', reflect_strength: 0.5, exposure: -0.3, sun_angle: 1}, // cold, high windows: crisp truss shadows (world fog for light shafts went black with speckles)
   medieval_kitchen: {look: 'AgX - High Contrast', reflect: 'interior_warm', reflect_strength: 0.5, exposure: -0.4}, // warm hearth: dark corners, warm bounce in brass
@@ -131,6 +141,10 @@ export const LOOK: Partial<Record<World, {look?: string; reflect?: string; refle
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
 const NOUNS: Partial<Record<string, RegExp>> = {
   meat: /\bmeat\b|\bcuts?\b|\bsteak|\bbeef\b|\bpork\b/, ham: /\bham\b|\bhams\b/, bread: /\bbread\b|\bloaf|\bloaves/, coins: /\bcoins\b|\bmoney\b|\bgold\b/, coin: /\bcoin\b|\bcoin's\b|\bdollar\b|\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b/,
+  piggy_bank: /\bpiggy banks?\b|\bsavings?\b|\bsav(e|es|ing)\b/, banknotes: /\bbanknotes?\b|\bbills\b|\bcash\b|\bdollars?\b|\bpaychecks?\b|\bsalar(y|ies)\b/,
+  calculator: /\bcalculat/, chart: /\bcharts?\b|\bgraphs?\b|\bcompound(s|ing)?\b|\bgrowth\b|\breturns?\b/, pencil: /\bpencils?\b|\bgraphite\b/,
+  paper: /\bpapers?\b|\bdocuments?\b|\bforms?\b|\bcontracts?\b|\breceipts?\b|\bpaperwork\b/, envelope: /\benvelopes?\b|\bletters?\b|\bmail\b/,
+  laptop: /\blaptops?\b|\bcomputers?\b|\bonline\b/, desk_lamp: /\bdesk lamps?\b/,
   engine: /\bengines?\b|\bpistons?\b|\bcylinders? head|\bcrank(shaft)?s?\b|\bfour.stroke|\b4.stroke|\bcombustion\b|\bspark plugs?\b|\bvalves? (open|close)/,
   file: /\bfiles?\b|\bfiling\b|\brasps?\b|\bscrap(e|es|ed|ing)\b|\bshav(e|es|ed|ing)\b/,
   pile: /\bpeppercorns?\b|\bsalt\b|\bcloves?\b|\bcinnamon\b|\bspices?\b/, sack: /\bsacks?\b|\bbags?\b/, jar: /\bjars?\b|\bspices?\b/, map: /\bmaps?\b|\broute\b/,
@@ -195,7 +209,7 @@ export function matVariant(kind: PropKind, pid: string, world?: World): string {
   const v = (world && WORLD_MATS[world]?.[kind]) || MAT_VARIANTS[kind];
   return v ? v[[...pid].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % v.length] : PROPS[kind].mat;
 }
-export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab'] as const;
+export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab', 'office'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
   'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
@@ -331,7 +345,7 @@ Props must belong to the world and to the line: when a MUST SHOW note names a th
 `;
   return `${shape && SHAPE_HINT[shape] ? `${SHAPE_HINT[shape]}\n` : ''}You storyboard a 3D explainer Short (9:16) rendered in Blender. Each "set" is a corner of the video's one place.
 ${worlds}For the numbered narration lines choose the sets and props once, then for EVERY line (one beat per line, "i" = the line number): the prop on screen ("focus"), a shot, an action and who does it, so a viewer with the sound off sees exactly what the line (and its MUST SHOW note) says.
-Stages: studio (product-shot sweep with a display plinth: technical parts, gadgets), lab (lab / vanity counter: perfume, glassware, oils, chemistry), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor), kitchen (medieval stone kitchen with a burning hearth).
+Stages: studio (product-shot sweep with a display plinth: technical parts, gadgets), lab (lab / vanity counter: perfume, glassware, oils, chemistry), office (home-office desk: money, savings, bills, paperwork, pencils), workshop (wooden workbench: small parts and hand tools), hangar (aircraft indoors), runway (airport outdoors), street (city road, people, manholes), mountain (rocky terrain, forest), cave (rock tunnel interior), sky (in flight above the clouds, no floor), kitchen (medieval stone kitchen with a burning hearth).
 Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Historical props: meat (a raw cut; id with "spoiled" = grey), ham (cured, with bone), pile (a heap of grains: id with pepper/salt/cinnamon picks the colour), sack (burlap sack, id with "pepper" = full of peppercorns), map (parchment with a dotted trade route India -> Europe; "grow" = it unrolls), balance (beam scale: the first prop placed "on:" it sits in the sinking pan), coins (a gold stack; "grow" = it stacks up), chest (a small iron-bound box: "lift" shows it off), fire (open fire), long_table (banquet table). Tools a hand or person can hold: hammer, torch, rivet_gun, wrench. "panel" = a skin panel with a hole ("shape": square or round). "shaft" = an open hole going down under a manhole. ${assets.length ? `"asset" props need "asset": one of ${assets.join(', ')}.` : ''}
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
@@ -641,6 +655,8 @@ const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_
 const THIN = new Set<string>(['pipe', 'beam', 'wall', 'door', 'gauge', 'sign', 'phone', 'card']);
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
+/** chart bar heights as a share of the chart height, left to right */
+export const CHART_BARS = [0.3, 0.48, 0.7, 1] as const;
 /** the bench engine's geometry for width w on a floor at z0: crank throw rc, rod l, bore R, piston height pH, crank centre cz, piston origin
  *  offset below its pin, glass bore from zc0 to zc1, piston top at top dead centre */
 export function engineGeo(w: number, z0: number) {
@@ -658,17 +674,18 @@ const FILL: Record<Shot, {lens: number; frac: number; yaw: number; pitch: number
 };
 /** wide shot: how far the focus sits below the frame centre (fraction of the half height; 1/3 = the lower third line). Lower where the set
  *  above the props is short (workshop pegboard, hangar trusses: at 1/3 the top filled with sky / roof beams), 0 on the horizonless studio. */
-export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0, lab: 0.2};
+export const WIDE_LIFT: Partial<Record<World, number>> = {workshop: 0.2, hangar: 0.2, bunker: 0.15, studio: 0, lab: 0.2, office: 0.2};
 /** set dressing per world (compilePlan): CC0 kit models that fill the space behind the planned props (studio stays a clean product shot) */
 export const DRESS: Partial<Record<World, PropKind[]>> = {
   hangar: ['tool_cart', 'gas_tank', 'ladder', 'welder', 'hand_truck'], workshop: ['vice', 'oil_can', 'hand_plane', 'saw', 'hand_drill', 'crate'],
   street: ['hydrant', 'barrier', 'utility_box', 'trash_bag', 'tyre', 'lamp_post'], bunker: ['crate', 'ammo_box', 'generator', 'jerrycan', 'gas_tank'],
   mountain: ['boulder', 'log', 'stump', 'rocks'], medieval_kitchen: ['cask', 'basket', 'jug', 'candle', 'pot', 'bowl', 'stool', 'ceramic_pot'],
   lab: ['chemistry_set', 'microscope', 'vase', 'bunsen_burner', 'books', 'lemon'],
+  office: ['desk_lamp', 'books', 'laptop', 'pocket_watch'],
 };
 /** how far behind the set centre the dressing may stand, in stage depths d (build.py stage_mesh: pegboard 0.7 d, tiled wall 0.75 d, hangar
  *  wall 1.6 d, kitchen wall >= 0.55 d, cave arch) */
-const DRESS_BACK: Partial<Record<string, number>> = {workshop: 0.6, lab: 0.65, hangar: 1.4, kitchen: 0.5, cave: 0.35, street: 0.5, mountain: 2};
+const DRESS_BACK: Partial<Record<string, number>> = {workshop: 0.6, lab: 0.65, office: 0.65, hangar: 1.4, kitchen: 0.5, cave: 0.35, street: 0.5, mountain: 2};
 /** hero-object framing (user, 2026-12-01): the focus fills at least this share of the frame HEIGHT on these shots */
 export const HERO_FILL: Partial<Record<Shot, number>> = {medium: 0.35, dutch: 0.35, wide: 0.2, overhead: 0.3}; // dutch = a tilted medium; overhead: the comedy bus was a dot
 /** camera grammar: a reveal pushes in, a wide shot orbits slowly, everything else drifts (never static) */
@@ -871,6 +888,15 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           {id: `${id}_fire`, part: 'cylinder', radius: r(g.R * 0.92), length: r(g.R * 0.33), loc: [px, py, r(g.tdcTop)], material: 'hot', hidden: true});
         break;
       }
+      case 'piggy_bank': objects.push({...base, part: 'piggy_bank', radius: r(w / 2), length: h, material: 'plastic_yellow', ...(p.color ? {color: p.color} : {})}); break;
+      case 'banknotes': case 'calculator': case 'paper': case 'envelope': objects.push({...base, part: p.kind, radius: r(w / 2), length: h, ...(p.color ? {color: p.color} : {})}); break;
+      case 'pencil': objects.push({...base, part: 'pencil', radius: r(h / 2), length: w, rot: [0, 0, 15]}); break;
+      case 'chart': { // a bar chart on a white card: four bars rising left to right (CHART_BARS); the 'grow' family raises them one after another
+        objects.push({...base, part: 'box', size: [r(w * 1.05), r(w * 0.35), r(w * 0.02)], loc: at(w * 0.01), material: 'paint_white', color: [0.94, 0.93, 0.9]});
+        CHART_BARS.forEach((f, j) => objects.push({id: `${p.id}_bar${j}`, part: 'cylinder', segments: 4, radius: r(w * 0.1), length: r(h * f), rot: [0, 0, 45],
+          loc: [r(px + (j - 1.5) * w * 0.24), py, r(pz + w * 0.02)], material: 'paint_blue', color: (p.color as V3 | undefined) ?? [0.15 + j * 0.05, 0.45 + j * 0.1, 0.85 - j * 0.15]}));
+        break;
+      }
       case 'perfume': case 'beaker': objects.push({...base, part: p.kind, material: 'glass', radius: w / 2, length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'dropper': objects.push({...base, part: 'dropper', material: 'glass', radius: r(w / 3), length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'map': objects.push({...base, part: 'map', material: 'parchment', size: [w, r(w * 0.68)]}); break;
@@ -949,6 +975,19 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const op = byId.get(oid), ph = op ? PROPS[op.kind].h : h, loc = obj(oid)?.loc ?? [fx, fy, fz], fxId = `${oid}_fx${k + 1}`;
       const size = op ? Math.max(PROPS[op.kind].w, PROPS[op.kind].h) : w;
       const tz = op ? top(oid) : fz + h;
+      if (op?.kind === 'chart' && !['still', 'hide', 'vanish', 'swap', 'fall', 'crack'].includes(a)) { // the bars rise one after another
+        CHART_BARS.forEach((_, j) => acts.push({id: `${oid}_bar${j}`, do: 'scale', to: [1, 1, 0.001], at: [0, 0.01]},
+          {id: `${oid}_bar${j}`, do: 'scale', to: [1, 1, 1], at: [r(0.08 + j * 0.16), r(0.3 + j * 0.16)], ease: 'weight'}));
+        return;
+      }
+      if (op?.kind === 'piggy_bank' && ['none', 'drop', 'appear', 'grow', 'swell', 'pulse'].includes(a)) { // savings go in: a coin drops into the slot, the pig swells a little
+        const cid = `${oid}_coin${k + 1}`, pw = PROPS.piggy_bank.w, top0 = pos[oid][2] + PROPS.piggy_bank.h * 0.97;
+        objects.push({id: cid, part: 'coin', material: 'gold', radius: r(pw * 0.1), length: r(pw * 0.02), count: 60, rot: [90, 0, 0], loc: [r(pos[oid][0] - pw * 0.03), pos[oid][1], r(top0 + pw * 0.25)], hidden: true});
+        if (oid === focus) h = Math.max(h, PROPS.piggy_bank.h + pw * 0.4); // the coin above the slot is in the frame
+        acts.push({id: cid, do: 'show', at: [0.08, 0.09]}, {id: cid, do: 'move', by: [0, 0, r(-pw * 0.3)], at: [0.12, 0.45]}, {id: cid, do: 'hide', at: [0.45, 0.46]},
+          {id: oid, do: 'scale', to: [1.08, 1.08, 1.08], at: [0.46, 0.7], ease: 'weight'});
+        return;
+      }
       if (op?.kind === 'engine' && !['still', 'hide', 'vanish', 'appear', 'grow', 'drop', 'swap', 'hit'].includes(a)) { // the engine runs: one full
         // 4-stroke cycle (2 turns: intake, compression, power with the flash, exhaust) over the line; a 'spin' / 'shake' / none line runs it too
         const g = engineGeo(PROPS.engine.w, pos[oid][2]);
@@ -1220,10 +1259,13 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
     // rim band fills the 9:16 frame top to bottom (aimed at the upper rim from the front it showed the face)
     const edgeOn = fp.kind === 'coin' && shot === 'macro' && !heroOn && !obj(focus)?.clip; // a clipped coin: the whole coin, its shaved flat is on top
     if (edgeOn) w = r(w * 0.11 * 2.5); // the whole rim height: framed on its middle half from 4 cm the depth of field blurred it all
+    if (fp.kind === 'pencil' && (shot === 'macro' || shot === 'close')) { // a pencil up close = its sharpened graphite tip, not a yellow stick
+      const L = PROPS.pencil.w; fx = r(fx + L * 0.4 * Math.cos(Math.PI / 12)); fy = r(fy + L * 0.4 * Math.sin(Math.PI / 12)); w = r(L * 0.25);
+    }
     const worker = pb.actor === 'person' && w > 5 && shot !== 'wide' ? obj(actors.get(fp.set)!) : undefined; // next to a plane the person is the subject
     // a tool line = the tool head striking the target, filling the frame (the whole tool x 1.5 gave the sack under its far end half the frame: s3-coins 2)
     const subj = worker ? 3 : Math.max(tool ? Math.max(P(pb.target!).w * 1.8, 0.06) /* the target >= 25 % of the frame height (s3-coins: the coin was a dot) */ : Math.max(w, h * 9 / 16, pb.actor === 'person' ? 1.2 : 0),
-      shot === 'wide' ? (heroFocus ? 2.5 : world === 'lab' ? Math.min(stageW[fp.set] * 0.45, Math.max(w, h, 0.12) * 3) /* a tabletop: the focus and its neighbours, not the whole 3 m counter (10 cm bottles were dots) */
+      shot === 'wide' ? (heroFocus ? 2.5 : world === 'lab' || world === 'office' ? Math.min(stageW[fp.set] * 0.45, Math.max(w, h, 0.12) * 3) /* a tabletop: the focus and its neighbours, not the whole 3 m counter (10 cm bottles were dots) */
         : stageW[fp.set] * (world === 'medieval_kitchen' || world === 'street' || world === 'hangar' ? 0.3 : 0.45)) : 0); // a closed room: the camera stays inside // wide = the place, not just the prop; on the hero: him + what is behind (a whole runway made him a dot)
     const f = FILL[shot], dist0 = subj * f.lens / (20.25 * (shot === 'wide' && w > 50 ? 0.65 : f.frac)); // a landscape hero fills the wide shot
     // kitchen = a closed room (build.py kitchen_dims: half width max(5, 1.2 W), open front at y = -8): the camera stays inside its walls

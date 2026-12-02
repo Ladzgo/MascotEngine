@@ -310,6 +310,16 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   anchored while they grow). A volumetric column was invisible on the white lab wall. Stills c9/lab-grid3.png, lab-grid5.png.
 - Depth of field covers the subject: `dofStop` = the f-stop whose DOF (circle of confusion 0.03 mm) spans half the subject's depth, max f/22
   (a 14 cm beaker close at f/5.4 from 0.5 m had 1 cm sharp, so the whole frame read blurred). Small-object closes now land near f/22.
+- Bench engine (`engine` in the workshop / hangar / studio kits, for how-it-works topics) is a one-cylinder 4-stroke model: glass bore, chrome
+  piston, rod, crank web + pin, blue intake / red exhaust valves, spark plug, flash. Its lines run one cycle: the `crank` action is baked per frame
+  in build.py (slider-crank: piston on the bore axis, rod from pin to piston, valves dip in strokes 1 / 4, the flash shows in the power stroke).
+  Still c9/eng-grid2.png.
+- World `office` (stage `office`: walnut desk, plaster wall, a window of evening sky, a book shelf, a picture). It is for money / savings / bills /
+  paperwork / pencils. Strong words: savings, invest, interest, loan, debt, budget, tax, credit card, piggy bank, retirement, 401k, subscription,
+  bills, pencil, desk, inflation; weak: money, dollar, cash, price, bank. New procedural parts: piggy_bank, banknotes, calculator, pencil,
+  paper, envelope, plus `chart` (four bars on a card) and the CC0 laptop / desk lamp. Actions: a chart's line raises its bars one after another
+  (weighted overshoot); a piggy-bank line drops a gold coin into the slot and the pig swells; a pencil close / macro frames its graphite tip.
+  Stills c9/money-grid2.png, office-wide.png.
 - Live check on the old s3-coins plan (Groq vision, 3 min for 11 beats): beat 2 (rasp) "knife shaving metal from coin edge" OK. Lines with no
   physical verb (debasement, money supply, Newton) still fail `no visible change`, as in the mute test (honest gap).
 - A vehicle that drives / flies off is shot down its path (yaw -78, distance grown until the moving box and the hero fit). Side-on, the comedy bus was a

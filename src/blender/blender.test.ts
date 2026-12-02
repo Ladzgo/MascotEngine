@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Spec, MATERIALS, MIN_CLOSE_COVER, cameraGrammar, cameraPose, focusAt, focusErrors, framingRepeats, project, screenCover} from './spec.js';
-import {compilePlan, engineGeo, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, rayHitsBox, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
+import {CHART_BARS, compilePlan, engineGeo, EXAMPLE_COMEDY, GOOD_BEAT, HERO_FILL, LOOK, lintPlan, MAT_VARIANTS, matVariant, Plan, planPrompt, PROPS, rayHitsBox, repairPlan, verbAction, worldFor, WORLD_MATS} from './plan.js';
 import {catalog} from './assets.js';
 import {migratePlan} from './migrate.js';
 import {episodeBeats, planEnv, planSpec, writeStock} from './index.js';
@@ -382,6 +382,18 @@ test('blender: the bench engine runs a 4-stroke cycle on its lines - the crank d
   for (const id of [c.link!.piston, c.link!.rod, c.link!.pin!, c.link!.intake!, c.link!.exhaust!, c.link!.fire!]) assert.ok(s.objects.some(o => o.id === id), id);
   const g = engineGeo(PROPS.engine.w, 0); // the piston stays inside the glass bore from bottom to top dead centre
   assert.ok(g.cz - g.rc + g.l + g.off > g.zc0 && g.tdcTop < g.zc1 && g.l > g.rc * 2);
+});
+
+test('blender: office world for money topics - picked by the words; savings drop a coin into the piggy bank, a chart raises its bars in turn', () => {
+  const lines = ['Put a hundred dollars into savings.', 'Compound interest makes it grow every year.'].map((text, k) => ({start: k * 3, end: k * 3 + 3, text}));
+  assert.deepEqual(worldFor(lines), {world: 'office', strong: true});
+  const plan = Plan.parse({world: 'office', sets: [{id: 'd', stage: 'office'}], props: [{id: 'pig', kind: 'piggy_bank', set: 'd'}, {id: 'growth', kind: 'chart', set: 'd'}],
+    beats: [{i: 1, focus: 'pig', shot: 'medium', action: 'none'}, {i: 2, focus: 'growth', shot: 'close', action: 'grow'}]});
+  assert.deepEqual(lintPlan(repairPlan(plan, lines), lines, catalog().map(a => a.name)), []);
+  const s = compilePlan(plan, lines, MATERIALS);
+  assert.ok(s.beats[0].actions!.some(a => a.id === 'pig_coin1' && a.do === 'move'));
+  const starts = CHART_BARS.map((_, j) => s.beats[1].actions!.find(a => a.id === `growth_bar${j}` && a.do === 'scale' && (a.to as number[])[2] === 1)!.at![0]);
+  assert.ok(starts.every((t, j) => !j || t > starts[j - 1]), `${starts}`); // left to right, one after another
 });
 
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {

@@ -522,6 +522,27 @@ def stage_mesh(mb, o, s):
             mb.cyl(mat('gold' if rr.random() < 0.5 else 'dark_metal'), br * 0.55, bh * 0.18, T(x, sy, z0 + bh * 1.09), segs=16)
             x += br * 2 + rr.uniform(0.015, 0.05) * w
         mb.box(mat('paint_white', (0.25, 0.25, 0.26)), [w * 8, d * 8, t], T(0, 0, -w * 0.95 - t))  # floor far below
+    elif kind == 'office':  # a home-office desk by a window (props stand on its top at z = 0): walnut top, warm plaster wall, a window of soft
+        # evening sky with a cross frame, a wall shelf of book spines and a framed picture (money / savings / paperwork topics get a real place)
+        t = w * 0.04; by = d * 0.75; H = w * 1.3; W4 = w * 4
+        floor(mat('dark_wood', c or (0.3, 0.18, 0.1)), [W4, d * 1.4 + by, t], T(0, (by - d * 0.7) / 2, -t / 2))
+        mb.box(mat('dark_wood', (0.18, 0.1, 0.06)), [W4, t, w * 0.9], T(0, -d * 0.7 + t * 0.6, -t - w * 0.45))  # desk front
+        wall = mat('plaster', (0.78, 0.7, 0.6)); wx, ww, wh, wz = -w * 0.55, w * 0.7, w * 0.6, w * 0.25
+        for x0, x1 in ((-W4 / 2, wx - ww / 2), (wx + ww / 2, W4 / 2)): mb.box(wall, [x1 - x0, t, H], T((x0 + x1) / 2, by, H / 2))
+        mb.box(wall, [ww, t, wz], T(wx, by, wz / 2)); mb.box(wall, [ww, t, H - wz - wh], T(wx, by, (H + wz + wh) / 2))
+        mb.box(mat('lamp', (1.0, 0.82, 0.62)), [ww, t * 0.2, wh], T(wx, by + t * 2, wz + wh / 2))  # the evening sky through the glass
+        fr = mat('paint_white', (0.92, 0.9, 0.85))
+        for sx in (-0.5, 0, 0.5): mb.box(fr, [t * 0.7, t * 1.4, wh], T(wx + sx * ww, by - t * 0.2, wz + wh / 2))
+        for sz in (0, 0.5, 1): mb.box(fr, [ww + t * 0.7, t * 1.4, t * 0.7], T(wx, by - t * 0.2, wz + sz * wh))
+        sx0, sz = w * 0.05, w * 0.62; mb.box(mat('dark_wood', (0.25, 0.15, 0.08)), [w * 0.8, d * 0.16, t * 0.5], T(sx0 + w * 0.4, by - d * 0.08, sz))
+        rr = random.Random(11); x = sx0 + w * 0.03
+        while x < sx0 + w * 0.6:  # book spines
+            bw = rr.uniform(0.018, 0.035) * w; bh = rr.uniform(0.12, 0.2) * w
+            col = rr.choice(((0.45, 0.08, 0.06), (0.1, 0.2, 0.35), (0.12, 0.28, 0.16), (0.55, 0.42, 0.2), (0.15, 0.12, 0.1), (0.6, 0.55, 0.45)))
+            mb.box(mat('velvet', col), [bw, d * 0.12, bh], T(x + bw / 2, by - d * 0.08, sz + t * 0.25 + bh / 2)); x += bw + rr.uniform(0.001, 0.006) * w
+        mb.box(mat('dark_wood', (0.12, 0.08, 0.05)), [w * 0.3, t * 0.4, w * 0.22], T(w * 0.75, by - t * 0.5, w * 0.35))  # picture frame
+        mb.box(mat('paint_blue', (0.35, 0.5, 0.42)), [w * 0.26, t * 0.2, w * 0.18], T(w * 0.75, by - t * 0.75, w * 0.35))  # a green landscape in it
+        mb.box(mat('dark_wood', (0.14, 0.09, 0.06)), [w * 8, d * 8, t], T(0, 0, -w * 0.95 - t))  # floor far below
     elif kind == 'workshop':  # wooden workbench with a pegboard wall and a tool shelf behind
         t = w * 0.05; wood = mat('wood', (0.5, 0.33, 0.18)); ply = mat('paint_white', c or (0.55, 0.45, 0.32))  # painted hardboard: wood grain at this scale read as sponge
         floor(wood, [w * 1.6, d * 1.2, t], T(0, d * 0.1, -t / 2))
@@ -661,7 +682,8 @@ def stage_mesh(mb, o, s):
 # key / rim / fill area lights per stage preset: (energy per w^2 for key, rim, fill; key colour; rim colour)
 STAGE_FLOOR = {}  # stage id -> (material, size, matrix) of a floor slab that gets holes
 STAGE_EXTRA = {}  # stage id -> part specs built as child objects (local loc)
-STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'lab': (50, 70, 14, (1, 0.93, 0.84), (0.7, 0.82, 1)),'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
+STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'lab': (50, 70, 14, (1, 0.93, 0.84), (0.7, 0.82, 1)),
+               'office': (45, 50, 10, (1, 0.82, 0.6), (0.65, 0.75, 1)),  # warm desk-lamp key, cool window rim'workshop': (50, 60, 10, (1, 0.82, 0.6), (0.6, 0.72, 1)),
                'hangar': (18, 30, 5, (0.8, 0.88, 1), (0.62, 0.74, 1)),  # cold: the light is the high windows' daylight 'runway': (10, 25, 0, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'street': (5, 20, 10, (1, 0.8, 0.6), (0.55, 0.68, 1)),  # weak key: the low sun casts the shadows, a cool sky fill lifts them
                'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
@@ -1200,6 +1222,48 @@ def part_mesh(o):
         mb.cyl(gl, r * 0.25, L * 0.2, T(0, 0, L * 0.1), r2=r, segs=24); mb.cyl(gl, r, L * 0.58, T(0, 0, L * 0.2 + L * 0.29), segs=24)
         mb.cyl(mat('glass', o.get('color') or (1.0, 0.62, 0.15)), r * 0.8, L * 0.28, T(0, 0, L * 0.16 + L * 0.14), segs=24)
         mb.cyl(rub, r * 1.25, L * 0.05, T(0, 0, L * 0.8), segs=24); mb.sphere(rub, 1.0, T(0, 0, L * 0.9) @ Matrix.Diagonal((r * 1.5, r * 1.5, L * 0.12, 1)), segs=24)
+    # office world (money / paperwork topics): every part stands on z = 0, the long side along X so a yaw-0 camera sees it side-on
+    elif p == 'piggy_bank':  # glossy pink piggy bank (r = half its body length, L = height): egg body, snout with nostrils, ears, legs, tail, coin slot
+        pk = mat('plastic_yellow', o.get('color') or (0.98, 0.36, 0.5)); dk = mat('rubber', (0.05, 0.03, 0.03)); bz = L * 0.5; ry = r * 0.78
+        mb.sphere(pk, 1.0, T(0, 0, bz) @ Matrix.Diagonal((r, ry, L * 0.42, 1)), segs=48)
+        mb.cyl(pk, ry * 0.36, r * 0.22, T(r * 0.98, 0, bz - L * 0.02) @ RY(90), segs=32)  # snout
+        for sy in (-1, 1):
+            mb.sphere(dk, 1.0, T(r * 1.09, sy * ry * 0.13, bz - L * 0.02) @ Matrix.Diagonal((r * 0.02, ry * 0.07, L * 0.06, 1)), segs=12)  # nostrils
+            mb.sphere(dk, r * 0.06, T(r * 0.62, sy * ry * 0.62, bz + L * 0.16), segs=16)  # eyes
+            mb.cyl(pk, r * 0.16, L * 0.18, T(r * 0.45, sy * ry * 0.5, bz + L * 0.36) @ RX(-sy * 20), r2=0.0, segs=16)  # ears
+            for sx in (-1, 1): mb.cyl(pk, r * 0.14, bz - L * 0.3, T(sx * r * 0.5, sy * ry * 0.5, (bz - L * 0.3) / 2), segs=20)  # legs
+        mb.torus(pk, r * 0.07, r * 0.025, T(-r * 1.02, 0, bz + L * 0.08) @ RY(90), segs=24, rsegs=8)  # curly tail
+        mb.box(dk, [r * 0.5, ry * 0.1, L * 0.05], T(-r * 0.05, 0, bz + L * 0.41))  # coin slot
+    elif p == 'banknotes':  # a stack of green bills (r = half the bill width, L = stack height) with a paper band and a printed face on top
+        bill = (2 * r, 2 * r * 0.43); g_ = mat('paint_white', o.get('color') or (0.62, 0.74, 0.55))
+        mb.box(g_, [bill[0], bill[1], L], T(0, 0, L / 2))
+        mb.box(mat('paint_white', (0.32, 0.45, 0.3)), [bill[0] * 0.9, bill[1] * 0.82, L * 0.02], T(0, 0, L * 1.005))  # the print border
+        mb.box(g_, [bill[0] * 0.84, bill[1] * 0.7, L * 0.03], T(0, 0, L * 1.01))
+        mb.sphere(mat('paint_white', (0.4, 0.52, 0.36)), 1.0, T(0, 0, L * 1.02) @ Matrix.Diagonal((bill[1] * 0.26, bill[1] * 0.3, L * 0.02, 1)), segs=24)  # portrait oval
+        mb.box(mat('paint_white', (0.93, 0.9, 0.82)), [bill[0] * 0.14, bill[1] * 1.02, L * 1.04], T(0, 0, L * 0.52))  # paper band
+    elif p == 'calculator':  # desk calculator (r = half its width, L = thickness): dark body, grey LCD, 4 x 5 keys, an orange equals key
+        D_ = r * 2 * 1.35; mb.box(mat('plastic_yellow', (0.12, 0.12, 0.13)), [2 * r, D_, L], T(0, 0, L / 2))
+        mb.box(mat('paint_white', (0.62, 0.68, 0.6)), [2 * r * 0.8, D_ * 0.2, L * 0.1], T(0, D_ * 0.3, L * 1.02))
+        for i in range(4):
+            for j in range(5):
+                col = (0.95, 0.45, 0.1) if (i, j) == (3, 0) else (0.75, 0.75, 0.72) if i < 3 else (0.35, 0.35, 0.37)
+                mb.box(mat('plastic_yellow', col), [2 * r * 0.17, D_ * 0.1, L * 0.25], T((i - 1.5) * 2 * r * 0.22, D_ * (0.1 - j * 0.13), L * 1.08))
+    elif p == 'pencil':  # yellow hex pencil lying along X (r = radius, L = length): sharpened wood cone, graphite tip, ferrule, pink eraser
+        y_ = mat('plastic_yellow', o.get('color') or (0.98, 0.75, 0.1)); b0 = L * 0.78
+        mb.cyl(y_, r, b0, T(-L / 2 + L * 0.1 + b0 / 2, 0, r) @ RY(90), segs=6, smooth=False)
+        mb.cyl(mat('wood', (0.85, 0.65, 0.42)), r * 0.95, L * 0.1, T(-L / 2 + L * 0.88 + L * 0.05, 0, r) @ RY(90), r2=r * 0.25, segs=24)
+        mb.cyl(mat('dark_metal', (0.08, 0.08, 0.09)), r * 0.25, L * 0.03, T(L / 2 - L * 0.015, 0, r) @ RY(90), r2=0.0, segs=16)  # graphite, not lead
+        mb.cyl(mat('brass'), r * 1.02, L * 0.05, T(-L / 2 + L * 0.075, 0, r) @ RY(90), segs=24)
+        mb.cyl(mat('rubber', (0.9, 0.45, 0.5)), r * 0.98, L * 0.05, T(-L / 2 + L * 0.025, 0, r) @ RY(90), segs=24)
+    elif p == 'paper':  # a sheet of A4 lying on the desk (r = half width, along X): white, grey text lines, a bold title line
+        a4 = (2 * r, 2 * r * 1.414); mb.box(mat('paint_white', o.get('color') or (0.95, 0.94, 0.9)), [a4[0], a4[1], r * 0.004], T(0, 0, r * 0.002))
+        ink = mat('paint_white', (0.35, 0.35, 0.38))
+        for j in range(14): mb.box(ink, [a4[0] * (0.5 if j == 0 else 0.78 if j % 4 else 0.5), a4[1] * (0.025 if j == 0 else 0.012), r * 0.002], T(-a4[0] * (0.14 if j == 0 else 0.0), a4[1] * (0.4 - j * 0.058), r * 0.0045))
+    elif p == 'envelope':  # a cream envelope lying flat (r = half width): body, the flap's V seams and a red wax seal
+        e_ = (2 * r, 2 * r * 0.55); mb.box(mat('paint_white', o.get('color') or (0.93, 0.88, 0.76)), [e_[0], e_[1], r * 0.012], T(0, 0, r * 0.006))
+        sm = mat('paint_white', (0.75, 0.7, 0.58))
+        for sx in (-1, 1): mb.box(sm, [math.hypot(e_[0] / 2, e_[1] / 2), r * 0.008, r * 0.003], T(sx * e_[0] / 4, e_[1] / 4 - e_[1] * 0.0, r * 0.013) @ RZ(-sx * math.degrees(math.atan2(e_[1] / 2, e_[0] / 2))))
+        mb.cyl(mat('plastic_yellow', (0.65, 0.06, 0.05)), r * 0.09, r * 0.02, T(0, 0, r * 0.012), segs=24)
     elif p == 'facade':  # city building (size [w, d, h] metres) facing -Y: brick / plaster PBR wall, stone plinth, string course per floor,
         # cornice, framed windows (sill, mullion, dark reflective glass, a few lit warm) and a ground-floor shopfront (glazing, door, awning, sign)
         W_, D_, H_ = s; rr = random.Random(o.get('seed', 1)); wall = mat(o.get('material', 'brick'), o.get('color')); fy = -D_ / 2
