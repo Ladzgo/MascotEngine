@@ -128,13 +128,25 @@ Reply with JSON only: {"real": true or false, "stop": 0-10, "action": 0-10, "sur
     return p;
   } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
 }
-async function describe(model: string, pngs: string[]): Promise<Omit<Shot, 'n' | 'start' | 'end'>> {
-  const prompt = `These ${pngs.length} frames are the start and end of ONE shot of a real video, in order. In at most 30 words describe concretely: where we are, the main objects or people, and what visibly HAPPENS or changes (moving, filling, opening, turning). Only what is visible, no guessing.
-Also: "x" = horizontal centre of the main subject, 0 = left edge, 1 = right edge; "text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting the shot is (blurry, dark, shaky, nothing happening = low); "logo" = the words of a watermark, channel logo or @handle in the picture (e.g. "@machinesdaily", "TikTok"), "" if none.
-Reply with JSON only: {"shot": "...", "x": 0.5, "text": false, "quality": 7, "logo": ""}`;
-  const j = await askVlm(model, prompt, pngs, 'commentary-shots');
-  const x = Number(j.x);
-  return {desc: String(j.shot ?? '').trim(), x: Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5, text: j.text === true, quality: Math.min(10, Math.max(0, Math.round(Number(j.quality) || 0))), ...(typeof j.logo === 'string' && j.logo.trim() ? {logo: j.logo.trim().slice(0, 40)} : {})};
+/** The shot prompt: one concrete subject + what it does, what differs from the shot before (qwen3-vl called 14 of 17 cm-forge shots
+ *  "worker operates forging press, glowing metal"), no vague verbs. Exported for the test. */
+// (2026-12-02: giving the previous shot's words made qwen3-vl repeat them; a "place" field was the same on every shot: both dropped)
+export const describePrompt = (n: number, _prev = '') => `These ${n} frames are the start and end of ONE shot of a real video, in order.
+"objects" = up to 4 things you can clearly see, each named exactly as "<colour or state> <material> <thing>" (what it really is in THESE frames, not a guess).
+"subject" = which of them the eye goes to first (the biggest, brightest or moving one; a person only if nothing else stands out).
+"action" = what the subject visibly DOES or how it CHANGES from the first to the last frame, with a concrete verb and into / onto / out of WHAT (squashed flat by the press, pours into the mold, tips over, spins, sparks fly, slides into the furnace, rises, is cut) - never "operates", "works on", "handles", "is shown", "moves forward". Nothing changes: "stays still".
+"text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting (blurry, dark, shaky, nothing happening = low); "logo" = the words of a watermark, channel logo or @handle in the picture, "" if none.
+Reply with JSON only: {"objects": ["..."], "subject": "...", "action": "...", "text": false, "quality": 0, "logo": ""}`;
+/** Pure: the model's answer -> the shot's description fields ("subject action, place"); older answers with "shot" still parse. */
+export function parseDescribe(j: any): Omit<Shot, 'n' | 'start' | 'end'> {
+  const s = (k: string) => String(j?.[k] ?? '').trim().replace(/\.$/, '');
+  const others = [...new Set((Array.isArray(j?.objects) ? j.objects : []).map((o: unknown) => String(o).trim()))].filter((o): o is string => !!o && !s('subject').toLowerCase().includes(String(o).toLowerCase())).slice(0, 3);
+  const desc = j?.subject ? `${s('subject')} ${s('action')}${others.length ? `; also ${others.join(', ')}` : ''}`.replace(/\s+/g, ' ').trim() : s('shot');
+  const x = Number(j?.x);
+  return {desc, x: Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5, text: j?.text === true, quality: Math.min(10, Math.max(0, Math.round(Number(j?.quality) || 0))), ...(typeof j?.logo === 'string' && j.logo.trim() ? {logo: j.logo.trim().slice(0, 40)} : {})};
+}
+async function describe(model: string, pngs: string[], prev = ''): Promise<Omit<Shot, 'n' | 'start' | 'end'>> {
+  return parseDescribe(await askVlm(model, describePrompt(pngs.length, prev), pngs, 'commentary-shots'));
 }
 
 export async function shotList(file: string, videoId: string, out: string, o: {log?: (m: string) => void; max?: number} = {}): Promise<ShotList> {
@@ -155,7 +167,7 @@ export async function shotList(file: string, videoId: string, out: string, o: {l
       const [a, b] = ps[i];
       const pngs = [0.2, 0.8].map((p, k) => { const f = path.join(tmp, `${i}-${k}.png`); run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', (a + (b - a) * p).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=384:-2', f]); return f; }).filter(f => fs.existsSync(f));
       let d: Omit<Shot, 'n' | 'start' | 'end'> = {desc: '(not described)', x: 0.5, text: false, quality: 0};
-      for (let k = 0; k < 2; k++) try { d = await describe(model, pngs); break; } catch (e) { o.log?.(`shot ${i + 1}: ${(e as Error).message.slice(0, 80)}`); }
+      for (let k = 0; k < 2; k++) try { d = await describe(model, pngs, list.shots.at(-1)?.desc ?? ''); break; } catch (e) { o.log?.(`shot ${i + 1}: ${(e as Error).message.slice(0, 80)}`); }
       const st = statsOf(file, a, b);
       list.shots.push({n: i + 1, start: a, end: b, ...d, x: subjectXOf(file, a, b, w, h), motion: st.motion, stop: stopScore(st)}); // x measured, not the model's 0.5
       o.log?.(`shot ${i + 1}/${ps.length} ${a.toFixed(1)}-${b.toFixed(1)} s q${d.quality}${d.text ? ' TEXT' : ''}: ${d.desc}`);

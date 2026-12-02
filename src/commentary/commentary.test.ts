@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {flatItems, isoSec, rankSources, rankPeeked, strike, thirdParty, type Peek} from './source.js';
-import {mixLists, pieces, peekVideo, statsOf, stopScore, strongest, subjectX, type Shot} from './shots.js';
+import {describePrompt, mixLists, parseDescribe, pieces, peekVideo, statsOf, stopScore, strongest, subjectX, type Shot} from './shots.js';
 
 test('A5.21 stopScore on ffmpeg fixtures: a moving colourful clip beats a static grey one; strongest + the hook shot check', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-stop-')), gen = (src: string, f: string) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', src, '-t', '2', '-pix_fmt', 'yuv420p', path.join(tmp, f)]);
@@ -74,6 +74,14 @@ test('subjectX: the 9:16 window goes where things move (a pan does not count), i
   assert.ok(subjectX(still, still, W, H) < 0.35); // no motion: the textured left third
   assert.ok(Math.abs(subjectX(pan(0), pan(3), W, H) - 0.5) < 0.35); // a pan everywhere: no runaway to an edge
   assert.equal(subjectX(new Uint8Array(W * H), new Uint8Array(W * H), W, H), 0.5); // a flat grey frame: the middle
+});
+
+test('shot descriptions: subject + concrete action + the other objects; vague verbs banned in the prompt; old answers still parse', () => {
+  assert.match(describePrompt(2), /never "operates"/);
+  assert.equal(parseDescribe({objects: ['orange glowing metal', 'large green press', 'large green press', 'black pipes'], subject: 'orange glowing metal', action: 'is squashed flat by the press.', quality: 8}).desc,
+    'orange glowing metal is squashed flat by the press; also large green press, black pipes');
+  assert.equal(parseDescribe({shot: 'Worker operates press.', x: 0.3, quality: 7}).desc, 'Worker operates press');
+  assert.equal(parseDescribe({subject: 'crucible', action: 'tips over', text: true}).text, true);
 });
 
 test('pieces merges short shots and splits long ones', () => {
