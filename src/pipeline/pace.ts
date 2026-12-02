@@ -21,7 +21,8 @@ export function speechWpm(t: Timings, silent: (file: string) => number = silentS
     words += s.words.reduce((n, w) => n + spoken(w.w).split(/\s+/).filter(Boolean).length, 0);
     sec += Math.max(0.1, s.end - s.start - 0.05 - (s.audioFile ? silent(s.audioFile) : 0)); // 0.05 = the tail NeuralTTS adds after each take
   }
-  return sec ? words / sec * 60 : 0;
+  // x0.94: per-scene silence detection reads high against qa's whole-track measure (coin 277 vs 255, ep022 170 vs 164, 12-02)
+  return sec ? words / sec * 60 * 0.94 : 0;
 }
 
 /** Inverse of paceFor (src/draft/style.ts): the style.wpm that asks for neural pace `p`. */
@@ -29,7 +30,6 @@ export const wpmOfPace = (p: number) => 157 + (p - 1) / 0.2 * 39;
 
 /** The style.wpm to voice again with when the take came out at `got` outside [lo, hi] (null = in range): aims at the middle of the range. */
 export function paceRetry(got: number, [lo, hi]: [number, number], askedWpm: number): number | null {
-  // 5 % slack: per-scene silence detection read the coin take at 277 wpm where qa's whole-track measure said 255
-  if (!got || (got >= lo * 0.95 && got <= hi * 1.05)) return null;
+  if (!got || (got >= lo && got <= hi)) return null;
   return Math.round(wpmOfPace(paceFor(askedWpm) * ((lo + hi) / 2) / got));
 }
