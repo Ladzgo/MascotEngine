@@ -23,7 +23,7 @@ export const SLOTS: Record<string, Slots> = {
     assemble: j => [str(j.start), str(j.show), ...arr(j.steps).flatMap((s: any) => [lead(str(s?.problem), /^but\b/i, 'But'), str(s?.see), lead(str(s?.fix), /^(so|then|and)\b/i, 'So'), str(s?.name)]), str(j.closer)],
   },
   question_bust: {
-    json: '{"title": "4-8 words", "question": "Why do <people> <odd thing>?", "doubt": "Wouldn\'t that <obvious problem>?", "answer": "Surprisingly, <the real answer>.", "facts": [{"line": "a concrete fact", "detail": "what you would see because of it"}  (3 facts)], "closer": "a calm closing picture"}',
+    json: '{"title": "4-8 words", "question": "Why do <people> <odd thing>?", "doubt": "Wouldn\'t that <obvious problem>?", "answer": "Surprisingly, <the real answer>.", "facts": [{"line": "a concrete fact", "detail": "what you would see because of it"}  (5 or 6 facts that each prove or explain THE ANSWER, never other trivia about the subject; each line and detail a whole sentence)], "closer": "a calm closing picture"}',
     assemble: j => [str(j.question), str(j.doubt), lead(str(j.answer), /^surprisingly\b/i, 'Surprisingly,'), ...arr(j.facts).flatMap((f: any) => [str(f?.line), str(f?.detail)]), str(j.closer)],
   },
   story_you_see: {
@@ -40,6 +40,8 @@ export function shapeErrors(lines: string[], allowed: number[]): string[] {
   if (lines[0] && wc(lines[0]) > H) errs.push(`the first line "${lines[0]}" has ${wc(lines[0])} words; the hook is at most ${H}.`);
   lines.forEach(l => {
     if (wc(l) > 16) errs.push(`"${l}" has ${wc(l)} words; 4 to 14 per line.`);
+    // zz-tone 12-02: a 9-slot shape asked for 12+ lines came back as halves ("In winter, you might find" | "A toy mouse under the couch.")
+    else if (!/[.?!]["')]?$/.test(l.trim()) || /^[a-z]/.test(l.trim())) errs.push(`"${l}" is not a whole sentence; every line is one complete sentence.`);
     const bad = unsupportedNumbers(l, allowed);
     if (bad.length) errs.push(`"${l}" says ${bad.join(', ')}, which is not in the sourced facts. Drop the number or use a given one.`);
     if (fullName(l)) errs.push(`"${l}" names a person; people stay generic ("a man", "one family").`);
@@ -51,12 +53,13 @@ export async function draftShape(o: {client: Client; device: Device; topic: stri
   const d = o.device, slots = SLOTS[d.id];
   if (!slots) throw new Error(`no slots for shape ${d.id}`);
   const allowed = allowedNumbers({title: '', sources: [], hook: '', stakes: '', sections: [], twist: '', recap: '', cta: '', badResults: [], extras: {angle: o.angle ?? ''}});
-  const system = `You write the narration of a vertical Short (no host on screen; every line becomes one picture).${o.channelContext ? `\n\nChannel profile:\n${o.channelContext}` : ''}
+  const system = `You write the narration of a vertical Short (no host on screen; every line becomes one picture).${toneNote()}${o.channelContext ? `\n\nChannel profile:\n${o.channelContext}` : ''}
 
 SCRIPT SHAPE (${d.name}): ${d.plan}
 Reference script in this shape (rhythm and line length only, never copy its facts; "|" separates lines): ${d.example}
 Every line is ONE spoken sentence of 4 to 14 words, plain spoken English, numbers spelled naturally. Every claim comes from the Material or is certain common knowledge; when unsure, leave it out. Use only numbers from the Material. Never repeat a line.${langNote(o.lang)}
-Output ONLY this JSON: ${slots.json}${toneNote()}`;
+Every line serves the one answer to the topic; a line about something else is cut, not padded in.
+Output ONLY this JSON: ${slots.json}`;
   const messages: {role: 'user' | 'assistant'; content: string}[] = [{role: 'user', content: `Topic: ${o.topic}\n${o.angle ? `Material:\n${o.angle}` : 'No sourced facts: say only well-known, certain things and no numbers.'}`}];
   let best: {lines: string[]; title: string; n: number} | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -71,7 +74,8 @@ Output ONLY this JSON: ${slots.json}${toneNote()}`;
     messages.push({role: 'assistant', content: out.slice(0, 4000)}, {role: 'user', content: `Fix and output the full JSON again:\n- ${errs.join('\n- ')}`});
   }
   if (!best) throw new Error('shape draft failed: no version without unsourced numbers or names');
-  const scenes = best.lines.map((narration, i) => ({type: i ? 'talk' : 'title', emotion: 'explaining', narration, ...(i ? {emphasis: []} : {})}));
+  // a fallback version may keep lines with no end mark: TTS phrasing and captions need one
+  const scenes = best.lines.map((l, i) => ({type: i ? 'talk' : 'title', emotion: 'explaining', narration: /[.?!]["')]?$/.test(l) ? l : `${l.replace(/[,;:\s]+$/, '')}.`, ...(i ? {emphasis: []} : {})}));
   const raw = {format: 'short', look: 'fullbleed', device: d.id, id: o.id, title: best.title || o.topic, series: 'money-myths', seed: 0, disclaimer: true, sources: o.sources ?? [], scenes};
   const {ep, errors} = validate(JSON.stringify(raw), o.id, o.channel);
   if (!ep) throw new Error(`shape draft failed validation:\n- ${errors.join('\n- ')}`);

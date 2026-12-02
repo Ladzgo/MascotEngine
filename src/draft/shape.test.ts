@@ -8,6 +8,12 @@ test('shapeErrors: line count, long lines, unsourced numbers and full names', ()
   assert.deepEqual(shapeErrors(ok, []), []);
   const errs = shapeErrors([...ok.slice(0, 10), 'Windows crack after 3000 flights.', 'John Smith fixed it.', 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'], []);
   assert.ok(errs.some(e => /3000/.test(e)) && errs.some(e => /names a person/.test(e)) && errs.some(e => /4 to 14/.test(e)));
+  const halves = shapeErrors([...ok.slice(0, 10), 'In winter, you might find', 'a toy mouse under the couch.'], []);
+  assert.equal(halves.filter(e => /not a whole sentence/.test(e)).length, 2);
+});
+test('every shape can reach the 12-line minimum with its slots filled', () => {
+  const q = SLOTS.question_bust.assemble({question: 'Why do cats push cups?', doubt: 'Is it clumsiness?', answer: 'It is hunting practice.', facts: Array.from({length: 5}, (_, i) => ({line: `Fact ${i}.`, detail: `Detail ${i}.`})), closer: 'The cup falls.'});
+  assert.ok(q.length >= 12, `${q.length}`);
 });
 test('every shape has slots; the fix chain assembles But/So in order', () => {
   for (const s of SHAPES) assert.ok(SLOTS[s.id], s.id);
