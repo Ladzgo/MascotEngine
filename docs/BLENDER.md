@@ -337,6 +337,10 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
 - Lightning (`strike`: lightning / thunderbolt / struck by): a jagged blue-white emissive bolt (crack part, rot [90, 90, 0]) drops onto the
   focus's top, with a point-light flash, at 30-40 % and again at 78-90 %, so the 15 % / 85 % check stills differ. An outdoor video with storm words
   (`STORMY`) gets the `STORM` mood: a dark cool sky, sun x 0.1, exposure -0.4 (never near-black between bolts: mean luma 37-46). Still c9/storm-grid2.png.
+- Fetched models with see-through materials (transmission, or alpha-blend with a black base) rendered black in Eevee. The Objaverse
+  perfume_bottle was a black box with its insides showing. build.py `load_asset` swaps those for our `glass`; a mostly-opaque "liquid" becomes
+  pale amber glass. Lab planner run on the s3-parfume lines (groq, c9/ppf-grid.png): drip, evaporate, swell and glow on real lab things in
+  one tiled lab, no abstract shapes.
 - Live check on the old s3-coins plan (Groq vision, 3 min for 11 beats): beat 2 (rasp) "knife shaving metal from coin edge" OK. Lines with no
   physical verb (debasement, money supply, Newton) still fail `no visible change`, as in the mute test (honest gap).
 - A vehicle that drives / flies off is shot down its path (yaw -78, distance grown until the moving box and the hero fit). Side-on, the comedy bus was a

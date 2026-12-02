@@ -1478,6 +1478,14 @@ def load_asset(o):
             if b_: b_.inputs['Base Color'].default_value = (*col_, 1); hit_.add(sl.material.name.split('.')[0])
     if a.get('recolor') and not hit_:  # a recolour that matched nothing = the plain white figure on screen (cg-flight): stop
         raise SystemExit(f"asset {o['asset']}: recolor {list(a['recolor'])} matched no material")
+    # see-through materials of fetched models (black base, transmission / alpha blend) render black in Eevee: our own glass instead
+    # (the Objaverse perfume bottle was a black box with its insides showing, c9/ppf-grid.png); a tinted liquid keeps a pale amber
+    for x in new:
+        for sl in getattr(x, 'material_slots', []):
+            b_ = next((n for n in sl.material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if sl.material and sl.material.use_nodes else None
+            if b_ and (b_.inputs['Transmission Weight'].default_value > 0.05 or (b_.inputs['Alpha'].default_value < 0.95 and not b_.inputs['Alpha'].is_linked)):
+                liquid = b_.inputs['Transmission Weight'].default_value < 0.5
+                sl.material = mat('glass', (1.0, 0.72, 0.35) if liquid else None)
     coll = bpy.data.collections.new(o['id'] + '_asset')
     for x in new:
         for c in list(x.users_collection): c.objects.unlink(x)
