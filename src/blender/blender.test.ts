@@ -408,6 +408,14 @@ test('blender: space world - the Moon rides a pivot at the Earth\'s centre and a
   assert.ok(s.beats[0].shot.fstop! >= 11);
 });
 
+test('blender: a lightning line strikes the focus (bolt + flash, visible at 85 %) and a storm video gets a dark sky', () => {
+  const lines = ['This building gets hit by lightning 23 times a year.'].map(text => ({start: 0, end: 3, text}));
+  const plan = Plan.parse({world: 'street', sets: [{id: 'b', stage: 'street'}], props: [{id: 'tower', kind: 'building', set: 'b'}], beats: [{i: 1, focus: 'tower', shot: 'low', action: 'none'}]});
+  const s = compilePlan(plan, lines, MATERIALS), shows = s.beats[0].actions!.filter(a => a.id === 'tower_bolt1' && a.do === 'show');
+  assert.ok(shows.length === 2 && s.beats[0].actions!.some(a => a.id === 'tower_bolt1' && a.do === 'hide' && a.at![1] > 0.85));
+  assert.ok(s.world!.sun_strength! < 2 && (s.world!.exposure ?? 0) < 0);
+});
+
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {
   const plan = Plan.parse({world: 'bunker', sets: [{id: 'vault', stage: 'cave'}],
     props: [{id: 'door', kind: 'door', set: 'vault'}, {id: 'crate', kind: 'crate', set: 'vault'}, {id: 'pipe', kind: 'pipe', set: 'vault'}, {id: 'barrel', kind: 'barrel', set: 'vault'}, {id: 'beam', kind: 'beam', set: 'vault'}],

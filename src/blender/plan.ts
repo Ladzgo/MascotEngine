@@ -219,7 +219,7 @@ export function matVariant(kind: PropKind, pid: string, world?: World): string {
 }
 export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab', 'office', 'space'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
-  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'orbit', 'still'] as const; // still = deliberately static: the verb table does not fill it
+  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'orbit', 'strike', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
 export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working', sit: 'Sitting', clap: 'Clapping'} as const;
 /** the comedy hero (ref G: stylised, blue t-shirt): Quaternius 'man' recoloured in assets.json (face, hair, clothes); the plain 'human' mannequin read as a test dummy */
@@ -358,7 +358,7 @@ Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Histori
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
-Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; drip = drops fall from the dropper into the beaker and a tinted layer rises in it (mixing, adding oils, concentration); evaporate = a vapour wisp rises off the focus (scent released, evaporation, fading); orbit = the moon goes round the earth; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
+Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; drip = drops fall from the dropper into the beaker and a tinted layer rises in it (mixing, adding oils, concentration); evaporate = a vapour wisp rises off the focus (scent released, evaporation, fading); orbit = the moon goes round the earth; strike = a lightning bolt hits the focus (storms); crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
@@ -380,6 +380,7 @@ export const VERB_ACTIONS: [RegExp, Action][] = [
   [/\b(slides?|slid|backs?|works?|worked|creeps?|shakes?) (out|loose)|\bpops? out|\bloosen|\bpulls? out/, 'slide_out'],
   [/\bcrack|\bsplit|\bfractur|\bbreaks?\b|\bsnaps?\b|\btears?\b/, 'crack'],
   [/\bsplash/, 'splash'],
+  [/\blightning\b|\bthunderbolts?\b|\bstruck by\b|\bbolts? (hit|strike)/, 'strike'],
   [/\borbit(s|ing)?\b|\bcircles? (the|around)\b|\bgoes (a)?round the\b|\brevolv/, 'orbit'],
   [/\bevaporat|\bvapou?rs?\b|\b(is|are|gets?) released\b|\breleases?\b|\bdiffus|\bwafts?\b/, 'evaporate'],
   [/\bdrips?\b|\bdripping\b|\bdrops? (in|into)\b|\bpours?\b|\bmix(es|ed|ing)?\b|\bblends?\b|\bdilut|\badds? (a few|more|drops|oil)/, 'drip'],
@@ -664,6 +665,10 @@ const TOOL_ANIM: Partial<Record<Action, [string, string]>> = {hit: ['man', 'Man_
 const THIN = new Set<string>(['pipe', 'beam', 'wall', 'door', 'gauge', 'sign', 'phone', 'card']);
 const CUTTABLE = new Set(['box', 'sheet', 'panel', 'mountain', 'building', 'cylinder', 'nail', 'screw', 'rivet', 'shaft']);
 /** framing per shot: preset + how much of the frame width the subject fills */
+/** storm words (an outdoor world turns dark and cool, the lightning bolts light it) and that mood */
+const STORMY = /\blightning\b|\bthunder(storm)?s?\b|\bstorms?\b|\bstorm-prone\b/;
+const STORM = {sun_strength: 1.2, sun_color: [0.6, 0.7, 1] as V3, sun_elevation: 30, exposure: -0.4, // not near-black between bolts (the exposure guard) haze: 0.5, sky_strength: 0.15,
+  gradient: [[0.02, 0.025, 0.03], [0.09, 0.1, 0.12]] as [V3, V3], look: 'AgX - High Contrast', bloom: true};
 /** chart bar heights as a share of the chart height, left to right */
 export const CHART_BARS = [0.3, 0.48, 0.7, 1] as const;
 /** the bench engine's geometry for width w on a floor at z0: crank throw rc, rod l, bore R, piston height pH, crank centre cz, piston origin
@@ -1149,6 +1154,17 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           acts.push({id: lid, do: 'show', at: [0.27, 0.28]}, {id: lid, do: 'grow', axis: 'z', at: [0.28, 0.82]});
           break;
         }
+        case 'strike': { // lightning: a jagged blue-white bolt from the sky onto the thing's top, twice (a flicker), with a flash of light
+          const drop = r(Math.max(size * 2.5, 3)), top0 = tz, bid = `${oid}_bolt${k + 1}`, lid = `${oid}_flash${k + 1}`;
+          // crack lies along X with its zigzag in Y: rot [90, 90, 0] runs it down -Z with the zigzag across the screen
+          objects.push({id: bid, part: 'crack', radius: r(drop * 0.05), length: drop, thickness: r(drop * 0.006), branches: 4, anchor: 'start', depth: 1, rot: [90, 90, 0],
+            material: 'lamp', color: [0.75, 0.85, 1], loc: [loc[0], loc[1], r(top0 + drop)], hidden: true},
+            {id: lid, part: 'light', kind: 'point', energy: r(drop * drop * 150), /* 600 blew the road out white */ color: [0.7, 0.8, 1], loc: [r(loc[0] - drop * 0.2), r(loc[1] - drop * 0.3), r(top0 + drop * 0.5)], hidden: true});
+          // the second flash spans 85 %: the start / end stills of the vision check then differ (no bolt -> bolt)
+          for (const [t0, t1] of [[0.3, 0.4], [0.78, 0.9]]) for (const id of [bid, lid]) acts.push({id, do: 'show', at: [t0, r(t0 + 0.01)]}, {id, do: 'hide', at: [r(t1 - 0.01), t1]});
+          if (oid === focus) h = Math.max(h, top0 - fz + drop * 0.85); // the bolt is in the frame
+          break;
+        }
         case 'evaporate': { // scent / vapour rises off the thing: three wavy tinted wisps with arrowheads grow up out of its top (a volumetric
           // column on the white lab wall was invisible); flowlines lie along X in XY: rot [90, -90, 0] stands them up facing the camera
           const tint: V3 = (byId.get(oid)?.color as V3 | undefined) ?? [0.95, 0.5, 0.2], len = r(size * 1.05);
@@ -1534,6 +1550,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   const sceneWorld = sky ? {ground: 'clouds' as const, cloud_scale: 0.35, cloud_strength: 0.9, gradient: [[0.004, 0.03, 0.2], [0.12, 0.3, 0.66]] as [V3, V3], sky_strength: 1.2}
     : {ground: 'none' as const, sky_strength: outdoor ? 0.4 : 0.25, ...(outdoor ? {haze: 0.35, look: 'AgX - Punchy'} : {}), ...(world === 'street' ? {haze: 0.18, bloom: true, look: 'AgX - High Contrast', sun_angle: 0.6, reflect: 'venice_sunset', reflect_strength: 0.35} : {})}; // the hangar HDRI lit the street evenly: flat // default haze washes terrain out; golden-hour street: a touch of glow
   const minW = Math.min(...Object.values(stageW), ...(sky ? [38] : []));
+  const storm = outdoor && beats.some(b => STORMY.test(`${b.text} ${b.see ?? ''}`.toLowerCase())); // an outdoor storm video: dark sky, the bolts light it
   // comedy in a world gets that world's light and PBR look (golden-hour street, firelit kitchen) like every other plan; the flat
   // cartoon daylight is only left for a legacy plan without a world (lint rejects those)
   if (hero && !world) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
@@ -1550,6 +1567,7 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   return Spec.parse({fps: 24, size: [1080, 1920], fstop: 2.8, wear_dist: r(Math.max(0.01, minW * 0.02)),
     // outdoors: a low warm late-afternoon sun with long shadows (ref A's golden look), not a flat noon
     world: {look: 'AgX - Medium High Contrast', sun_elevation: outdoor ? 24 : 35, sun_rotation: 140, sun_strength: outdoor ? 5 : 2.5, sun_angle: 3,
-      ...(outdoor ? {sun_color: [1, 0.86, 0.68] as V3} : {}), ...(mood ?? {}), reflect: 'aircraft_workshop', ...sceneWorld, ...(world ? LOOK[world] : {})},
+      ...(outdoor ? {sun_color: [1, 0.86, 0.68] as V3} : {}), ...(mood ?? {}), reflect: 'aircraft_workshop', ...sceneWorld, ...(world ? LOOK[world] : {}),
+      ...(storm ? STORM : {})},
     ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
 }

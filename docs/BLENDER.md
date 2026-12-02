@@ -325,6 +325,9 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   a 1 m `earth` (procedural oceans, green / tan continents, polar caps), a 0.3 m `moon` (cratered), a 1.6 m white `sun` (emissive + bloom, white
   on purpose). The Moon rides a hidden pivot at the Earth's centre, so `orbit` (orbits / circles / revolves) turns the pivot a third of a circle and
   the shot frames the orbit. Space shots keep f/11+ so the stars stay points. No wear pass on planets. Still c9/space-grid2.png.
+- Lightning (`strike`: lightning / thunderbolt / struck by): a jagged blue-white emissive bolt (crack part, rot [90, 90, 0]) drops onto the
+  focus's top, with a point-light flash, at 30-40 % and again at 78-90 %, so the 15 % / 85 % check stills differ. An outdoor video with storm words
+  (`STORMY`) gets the `STORM` mood: a dark cool sky, sun x 0.1, exposure -0.4 (never near-black between bolts: mean luma 37-46). Still c9/storm-grid2.png.
 - Live check on the old s3-coins plan (Groq vision, 3 min for 11 beats): beat 2 (rasp) "knife shaving metal from coin edge" OK. Lines with no
   physical verb (debasement, money supply, Newton) still fail `no visible change`, as in the mute test (honest gap).
 - A vehicle that drives / flies off is shot down its path (yaw -78, distance grown until the moving box and the hero fit). Side-on, the comedy bus was a
