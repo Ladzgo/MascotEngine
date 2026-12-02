@@ -69,9 +69,14 @@ export async function frameZoomRows(id: string, log: (m: string) => void = () =>
       const n = subShots(d.durSec, episode.style?.cutSec), len = d.durSec / n, f0 = L.starts[i] + 1, bounds = Array.from({length: n + 1}, (_, k) => (k === n ? L.ends[i] : L.froms[i] + Math.round(k * len * fps)));
       let move = 0, cut = 0;
       const moving = new Set<Layer>();
+      // the director's punch-ins are deliberate 0.6-0.9 s bumps (pattern interrupts), not a camera move: sample frames outside them
+      // (ep024 beat 9: the tail of a 1.08 punch from the J-cut read as a 6.6 % photo move, real e2e 12-02)
+      const punch = (d.punchIns ?? []).map(q => [Math.floor((d.startSec + q.t) * fps), Math.ceil((d.startSec + q.t + q.dur) * fps)]);
+      const outside = (f: number, dir: 1 | -1) => { let g = f; for (const [p0, p1] of punch) if (g >= p0 && g <= p1) g = dir > 0 ? p1 + 1 : p0 - 1; return g; };
       for (let k = 0; k < n; k++) {
-        if (bounds[k + 1] - 1 <= Math.max(bounds[k] + 1, f0)) continue;
-        const a = await at(Math.max(bounds[k] + 1, f0)), b = await at(bounds[k + 1] - 1);
+        const fa = outside(Math.max(bounds[k] + 1, f0), 1), fb = outside(bounds[k + 1] - 1, -1);
+        if (fb <= fa) continue;
+        const a = await at(fa), b = await at(fb);
         for (const l of ['stock', 'backdrop', 'stage'] as Layer[]) { const m = lg(a[l], b[l]); if (m > 0.004) moving.add(l); move = Math.max(move, m); }
         // 9:16 footage cuts to a new crop at a sub-shot (FOOTAGE_CROPS): a new shot, not a zoom, so the stock layer's jump is not a camera cut
         if (k > 0) { const p = await at(bounds[k] - 1), q = await at(bounds[k] + 1); for (const l of (comp.height > comp.width ? ['backdrop', 'stage'] : ['stock', 'backdrop', 'stage']) as Layer[]) cut = Math.max(cut, lg(p[l], q[l])); if (process.env.ZDEBUG) log(`  cut ${k} @${bounds[k]}: ${JSON.stringify(p)} -> ${JSON.stringify(q)}`); }
