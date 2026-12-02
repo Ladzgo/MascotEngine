@@ -105,7 +105,8 @@ export async function checkBeats(spec: Spec, blender: string, ask: (k: number) =
  *  verb and no planned action */
 export function changeLine(plan: Plan, k: number, l?: Line): string {
   const b = plan.beats.find(x => x.i === k + 1), text = l?.text?.trim() ?? '';
-  if (!b || !text || /\?\s*$/.test(text) || b.action === 'still') return '';
+  // a negated line ("No more cracks, even after thousands of flights") is right to show nothing happening
+  if (!b || !text || /\?\s*$/.test(text) || b.action === 'still' || /^(no|never|nothing|none)\b|\bno (more|longer)\b/i.test(text)) return '';
   return verbAction(`${text} ${l?.see ?? ''}`) || (b.action !== 'none' || b.hero) ? text : '';
 }
 /** each kind's most readable change of state (vision heal for a line with no verb whose shot showed nothing happen) */
