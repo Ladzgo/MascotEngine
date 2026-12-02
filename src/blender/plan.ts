@@ -56,6 +56,8 @@ export const PROPS = {
   // world office (money, savings, bills, paperwork): procedural desk things (build.py) + CC0 laptop / desk lamp; a chart = bars that grow
   piggy_bank: {w: 0.2, h: 0.15, mat: 'plastic_yellow'}, banknotes: {w: 0.156, h: 0.03, mat: 'paint_white'}, calculator: {w: 0.08, h: 0.015, mat: 'plastic_yellow'},
   pencil: {w: 0.18, h: 0.008, mat: 'plastic_yellow'}, paper: {w: 0.21, h: 0.003, mat: 'paint_white'}, envelope: {w: 0.22, h: 0.006, mat: 'paint_white'},
+  // world space: not to scale (a 1 m Earth, a 0.3 m Moon on its orbit, a 1.6 m white Sun)
+  sun: {w: 1.6, h: 1.6, mat: 'sun_glow'}, earth: {w: 1, h: 1, mat: 'earth'}, moon: {w: 0.3, h: 0.3, mat: 'moon'},
   chart: {w: 0.3, h: 0.24, mat: 'paint_blue'}, laptop: {w: 0.33, h: 0.23, mat: 'dark_metal', asset: 'laptop'}, desk_lamp: {w: 0.25, h: 0.45, mat: 'dark_metal', asset: 'desk_lamp'},
   // world lab (perfume, chemistry, cosmetics): procedural glass parts (build.py; color = the liquid) and CC0 Poly Haven models
   perfume: {w: 0.09, h: 0.15, mat: 'glass'}, beaker: {w: 0.1, h: 0.14, mat: 'glass'}, dropper: {w: 0.02, h: 0.09, mat: 'glass'} /* a 9 cm pipette: at 13 cm it out-sized the bottle */,
@@ -89,6 +91,8 @@ export const WORLDS = {
     kit: ['nail', 'screw', 'nut', 'rivet', 'spring', 'sheet', 'panel', 'box', 'cylinder', 'sphere', 'pipe', 'device', 'arrow', 'gauge', 'airplane', 'door', 'manhole', 'shaft', 'multimeter', 'circuit_board', 'bulb', 'pocket_watch', 'coin', 'engine']},
   office: {stage: 'office', about: 'a home-office desk by a window (walnut top, plaster wall, book shelf): money, savings, interest, bills, cards, budgets, paperwork, pencils, time',
     kit: ['piggy_bank', 'banknotes', 'coins', 'coin', 'calculator', 'chart', 'pencil', 'paper', 'envelope', 'laptop', 'phone', 'pocket_watch', 'books', 'book', 'jar', 'desk_lamp', 'arrow', 'box', 'balance', 'card']},
+  space: {stage: 'space', about: 'outer space: black sky full of stars, the glowing Sun, the Earth with oceans and continents, the cratered Moon (it orbits the Earth)',
+    kit: ['sun', 'earth', 'moon', 'arrow', 'sphere']},
 } as const satisfies Record<string, {stage: string; about: string; kit: readonly string[]}>;
 export type World = keyof typeof WORLDS;
 /** topic words -> world, deterministic first (2026-12-01: the planner put the Cheyenne Mountain bunker on grass in world mountain).
@@ -102,6 +106,8 @@ const WORLD_WORDS: Record<World, [RegExp, RegExp?]> = {
   lab: [/\bperfumes?\b|\bfragrances?\b|\bcolognes?\b|\bscents?\b|\blab(oratory|s)?\b|\bchemistry\b|\bchemicals?\b|\bexperiments?\b|\bcosmetics?\b|\bpotions?\b|\bessential oils?\b/g,
     /\bsmells?\b|\boils?\b|\bliquids?\b|\bbottles?\b|\bmolecules?\b/g],
   studio: [/\bstudio\b|\bcircuits?\b|\belectronics?\b/g],
+  space: [/\bmoons?\b|\bthe sun\b|\bplanets?\b|\borbit(s|ing|al)?\b|\bouter space\b|\bin space\b|\bastronauts?\b|\bsolar\b|\blunar\b|\bgalax(y|ies)\b|\bspin(s|ning)? on its axis/g,
+    /\bearth\b|\bstars?\b|\bsunlight\b|\bspace\b/g],
   office: [/\bsavings?\b|\binvest(ing|ment|ments|or|ors)?\b|\binterest rates?\b|\bcompound interest\b|\bloans?\b|\bdebts?\b|\bmortgages?\b|\bbudget(s|ing)?\b|\bbank accounts?\b|\bsalar(y|ies)\b|\btax(es)?\b|\bcredit cards?\b|\bpiggy banks?\b|\bretire(ment)?\b|\b401\(?k\)?|\broth\b|\bsubscriptions?\b|\bbills\b|\bpaychecks?\b|\bpencils?\b|\bdesks?\b|\boffices?\b|\bpaperwork\b|\binflation\b/g,
     /\bmoney\b|\bdollars?\b|\bcash\b|\bprices?\b|\bcosts?\b|\bpay(s|ing)?\b|\bbanks?\b|\bwallets?\b/g],
   mountain: [/\bforests?\b|\blog cabins?\b|\bwildfires?\b|\bpines?\b|\bcliffs?\b|\bhik(e|ing)\b|\bsequoias?\b/g, /\bmountains?\b|\bcabins?\b|\btrees?\b/g],
@@ -125,6 +131,7 @@ const MOOD: Record<World, {sun_elevation: number; sun_rotation: number; sun_stre
   bunker: {sun_elevation: 35, sun_rotation: 70, sun_strength: 1.5, sun_color: [0.8, 0.88, 1]}, studio: {sun_elevation: 35, sun_rotation: 140, sun_strength: 2.5, sun_color: [1, 0.95, 0.9]},
   lab: {sun_elevation: 40, sun_rotation: 150, sun_strength: 2, sun_color: [1, 0.95, 0.88]},
   office: {sun_elevation: 18, sun_rotation: 200, sun_strength: 2.5, sun_color: [1, 0.78, 0.55]}, // low warm evening sun through the window
+  space: {sun_elevation: 8, sun_rotation: 100, sun_strength: 6, sun_color: [1, 0.98, 0.95]}, // white sunlight from the side: a day half and a night half
 };
 /** light preset per world (A4.16): the CC0 HDRI that lights + reflects in materials (camera rays keep the art-directed sky), AgX look, exposure.
  *  The street's golden hour lives in compilePlan's sceneWorld, the firelit kitchen in its own branch; hangar (aircraft_workshop), mountain
@@ -141,6 +148,7 @@ export const LOOK: Partial<Record<World, {look?: string; reflect?: string; refle
 /** words in a MUST SHOW note that name a prop kind (default: the kind's own name); lintPlan wants one of them on screen in that line */
 const NOUNS: Partial<Record<string, RegExp>> = {
   meat: /\bmeat\b|\bcuts?\b|\bsteak|\bbeef\b|\bpork\b/, ham: /\bham\b|\bhams\b/, bread: /\bbread\b|\bloaf|\bloaves/, coins: /\bcoins\b|\bmoney\b|\bgold\b/, coin: /\bcoin\b|\bcoin's\b|\bdollar\b|\bedges?\b|\brims?\b|\bridges?\b|\breeded\b|\bmilled\b/,
+  sun: /\bthe sun\b|\bsunlight\b|\bsun's\b|\bsolar\b/, earth: /\bearth\b|\bplanets?\b|\bglobe\b/, moon: /\bmoons?\b|\blunar\b/,
   piggy_bank: /\bpiggy banks?\b|\bsavings?\b|\bsav(e|es|ing)\b/, banknotes: /\bbanknotes?\b|\bbills\b|\bcash\b|\bdollars?\b|\bpaychecks?\b|\bsalar(y|ies)\b/,
   calculator: /\bcalculat/, chart: /\bcharts?\b|\bgraphs?\b|\bcompound(s|ing)?\b|\bgrowth\b|\breturns?\b/, pencil: /\bpencils?\b|\bgraphite\b/,
   paper: /\bpapers?\b|\bdocuments?\b|\bforms?\b|\bcontracts?\b|\breceipts?\b|\bpaperwork\b/, envelope: /\benvelopes?\b|\bletters?\b|\bmail\b/,
@@ -209,9 +217,9 @@ export function matVariant(kind: PropKind, pid: string, world?: World): string {
   const v = (world && WORLD_MATS[world]?.[kind]) || MAT_VARIANTS[kind];
   return v ? v[[...pid].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % v.length] : PROPS[kind].mat;
 }
-export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab', 'office'] as const;
+export const STAGES = ['studio', 'workshop', 'hangar', 'runway', 'street', 'mountain', 'cave', 'sky', 'room', 'water', 'kitchen', 'lab', 'office', 'space'] as const;
 export const PLAN_ACTIONS = ['none', 'appear', 'vanish', 'drop', 'fall', 'lift', 'slide_out', 'spin', 'unscrew', 'shake', 'squash', 'grow', 'glow', 'cool', 'open', 'hide',
-  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'still'] as const; // still = deliberately static: the verb table does not fill it
+  'hit', 'tilt', 'roll', 'pulse', 'swell', 'crack', 'sparks', 'arrows', 'flow', 'swap', 'walk', 'drive', 'fly', 'splash', 'needle', 'drip', 'evaporate', 'orbit', 'still'] as const; // still = deliberately static: the verb table does not fill it
 /** the recurring character's poses -> clip name suffix on the Quaternius 'human' rig (Idle, Run, Walk, Jump, Death, Punch, Working) */
 export const HERO_POSES = {idle: 'Idle', run: 'Run', walk: 'Walk', jump: 'Jump', fall: 'Death', punch: 'Punch', work: 'Working', sit: 'Sitting', clap: 'Clapping'} as const;
 /** the comedy hero (ref G: stylised, blue t-shirt): Quaternius 'man' recoloured in assets.json (face, hair, clothes); the plain 'human' mannequin read as a test dummy */
@@ -350,7 +358,7 @@ Prop kinds (real sizes are automatic): ${Object.keys(PROPS).join(', ')}. Histori
 place: "row" (default, side by side), "on:<id>" (stands on top of it), "in:<id>" (inside it, or driven into it: a nail in a sheet, a person in a shaft), "under:<id>" (holds it up: springs under a building).
 Materials (optional): ${materials.join(', ')}.
 Shots: wide (whole place), medium, close, macro (extreme detail), overhead, low (looking up: big, heavy), section (cut-away showing the inside), dutch (tilted: danger). Never the same shot twice in a row.
-Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; drip = drops fall from the dropper into the beaker and a tinted layer rises in it (mixing, adding oils, concentration); evaporate = a vapour wisp rises off the focus (scent released, evaporation, fading); crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
+Actions: ${PLAN_ACTIONS.join(', ')}. hit = the focus tool strikes "target"; swap = the focus disappears and "target" appears in its place; drip = drops fall from the dropper into the beaker and a tinted layer rises in it (mixing, adding oils, concentration); evaporate = a vapour wisp rises off the focus (scent released, evaporation, fading); orbit = the moon goes round the earth; crack = a dark crack grows across the focus; sparks = a spark burst; arrows = force/air arrows push out of the focus; flow = force lines run across a panel and bend around its hole; pulse = swells and shrinks again; swell = grows and stays; fall = drops down through/off; roll = rolls away like a wheel; walk = the person walks; still = nothing moves on purpose (a "none" gets the line's verb).
 The line's verb picks the action: slides/pops/works out -> slide_out, unscrews -> unscrew, cracks/splits -> crack, shakes/vibrates/rattles -> shake, heats/glows/melts -> glow, squashes/flattens -> squash, falls/collapses -> fall, lifts/rises -> lift, spins/twists -> spin, swells/expands -> swell, pushes/pressure/blast -> arrows, stress flows -> flow, welds -> sparks; "none" only for a line where nothing moves.
 actor: "hand" = a gloved hand holds the focus tool (close-ups), "person" = a worker on the set does the action (wide/medium); default none.
 also (optional): up to 3 more {"id", "action"} happening in the same line.
@@ -372,6 +380,7 @@ export const VERB_ACTIONS: [RegExp, Action][] = [
   [/\b(slides?|slid|backs?|works?|worked|creeps?|shakes?) (out|loose)|\bpops? out|\bloosen|\bpulls? out/, 'slide_out'],
   [/\bcrack|\bsplit|\bfractur|\bbreaks?\b|\bsnaps?\b|\btears?\b/, 'crack'],
   [/\bsplash/, 'splash'],
+  [/\borbit(s|ing)?\b|\bcircles? (the|around)\b|\bgoes (a)?round the\b|\brevolv/, 'orbit'],
   [/\bevaporat|\bvapou?rs?\b|\b(is|are|gets?) released\b|\breleases?\b|\bdiffus|\bwafts?\b/, 'evaporate'],
   [/\bdrips?\b|\bdripping\b|\bdrops? (in|into)\b|\bpours?\b|\bmix(es|ed|ing)?\b|\bblends?\b|\bdilut|\badds? (a few|more|drops|oil)/, 'drip'],
   [/\bweld|\bsparks?\b|\bgrind/, 'sparks'],
@@ -888,6 +897,15 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
           {id: `${id}_fire`, part: 'cylinder', radius: r(g.R * 0.92), length: r(g.R * 0.33), loc: [px, py, r(g.tdcTop)], material: 'hot', hidden: true});
         break;
       }
+      case 'sun': case 'earth': objects.push({...base, part: 'sphere', radius: r(w / 2), loc: at(w / 2), material: PROPS[p.kind].mat}); break;
+      case 'moon': { // on its orbit round the set's Earth: parented to a pivot at the Earth's centre (the 'orbit' action turns the pivot)
+        const e = props.find(q => q.kind === 'earth' && q.set === p.set);
+        if (!e) { objects.push({...base, part: 'sphere', radius: r(w / 2), loc: at(w / 2), material: 'moon'}); break; }
+        const er = PROPS.earth.w / 2, c: V3 = [pos[e.id][0], pos[e.id][1], r(pos[e.id][2] + er)], R = r(er * 2);
+        objects.push({id: `${p.id}_pivot`, part: 'sphere', radius: 0.001, loc: c, hidden: true}, {...base, part: 'sphere', radius: r(w / 2), loc: [R, 0, 0], parent: `${p.id}_pivot`, material: 'moon'});
+        pos[p.id] = [r(c[0] + R), c[1], r(c[2] - w / 2)]; // world base point for the framing (its local loc rides on the pivot)
+        break;
+      }
       case 'piggy_bank': objects.push({...base, part: 'piggy_bank', radius: r(w / 2), length: h, material: 'plastic_yellow', ...(p.color ? {color: p.color} : {})}); break;
       case 'banknotes': case 'calculator': case 'paper': case 'envelope': objects.push({...base, part: p.kind, radius: r(w / 2), length: h, ...(p.color ? {color: p.color} : {})}); break;
       case 'pencil': objects.push({...base, part: 'pencil', radius: r(h / 2), length: w, rot: [0, 0, 15]}); break;
@@ -975,6 +993,14 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
       const op = byId.get(oid), ph = op ? PROPS[op.kind].h : h, loc = obj(oid)?.loc ?? [fx, fy, fz], fxId = `${oid}_fx${k + 1}`;
       const size = op ? Math.max(PROPS[op.kind].w, PROPS[op.kind].h) : w;
       const tz = op ? top(oid) : fz + h;
+      if (a === 'orbit') { // the Moon goes round the Earth (its pivot turns a third of a circle); the shot frames the whole orbit
+        const moon = obj(`${oid}_pivot`) ? oid : props.find(q => q.kind === 'moon' && obj(`${q.id}_pivot`))?.id;
+        if (!moon) { acts.push({id: oid, do: 'spin', turns: 0.5, axis: 'z', at: [0.08, 0.92]}); return; }
+        const c = obj(`${moon}_pivot`)!.loc!, R = (obj(moon)!.loc as number[])[0] + PROPS.moon.w / 2;
+        acts.push({id: `${moon}_pivot`, do: 'spin', turns: 0.35, axis: 'z', at: [0.06, 0.94]});
+        if (oid === focus) { [fx, fy, fz] = [c[0], c[1], r(c[2] - PROPS.earth.w / 2)]; w = r(2 * R); h = r(PROPS.earth.w); }
+        return;
+      }
       if (op?.kind === 'chart' && !['still', 'hide', 'vanish', 'swap', 'fall', 'crack'].includes(a)) { // the bars rise one after another
         CHART_BARS.forEach((_, j) => acts.push({id: `${oid}_bar${j}`, do: 'scale', to: [1, 1, 0.001], at: [0, 0.01]},
           {id: `${oid}_bar${j}`, do: 'scale', to: [1, 1, 1], at: [r(0.08 + j * 0.16), r(0.3 + j * 0.16)], ease: 'weight'}));
@@ -1513,6 +1539,10 @@ export function compilePlan(plan: Plan, beats: {start: number; end: number; text
   if (hero && !world) return Spec.parse({fps: 24, size: [1080, 1920], fstop: 5.6, toon: true, // comedy: bright cartoon daylight, deep focus, ink lines
     world: {look: 'AgX - Punchy', sun_elevation: 50, sun_rotation: 140, sun_strength: 4, sun_angle: 4, ground: 'none', sky_strength: 1,
       gradient: [[0.32, 0.6, 0.95], [0.78, 0.9, 1]] as [V3, V3], haze: 0.2}, ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out});
+  if (world === 'space') out.forEach(b => { b.shot.fstop = Math.max(b.shot.fstop ?? 8, 11); }); // stars stay pin points (f/2.5 blew them into big discs)
+  if (world === 'space') return Spec.parse({fps: 24, size: [1080, 1920], fstop: 8, wear: 0, // black space, one hard white sun from the side, glowing sun
+    world: {look: 'AgX - High Contrast', ...MOOD[world], sun_angle: 0.5, ground: 'none', sky_strength: 0, gradient: [[0.002, 0.002, 0.004], [0.006, 0.007, 0.014]] as [V3, V3], bloom: true, reflect: 'studio_small', reflect_strength: 0.05},
+    objects, beats: out});
   if (world === 'medieval_kitchen') return Spec.parse({fps: 24, size: [1080, 1920], fstop: 4, wear_dist: 0.04, // firelit interior: warm, dark corners (world fog read as bokeh speckles)
     world: {look: 'AgX - Medium High Contrast', ...MOOD[world], sun_angle: 3, ground: 'none', sky_strength: 0.04, gradient: [[0.01, 0.01, 0.012], [0.03, 0.03, 0.035]] as [V3, V3], reflect: 'aircraft_workshop', reflect_strength: 0.25, ...LOOK[world]},
     ...(section.size ? {section: {y: -1e6}} : {}), objects, beats: out}); // s3-why-coins 12-01: a kitchen cutaway had no cut plane -> 'unknown id section'

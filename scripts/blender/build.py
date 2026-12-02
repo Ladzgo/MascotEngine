@@ -207,6 +207,20 @@ def make_material(kind, color=None):
     elif kind == 'water': m, nt, b = principled(kind, c or (0.02, 0.1, 0.16), 0.0, 0.04)
     elif kind == 'hot': m, nt, b = principled(kind, (0.2, 0.08, 0.03), 0.0, 0.4, Emission_Color=(*(c or (1.0, 0.32, 0.04)), 1), Emission_Strength=25.0)
     elif kind == 'lamp': m, nt, b = principled(kind, (1, 1, 1), 0.0, 0.4, Emission_Color=(*(c or (1.0, 0.92, 0.8)), 1), Emission_Strength=20.0)
+    elif kind == 'sun_glow': m, nt, b = principled(kind, (1, 0.9, 0.7), 0.0, 0.5, Emission_Color=(*(c or (1.0, 0.97, 0.92)), 1), Emission_Strength=8.0)  # the Sun is white, not yellow (40 + bloom swallowed the Earth beside it)
+    elif kind == 'earth':  # space: deep blue oceans, green / tan continents (constant ramp = sharp coasts), white polar caps
+        m, nt, b = principled(kind, (0.03, 0.12, 0.35), 0.0, 0.45); v = tex_coord(nt, 1.4)
+        n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Detail'].default_value = 8; nt.links.new(v, n.inputs['Vector'])
+        ramp = nt.nodes.new('ShaderNodeValToRGB'); cr = ramp.color_ramp; cr.interpolation = 'CONSTANT'
+        cr.elements[0].position, cr.elements[0].color = 0.0, (0.02, 0.1, 0.32, 1); cr.elements[1].position, cr.elements[1].color = 0.53, (0.13, 0.32, 0.09, 1)
+        e = cr.elements.new(0.62); e.color = (0.46, 0.38, 0.22, 1)
+        nt.links.new(n.outputs['Fac'], ramp.inputs['Fac'])
+        sep = nt.nodes.new('ShaderNodeSeparateXYZ'); tc = nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(tc.outputs['Normal'], sep.inputs['Vector'])
+        ab = nt.nodes.new('ShaderNodeMath'); ab.operation = 'ABSOLUTE'; nt.links.new(sep.outputs['Z'], ab.inputs[0])
+        cap = nt.nodes.new('ShaderNodeMath'); cap.operation = 'GREATER_THAN'; cap.inputs[1].default_value = 0.95; nt.links.new(ab.outputs[0], cap.inputs[0])
+        mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; nt.links.new(cap.outputs[0], mx.inputs['Factor'])
+        nt.links.new(ramp.outputs['Color'], ms(mx.inputs, 'A')); ms(mx.inputs, 'B').default_value = (0.92, 0.94, 0.96, 1); nt.links.new(ms(mx.outputs, 'Result'), b.inputs['Base Color'])
+    elif kind == 'moon': m, nt, b = principled(kind, c or (0.5, 0.5, 0.48), 0.0, 0.95); noise_mix(nt, b, (0.22, 0.22, 0.22), c or (0.62, 0.62, 0.6), 2.5, 8, None, 0.5, voronoi=True)
     elif kind == 'crack': m, nt, b = principled(kind, c or (0.01, 0.01, 0.01), 0.0, 1.0)
     elif kind == 'dark_wood': m, nt, b = principled(kind, c or (0.12, 0.06, 0.03), 0.0, 0.35, Coat_Weight=0.3); noise_mix(nt, b, (0.07, 0.035, 0.018), c or (0.18, 0.09, 0.045), 3, 12, (0.3, 0.45), 0.03)
     elif kind == 'velvet': m, nt, b = principled(kind, c or (0.45, 0.02, 0.04), 0.0, 0.8, Sheen_Weight=1.0)
@@ -632,6 +646,16 @@ def stage_mesh(mb, o, s):
         mb.box(rk, [w * 3, d * 1.6, w * 0.04], T(0, 0, -w * 0.02))
         strip(mb, rk, [(R * math.cos(math.radians(a)), zc + R * math.sin(math.radians(a))) for a in range(-25, 131, 6)], -w * 1.5, w * 1.5)
         for i in range(-4, 5): mb.box(mat('lamp', (1, 0.8, 0.55)), [w * 0.06, w * 0.03, w * 0.01], T(i * w * 0.35, R * 0.2, zc + R * 0.97))
+    elif kind == 'space':  # outer space: no floor, a sphere of stars of mixed size and tint all round (any yaw sees stars), a faint Milky Way band
+        rr = random.Random(5); R = w * 8; cols = ((1, 1, 1), (0.8, 0.88, 1), (1, 0.9, 0.75))
+        for ci, col in enumerate(cols):
+            pts = []
+            for _ in range(900):
+                z = rr.uniform(-1, 1); a = rr.uniform(0, 2 * math.pi); q = math.sqrt(1 - z * z)
+                band = rr.random() < 0.35  # crowd a third of them into a tilted band
+                if band: z = rr.gauss(0, 0.12); q = math.sqrt(max(0.0, 1 - z * z))
+                pts.append((R * q * math.cos(a), R * q * math.sin(a), R * (z * 0.9 + q * math.cos(a) * 0.3 if band else z)))
+            mb.dots(mat('lamp', col), pts, R * 0.0018 * (1.4 if ci == 0 else 1.0), segs=6)
     elif kind == 'room':  # interior corner (bedroom / kitchen / office): plank floor, back + left wall, a bright window, skirting
         H = w * 0.75; wall = mat('paint_white', c or (0.93, 0.8, 0.55)); fl_ = mat('wood', (0.55, 0.35, 0.2))
         floor(fl_, [w * 1.6, d * 2.4, w * 0.02], T(0, -d * 0.5, -w * 0.01))
@@ -689,6 +713,7 @@ STAGE_LIGHT = {'studio': (60, 80, 12, (1, 0.9, 0.78), (0.6, 0.75, 1)), 'lab': (5
                'mountain': (8, 25, 0, (1, 0.85, 0.65), (0.6, 0.7, 1)),
                'cave': (40, 40, 10, (1, 0.78, 0.5), (0.5, 0.65, 1)), 'room': (45, 40, 14, (1, 0.9, 0.75), (0.7, 0.8, 1)),
                'water': (6, 0, 0, (1, 0.92, 0.8), (0.7, 0.8, 1)),  # no rim on water: its mirror image read as a white card
+               'space': (30, 6, 0, (1, 0.98, 0.94), (0.45, 0.6, 1)),  # one hard white "sun" key from the side (day / night halves), a faint blue rim, no fill
                'kitchen': (12, 5, 3, (1, 0.72, 0.48), (0.55, 0.68, 1))}  # dim warm key + cool window rim; the hearth fire is the main light (key 30 drowned it)
 
 def stage_lights(ob, o):
@@ -1660,7 +1685,7 @@ if spec.get('toon'):
 WEAR = spec.get('wear', 1.0)
 SCRATCH = os.path.join(HERE, 'cache', 'tex_metal', 'rough.jpg')
 for m in list(bpy.data.materials) if WEAR else []:
-    if not m.node_tree or m.name.split('.')[0] in ('hot', 'lamp', 'glass', 'cloud_sea', 'crack', 'dark_glass', 'water') or 'smoke' in m.name: continue
+    if not m.node_tree or m.name.split('.')[0] in ('hot', 'lamp', 'glass', 'cloud_sea', 'crack', 'dark_glass', 'water', 'earth', 'moon') or 'smoke' in m.name: continue  # a planet has no grime
     nt = m.node_tree; b = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
     if not b or b.inputs['Emission Strength'].default_value > 0 or b.inputs['Transmission Weight'].default_value > 0: continue
     ao = nt.nodes.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = spec.get('wear_dist', 1.0)

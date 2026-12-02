@@ -396,6 +396,18 @@ test('blender: office world for money topics - picked by the words; savings drop
   assert.ok(starts.every((t, j) => !j || t > starts[j - 1]), `${starts}`); // left to right, one after another
 });
 
+test('blender: space world - the Moon rides a pivot at the Earth\'s centre and an orbit line turns it; stars stay sharp', () => {
+  const lines = ['The Moon orbits the Earth every 27.3 days.'].map(text => ({start: 0, end: 3, text}));
+  assert.deepEqual([worldFor(lines)?.world, verbAction(lines[0].text)], ['space', 'orbit']);
+  const plan = Plan.parse({world: 'space', sets: [{id: 's', stage: 'space'}], props: [{id: 'earth', kind: 'earth', set: 's'}, {id: 'moon', kind: 'moon', set: 's'}],
+    beats: [{i: 1, focus: 'moon', shot: 'medium', action: 'none'}]});
+  const s = compilePlan(plan, lines, MATERIALS), moon = s.objects.find(o => o.id === 'moon')!, pivot = s.objects.find(o => o.id === 'moon_pivot')!;
+  assert.equal(moon.parent, 'moon_pivot');
+  assert.ok(s.objects.indexOf(pivot) < s.objects.indexOf(moon)); // the parent exists first in build.py
+  assert.ok(s.beats[0].actions!.some(a => a.id === 'moon_pivot' && a.do === 'spin'));
+  assert.ok(s.beats[0].shot.fstop! >= 11);
+});
+
 test('blender: bunker - every shot keeps the camera inside the cave (a wide shot left it and made the props dots)', () => {
   const plan = Plan.parse({world: 'bunker', sets: [{id: 'vault', stage: 'cave'}],
     props: [{id: 'door', kind: 'door', set: 'vault'}, {id: 'crate', kind: 'crate', set: 'vault'}, {id: 'pipe', kind: 'pipe', set: 'vault'}, {id: 'barrel', kind: 'barrel', set: 'vault'}, {id: 'beam', kind: 'beam', set: 'vault'}],

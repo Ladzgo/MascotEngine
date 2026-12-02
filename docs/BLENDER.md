@@ -320,6 +320,11 @@ then `npx tsx src/blender/cli.ts cg-flight --recompile`) compiles to a `toon` sp
   paper, envelope, plus `chart` (four bars on a card) and the CC0 laptop / desk lamp. Actions: a chart's line raises its bars one after another
   (weighted overshoot); a piggy-bank line drops a gold coin into the slot and the pig swells; a pencil close / macro frames its graphite tip.
   Stills c9/money-grid2.png, office-wide.png.
+- World `space` (stage `space`: no floor, a sphere of 2700 tinted stars with a denser band, one hard white key from the side). It is for moon /
+  sun / planet / orbit topics; strong words: moon, the sun, planet, orbit, solar, lunar, galaxy, astronaut, "in space". Props are not to scale:
+  a 1 m `earth` (procedural oceans, green / tan continents, polar caps), a 0.3 m `moon` (cratered), a 1.6 m white `sun` (emissive + bloom, white
+  on purpose). The Moon rides a hidden pivot at the Earth's centre, so `orbit` (orbits / circles / revolves) turns the pivot a third of a circle and
+  the shot frames the orbit. Space shots keep f/11+ so the stars stay points. No wear pass on planets. Still c9/space-grid2.png.
 - Live check on the old s3-coins plan (Groq vision, 3 min for 11 beats): beat 2 (rasp) "knife shaving metal from coin edge" OK. Lines with no
   physical verb (debasement, money supply, Newton) still fail `no visible change`, as in the mute test (honest gap).
 - A vehicle that drives / flies off is shot down its path (yaw -78, distance grown until the moving box and the hero fit). Side-on, the comedy bus was a
