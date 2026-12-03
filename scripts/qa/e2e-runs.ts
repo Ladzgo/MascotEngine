@@ -9,7 +9,7 @@ import {spawn, type ChildProcess} from 'node:child_process';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 type Format = '3d' | 'commentary' | 'short' | 'wide';
-export type Row = {topic: string; format: Format; id: string | null; stage: string; ok: boolean; error: string | null; kind: string | null; warnings: string[]; seconds: number; /** failing qa checks of the final ([] = qa passed, null = no qa.json) */ qa?: string[] | null};
+export type Row = {topic: string; format: Format; id: string | null; stage: string; ok: boolean; error: string | null; kind: string | null; warnings: string[]; seconds: number; /** failing qa checks of the final ([] = qa passed, null = no qa.json) */ qa?: string[] | null; /** finished as a stock Short instead of the asked format */ routed?: boolean};
 
 export const RUNS: {topic: string; format: Format}[] = [
   {topic: 'Why airplane windows are round', format: '3d'},
@@ -116,7 +116,9 @@ export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   try {
     for (const r of list) { // one at a time: the Studio queue runs one Mac job anyway, and the report stays readable
       const row = await runOne(base, r, {poll: dry ? 200 : 3000, limitMs: dry ? 60_000 : undefined});
-      rows.push(row); console.log(`${row.ok ? 'OK  ' : 'FAIL'} ${row.format.padEnd(10)} ${row.topic} - ${row.ok ? `${row.seconds} s, qa ${row.qa === null || row.qa === undefined ? 'missing' : row.qa.length ? `fails: ${row.qa.join(', ')}` : 'passed'}` :`${row.stage}: ${row.error} [${row.kind}]`}`);
+      // a commentary topic the Studio rerouted to a stock Short finished, but not as the asked format (12-02: "3/4" were all stock)
+      row.routed = row.warnings.some(w => /made as a stock-footage Short|instead of (3D|Commentary)/i.test(w));
+      rows.push(row); console.log(`${row.ok ? (row.routed ? 'OK* ' : 'OK  ') : 'FAIL'} ${row.format.padEnd(10)} ${row.topic} - ${row.routed ? 'ROUTED to stock, ' : ''}${row.ok ? `${row.seconds} s, qa ${row.qa === null || row.qa === undefined ? 'missing' : row.qa.length ? `fails: ${row.qa.join(', ')}` : 'passed'}` :`${row.stage}: ${row.error} [${row.kind}]`}`);
     }
   } finally {
     child?.kill();
@@ -125,7 +127,7 @@ export async function main(argv = process.argv.slice(2)): Promise<Row[]> {
   }
   const out = flag('report') ?? `${ROOT}data/e2e-report${dry ? '.dry' : ''}.json`;
   fs.writeFileSync(out, `${JSON.stringify({at: new Date().toISOString(), dry, ok: rows.filter(r => r.ok).length, total: rows.length, rows}, null, 2)}\n`);
-  console.log(`${rows.filter(r => r.ok).length}/${rows.length} finished -> ${out}`);
+  console.log(`${rows.filter(r => r.ok).length}/${rows.length} finished (${rows.filter(r => r.ok && !r.routed).length} in the asked format) -> ${out}`);
   return rows;
 }
 
