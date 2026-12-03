@@ -234,8 +234,10 @@ function enqueue(id: string, b: {stages?: unknown; engine?: unknown}) {
 
 async function runJob(job: Job, engine: string) {
   // self-heal before the voice: a script whose one-sentence check failed is rewritten (up to 3 rounds) instead of refusing the final after the render
-  const epj = readJson<{scenes?: {narration?: string}[]}>(`${EPISODES}${job.episode}/episode.json`);
-  if (job.stages.includes('voice') && epj?.scenes && sentenceBlock(readJson(`${EPISODES}${job.episode}/sentence.json`) ?? undefined, epj.scenes.map(s => s.narration ?? '')) && !process.env.STUDIO_TEST_FAKE_JOBS) {
+  const epj = readJson<{scenes?: {narration?: string}[]; style?: {format?: string}}>(`${EPISODES}${job.episode}/episode.json`);
+  // 3d only: script3d --fix-sentence writes lines.json as {n, see, quote, source}, so on a commentary episode it dropped every line's
+  // `shots` and the clips stage died "line 1 has no shot" (real e2e 12-02, glassblowing); commentary has its own writer gates
+  if (job.stages.includes('voice') && epj?.scenes && epj.style?.format === '3d' && sentenceBlock(readJson(`${EPISODES}${job.episode}/sentence.json`) ?? undefined, epj.scenes.map(s => s.narration ?? '')) && !process.env.STUDIO_TEST_FAKE_JOBS) {
     job.log.push('script: one-sentence check failed, rewriting the script automatically'); emit(job);
     const r = await new Promise<string>(ok => execFile(path.join(ROOT, 'node_modules/.bin/tsx'), [`${ROOT}src/draft/script3d.ts`, '--fix-sentence', job.episode], {cwd: ROOT, env: process.env, timeout: 600000}, (_e, out, err) => ok(`${out}${err}`)));
     job.log.push(...r.split('\n').filter(Boolean).slice(-6)); emit(job);

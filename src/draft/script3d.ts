@@ -435,6 +435,8 @@ if (process.argv[1]?.endsWith('script3d.ts')) {
   if (v['fix-sentence']) { // self-heal before a Studio run: rewrite a script whose one-sentence check failed; files change only on a pass
     const dir = path.resolve(new URL('../../', import.meta.url).pathname, 'episodes', v['fix-sentence']);
     const ep = JSON.parse(fs.readFileSync(path.join(dir, 'episode.json'), 'utf8')), lf = path.join(dir, 'lines.json'), meta = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : {lines: []};
+    // a commentary script anchors each line to source shots: this rewrite keeps only see/quote and would drop them (glassblowing e2e 12-02)
+    if ((meta.lines ?? []).some((l: {shots?: unknown}) => Array.isArray(l.shots))) { console.log(`${v['fix-sentence']}: commentary script (lines anchored to shots): not rewritten here, re-draft it with npm run commentary`); process.exit(1); }
     let lines: Line3d[] = ep.scenes.map((s: {narration: string}, i: number) => ({say: s.narration, see: meta.lines?.[i]?.see ?? '', fact: '-', quote: meta.lines?.[i]?.quote ?? '-'}));
     const client = providerClient(), judge = STAGE_MODELS.judge;
     let verdict = await oneSentence(client, lines.map(l => l.say), {model: judge});
