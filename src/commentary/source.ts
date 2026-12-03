@@ -142,7 +142,10 @@ export function mixCount<T extends {src: Source; motion: number[]; peek: Peek}>(
 /** Pure, after the shot list: other channels' watermarks / handles in the vision `logo` field, or a pile of unrelated scenes = not original footage. */
 const alnum = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
 /** Pure: a watermark / @handle that is not the uploading channel's own. */
-export const foreignLogo = (logo: string | undefined, channel: string) => { const l = alnum(logo ?? ''), own = alnum(channel); return !!l && !(own && l.includes(own)); };
+// the vision model misreads the channel's own logo ("Mo OPERATOR" on MineOperator dropped both good gold sources, 12-02): a shared run
+// of >= 5 letters (OCR keeps most of a word) counts as the channel's own mark
+const sharedRun = (a: string, b: string, n = 5) => { for (let i = 0; i + n <= a.length; i++) if (b.includes(a.slice(i, i + n))) return true; return false; };
+export const foreignLogo = (logo: string | undefined, channel: string) => { const l = alnum(logo ?? ''), own = alnum(channel); return !!l && !(own && (l.includes(own) || own.includes(l) || sharedRun(l, own))); };
 
 export function notOriginal(shots: {desc: string; logo?: string}[], channel: string): string {
   const foreign = shots.map(s => (s.logo ?? '').trim()).filter(l => foreignLogo(l, channel));

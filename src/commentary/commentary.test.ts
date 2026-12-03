@@ -277,3 +277,11 @@ test('avoidUsed: a cut overlapping footage an earlier beat plays moves to the ne
   assert.deepEqual(avoidUsed([{start: 47.5, len: 1.4, v: 'a'}], used).map(s => s.start), [47.95]); // forward: 46.4 + 1.5 + 0.05
   assert.deepEqual(avoidUsed([{start: 46.3, len: 1.4, v: 'b'}, {start: 10, len: 1, v: 'a'}], used).map(s => s.start), [46.3, 10]);
 });
+
+test('foreignLogo: a misread own logo is the channel\'s own; another channel\'s mark stays foreign', async () => {
+  const {foreignLogo} = await import('./source.js');
+  assert.equal(foreignLogo('Mo OPERATOR', 'MineOperator'), false);
+  assert.equal(foreignLogo('TRENTON FORGING', 'TrentonForging'), false);
+  assert.equal(foreignLogo('@viralhog', 'MineOperator'), true);
+  assert.equal(foreignLogo('', 'MineOperator'), false);
+});
