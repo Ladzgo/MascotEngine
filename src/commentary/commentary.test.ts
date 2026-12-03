@@ -292,3 +292,11 @@ test('dedupeShots: a reused shot leaves the later line; an emptied line takes th
   assert.deepEqual(dedupeShots([[1], [1, 2]], [1, 2]), [[1], [2]]);
   assert.deepEqual(dedupeShots([[2], [3]], [2, 3]), [[2], [3]]);
 });
+
+test('shotErrors: a middle line with no fact over shots where nothing happens is sent back', () => {
+  const S = (n: number, desc: string) => ({n, start: n * 3, end: n * 3 + 3, desc, x: 0.5, text: false, quality: 6, motion: 10, stop: 6});
+  const shots = [S(1, 'diver dives into the water'), S(2, 'white rock stays still'), S(3, 'gold nugget rises out of the water'), S(4, 'man lifts the pan')];
+  const L = (s: number[]) => ({say: 'A short spoken line about it.', shots: s, fact: '-', quote: '-'});
+  assert.ok(shotErrors([L([1]), L([2]), L([3]), L([4])], shots).some(e => /line 2: its shots show nothing happening/.test(e)));
+  assert.ok(!shotErrors([L([1]), L([3]), L([4]), L([2])], shots).some(e => /nothing happening/.test(e))); // the last line may rest
+});

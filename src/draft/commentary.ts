@@ -37,6 +37,9 @@ export function shotErrors(lines: LineCm[], shots: Shot[]): string[] {
       else if (!usable(s)) e.push(`line ${n}: shot ${k} is not usable (${s.text ? 'burned-in text' : 'low quality'}); pick another.`);
       if (used.has(k)) e.push(`line ${n}: shot ${k} is already used by line ${used.get(k)}; every shot once.`); else used.set(k, n);
     });
+    // cm-gold-check 12-03: "A white rock rests on the riverbed, untouched." - filler over shots where nothing happens; a line with no fact
+    // must show something happening (the last line may rest on a calm picture)
+    if (i > 0 && i < lines.length - 1 && l.fact === '-' && ss.length && ss.every(s => s && /\bstays still\b/i.test(s.desc))) e.push(`line ${n}: its shots show nothing happening (${l.shots.join(', ')} "stays still") and it states no fact: anchor it to a shot where something moves or changes, or cut the line.`);
     const have = ss.reduce((a, s) => a + (s ? s.end - s.start : 0), 0), need = wc(l.say) / WPS;
     if (ss.every(Boolean) && l.shots.length && have < need * 0.5) e.push(`line ${n}: its shots last ${have.toFixed(1)} s but the line takes ~${need.toFixed(1)} s to say; add a shot or shorten the line.`);
   });
