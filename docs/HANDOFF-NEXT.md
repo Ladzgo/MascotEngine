@@ -12,7 +12,7 @@ Read docs/HANDOFF-PROMPT.md (rules), docs/ENGINE.md, docs/ROADMAP-V2.md (Status 
 
 ## To do (12-02 night) - FOCUS: COMMENTARY (user: "3D took too much time")
 Commentary (now):
-1. Real commentary e2e running (`npm run e2e:runs -- --only commentary`, port 4190, 4 topics: gold, glassblowing, car crusher, tornado): read data/e2e-report.json, fix what stops runs (first run died on the full disk).
+1. DONE 12-03: commentary e2e 4/4 finished, 3/4 real commentary (tornado qa passed; car crusher only cut rhythm -> now measured from the edit d3c1cb7). Next: glassblowing longest scene 5.3 s + one-sentence fail; re-run gold with the logo fix.
 2. Script voice: commentary scripts read like a manual ("First... Then... Finally"); make them a reacting narrator (hook on the most striking shot, "watch this", payoff/twist) WITHOUT losing truth - test on real drafts, judge by reading, not by the score (a score-chasing prompt made stock scripts nonsense).
 3. Sound: event SFX are in (f70ea85); next = music bed matched to the footage energy, a riser before the payoff, bigger hit on the reveal; listen-check by the user.
 4. Edit: hook = lane C's bestMoments (strongest shot first, already partly), zoom punch / freeze on the key moment, cut rhythm ~1.1 s like ref B.
