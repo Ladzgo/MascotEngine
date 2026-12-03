@@ -145,8 +145,9 @@ export const describePrompt = (n: number, _prev = '') => `These ${n} frames are 
 "objects" = up to 4 things you can clearly see, each named exactly as "<colour or state> <material> <thing>" (what it really is in THESE frames, not a guess).
 "subject" = which of them the eye goes to first (the biggest, brightest or moving one; a person only if nothing else stands out).
 "action" = what the subject visibly DOES or how it CHANGES from the first to the last frame, with a concrete verb and into / onto / out of WHAT (squashed flat by the press, pours into the mold, tips over, spins, sparks fly, slides into the furnace, rises, is cut) - never "operates", "works on", "handles", "is shown", "moves forward". Nothing changes: "stays still".
-"text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting (blurry, dark, shaky, nothing happening = low); "logo" = the words of a watermark, channel logo or @handle in the picture, "" if none.
-Reply with JSON only: {"objects": ["..."], "subject": "...", "action": "...", "text": false, "quality": 0, "logo": ""}`;
+"text" = true if burned-in captions, subtitles or a title card cover part of the picture (ignore small logos); "quality" 0-10 = how clear and interesting: 9 = sharp, well lit, something striking happens; 6 = clear picture, calm moment; 3 = dark, blurry or shaky; 0 = black or unreadable; "logo" = the words of a watermark, channel logo or @handle in the picture, "" if none.
+Reply with JSON only: {"objects": ["..."], "subject": "...", "action": "...", "text": false, "quality": <0-10 by the scale above>, "logo": ""}`;
+// 12-02: the template said "quality": 0 and qwen3-vl copied it (tornado chase: 36 shots q0-q3, "0 usable shots", every commentary topic fell back to stock)
 /** Pure: the model's answer -> the shot's description fields ("subject action, place"); older answers with "shot" still parse. */
 export function parseDescribe(j: any): Omit<Shot, 'n' | 'start' | 'end'> {
   const s = (k: string) => String(j?.[k] ?? '').trim().replace(/\.$/, '');
