@@ -156,13 +156,16 @@ export function qa(id: string, fileArg?: string) {
   add('speaking pace', wpm >= wLo && wpm <= wHi, `${wpm.toFixed(0)} wpm`, `${wLo}..${wHi} wpm`);
   // a visual change = every shot the renderer plans inside a scene (src/fullbleed/shots.ts), or one per scene for the paper look
   // commentary: the cuts are inside the real footage, so they are measured on the render the way the refs were (ffmpeg scene > 0.3)
-  const commentary = ep.style?.format === 'commentary', cuts = commentary ? sceneCuts(file) : [];
+  // commentary: the render's scene cuts + the edit's own cut points (stock.json cuts on the decisions timeline). ffmpeg scene > 0.3 misses a
+  // jump cut inside one shot even with the 1.25 punch-in (car crusher 12-03: 10 detected of ~25 real cuts, "median shot 2.97 s")
+  const editCuts = (): number[] => { try { const items = (JSON.parse(fs.readFileSync(`${dir}stock.json`, 'utf8')).items ?? []) as {scene: number; cuts?: {len: number}[]}[]; return dec.scenes.flatMap((d: any, i: number) => { const c = items.find(x => x.scene === i)?.cuts ?? []; let t = d.startSec; return [...(i ? [t] : []), ...c.slice(0, -1).map(x => (t += x.len))]; }); } catch { return []; } };
+  const commentary = ep.style?.format === 'commentary', cuts = commentary ? [...sceneCuts(file), ...editCuts()].sort((x, y) => x - y).filter((t, i, a) => t > 0.1 && t < dur - 0.1 && (i === 0 || t - a[i - 1] > 0.15)) : [];
   const changes = commentary ? cuts.length + 1 : ep.look === 'fullbleed' ? visualChanges(ep.id).reduce((a, n) => a + n, 0) : ep.scenes.length; // what the renderer shows: planned shots and sub-shot cuts
   const perChange = dur / Math.max(1, changes), cap = short ? LIMITS.shortChange : LIMITS.wideChange;
   // a 3D Short is one camera that never stops moving (refs C/E: no cuts at all): change rate and cut rhythm are footage rules
   const threeD = ep.style?.format === '3d';
   if (!threeD) add('visual change rate', perChange <= cap, `a new visual every ${perChange.toFixed(1)} s (${changes} changes)`, `<= ${cap} s`);
-  if (commentary) { const m = median([...cuts, dur].map((t, i) => t - ([0, ...cuts][i]))); add('cut rhythm (commentary)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s (${cuts.length} cuts, render)`, `<= ${LIMITS.footageShot} s (refs B 1.3 s, D 3.5 s)`); }
+  if (commentary) { const m = median([...cuts, dur].map((t, i) => t - ([0, ...cuts][i]))); add('cut rhythm (commentary)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s (${cuts.length} cuts, render + edit)`, `<= ${LIMITS.footageShot} s (refs B 1.3 s, D 3.5 s)`); }
   else if (!threeD && short && ep.look === 'fullbleed' && footageLedShort(dir, ep.scenes.length)) { const m = medianShot(ep.id); add('cut rhythm (footage)', m <= LIMITS.footageShot, `median shot ${m.toFixed(2)} s`, `<= ${LIMITS.footageShot} s (refs B/D)`); }
   const longest = Math.max(...dec.scenes.map((d: any) => d.durSec)), longCap = short ? 5 : 12;
   add('longest scene', longest <= longCap, `${longest.toFixed(1)} s`, `<= ${longCap} s`);
