@@ -8,6 +8,10 @@ const RULES: [RegExp, SfxKind][] = [
   [/\b(crack|shatter|snap|split|break|crush|smash|explod|burst)/i, 'crack'],
   [/\b(hammer|forg|anvil|strik|stamp|press(es|ing)?\b|bang|clang|metal sheet|blacksmith)/i, 'clank'],
   [/\b(pour|molten|melt|liquid metal|sizzl|steam|spark|weld|torch|flame|fire|burn|furnace|glow(ing)? (red|orange|hot))/i, 'hiss'],
+  // cm-gold-check 12-03: 0 cues - the vision model says "water stream shoots out of the rock", "mist rises", "rod slides into the stone wall"
+  [/\b(spray|shoots? out|gush|splash|water (stream|jet)|stream of water|mist rises|waterfall|wave)/i, 'hiss'],
+  [/\b(rod|pipe|tube|bar|chisel|spike) (slides|is pushed|pushed|goes|drives) into/i, 'clank'],
+  [/\b(slides|sinks|plunges|tips|rolls) into (the )?(water|stone|rock|ground|hole|pit)/i, 'thud'],
   [/\b(coin|gold bar|ingot|weigh|scale)/i, 'clink'],
   [/\b(drill|wrench|bolt|screw|ratchet|spin|rotat|turn(s|ing) the)/i, 'ratchet'],
   [/\b(chain|rattl|shak|vibrat|gravel|rocks? tumbl)/i, 'rattle'],

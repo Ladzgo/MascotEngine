@@ -20,3 +20,9 @@ test('eventCues: one cue per action cut at its offset, 0.8 s apart, no repeat in
   // mix: a cut of video b never takes video a's shot
   assert.deepEqual(eventCues([{start: 0.2, len: 1, v: 'b'}], [{...shots[0], v: 'a'}, {start: 0, end: 2, desc: 'calm', v: 'b'}], 2), []);
 });
+
+test('sfxFor: water and tool-into-rock descriptions from real shot lists', () => {
+  assert.equal(sfxFor('white water stream shoots out of the rock'), 'hiss');
+  assert.equal(sfxFor('metal rod slides into the stone wall'), 'clank');
+  assert.equal(sfxFor('light grey rock slides into the water'), 'thud');
+});
