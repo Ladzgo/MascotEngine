@@ -24,12 +24,14 @@ export type OverlayIn = {
 };
 
 const WEAK = /(ing|ed|ly|ous|ful|able|ible|ive|less)$/i; // verb / adjective / adverb endings: no keyword card
+// cm-gold-check 12-03: cards read "OBJECT", "NEARBY", "SOMETHING" - long but empty words; they never become a card
+const VAGUE = new Set(['object', 'objects', 'nearby', 'something', 'someone', 'somebody', 'anything', 'everything', 'nothing', 'thing', 'things', 'pieces', 'surface', 'process', 'really', 'actually', 'another', 'others', 'before', 'during', 'around', 'inside', 'outside', 'toward', 'towards', 'across', 'behind', 'beneath', 'between', 'almost', 'enough', 'though', 'through', 'without', 'within', 'whatever', 'people', 'person', 'moment', 'little', 'second', 'minute', 'simple', 'slowly', 'quickly']);
 /** The line's key noun for a kinetic card: an emphasised word, else the longest content word of 6+ letters that does not look like a
  *  verb/adjective/adverb ("lightning", "building"? -ing -> skipped; "Maracaibo", "thunderstorm"). undefined = the line has none. */
 export function keyNoun(narration: string, emphasis: string[]): string | undefined {
   const e = emphasis.find(x => x.length >= 4 && !/'/.test(x) && !isFunctionWord(x));
   if (e) return e;
-  const ws = narration.replace(/[^A-Za-z' -]/g, ' ').split(/\s+/).filter(w => w.length >= 6 && !/'/.test(w) && !isFunctionWord(w) && !WEAK.test(w) && !isBareVerb(w));
+  const ws = narration.replace(/[^A-Za-z' -]/g, ' ').split(/\s+/).filter(w => w.length >= 6 && !/'/.test(w) && !isFunctionWord(w) && !WEAK.test(w) && !isBareVerb(w) && !VAGUE.has(w.toLowerCase()));
   return ws.sort((a, b) => b.length - a.length)[0];
 }
 

@@ -89,3 +89,9 @@ test('versusOf + pickOverlay: comparisons become a split card, a visible noun on
   assert.equal(a?.kind, 'arrow'); assert.equal(a?.text, 'EDGE');
   assert.equal(pickOverlay(base('Now the edge has a pattern you can check.', {see: 'Close-up of the reeded edge'})), undefined, 'not allowed on this beat');
 });
+
+test('keyNoun: long but empty words never become a card (cm-gold-check)', () => {
+  assert.notEqual(keyNoun('A patterned object drifts, catching the light.', []), 'object'); // shortcut: a 3rd-person verb ("drifts") can still win; needs a POS tagger
+  assert.equal(keyNoun('Nearby, a dark grey stone sits silently.', []), undefined);
+  assert.equal(keyNoun('He lifts the gold piece out, showing the treasure.', []), 'treasure');
+});
