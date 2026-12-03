@@ -125,7 +125,24 @@ export async function writeCommentary(client: Client, topic: string, shots: Shot
 }
 
 /** Draft -> episodes/<id>/{episode.json, lines.json}: style commentary (one word per caption, cut ~1.3 s), sources = articles + the footage. */
+/** Pure: every shot once (the visuals gate refuses a reused shot). A later line drops a shot an earlier line has; a line left with none gets
+ *  the nearest unused shot by number (zz-cm-gold 12-03: the writer gave shot 1 to lines 1 and 2, an open issue the render would refuse). */
+export function dedupeShots(lineShots: number[][], available: number[]): number[][] {
+  const used = new Set<number>();
+  return lineShots.map(ss => {
+    let keep = ss.filter(n => !used.has(n));
+    if (!keep.length && ss.length) {
+      const free = available.filter(n => !used.has(n) && !lineShots.some(o => o.includes(n))).sort((a, b) => Math.abs(a - ss[0]) - Math.abs(b - ss[0]));
+      keep = free.length ? [free[0]] : ss;
+    }
+    keep.forEach(n => used.add(n));
+    return keep;
+  });
+}
+
 export function commentaryFiles(id: string, topic: string, d: DraftCm, shots: Shot[], source: {url: string; title: string; channel: string; license: string}) {
+  const fixed = dedupeShots(d.lines.map(l => l.shots), shots.filter(usable).map(s => s.n));
+  d = {...d, lines: d.lines.map((l, i) => ({...l, shots: fixed[i]}))};
   const fact = (l: LineCm) => d.facts[+(/^F(\d+)$/.exec(l.fact)?.[1] ?? 0) - 1];
   const ep = Episode.parse({id, title: d.title || topic, channel: 'how-it-works', series: 'how-things-work', seed: 0, format: 'short', look: 'fullbleed', disclaimer: false,
     sources: [...new Set([...d.lines.map(l => fact(l)?.source).filter((s): s is string => !!s), source.url])],

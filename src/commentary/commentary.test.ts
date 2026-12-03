@@ -285,3 +285,10 @@ test('foreignLogo: a misread own logo is the channel\'s own; another channel\'s 
   assert.equal(foreignLogo('@viralhog', 'MineOperator'), true);
   assert.equal(foreignLogo('', 'MineOperator'), false);
 });
+
+test('dedupeShots: a reused shot leaves the later line; an emptied line takes the nearest free shot', async () => {
+  const {dedupeShots} = await import('../draft/commentary.js');
+  assert.deepEqual(dedupeShots([[1, 2], [1], [3, 4]], [1, 2, 3, 4, 5, 6]), [[1, 2], [5], [3, 4]]);
+  assert.deepEqual(dedupeShots([[1], [1, 2]], [1, 2]), [[1], [2]]);
+  assert.deepEqual(dedupeShots([[2], [3]], [2, 3]), [[2], [3]]);
+});
